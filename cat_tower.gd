@@ -5,15 +5,19 @@ extends Node2D
 @export var x_pos: int = 100
 @export var y_pos_start: int = 200
 @export var gap: int = 150
+@export var max_height: int = 8 # How big before second level
+
+var sprites : Array[Sprite2D]
 
 func _ready():
 	pass
 
 func get_cat_position(cat_num: int) -> Vector2:
-	var pos = Vector2()
 	var top_node = get_node("Top")
-	pos.x = top_node.position.x+top_node.texture.get_size().x/2 + 30;
-	pos.y = top_node.position.y+top_node.texture.get_size().y + cat_num * gap - 140;
+	var tower_sprite = sprites[cat_num]
+	var pos = tower_sprite.position
+	pos.y = pos.y - tower_sprite.texture.get_size().y / 4
+	pos.x = pos.x + 15
 	return pos
 
 func set_trouble(trouble):
@@ -21,12 +25,19 @@ func set_trouble(trouble):
 	$SomeTroubleCat.hide()
 	$NoTroubleCat.hide()
 	
-	if trouble == 0:
+	if trouble <= 0:
 		$NoTroubleCat.show()
 	elif trouble == 1:
 		$SomeTroubleCat.show()
 	elif trouble == 2:
 		$LotsTroubleCat.show()
+	
+func get_segment_position(top_node, segment):
+	var x = top_node.position.x+top_node.texture.get_size().x/2 - 10 + (segment / max_height) * (top_node.texture.get_size().x + 100)
+	return Vector2(
+			x, 
+			top_node.position.y+top_node.texture.get_size().y + (segment % max_height) * gap - 60
+		)
 	
 func create_tower(segment_count):
 	print('create_tower with ' + str(segment_count))
@@ -44,10 +55,8 @@ func create_tower(segment_count):
 	for i in range(segment_count):
 		var sprite = Sprite2D.new()
 		sprite.texture = tower_segment
-		sprite.position = Vector2(
-			top_node.position.x+top_node.texture.get_size().x/2 - 10, 
-			top_node.position.y+top_node.texture.get_size().y + i * gap - 60
-		) # Stack vertically upwards
+		sprite.position = get_segment_position(top_node, i)
 		
 		#sprite.position = Vector2(0, i * tower_segment.get_height()) # Stack vertically upwards
 		add_child(sprite)
+		sprites.append(sprite)

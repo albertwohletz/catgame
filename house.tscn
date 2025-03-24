@@ -16,6 +16,7 @@ cat_tower_size = 6
 [node name="UI" parent="." instance=ExtResource("7_2y50f")]
 
 [node name="CatTower" parent="." instance=ExtResource("8_obbqb")]
+position = Vector2(-125, 2)
 
 [node name="TroublePanel" type="Panel" parent="."]
 visible = false

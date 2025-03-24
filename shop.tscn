@@ -31,7 +31,7 @@ scale = Vector2(12.199, 37.396)
 color = Color(0, 0, 0, 1)
 
 [node name="ShopContainer" type="Panel" parent="."]
-offset_top = 228.0
+offset_top = 179.0
 offset_right = 1141.0
 offset_bottom = 1496.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_blqjs")
@@ -40,7 +40,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_blqjs")
 offset_left = 1515.0
 offset_top = 2.0
 offset_right = 1574.0
-offset_bottom = 42.0
+offset_bottom = 33.0
 scale = Vector2(-25.684, 5.66314)
 color = Color(0.988235, 0, 0, 1)
 
@@ -48,7 +48,7 @@ color = Color(0.988235, 0, 0, 1)
 offset_left = 23.0
 offset_top = 5.0
 offset_right = 1511.0
-offset_bottom = 229.0
+offset_bottom = 173.0
 theme_override_font_sizes/font_size = 100
 text = "Buy More Cats"
 horizontal_alignment = 1
@@ -79,42 +79,43 @@ vertical_alignment = 1
 script = SubResource("GDScript_e7rdd")
 
 [node name="EndDay" type="Button" parent="."]
-offset_left = 1218.0
-offset_top = 1394.0
-offset_right = 1446.0
-offset_bottom = 1471.0
+offset_left = 1228.0
+offset_top = 1402.0
+offset_right = 1456.0
+offset_bottom = 1479.0
 theme_override_font_sizes/font_size = 50
 text = "Next Day"
 
 [node name="UpgradeTree" type="Panel" parent="."]
-offset_left = 899.0
+offset_left = 879.0
 offset_top = 1203.0
 offset_right = 1124.0
 offset_bottom = 1488.0
+tooltip_text = "Increase the size of your cat tree."
 
 [node name="UpgradeTreeButton" type="TextureButton" parent="UpgradeTree"]
-offset_left = -18.0
-offset_top = -5.0
-offset_right = 230.0
-offset_bottom = 272.0
+offset_left = 15.0
+offset_right = 265.0
+offset_bottom = 282.0
+tooltip_text = "Increase the size of your cat tree."
 texture_normal = ExtResource("3_blqjs")
 
 [node name="TreeUpgradeCostLabel" type="Label" parent="UpgradeTree"]
-offset_left = 69.0
-offset_top = 133.0
-offset_right = 183.0
-offset_bottom = 270.0
+offset_left = 88.0
+offset_top = 138.0
+offset_right = 202.0
+offset_bottom = 275.0
 theme_override_colors/font_color = Color(0, 0.8, 0, 1)
 theme_override_font_sizes/font_size = 100
 text = "4$"
 
 [node name="TreeLevelLabel" type="Label" parent="UpgradeTree"]
-offset_left = 13.0
-offset_top = 5.0
-offset_right = 56.0
-offset_bottom = 108.0
+offset_left = 2.0
+offset_top = 14.0
+offset_right = 103.0
+offset_bottom = 117.0
 theme_override_font_sizes/font_size = 75
-text = "5"
+text = "12"
 
 [connection signal="pressed" from="EndDay" to="." method="_on_end_day_pressed"]
 [connection signal="pressed" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_button_pressed"]
