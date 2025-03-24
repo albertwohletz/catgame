@@ -34,3 +34,5 @@ offset_right = 143.0
 offset_bottom = 238.0
 theme_override_font_sizes/font_size = 50
 text = "Sleep"
+
+[connection signal="pressed" from="Sleep" to="." method="_on_sleep_pressed"]

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://6xf6uxqe8nbp"]
+
+[ext_resource type="PackedScene" uid="uid://bfwoiukawunks" path="res://cats/chill_cat.tscn" id="1_ajmax"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_paag8"]
+
+[resource]
+script = ExtResource("2_paag8")
+name = "Chill Cat"
+cost = 2
+popularity = 1
+cash = 0
+trouble = 0
+ability_description = ""
+animated_sprite = ExtResource("1_ajmax")
+ability_type = 0
+metadata/_custom_type_script = "uid://dak7klr482ix0"

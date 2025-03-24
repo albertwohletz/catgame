@@ -5,6 +5,11 @@ extends Node2D
 @export var max_each_cat : int = 4
 @export var cat_in_shop: PackedScene
 @export var cat_resource_folder: String = "res://cats/"
+@export var popularity : int = 0
+@export var cash : int = 0
+@export var cat_tower_size : int = 0
+
+signal scene_ended
 
 func get_cats_from_dir():
 	var dir = DirAccess.open(cat_resource_folder)
@@ -15,15 +20,25 @@ func get_cats_from_dir():
 			var resource_path = cat_resource_folder + filename
 			var resource = load(resource_path)
 			if resource is Cat: # Make sure the resource is a Cat
-				available_cat_types.append(resource)
+				if resource.cost > 0: # 0 cost cats can't be bought.
+					available_cat_types.append(resource)
 				print("added cat resource" + resource.name + " from " + filename)
 			else:
 				print("Warning: Resource at '", resource_path, "' is not a Cat resource.")
 		filename = dir.get_next()
 	dir.list_dir_end()
-
+	
+func cat_sorter(a, b):
+	# Sorts by ascending cost
+	if a.cost < b.cost:
+		return true
+	return false
+	
 func _ready():
 	get_cats_from_dir()
+	
+	# Sort cats by price
+	available_cat_types.sort_custom(cat_sorter)
 	var xpos = 100
 	var ypos = 100
 	for cat in available_cat_types:

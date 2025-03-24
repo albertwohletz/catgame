@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://by3vsbnd15lg7"
+path="res://.godot/imported/fat_cat.gif-aab9b107e690bb1f4fe103b3ba0fa5cf.tres"
+
+[deps]
+
+source_file="res://sprites/cats/fat_cat.gif"
+dest_files=["res://.godot/imported/fat_cat.gif-aab9b107e690bb1f4fe103b3ba0fa5cf.tres"]
+
+[params]
+
+frames_per_second=30

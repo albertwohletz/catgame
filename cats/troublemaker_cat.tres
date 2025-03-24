@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://dry4xq4t2i60t"]
+
+[ext_resource type="PackedScene" uid="uid://bm1k00wgjxtr1" path="res://cats/troublemaker_cat.tscn" id="1_k7lmg"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_m86wl"]
+
+[resource]
+script = ExtResource("2_m86wl")
+name = "Trouble Maker"
+cost = 0
+popularity = 2
+cash = 0
+trouble = 1
+ability_description = ""
+animated_sprite = ExtResource("1_k7lmg")
+ability_type = 0
+metadata/_custom_type_script = "uid://dak7klr482ix0"

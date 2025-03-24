@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://bm1k00wgjxtr1"]
+
+[ext_resource type="Texture2D" uid="uid://dbvyco3uo30uj" path="res://sprites/cats/troublemaker_cat.png" id="1_klses"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_x2ciy"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_klses")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="TroublemakerCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_x2ciy")
