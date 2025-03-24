@@ -2,6 +2,8 @@ extends Node2D
 
 @export var cat : Cat
 
+signal buy_cat(cat_resource)
+
 func _ready():
 	if cat == null:
 		print('cat is unexpectedly null')
@@ -33,3 +35,7 @@ func _ready():
 		
 	$BuyButton.text = str(cat.cost)
 	$NameLabel.text = cat.name
+
+
+func _on_buy_button_pressed() -> void:
+	emit_signal("buy_cat", cat) # Emit signal with cat resource

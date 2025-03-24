@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("2_m86wl")
 name = "Trouble Maker"
-cost = 0
+cost = 2
 popularity = 2
 cash = 0
 trouble = 1

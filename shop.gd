@@ -34,6 +34,10 @@ func cat_sorter(a, b):
 		return true
 	return false
 	
+func update_labels():
+	$PopularityLabel.text = str(popularity)
+	$TreeUpgradeCostLabel.text = '$' + str(cat_tower_size-3)
+	$TreeLevelLabel.text = '$' + str(cat_tower_size)
 func _ready():
 	get_cats_from_dir()
 	
@@ -43,6 +47,8 @@ func _ready():
 	var ypos = 100
 	for cat in available_cat_types:
 		var cat_instance = cat_in_shop.instantiate()
+		
+		cat_instance.connect("buy_cat", _on_buy_cat) # Connect
 		cat_instance.cat = cat
 		add_child(cat_instance)
 		cat_instance.position.x = xpos
@@ -58,4 +64,22 @@ func _ready():
 		if xpos > 220*6+100:
 			xpos = 100
 			ypos += 300
-		
+
+func _on_buy_cat(cat : Cat):
+	print("Buying " + cat.name)
+	if popularity >= cat.cost:
+		popularity -= cat.cost
+		current_cats.append(cat)
+	
+	update_labels()
+
+func _on_end_day_pressed() -> void:
+	emit_signal("scene_ended") # Replace with function body.
+
+
+func _on_upgrade_tree_button_pressed() -> void:
+	var cost = cat_tower_size-3
+	if popularity >= cost:
+		popularity -= cost
+		cat_tower_size += 1
+		update_labels()
