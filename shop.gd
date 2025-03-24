@@ -35,9 +35,11 @@ func cat_sorter(a, b):
 	return false
 	
 func update_labels():
-	$PopularityLabel.text = str(popularity)
-	$TreeUpgradeCostLabel.text = '$' + str(cat_tower_size-3)
-	$TreeLevelLabel.text = '$' + str(cat_tower_size)
+	$PopularityLabel.text = 'Popularity: ' + str(popularity)
+	$CashLabel.text = '$' + str(cash)
+	$UpgradeTree.get_node("TreeUpgradeCostLabel").text = '$' + str(cat_tower_size-3)
+	$UpgradeTree.get_node("TreeLevelLabel").text = str(cat_tower_size)
+	
 func _ready():
 	get_cats_from_dir()
 	
@@ -45,12 +47,13 @@ func _ready():
 	available_cat_types.sort_custom(cat_sorter)
 	var xpos = 100
 	var ypos = 100
+	const num_cats_per_row = 5
 	for cat in available_cat_types:
 		var cat_instance = cat_in_shop.instantiate()
 		
 		cat_instance.connect("buy_cat", _on_buy_cat) # Connect
 		cat_instance.cat = cat
-		add_child(cat_instance)
+		$ShopContainer.add_child(cat_instance)
 		cat_instance.position.x = xpos
 		cat_instance.position.y = ypos
 		if cat.animated_sprite:
@@ -61,7 +64,7 @@ func _ready():
 			print("Could not find animated sprite for" + cat.name)
 		
 		xpos += 220
-		if xpos > 220*6+100:
+		if xpos >= 220*num_cats_per_row+100:
 			xpos = 100
 			ypos += 300
 

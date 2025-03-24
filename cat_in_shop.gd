@@ -33,7 +33,7 @@ func _ready():
 		elif cat.ability_type == Cat.AbilityType.SPECIAL: 
 			$TroubleLabel.text = "*"
 		
-	$BuyButton.text = str(cat.cost)
+	$BuyButton.text = '$' + str(cat.cost)
 	$NameLabel.text = cat.name
 
 

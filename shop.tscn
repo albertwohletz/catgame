@@ -1,8 +1,11 @@
-[gd_scene load_steps=5 format=3 uid="uid://42s082wrdlcc"]
+[gd_scene load_steps=6 format=3 uid="uid://42s082wrdlcc"]
 
 [ext_resource type="Script" uid="uid://dhjh42eu53ffh" path="res://shop.gd" id="1_e7rdd"]
 [ext_resource type="Texture2D" uid="uid://bal3pghffq0u3" path="res://sprites/tree/cat_tower_segment-removebg-preview.png" id="3_blqjs"]
 [ext_resource type="PackedScene" uid="uid://hnq53iqwgy4" path="res://cat_in_shop.tscn" id="6_gmb2m"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_blqjs"]
+bg_color = Color(0.247809, 0.630902, 0.907524, 1)
 
 [sub_resource type="GDScript" id="GDScript_e7rdd"]
 script/source = "extends Node
@@ -12,17 +15,61 @@ script/source = "extends Node
 script = ExtResource("1_e7rdd")
 cat_in_shop = ExtResource("6_gmb2m")
 
-[node name="CatDisplay" type="Node2D" parent="."]
-script = SubResource("GDScript_e7rdd")
+[node name="Sidebar" type="ColorRect" parent="."]
+offset_left = 1026.0
+offset_top = 2.0
+offset_right = 1066.0
+offset_bottom = 42.0
+scale = Vector2(12.199, 37.396)
+color = Color(0, 0, 0, 1)
+
+[node name="ShopContainer" type="Panel" parent="."]
+offset_top = 228.0
+offset_right = 1141.0
+offset_bottom = 1496.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_blqjs")
+
+[node name="HeaderRect" type="ColorRect" parent="."]
+offset_left = 1515.0
+offset_top = 2.0
+offset_right = 1574.0
+offset_bottom = 42.0
+scale = Vector2(-25.684, 5.66314)
+color = Color(0.988235, 0, 0, 1)
+
+[node name="ShopHeaderLabel" type="Label" parent="."]
+offset_left = 23.0
+offset_top = 5.0
+offset_right = 1511.0
+offset_bottom = 229.0
+theme_override_font_sizes/font_size = 100
+text = "Buy More Cats"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="PopularityLabel" type="Label" parent="."]
-offset_left = 9.0
-offset_top = 1304.0
-offset_right = 219.0
-offset_bottom = 1373.0
-scale = Vector2(2.82346, 2.69599)
+offset_left = 1144.0
+offset_top = 232.0
+offset_right = 1509.0
+offset_bottom = 382.0
+theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
 theme_override_font_sizes/font_size = 50
-text = "15"
+text = "Popularity: 83"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CashLabel" type="Label" parent="."]
+offset_left = 1160.0
+offset_top = 315.0
+offset_right = 1465.0
+offset_bottom = 467.0
+theme_override_colors/font_color = Color(0, 0.854902, 0, 1)
+theme_override_font_sizes/font_size = 60
+text = "4$"
+vertical_alignment = 1
+
+[node name="CatDisplay" type="Node2D" parent="."]
+script = SubResource("GDScript_e7rdd")
 
 [node name="EndDay" type="Button" parent="."]
 offset_left = 1218.0
@@ -32,29 +79,35 @@ offset_bottom = 1471.0
 theme_override_font_sizes/font_size = 50
 text = "Next Day"
 
-[node name="UpgradeTreeButton" type="TextureButton" parent="."]
-offset_left = 577.0
-offset_top = 1205.0
-offset_right = 825.0
-offset_bottom = 1482.0
+[node name="UpgradeTree" type="Panel" parent="."]
+offset_left = 899.0
+offset_top = 1203.0
+offset_right = 1124.0
+offset_bottom = 1488.0
+
+[node name="UpgradeTreeButton" type="TextureButton" parent="UpgradeTree"]
+offset_left = -18.0
+offset_top = -5.0
+offset_right = 230.0
+offset_bottom = 272.0
 texture_normal = ExtResource("3_blqjs")
 
-[node name="TreeUpgradeCostLabel" type="Label" parent="."]
-offset_left = 664.0
-offset_top = 1343.0
-offset_right = 778.0
-offset_bottom = 1480.0
+[node name="TreeUpgradeCostLabel" type="Label" parent="UpgradeTree"]
+offset_left = 69.0
+offset_top = 133.0
+offset_right = 183.0
+offset_bottom = 270.0
 theme_override_colors/font_color = Color(0, 0.8, 0, 1)
 theme_override_font_sizes/font_size = 100
 text = "4$"
 
-[node name="TreeLevelLabel" type="Label" parent="."]
-offset_left = 608.0
-offset_top = 1215.0
-offset_right = 651.0
-offset_bottom = 1318.0
+[node name="TreeLevelLabel" type="Label" parent="UpgradeTree"]
+offset_left = 13.0
+offset_top = 5.0
+offset_right = 56.0
+offset_bottom = 108.0
 theme_override_font_sizes/font_size = 75
 text = "5"
 
 [connection signal="pressed" from="EndDay" to="." method="_on_end_day_pressed"]
-[connection signal="pressed" from="UpgradeTreeButton" to="." method="_on_upgrade_tree_button_pressed"]
+[connection signal="pressed" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_button_pressed"]
