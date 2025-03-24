@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("2_paag8")
-name = "CoolCat"
+name = "ChillCat"
 cost = 2
 popularity = 1
 cash = 0

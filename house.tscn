@@ -1,26 +1,21 @@
-[gd_scene load_steps=10 format=3 uid="uid://cu7g6kf4uw1gh"]
+[gd_scene load_steps=8 format=3 uid="uid://cu7g6kf4uw1gh"]
 
 [ext_resource type="Script" uid="uid://xu4n1kme3wt3" path="res://house.gd" id="1_hfkix"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_o1325"]
-[ext_resource type="Resource" uid="uid://uo5sffice08c" path="res://cats/cool_cat.tres" id="3_10qhy"]
 [ext_resource type="Resource" uid="uid://cbiiok2kjrpw1" path="res://cats/amogus_cat.tres" id="3_obbqb"]
-[ext_resource type="Resource" uid="uid://frxtmyveff64" path="res://cats/angel_cat.tres" id="4_kjvky"]
-[ext_resource type="Resource" uid="uid://bsqe6fbbemlm0" path="res://cats/burglar_cat.tres" id="5_0l6dv"]
+[ext_resource type="Resource" uid="uid://c2rp2rqqxrxej" path="res://cats/catjam.tres" id="4_2y50f"]
 [ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="7_2y50f"]
 [ext_resource type="PackedScene" uid="uid://7uhjjmr2wbpt" path="res://cats/cat_tower.tscn" id="8_obbqb"]
 [ext_resource type="SpriteFrames" uid="uid://ygrkbk7773ll" path="res://sprites/tree/meow_angry-intensifies.gif" id="9_kjvky"]
 
 [node name="House" type="Node2D"]
 script = ExtResource("1_hfkix")
-cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_obbqb"), ExtResource("4_kjvky"), ExtResource("5_0l6dv"), ExtResource("3_10qhy")])
+cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_obbqb"), ExtResource("4_2y50f"), ExtResource("4_2y50f"), ExtResource("4_2y50f"), ExtResource("4_2y50f")])
 cat_tower_size = 6
 
 [node name="UI" parent="." instance=ExtResource("7_2y50f")]
 
 [node name="CatTower" parent="." instance=ExtResource("8_obbqb")]
-segment_count = 5
-x_pos = 100
-y_pos_start = 200
 
 [node name="TroublePanel" type="Panel" parent="."]
 visible = false

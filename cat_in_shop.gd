@@ -1,4 +1,4 @@
-extends Node2D
+extends Panel
 
 @export var cat : Cat
 
@@ -30,6 +30,12 @@ func _ready():
 			$TroubleLabel.text = "F"
 		elif cat.ability_type == Cat.AbilityType.SPECIAL: 
 			$TroubleLabel.text = "*"
+		elif cat.ability_type == Cat.AbilityType.SCORE: 
+			$TroubleLabel.text = "S"
+		self.tooltip_text = cat.ability_description
+	else:
+		self.tooltip_text = ""
+		
 		
 	$BuyButton.text = str(cat.cost)
 	$NameLabel.text = cat.name

@@ -1,8 +1,17 @@
-[gd_scene load_steps=2 format=3 uid="uid://phdy3ywx7acg"]
+[gd_scene load_steps=3 format=3 uid="uid://phdy3ywx7acg"]
 
-[ext_resource type="SpriteFrames" uid="uid://cud2ftft7w5qc" path="res://sprites/cats/cool_cat.gif" id="1_if4lc"]
+[ext_resource type="Texture2D" uid="uid://buqtgxbrucdu3" path="res://sprites/cats/meow_missing.png" id="1_if4lc"]
 
-[node name="CoolCat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_if4lc")
-animation = &"gif"
-frame_progress = 0.210897
+[sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_if4lc")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="BaseCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_p7in0")

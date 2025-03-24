@@ -5,4 +5,4 @@
 [node name="CatJam" type="AnimatedSprite2D"]
 sprite_frames = ExtResource("1_a23q6")
 animation = &"gif"
-frame_progress = 0.212969
+frame_progress = 0.425724

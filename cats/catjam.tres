@@ -1,17 +1,16 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://c2rp2rqqxrxej"]
+[gd_resource type="Resource" load_steps=3 format=3 uid="uid://c2rp2rqqxrxej"]
 
+[ext_resource type="Script" uid="uid://bvpc21qpc4mm" path="res://cats/catjam.gd" id="1_bxul2"]
 [ext_resource type="PackedScene" uid="uid://bjpbq25pqnljg" path="res://cats/catjam.tscn" id="1_y31hd"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
-script = ExtResource("2_poul4")
+script = ExtResource("1_bxul2")
 name = "CatJam"
 cost = 7
 popularity = 0
 cash = 0
 trouble = 0
-ability_description = "Gains popularity equal to the number of CatJams on the tree."
-has_ability = true
+ability_description = "Popularity equals number of CatJams on the tree"
 animated_sprite = ExtResource("1_y31hd")
 ability_type = 5
 metadata/_custom_type_script = "uid://dak7klr482ix0"

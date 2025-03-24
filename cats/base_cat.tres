@@ -1,16 +1,16 @@
 [gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://d2jq55gwbv8ss"]
 
-[ext_resource type="PackedScene" uid="uid://b8vneimo06npj" path="res://cats/cool_cat.tscn" id="1_k04ll"]
+[ext_resource type="PackedScene" uid="uid://phdy3ywx7acg" path="res://cats/base_cat.tscn" id="1_k04ll"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 script = ExtResource("2_poul4")
-name = "CoolCat"
-cost = 2
+name = "BaseCat"
+cost = 0
 popularity = 1
 cash = 0
-trouble = false
+trouble = 0
 ability_description = ""
-has_ability = false
 animated_sprite = ExtResource("1_k04ll")
+ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

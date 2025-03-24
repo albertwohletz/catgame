@@ -28,28 +28,33 @@ func _ready():
 	
 	# Sort cats by price
 	available_cat_types.sort_custom(cat_sorter)
-	var xpos = 100
-	var ypos = 100
-	const num_cats_per_row = 5
+	var xpos = 10
+	var ypos = 10
+	const num_cats_per_row = 4
+	var cat_count = 0
 	for cat in available_cat_types:
-		var cat_instance = cat_in_shop.instantiate()
+		cat_count += 1
+		var cat_shop_instance = cat_in_shop.instantiate()
 		
-		cat_instance.connect("buy_cat", _on_buy_cat) # Connect
-		cat_instance.cat = cat
-		$ShopContainer.add_child(cat_instance)
-		cat_instance.position.x = xpos
-		cat_instance.position.y = ypos
+		cat_shop_instance.connect("buy_cat", _on_buy_cat) # Connect
+		cat_shop_instance.cat = cat
+		$ShopContainer.add_child(cat_shop_instance)
+		cat_shop_instance.position.x = xpos
+		cat_shop_instance.position.y = ypos
 		if cat.animated_sprite:
 			var cat_sprite_instance = cat.animated_sprite.instantiate()
-			cat_instance.add_child(cat_sprite_instance)
+			var placeholder_node = cat_shop_instance.get_node("AnimatedSprite")
+			cat_sprite_instance.position = placeholder_node.position
+			cat_shop_instance.add_child(cat_sprite_instance)
 			cat_sprite_instance.play()
+			cat_shop_instance.remove_child(placeholder_node)
 		else:
 			print("Could not find animated sprite for" + cat.name)
 		
-		xpos += 220
-		if xpos >= 220*num_cats_per_row+100:
-			xpos = 100
-			ypos += 300
+		xpos += cat_shop_instance.get_size().x
+		if cat_count % num_cats_per_row == 0:
+			xpos = 10
+			ypos += cat_shop_instance.get_size().y
 
 func _on_buy_cat(cat : Cat):
 	print("Buying " + cat.name)
