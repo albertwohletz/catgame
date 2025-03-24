@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://bsqe6fbbemlm0"]
+
+[ext_resource type="PackedScene" uid="uid://dgl1dt5burpl" path="res://cats/burglar_cat.tscn" id="1_mktpj"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
+
+[resource]
+script = ExtResource("2_poul4")
+name = "BurglarCat"
+cost = 4
+popularity = -1
+cash = 2
+trouble = 0
+ability_description = ""
+has_ability = false
+animated_sprite = ExtResource("1_mktpj")
+metadata/_custom_type_script = "uid://dak7klr482ix0"

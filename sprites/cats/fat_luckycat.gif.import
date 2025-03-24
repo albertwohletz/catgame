@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://i7g1obsuvdy6"
+path="res://.godot/imported/fat_luckycat.gif-9cb36774e09ed965cefe68e19625d27a.tres"
+
+[deps]
+
+source_file="res://sprites/cats/fat_luckycat.gif"
+dest_files=["res://.godot/imported/fat_luckycat.gif-9cb36774e09ed965cefe68e19625d27a.tres"]
+
+[params]
+
+frames_per_second=30

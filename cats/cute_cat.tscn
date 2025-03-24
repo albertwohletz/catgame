@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://tb04ikl7ao3r"]
+
+[ext_resource type="Texture2D" uid="uid://cogb6omo1rgtm" path="res://sprites/cats/cute_cat.png" id="1_gnudr"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_1mj6t"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_gnudr")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="CuteCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_1mj6t")

@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://bjpbq25pqnljg"]
+
+[ext_resource type="SpriteFrames" uid="uid://cx4wfqjmx6o8c" path="res://sprites/cats/catjam.gif" id="1_a23q6"]
+
+[node name="CatJam" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_a23q6")
+animation = &"gif"
+frame_progress = 0.212969

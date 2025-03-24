@@ -1,0 +1,41 @@
+[gd_scene load_steps=8 format=3 uid="uid://cu7g6kf4uw1gh"]
+
+[ext_resource type="Script" uid="uid://xu4n1kme3wt3" path="res://house.gd" id="1_hfkix"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_o1325"]
+[ext_resource type="Resource" uid="uid://uo5sffice08c" path="res://cats/cool_cat.tres" id="3_10qhy"]
+[ext_resource type="Resource" uid="uid://lw6ltr3q4oe6" path="res://cats/fat_lucky_cat.tres" id="4_10qhy"]
+[ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="7_2y50f"]
+[ext_resource type="PackedScene" uid="uid://7uhjjmr2wbpt" path="res://cats/cat_tower.tscn" id="8_obbqb"]
+
+[sub_resource type="GDScript" id="GDScript_10qhy"]
+script/source = "extends Node2D
+
+func display_cats(cat_resources : Array[Cat], x_pos : int):
+	var cat_spacing = 100 # Adjust spacing as needed
+	var y_pos = 100 # Adjust starting x position
+
+	for cat_resource in cat_resources:
+		display_cat(cat_resource, x_pos, y_pos)
+		y_pos += 100
+
+func display_cat(cat : Cat, x_pos: int, y_pos: int):
+	if cat.animated_sprite:
+		var cat_instance = cat.animated_sprite.instantiate()
+		add_child(cat_instance)
+		cat_instance.position.x = x_pos
+		cat_instance.position.y = y_pos
+		cat_instance.play()
+	else:
+		print(\"Warning: Cat resource '\", cat.name, \"' has no animated_sprite assigned.\")
+"
+
+[node name="House" type="Node2D"]
+script = ExtResource("1_hfkix")
+cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_10qhy"), ExtResource("4_10qhy"), ExtResource("3_10qhy"), ExtResource("4_10qhy"), ExtResource("3_10qhy"), ExtResource("3_10qhy")])
+
+[node name="UI" parent="." instance=ExtResource("7_2y50f")]
+
+[node name="CatTower" parent="." instance=ExtResource("8_obbqb")]
+
+[node name="CatDisplay" type="Node2D" parent="."]
+script = SubResource("GDScript_10qhy")

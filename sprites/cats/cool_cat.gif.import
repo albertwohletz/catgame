@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://cud2ftft7w5qc"
+path="res://.godot/imported/cool_cat.gif-187cf8cabbb8d7d77e62497975659f62.tres"
+
+[deps]
+
+source_file="res://sprites/cats/cool_cat.gif"
+dest_files=["res://.godot/imported/cool_cat.gif-187cf8cabbb8d7d77e62497975659f62.tres"]
+
+[params]
+
+frames_per_second=30

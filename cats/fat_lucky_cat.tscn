@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://dykpw52ei6e7g"]
+
+[ext_resource type="SpriteFrames" uid="uid://i7g1obsuvdy6" path="res://sprites/cats/fat_luckycat.gif" id="1_q2s00"]
+
+[node name="FatLuckyCat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_q2s00")
+animation = &"gif"

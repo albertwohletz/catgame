@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://ddu6ji5eufhf1"
+path="res://.godot/imported/meowth.gif-760fc4c4eaf1aef97589112019a6db16.tres"
+
+[deps]
+
+source_file="res://sprites/cats/meowth.gif"
+dest_files=["res://.godot/imported/meowth.gif-760fc4c4eaf1aef97589112019a6db16.tres"]
+
+[params]
+
+frames_per_second=30

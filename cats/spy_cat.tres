@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://ctynt1q1h42bq"]
+
+[ext_resource type="PackedScene" uid="uid://d3v06yljr1hwp" path="res://cats/spy_cat.tscn" id="1_ukr2k"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
+
+[resource]
+script = ExtResource("2_poul4")
+name = "SpyCat"
+cost = 8
+popularity = 0
+cash = 2
+trouble = 0
+ability_description = "Peek"
+has_ability = true
+animated_sprite = ExtResource("1_ukr2k")
+ability_type = 1
+metadata/_custom_type_script = "uid://dak7klr482ix0"

@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://b8vneimo06npj"]
+
+[ext_resource type="SpriteFrames" uid="uid://cud2ftft7w5qc" path="res://sprites/cats/cool_cat.gif" id="1_58ikx"]
+
+[node name="CoffeeCat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_58ikx")
+animation = &"gif"

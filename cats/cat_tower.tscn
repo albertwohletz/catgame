@@ -1,0 +1,14 @@
+[gd_scene load_steps=4 format=3 uid="uid://7uhjjmr2wbpt"]
+
+[ext_resource type="Script" uid="uid://yf8cc7rnsrkk" path="res://cat_tower.gd" id="1_x86kq"]
+[ext_resource type="Texture2D" uid="uid://d4c6t2hcqaxot" path="res://sprites/tree/cat_tower_toper-removebg-preview.png" id="2_lrqfv"]
+[ext_resource type="Texture2D" uid="uid://bal3pghffq0u3" path="res://sprites/tree/cat_tower_segment-removebg-preview.png" id="3_6puvw"]
+
+[node name="CatTower" type="Node2D"]
+script = ExtResource("1_x86kq")
+tower_segment = ExtResource("3_6puvw")
+gap = 160
+
+[node name="Top" type="Sprite2D" parent="."]
+position = Vector2(567, 93)
+texture = ExtResource("2_lrqfv")

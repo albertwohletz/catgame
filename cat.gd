@@ -1,0 +1,40 @@
+extends Resource
+class_name Cat
+
+@export var name : String = "Unnamed Cat"
+@export var cost : int = 0
+@export var popularity : int = 0
+@export var cash : int = 0
+@export var trouble : int = 0
+@export var ability_description : String = "Base Cat Does nothing."
+@export var animated_sprite : PackedScene
+
+enum AbilityType {NONE, PEEK, BOOT, FETCH, SPECIAL, SCORE}
+@export var ability_type : AbilityType
+
+var ability_used : bool = false
+
+# Function to be overridden by individual cat types
+func use_ability(target = null):
+	print(name, " used its ability.")
+	pass # Base cat ability does nothing.
+
+func get_stats_string() -> String:
+	var stats_string = "Name: " + name + "\n"
+	stats_string += "Cost: " + str(cost) + "\n"
+	stats_string += "Popularity: " + str(popularity) + "\n"
+	stats_string += "Cash: " + str(cash) + "\n"
+	stats_string += "Ability: " + ability_description + "\n"
+	return stats_string
+	
+func get_debug_string() -> String:
+	var debug_str = "Name: " + name + "\n"
+	debug_str += "Cost: " + str(cost) + "\n"
+	debug_str += "Popularity: " + str(popularity) + "\n"
+	debug_str += "Cash: " + str(cash) + "\n"
+	debug_str += "Ability: " + ability_description + "\n"
+	debug_str += "animated_sprite " + str(animated_sprite) + "\n"
+	return debug_str
+
+func reset_ability():
+	ability_used = false

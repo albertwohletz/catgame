@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://4ee56r6rm2tj"]
+
+[ext_resource type="Texture2D" uid="uid://cxcq1gxiaxu5m" path="res://sprites/cats/angel_cat.png" id="1_2ovp6"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_qg3ov"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_2ovp6")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="AngelCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_qg3ov")

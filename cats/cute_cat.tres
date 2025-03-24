@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://b8q00korj5cm2"]
+
+[ext_resource type="PackedScene" uid="uid://tb04ikl7ao3r" path="res://cats/cute_cat.tscn" id="1_o81xx"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
+
+[resource]
+script = ExtResource("2_poul4")
+name = "CuteCat"
+cost = 4
+popularity = 1
+cash = 0
+trouble = -1
+ability_description = ""
+has_ability = false
+animated_sprite = ExtResource("1_o81xx")
+metadata/_custom_type_script = "uid://dak7klr482ix0"

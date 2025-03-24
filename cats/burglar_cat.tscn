@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://dgl1dt5burpl"]
+
+[ext_resource type="Texture2D" uid="uid://blo0lrdlsxm80" path="res://sprites/cats/burglar_cat.png" id="1_5vker"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_8dhjf"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_5vker")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="BurglarCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_8dhjf")

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://dydgkj0a7kwwl"]
+
+[ext_resource type="PackedScene" uid="uid://b0kem0a2pkp8d" path="res://cats/pirate_cat.tscn" id="1_dwy1f"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
+
+[resource]
+script = ExtResource("2_poul4")
+name = "PirateCat"
+cost = 5
+popularity = 3
+cash = 2
+trouble = 1
+ability_description = ""
+has_ability = false
+animated_sprite = ExtResource("1_dwy1f")
+metadata/_custom_type_script = "uid://dak7klr482ix0"

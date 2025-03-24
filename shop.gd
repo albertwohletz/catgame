@@ -1,0 +1,46 @@
+extends Node2D
+
+@export var available_cat_types : Array[Cat]
+@export var current_cats: Array[Cat]
+@export var max_each_cat : int = 4
+@export var cat_in_shop: PackedScene
+@export var cat_resource_folder: String = "res://cats/"
+
+func get_cats_from_dir():
+	var dir = DirAccess.open(cat_resource_folder)
+	dir.list_dir_begin()
+	var filename = dir.get_next()
+	while filename != "":
+		if filename.get_extension() == "tres" and filename != "base_cat.tres":
+			var resource_path = cat_resource_folder + filename
+			var resource = load(resource_path)
+			if resource is Cat: # Make sure the resource is a Cat
+				available_cat_types.append(resource)
+				print("added cat resource" + resource.name + " from " + filename)
+			else:
+				print("Warning: Resource at '", resource_path, "' is not a Cat resource.")
+		filename = dir.get_next()
+	dir.list_dir_end()
+
+func _ready():
+	get_cats_from_dir()
+	var xpos = 100
+	var ypos = 100
+	for cat in available_cat_types:
+		var cat_instance = cat_in_shop.instantiate()
+		cat_instance.cat = cat
+		add_child(cat_instance)
+		cat_instance.position.x = xpos
+		cat_instance.position.y = ypos
+		if cat.animated_sprite:
+			var cat_sprite_instance = cat.animated_sprite.instantiate()
+			cat_instance.add_child(cat_sprite_instance)
+			cat_sprite_instance.play()
+		else:
+			print("Could not find animated sprite for" + cat.name)
+		
+		xpos += 220
+		if xpos > 220*6+100:
+			xpos = 100
+			ypos += 300
+		

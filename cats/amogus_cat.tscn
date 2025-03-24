@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://dodiqj0h6k77e"]
+
+[ext_resource type="Texture2D" uid="uid://bwsl2odxtcnml" path="res://sprites/cats/amogus_cat.png" id="1_vdr40"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_qytl5"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_vdr40")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="AmogusCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_qytl5")

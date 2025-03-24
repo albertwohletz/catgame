@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://p7sgcl5gjdt0"]
+
+[ext_resource type="Texture2D" uid="uid://e5djdaf1fx3m" path="res://sprites/cats/police_cat.png" id="1_bvbik"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_23ur4"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_bvbik")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="PoliceCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_23ur4")

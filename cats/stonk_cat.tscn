@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://2vj7sv264364"]
+
+[ext_resource type="Texture2D" uid="uid://cgm3aymjg77g8" path="res://sprites/cats/stonk_cat.png" id="1_d1yre"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_pyvgd"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_d1yre")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="StonkCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_pyvgd")

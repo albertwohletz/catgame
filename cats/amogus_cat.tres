@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://cbiiok2kjrpw1"]
+
+[ext_resource type="PackedScene" uid="uid://dodiqj0h6k77e" path="res://cats/amogus_cat.tscn" id="1_stofa"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
+
+[resource]
+script = ExtResource("2_poul4")
+name = "SusCat"
+cost = 4
+popularity = 2
+cash = 0
+trouble = 0
+ability_description = "Peek at the next guest planning to enter. The player can admit the guest or reject them."
+has_ability = true
+animated_sprite = ExtResource("1_stofa")
+ability_type = 1
+metadata/_custom_type_script = "uid://dak7klr482ix0"

@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://b554gyodywxks"]
+
+[ext_resource type="Texture2D" uid="uid://c2vap7mc0bg4l" path="res://sprites/cats/persian.png" id="1_qo8hc"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_rausf"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_qo8hc")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Persian" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_rausf")

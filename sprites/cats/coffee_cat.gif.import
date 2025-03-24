@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://l1kclwonm4l6"
+path="res://.godot/imported/coffee_cat.gif-90c1b55a7fb4c09d4313688e2ed91242.tres"
+
+[deps]
+
+source_file="res://sprites/cats/coffee_cat.gif"
+dest_files=["res://.godot/imported/coffee_cat.gif-90c1b55a7fb4c09d4313688e2ed91242.tres"]
+
+[params]
+
+frames_per_second=30

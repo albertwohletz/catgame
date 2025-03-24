@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://phdy3ywx7acg"]
+
+[ext_resource type="SpriteFrames" uid="uid://cud2ftft7w5qc" path="res://sprites/cats/cool_cat.gif" id="1_if4lc"]
+
+[node name="CoolCat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_if4lc")
+animation = &"gif"
+frame_progress = 0.210897
