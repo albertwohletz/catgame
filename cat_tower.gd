@@ -16,6 +16,18 @@ func get_cat_position(cat_num: int) -> Vector2:
 	pos.y = top_node.position.y+top_node.texture.get_size().y + cat_num * gap - 140;
 	return pos
 
+func set_trouble(trouble):
+	$LotsTroubleCat.hide()
+	$SomeTroubleCat.hide()
+	$NoTroubleCat.hide()
+	
+	if trouble == 0:
+		$NoTroubleCat.show()
+	elif trouble == 1:
+		$SomeTroubleCat.show()
+	elif trouble == 2:
+		$LotsTroubleCat.show()
+	
 func create_tower(segment_count):
 	print('create_tower with ' + str(segment_count))
 

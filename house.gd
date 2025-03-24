@@ -2,8 +2,8 @@ extends Node2D
 
 @export var cat_resources : Array[Cat]
 @export var cat_tower_size: int = 5
-@export var total_pop: int = 5
-@export var total_cash: int = 5
+@export var total_pop: int = 0
+@export var total_cash: int = 0
 
 var popularity = 0
 var cash = 0
@@ -42,7 +42,6 @@ func display_cat(cat : Cat, x_pos: int, y_pos: int):
 	if cat == null:
 		print('trying to display null cat')
 		return
-	print('displaying ' + cat.get_debug_string() + " at " + str(x_pos) + "," + str(y_pos))
 	if cat.animated_sprite:
 		var cat_instance = cat.animated_sprite.instantiate()
 		add_child(cat_instance)
@@ -53,7 +52,6 @@ func display_cat(cat : Cat, x_pos: int, y_pos: int):
 		print("Warning: Cat resource '", cat.name, "' has no animated_sprite assigned.")
 
 func update_stats():
-	
 	popularity = 0
 	cash = 0
 	trouble = 0
@@ -62,14 +60,16 @@ func update_stats():
 			popularity += cat.popularity
 			cash += cat.cash
 			trouble += cat.trouble
-		
-	print('updating stats to...')
 	$UI.update_stats(popularity, cash, trouble)
+	$CatTower.set_trouble(trouble)
+	
+	if trouble >= 3:
+		$TroublePanel.show()
 	
 func _ready():
 	cats_outside = cat_resources
 	$CatTower.create_tower(cat_tower_size)
-	print('house_ready' + str(len(cats_outside)))
+	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 	
 func _process(delta):
 	if Input.is_action_just_pressed("open_door"):
@@ -79,5 +79,8 @@ func _on_ui_end_day() -> void:
 	update_stats()
 	total_pop += popularity
 	total_cash += cash
+	print('finishing day with pop=' + str(total_pop) + ' cash=' + str(cash))
 	emit_signal("scene_ended")
 	
+func _on_end_day_pressed() -> void:
+	emit_signal("scene_ended")

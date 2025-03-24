@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://cu7g6kf4uw1gh"]
+[gd_scene load_steps=10 format=3 uid="uid://cu7g6kf4uw1gh"]
 
 [ext_resource type="Script" uid="uid://xu4n1kme3wt3" path="res://house.gd" id="1_hfkix"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_o1325"]
@@ -8,6 +8,7 @@
 [ext_resource type="Resource" uid="uid://bsqe6fbbemlm0" path="res://cats/burglar_cat.tres" id="5_0l6dv"]
 [ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="7_2y50f"]
 [ext_resource type="PackedScene" uid="uid://7uhjjmr2wbpt" path="res://cats/cat_tower.tscn" id="8_obbqb"]
+[ext_resource type="SpriteFrames" uid="uid://ygrkbk7773ll" path="res://sprites/tree/meow_angry-intensifies.gif" id="9_kjvky"]
 
 [node name="House" type="Node2D"]
 script = ExtResource("1_hfkix")
@@ -17,5 +18,41 @@ cat_tower_size = 6
 [node name="UI" parent="." instance=ExtResource("7_2y50f")]
 
 [node name="CatTower" parent="." instance=ExtResource("8_obbqb")]
+segment_count = 5
+x_pos = 100
+y_pos_start = 200
+
+[node name="TroublePanel" type="Panel" parent="."]
+visible = false
+offset_left = 6.0
+offset_top = 382.0
+offset_right = 1503.0
+offset_bottom = 1106.0
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="TroublePanel"]
+position = Vector2(744, 272)
+scale = Vector2(9.84069, 10.2623)
+sprite_frames = ExtResource("9_kjvky")
+animation = &"gif"
+
+[node name="TroubleLabel" type="Label" parent="TroublePanel"]
+layout_mode = 0
+offset_left = 450.0
+offset_top = 466.0
+offset_right = 1079.0
+offset_bottom = 562.0
+theme_override_font_sizes/font_size = 70
+text = "You woke me up!"
+
+[node name="End Day" type="Button" parent="TroublePanel"]
+layout_mode = 0
+offset_left = 617.0
+offset_top = 586.0
+offset_right = 861.0
+offset_bottom = 677.0
+theme_override_font_sizes/font_size = 60
+text = "End Day
+"
 
 [connection signal="end_day" from="UI" to="." method="_on_ui_end_day"]
+[connection signal="pressed" from="TroublePanel/End Day" to="." method="_on_end_day_pressed"]

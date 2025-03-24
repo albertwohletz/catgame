@@ -14,6 +14,9 @@ script/source = "extends Node
 [node name="Shop" type="Node2D"]
 script = ExtResource("1_e7rdd")
 cat_in_shop = ExtResource("6_gmb2m")
+popularity = 12
+cash = 15
+cat_tower_size = 5
 
 [node name="Sidebar" type="ColorRect" parent="."]
 offset_left = 1026.0

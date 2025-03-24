@@ -1,8 +1,11 @@
-[gd_scene load_steps=4 format=3 uid="uid://7uhjjmr2wbpt"]
+[gd_scene load_steps=7 format=3 uid="uid://7uhjjmr2wbpt"]
 
 [ext_resource type="Script" uid="uid://yf8cc7rnsrkk" path="res://cat_tower.gd" id="1_x86kq"]
 [ext_resource type="Texture2D" uid="uid://d4c6t2hcqaxot" path="res://sprites/tree/cat_tower_toper-removebg-preview.png" id="2_lrqfv"]
 [ext_resource type="Texture2D" uid="uid://bal3pghffq0u3" path="res://sprites/tree/cat_tower_segment-removebg-preview.png" id="3_6puvw"]
+[ext_resource type="SpriteFrames" uid="uid://buc0h63ve73ho" path="res://sprites/tree/meow_comfyangryfire.gif" id="4_08lmy"]
+[ext_resource type="Texture2D" uid="uid://bwylxlngfhpp6" path="res://sprites/tree/meow_comfyangry.png" id="5_3qhnr"]
+[ext_resource type="Texture2D" uid="uid://06llmvfnyass" path="res://sprites/tree/meow_comfy.png" id="6_c1iyb"]
 
 [node name="CatTower" type="Node2D"]
 script = ExtResource("1_x86kq")
@@ -10,5 +13,21 @@ tower_segment = ExtResource("3_6puvw")
 gap = 160
 
 [node name="Top" type="Sprite2D" parent="."]
-position = Vector2(567, 93)
+position = Vector2(569, 176)
 texture = ExtResource("2_lrqfv")
+
+[node name="LotsTroubleCat" type="AnimatedSprite2D" parent="."]
+position = Vector2(558, 51)
+sprite_frames = ExtResource("4_08lmy")
+animation = &"gif"
+frame_progress = 0.152844
+
+[node name="SomeTroubleCat" type="Sprite2D" parent="."]
+position = Vector2(559, 51)
+scale = Vector2(0.998125, 0.985547)
+texture = ExtResource("5_3qhnr")
+
+[node name="NoTroubleCat" type="Sprite2D" parent="."]
+position = Vector2(558, 45)
+scale = Vector2(0.804688, 0.894531)
+texture = ExtResource("6_c1iyb")

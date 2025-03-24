@@ -4,29 +4,12 @@ extends Node2D
 @export var current_cats: Array[Cat]
 @export var max_each_cat : int = 4
 @export var cat_in_shop: PackedScene
-@export var cat_resource_folder: String = "res://cats/"
 @export var popularity : int = 0
 @export var cash : int = 0
 @export var cat_tower_size : int = 0
 
 signal scene_ended
 
-func get_cats_from_dir():
-	var dir = DirAccess.open(cat_resource_folder)
-	dir.list_dir_begin()
-	var filename = dir.get_next()
-	while filename != "":
-		if filename.get_extension() == "tres" and filename != "base_cat.tres":
-			var resource_path = cat_resource_folder + filename
-			var resource = load(resource_path)
-			if resource is Cat: # Make sure the resource is a Cat
-				if resource.cost > 0: # 0 cost cats can't be bought.
-					available_cat_types.append(resource)
-				print("added cat resource" + resource.name + " from " + filename)
-			else:
-				print("Warning: Resource at '", resource_path, "' is not a Cat resource.")
-		filename = dir.get_next()
-	dir.list_dir_end()
 	
 func cat_sorter(a, b):
 	# Sorts by ascending cost
@@ -41,7 +24,7 @@ func update_labels():
 	$UpgradeTree.get_node("TreeLevelLabel").text = str(cat_tower_size)
 	
 func _ready():
-	get_cats_from_dir()
+	update_labels()
 	
 	# Sort cats by price
 	available_cat_types.sort_custom(cat_sorter)
@@ -82,7 +65,7 @@ func _on_end_day_pressed() -> void:
 
 func _on_upgrade_tree_button_pressed() -> void:
 	var cost = cat_tower_size-3
-	if popularity >= cost:
-		popularity -= cost
+	if cash >= cost:
+		cash -= cost
 		cat_tower_size += 1
 		update_labels()

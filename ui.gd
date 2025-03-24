@@ -7,5 +7,4 @@ func update_stats(popularity, cash, trouble):
 	$Trouble.text = "Trouble: " + str(trouble)
 
 func _on_sleep_pressed() -> void:
-	print('sleeping')
 	end_day.emit()

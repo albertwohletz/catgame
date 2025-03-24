@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://ygrkbk7773ll"
+path="res://.godot/imported/meow_angry-intensifies.gif-b84533183d8ea273085721657dd903e2.tres"
+
+[deps]
+
+source_file="res://sprites/tree/meow_angry-intensifies.gif"
+dest_files=["res://.godot/imported/meow_angry-intensifies.gif-b84533183d8ea273085721657dd903e2.tres"]
+
+[params]
+
+frames_per_second=30

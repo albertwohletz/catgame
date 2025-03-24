@@ -6,7 +6,7 @@ signal buy_cat(cat_resource)
 
 func _ready():
 	if cat == null:
-		print('cat is unexpectedly null')
+		print('cat is unexpectedly null in cat_in_shop._ready')
 		return
 	$PopularityLabel.text = str(cat.popularity)
 	$CashLabel.text = str(cat.cash)
@@ -16,12 +16,10 @@ func _ready():
 		$TroubleLabel.text = "T"
 		$TroubleLabel.modulate = Color.RED
 	elif cat.trouble < 0:
-		print(cat.name + 'has negative trouble')
 		$TroubleLabel.text = "T"
 		$TroubleLabel.modulate = Color.LAWN_GREEN
 		
 	if cat.ability_type != Cat.AbilityType.NONE:
-		print(cat.name + 'has ability')
 		$TroubleLabel.modulate = Color.PURPLE
 		
 		if cat.ability_type == Cat.AbilityType.PEEK: 
@@ -33,7 +31,7 @@ func _ready():
 		elif cat.ability_type == Cat.AbilityType.SPECIAL: 
 			$TroubleLabel.text = "*"
 		
-	$BuyButton.text = '$' + str(cat.cost)
+	$BuyButton.text = str(cat.cost)
 	$NameLabel.text = cat.name
 
 

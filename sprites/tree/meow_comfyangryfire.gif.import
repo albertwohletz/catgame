@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://buc0h63ve73ho"
+path="res://.godot/imported/meow_comfyangryfire.gif-49e0217d62843e884242fd7c930808c8.tres"
+
+[deps]
+
+source_file="res://sprites/tree/meow_comfyangryfire.gif"
+dest_files=["res://.godot/imported/meow_comfyangryfire.gif-49e0217d62843e884242fd7c930808c8.tres"]
+
+[params]
+
+frames_per_second=30
