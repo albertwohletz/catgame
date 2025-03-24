@@ -1,6 +1,7 @@
 extends Panel
 
 @export var cat : Cat
+@export var num_available : int
 
 signal buy_cat(cat_resource)
 
@@ -36,10 +37,14 @@ func _ready():
 	else:
 		self.tooltip_text = ""
 		
-		
-	$BuyButton.text = str(cat.cost)
+	if num_available > 0:
+		$BuyButton.text = str(cat.cost)
+	else:
+		$BuyButton.text = "SOLD OUT"
+		$BuyButton.disabled = true
 	$NameLabel.text = cat.name
 
 
 func _on_buy_button_pressed() -> void:
 	emit_signal("buy_cat", cat) # Emit signal with cat resource
+	num_available -= 1
