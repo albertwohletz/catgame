@@ -1,0 +1,26 @@
+[gd_scene load_steps=2 format=3 uid="uid://cjunag0b5v0kb"]
+
+[ext_resource type="SpriteFrames" uid="uid://ckqi23m3w1vxu" path="res://sprites/meow_box-colors.gif" id="1_ryb5v"]
+
+[node name="WinGame" type="Node2D"]
+
+[node name="ColorRect" type="ColorRect" parent="."]
+offset_right = 1506.0
+offset_bottom = 1503.0
+color = Color(0.679428, 0, 0.339091, 1)
+
+[node name="Win" type="Label" parent="."]
+offset_left = 7.0
+offset_top = 1078.0
+offset_right = 1503.0
+offset_bottom = 1501.0
+theme_override_font_sizes/font_size = 150
+text = "You Win!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+position = Vector2(755, 603)
+scale = Vector2(10, 10)
+sprite_frames = ExtResource("1_ryb5v")
+frame_progress = 0.187021

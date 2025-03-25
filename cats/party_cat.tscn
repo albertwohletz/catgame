@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://3vxk7ocbdxwv"]
+
+[ext_resource type="SpriteFrames" uid="uid://bxqs3m5n1dk8i" path="res://sprites/cats/meow_party.gif" id="1_g5mc1"]
+
+[node name="PartyCat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_g5mc1")
+animation = &"gif"

@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://bxqs3m5n1dk8i"
+path="res://.godot/imported/meow_party.gif-85ef437de0b60e485e517f50d6408189.tres"
+
+[deps]
+
+source_file="res://sprites/cats/meow_party.gif"
+dest_files=["res://.godot/imported/meow_party.gif-85ef437de0b60e485e517f50d6408189.tres"]
+
+[params]
+
+frames_per_second=30

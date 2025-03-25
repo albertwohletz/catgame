@@ -32,6 +32,9 @@ func get_next_cat() -> Cat:
 	return cat
 
 func open_door():
+	if trouble >= 3:
+		return
+		
 	if door_cat != null:
 		door_cat.queue_free()
 		door_cat = null
@@ -148,6 +151,7 @@ func update_stats():
 	
 	if trouble >= 3:
 		$TroublePanel.show()
+		$TroublePanel.get_node("AnimatedSprite2D").play()
 	
 func _ready():
 	cats_outside = cat_resources
@@ -171,8 +175,19 @@ func _on_ui_end_day() -> void:
 	update_stats()
 	total_pop += popularity
 	total_cash += cash
-	print('finishing day with pop=' + str(total_pop) + ' cash=' + str(cash))
-	emit_signal("scene_ended")
+	
+	# Check Win
+	var count = 0
+	for cat in cats_inside:
+		if cat.ability_type == Cat.AbilityType.STAR: 
+			count += 1
+	
+	if count >= 4:
+		# You win!
+		$WinGame.visible = true
+		$WinGame.get_node("AnimatedSprite2D").play()
+	else:
+		emit_signal("scene_ended")
 	
 func _on_end_day_pressed() -> void:
 	emit_signal("scene_ended")

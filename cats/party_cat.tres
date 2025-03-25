@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://bxxblv55akw5o"]
+
+[ext_resource type="PackedScene" uid="uid://3vxk7ocbdxwv" path="res://cats/party_cat.tscn" id="1_v0bs2"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_fdlri"]
+
+[resource]
+script = ExtResource("2_fdlri")
+name = "Party Cat"
+cost = 40
+popularity = 0
+cash = 0
+trouble = 0
+ability_description = "Have 4 on your cat tree to win the game!"
+animated_sprite = ExtResource("1_v0bs2")
+targeted_ability = false
+ability_used = false
+ability_type = 6
+metadata/_custom_type_script = "uid://dak7klr482ix0"

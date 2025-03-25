@@ -29,7 +29,7 @@ func _ready():
 			$TroubleLabel.text = "B"
 		elif cat.ability_type == Cat.AbilityType.FETCH: 
 			$TroubleLabel.text = "F"
-		elif cat.ability_type == Cat.AbilityType.SPECIAL: 
+		elif cat.ability_type == Cat.AbilityType.STAR: 
 			$TroubleLabel.text = "*"
 		elif cat.ability_type == Cat.AbilityType.SCORE: 
 			$TroubleLabel.text = "S"
@@ -37,7 +37,7 @@ func _ready():
 	else:
 		self.tooltip_text = ""
 		
-	if num_available > 0:
+	if num_available > 0 or cat.ability_type == Cat.AbilityType.STAR:
 		$BuyButton.text = str(cat.cost)
 	else:
 		$BuyButton.text = "SOLD OUT"

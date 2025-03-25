@@ -2,11 +2,13 @@ extends Node2D
 
 @export var house_scene: PackedScene
 @export var shop_scene: PackedScene
+@export var gameover_scene: PackedScene
 @export var cats : Array[Cat]
 @export var tree_size : int = 5
 @export var popularity : int = 0
 @export var cash : int = 0
 @export var day : int = 1
+@export var max_days : int = 25
 @export var available_cat_types : Array[Cat]
 @export var cat_resource_folder: String = "res://cats/"
 
@@ -57,7 +59,11 @@ func load_shop():
 func _on_house_switch_scene():
 	cash = current_scene.total_cash
 	popularity = current_scene.total_pop
-	load_shop()
+	if day < max_days:
+		load_shop()
+	else:
+		current_scene = gameover_scene.instantiate()
+		add_child(current_scene)
 	
 func _on_shop_switch_scene():
 	cash = current_scene.cash

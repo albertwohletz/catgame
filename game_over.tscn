@@ -1,0 +1,23 @@
+[gd_scene load_steps=2 format=3 uid="uid://c61hg3axf8hv"]
+
+[ext_resource type="Texture2D" uid="uid://cj7x1kluf1m7i" path="res://sprites/meow_sweats2.png" id="1_y26ei"]
+
+[node name="GameOver" type="Node2D"]
+
+[node name="ColorRect" type="ColorRect" parent="."]
+offset_right = 1506.0
+offset_bottom = 1503.0
+color = Color(0.679428, 0, 0.339091, 1)
+
+[node name="MeowSweats2" type="Sprite2D" parent="."]
+position = Vector2(775, 627)
+scale = Vector2(6.26562, 6.25)
+texture = ExtResource("1_y26ei")
+
+[node name="GameOver" type="Label" parent="."]
+offset_left = 357.0
+offset_top = 1042.0
+offset_right = 1171.0
+offset_bottom = 1353.0
+theme_override_font_sizes/font_size = 150
+text = "Game Over"

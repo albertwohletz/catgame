@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://ckqi23m3w1vxu"
+path="res://.godot/imported/meow_box-colors.gif-2de13e7efa7f9528b267a930e3ab2309.tres"
+
+[deps]
+
+source_file="res://sprites/meow_box-colors.gif"
+dest_files=["res://.godot/imported/meow_box-colors.gif-2de13e7efa7f9528b267a930e3ab2309.tres"]
+
+[params]
+
+frames_per_second=30

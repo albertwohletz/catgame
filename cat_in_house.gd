@@ -24,7 +24,7 @@ func update_labels():
 			$TroubleLabel.text = "B"
 		elif cat.ability_type == Cat.AbilityType.FETCH: 
 			$TroubleLabel.text = "F"
-		elif cat.ability_type == Cat.AbilityType.SPECIAL: 
+		elif cat.ability_type == Cat.AbilityType.STAR: 
 			$TroubleLabel.text = "*"
 		elif cat.ability_type == Cat.AbilityType.SCORE: 
 			$TroubleLabel.text = "S"
