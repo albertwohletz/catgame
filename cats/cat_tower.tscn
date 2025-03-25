@@ -18,12 +18,14 @@ position = Vector2(569, 176)
 texture = ExtResource("2_lrqfv")
 
 [node name="LotsTroubleCat" type="AnimatedSprite2D" parent="."]
+visible = false
 position = Vector2(558, 51)
 sprite_frames = ExtResource("4_08lmy")
 animation = &"gif"
 frame_progress = 0.951559
 
 [node name="SomeTroubleCat" type="Sprite2D" parent="."]
+visible = false
 position = Vector2(559, 51)
 scale = Vector2(0.998125, 0.985547)
 texture = ExtResource("5_3qhnr")

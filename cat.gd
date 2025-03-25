@@ -46,7 +46,7 @@ func get_debug_string() -> String:
 func reset_ability():
 	ability_used = false
 
-func get_popularity(cats : Array[Cat]):
+func get_popularity(cats : Array[Cat], tree_size : int):
 	return popularity
 
 func get_cash(cats : Array[Cat]):

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://cqr1d232urst2"]
+
+[ext_resource type="PackedScene" uid="uid://cw50htm0ug51q" path="res://cats/chef_cat.tscn" id="1_0550x"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_dcph2"]
+
+[resource]
+script = ExtResource("2_dcph2")
+name = "Chef Cat"
+cost = 5
+popularity = 4
+cash = -1
+trouble = 0
+ability_description = ""
+animated_sprite = ExtResource("1_0550x")
+targeted_ability = false
+ability_used = false
+ability_type = 0
+metadata/_custom_type_script = "uid://dak7klr482ix0"

@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("2_bm081")
-name = "FatCat"
+name = "Fat Cat"
 cost = 2
 popularity = 0
 cash = 1
@@ -13,5 +13,6 @@ trouble = 0
 ability_description = ""
 animated_sprite = ExtResource("1_k3s4l")
 targeted_ability = false
+ability_used = false
 ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

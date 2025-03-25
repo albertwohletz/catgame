@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://glkhia2lii7u"]
+
+[ext_resource type="Texture2D" uid="uid://jhspt3yydu8p" path="res://sprites/cats/clown_cat.png" id="1_xnwyv"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_abfa4"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_xnwyv")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Chef Cat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_abfa4")

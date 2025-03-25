@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://cw50htm0ug51q"]
+
+[ext_resource type="Texture2D" uid="uid://cfca5i33r3orn" path="res://sprites/cats/chef_cat.png" id="1_nvfbh"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_cxywt"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_nvfbh")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="ChefCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_cxywt")

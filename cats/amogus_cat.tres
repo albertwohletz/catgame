@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("2_poul4")
-name = "SusCat"
+name = "Sus Cat"
 cost = 4
 popularity = 2
 cash = 0
@@ -13,5 +13,6 @@ trouble = 0
 ability_description = "Peek at the next guest planning to enter. The player can admit the guest or reject them."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
+ability_used = false
 ability_type = 1
 metadata/_custom_type_script = "uid://dak7klr482ix0"

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=3 uid="uid://236kg1h1slfj"]
+
+[ext_resource type="PackedScene" uid="uid://glkhia2lii7u" path="res://cats/clown_cat.tscn" id="1_q50iw"]
+[ext_resource type="Script" uid="uid://dpm5j5e2ns5q0" path="res://cats/clown_cat.gd" id="2_du4p0"]
+
+[resource]
+script = ExtResource("2_du4p0")
+name = "Clown Cat"
+cost = 5
+popularity = 0
+cash = -1
+trouble = 0
+ability_description = "If the tree is full, +5 popularity"
+animated_sprite = ExtResource("1_q50iw")
+targeted_ability = false
+ability_used = false
+ability_type = 5
+metadata/_custom_type_script = "uid://dak7klr482ix0"

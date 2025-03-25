@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("2_paag8")
-name = "ChillCat"
+name = "Chill Cat"
 cost = 2
 popularity = 1
 cash = 0
@@ -13,5 +13,6 @@ trouble = 0
 ability_description = ""
 animated_sprite = ExtResource("1_ajmax")
 targeted_ability = false
+ability_used = false
 ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

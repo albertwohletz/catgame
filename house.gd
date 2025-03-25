@@ -143,7 +143,7 @@ func update_stats():
 	trouble = 0
 	for cat in cats_inside:
 		if cat != null:
-			popularity += cat.get_popularity(cats_inside)
+			popularity += cat.get_popularity(cats_inside, cat_tower_size)
 			cash += cat.cash
 			trouble += cat.trouble
 	$UI.update_stats(popularity, cash, trouble)

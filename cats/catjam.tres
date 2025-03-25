@@ -13,5 +13,6 @@ trouble = 0
 ability_description = "Popularity equals number of CatJams on the tree"
 animated_sprite = ExtResource("1_y31hd")
 targeted_ability = false
+ability_used = false
 ability_type = 5
 metadata/_custom_type_script = "uid://dak7klr482ix0"
