@@ -8,16 +8,23 @@ class_name Cat
 @export var trouble : int = 0
 @export var ability_description : String = "Base Cat Does nothing."
 @export var animated_sprite : PackedScene
+@export var targeted_ability : bool # If ability requires a target.
+@export var ability_used : bool # If ability has been used.
 
 enum AbilityType {NONE, PEEK, BOOT, FETCH, SPECIAL, SCORE}
 @export var ability_type : AbilityType
 
-var ability_used : bool = false
-
 # Function to be overridden by individual cat types
 func use_ability(target = null):
+	if target == null and target_ability:
+		return target_ability()
+		
 	print(name, " used its ability.")
 	pass # Base cat ability does nothing.
+
+func target_ability():
+	print(name, " targeting its ability")
+	pass
 
 func get_stats_string() -> String:
 	var stats_string = "Name: " + name + "\n"

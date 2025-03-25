@@ -35,6 +35,7 @@ func load_house():
 	current_scene.cat_tower_size = tree_size
 	current_scene.total_pop = popularity
 	current_scene.cash = cash
+	current_scene.day = day
 	current_scene.connect("scene_ended", _on_house_switch_scene) # Connect the signal.
 	add_child(current_scene)
 
@@ -48,6 +49,7 @@ func load_shop():
 	current_scene.cat_tower_size = tree_size
 	current_scene.current_cats = cats
 	current_scene.available_cat_types = available_cat_types
+	current_scene.day = day
 	current_scene.connect("scene_ended", _on_shop_switch_scene) # Connect the signal.
 	add_child(current_scene)
 	
@@ -62,6 +64,7 @@ func _on_shop_switch_scene():
 	popularity = current_scene.popularity
 	tree_size = current_scene.cat_tower_size
 	load_house()
+	day += 1
 
 func get_cats_from_dir():
 	var dir = DirAccess.open(cat_resource_folder)

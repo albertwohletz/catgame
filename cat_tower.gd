@@ -16,8 +16,8 @@ func get_cat_position(cat_num: int) -> Vector2:
 	var top_node = get_node("Top")
 	var tower_sprite = sprites[cat_num]
 	var pos = tower_sprite.position
-	pos.y = pos.y - tower_sprite.texture.get_size().y / 4
-	pos.x = pos.x - 70
+	pos.y = pos.y - tower_sprite.texture.get_size().y / 4 - 80
+	pos.x = pos.x - 145
 	return pos
 
 func set_trouble(trouble):

@@ -7,6 +7,7 @@ extends Node2D
 @export var popularity : int = 0
 @export var cash : int = 0
 @export var cat_tower_size : int = 0
+@export var day: int
 
 signal scene_ended
 
@@ -22,6 +23,7 @@ func update_labels():
 	$CashLabel.text = '$' + str(cash)
 	$UpgradeTree.get_node("TreeUpgradeCostLabel").text = '$' + str(cat_tower_size-3)
 	$UpgradeTree.get_node("TreeLevelLabel").text = str(cat_tower_size)
+	$DayLabel.text = 'Days left: ' + str(25-day)
 	
 func _ready():
 	update_labels()

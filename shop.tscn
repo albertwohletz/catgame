@@ -75,14 +75,32 @@ theme_override_font_sizes/font_size = 60
 text = "4$"
 vertical_alignment = 1
 
+[node name="DayLabel" type="Label" parent="."]
+offset_left = 1155.0
+offset_top = 396.0
+offset_right = 1509.0
+offset_bottom = 548.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 60
+text = "Days Left: 0"
+vertical_alignment = 1
+
 [node name="CatDisplay" type="Node2D" parent="."]
 script = SubResource("GDScript_e7rdd")
 
 [node name="EndDay" type="Button" parent="."]
-offset_left = 1228.0
-offset_top = 1402.0
-offset_right = 1456.0
-offset_bottom = 1479.0
+offset_left = 1177.0
+offset_top = 1409.0
+offset_right = 1405.0
+offset_bottom = 1486.0
+theme_override_font_sizes/font_size = 50
+text = "Next Day"
+
+[node name="Days Label" type="Button" parent="."]
+offset_left = 1177.0
+offset_top = 1409.0
+offset_right = 1405.0
+offset_bottom = 1486.0
 theme_override_font_sizes/font_size = 50
 text = "Next Day"
 
@@ -94,6 +112,7 @@ offset_bottom = 1488.0
 tooltip_text = "Increase the size of your cat tree."
 
 [node name="UpgradeTreeButton" type="TextureButton" parent="UpgradeTree"]
+layout_mode = 0
 offset_left = 15.0
 offset_right = 265.0
 offset_bottom = 282.0
@@ -101,6 +120,7 @@ tooltip_text = "Increase the size of your cat tree."
 texture_normal = ExtResource("3_blqjs")
 
 [node name="TreeUpgradeCostLabel" type="Label" parent="UpgradeTree"]
+layout_mode = 0
 offset_left = 88.0
 offset_top = 138.0
 offset_right = 202.0
@@ -110,6 +130,7 @@ theme_override_font_sizes/font_size = 100
 text = "4$"
 
 [node name="TreeLevelLabel" type="Label" parent="UpgradeTree"]
+layout_mode = 0
 offset_left = 2.0
 offset_top = 14.0
 offset_right = 103.0
@@ -118,4 +139,5 @@ theme_override_font_sizes/font_size = 75
 text = "12"
 
 [connection signal="pressed" from="EndDay" to="." method="_on_end_day_pressed"]
+[connection signal="pressed" from="Days Label" to="." method="_on_end_day_pressed"]
 [connection signal="pressed" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_button_pressed"]

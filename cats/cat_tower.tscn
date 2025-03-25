@@ -21,7 +21,7 @@ texture = ExtResource("2_lrqfv")
 position = Vector2(558, 51)
 sprite_frames = ExtResource("4_08lmy")
 animation = &"gif"
-frame_progress = 0.19635
+frame_progress = 0.951559
 
 [node name="SomeTroubleCat" type="Sprite2D" parent="."]
 position = Vector2(559, 51)

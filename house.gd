@@ -4,17 +4,37 @@ extends Node2D
 @export var cat_tower_size: int = 5
 @export var total_pop: int = 0
 @export var total_cash: int = 0
+@export var cat_in_house: PackedScene
+@export var day: int
 
 var popularity = 0
 var cash = 0
 var trouble = 0
 
+var targeting_ability = false
+var targeting_cat : Cat
+var targeted_from : Vector2
+var mouse_position = Vector2(0, 0)
+
 var cats_inside : Array[Cat]
 var cats_outside : Array[Cat]
+var cat_sprites : Array[Node] = []
+var next_cat : Cat
+var door_cat : Node
 
 signal scene_ended
 		
+func get_next_cat() -> Cat:
+	if next_cat:
+		return next_cat
+		
+	var cat = cats_outside.pick_random()
+	return cat
+
 func open_door():
+	if door_cat != null:
+		door_cat.queue_free()
+		door_cat = null
 	if cats_outside.is_empty():
 		print("There are no cats outside!")
 		return
@@ -23,34 +43,97 @@ func open_door():
 		return
 		
 	# Pick a random cat from outside
-	var cat = cats_outside.pick_random()
+	var cat = get_next_cat()
 	cats_outside.erase(cat)
+	
+	# Clear Door
+	next_cat = null
+	door_cat = null
+	
 	cats_inside.append(cat)
 	var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
 	display_cat(cat, cat_pos.x, cat_pos.y)
 	update_stats()
 
-func display_cats(cat_resources : Array[Cat], x_pos : int):
-	var cat_spacing = 100 # Adjust spacing as needed
-	var y_pos = 100 # Adjust starting x position
-
+func display_cats(cat_resources : Array[Cat]):
+	print('freeing ' + str(len(cat_sprites)) + " cats")
+	for cat in cat_sprites:
+		cat.queue_free()
+	cat_sprites = []
+	var i = 0
+	print('spawning ' + str(len(cat_resources)) + " cats")
 	for cat_resource in cat_resources:
-		display_cat(cat_resource, x_pos, y_pos)
-		y_pos += 100
+		var cat_pos = $CatTower.get_cat_position(i)
+		display_cat(cat_resource, cat_pos.x, cat_pos.y)
+		i = i+1
 
 func display_cat(cat : Cat, x_pos: int, y_pos: int):
 	if cat == null:
 		print('trying to display null cat')
 		return
-	if cat.animated_sprite:
-		var cat_instance = cat.animated_sprite.instantiate()
-		add_child(cat_instance)
-		cat_instance.position.x = x_pos
-		cat_instance.position.y = y_pos
-		cat_instance.play()
-	else:
+	if not cat.animated_sprite:
 		print("Warning: Cat resource '", cat.name, "' has no animated_sprite assigned.")
+		return
+	#var cat_instance = cat.animated_sprite.instantiate()
+	#add_child(cat_instance)
+	#cat_instance.position.x = x_pos
+	#cat_instance.position.y = y_pos
+	#cat_instance.play()
+	
+	print('inst cat ' + cat.name)
+	var cat_in_house_instance = cat_in_house.instantiate()
+	cat_in_house_instance.connect("click_cat", _on_click_cat) # Connect
+	cat_in_house_instance.cat = cat
+	add_child(cat_in_house_instance)
+	cat_in_house_instance.position.x = x_pos
+	cat_in_house_instance.position.y = y_pos
+	if cat.animated_sprite:
+		var cat_sprite_instance = cat.animated_sprite.instantiate()
+		var placeholder_node = cat_in_house_instance.get_node("AnimatedSprite")
+		cat_sprite_instance.position = placeholder_node.position
+		cat_in_house_instance.add_child(cat_sprite_instance)
+		cat_sprite_instance.play()
+		cat_in_house_instance.remove_child(placeholder_node)
+		
+	cat_sprites.append(cat_in_house_instance)
+	print('now there are ' + str(len(cat_sprites)) + " cats in cat_sprites")
 
+func boot_cat(cat: Cat):
+	cats_inside.erase(cat)
+	display_cats(cats_inside)
+	
+func show_next_cat():
+	if next_cat == null and not cats_outside.is_empty():
+		next_cat = get_next_cat()
+		door_cat = next_cat.animated_sprite.instantiate()
+		$Door.add_child(door_cat)
+	
+func pick_cat():
+	pass
+	
+func _on_click_cat(cat: Cat, cat_object):
+	# We are actively targeting an ability, use on clicked cat.
+	if targeting_ability:
+		print(targeting_cat.name + ' is using an ability on ' + cat.name)
+		
+		if targeting_cat.ability_type == Cat.AbilityType.BOOT:
+			# TODO How to remove sprite?
+			boot_cat(cat)
+		
+		targeting_cat = null
+		targeting_ability = false
+		
+	# We are trying to use a cat's ability.
+	elif cat.targeted_ability:
+		print(cat.name + ' is targeting an ability')
+		targeting_ability = true
+		targeted_from = get_viewport().get_mouse_position()
+		targeting_cat = cat
+	elif cat.ability_type == Cat.AbilityType.PEEK:
+		show_next_cat()
+	elif cat.ability_type == Cat.AbilityType.FETCH:
+		pick_cat()
+	
 func update_stats():
 	popularity = 0
 	cash = 0
@@ -74,7 +157,16 @@ func _ready():
 func _process(delta):
 	if Input.is_action_just_pressed("open_door"):
 		open_door()
+	queue_redraw() # Request a redraw
+	
+	if targeting_ability:
+		mouse_position = get_global_mouse_position()
+		queue_redraw() # Request a redraw
 
+func _draw():
+	if targeting_ability:
+		draw_line(targeted_from, mouse_position, Color.RED, 2)
+	
 func _on_ui_end_day() -> void:
 	update_stats()
 	total_pop += popularity
