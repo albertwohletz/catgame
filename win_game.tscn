@@ -23,4 +23,4 @@ vertical_alignment = 1
 position = Vector2(755, 603)
 scale = Vector2(10, 10)
 sprite_frames = ExtResource("1_ryb5v")
-frame_progress = 0.844621
+frame_progress = 0.77227

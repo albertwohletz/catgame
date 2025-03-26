@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3 uid="uid://blol44w6usvgd"]
+[gd_scene load_steps=9 format=3 uid="uid://blol44w6usvgd"]
 
 [ext_resource type="Script" uid="uid://c3rg2qwxfu5re" path="res://main.gd" id="1_ig7tw"]
 [ext_resource type="PackedScene" uid="uid://cu7g6kf4uw1gh" path="res://house.tscn" id="2_h2yge"]
@@ -7,9 +7,13 @@
 [ext_resource type="Resource" uid="uid://6xf6uxqe8nbp" path="res://cats/chill_cat.tres" id="4_7mycd"]
 [ext_resource type="Resource" uid="uid://dry4xq4t2i60t" path="res://cats/troublemaker_cat.tres" id="5_272bh"]
 [ext_resource type="Resource" uid="uid://bhgl3ncsvhbep" path="res://cats/fat_cat.tres" id="6_5vw27"]
+[ext_resource type="PackedScene" uid="uid://c61hg3axf8hv" path="res://game_over.tscn" id="8_5vw27"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_ig7tw")
 house_scene = ExtResource("2_h2yge")
 shop_scene = ExtResource("3_1bvp3")
 cats = Array[ExtResource("3_lquwl")]([ExtResource("4_7mycd"), ExtResource("4_7mycd"), ExtResource("4_7mycd"), ExtResource("4_7mycd"), ExtResource("5_272bh"), ExtResource("5_272bh"), ExtResource("5_272bh"), ExtResource("5_272bh"), ExtResource("6_5vw27"), ExtResource("6_5vw27")])
+
+[node name="GameOver" parent="." instance=ExtResource("8_5vw27")]
+visible = false

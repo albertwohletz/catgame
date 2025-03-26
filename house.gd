@@ -45,13 +45,9 @@ func open_door():
 		print("Cat Tower is full!")
 		return
 		
-	# Pick a random cat from outside
 	var cat = get_next_cat()
+	clear_next_cat()
 	cats_outside.erase(cat)
-	
-	# Clear Door
-	next_cat = null
-	door_cat = null
 	
 	cats_inside.append(cat)
 	var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
@@ -83,7 +79,6 @@ func display_cat(cat : Cat, x_pos: int, y_pos: int):
 	#cat_instance.position.y = y_pos
 	#cat_instance.play()
 	
-	print('inst cat ' + cat.name)
 	var cat_in_house_instance = cat_in_house.instantiate()
 	cat_in_house_instance.connect("click_cat", _on_click_cat) # Connect
 	cat_in_house_instance.cat = cat
@@ -110,6 +105,7 @@ func show_next_cat():
 		next_cat = get_next_cat()
 		door_cat = next_cat.animated_sprite.instantiate()
 		$Door.add_child(door_cat)
+		$Door.get_node("DoorButton").visible = true
 	
 func pick_cat():
 	pass
@@ -152,6 +148,12 @@ func update_stats():
 	if trouble >= 3:
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
+
+func clear_next_cat():
+	# Clear Door
+	next_cat = null
+	door_cat = null
+	$Door.get_node("DoorButton").visible = false
 	
 func _ready():
 	cats_outside = cat_resources
@@ -191,3 +193,15 @@ func _on_ui_end_day() -> void:
 	
 func _on_end_day_pressed() -> void:
 	emit_signal("scene_ended")
+
+
+func _on_door_button_pressed() -> void:
+	$Door.get_node("DoorButton").visible = false
+	clear_next_cat()
+
+
+func _on_view_deck_button_pressed() -> void:
+	$ViewDeck.visible = true
+	$ViewDeck.draw_cats(cats_outside)
+	
+	
