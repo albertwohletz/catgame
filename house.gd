@@ -150,6 +150,9 @@ func update_stats():
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 
 func clear_next_cat():
+	if door_cat != null:
+		door_cat.queue_free()
+		
 	# Clear Door
 	next_cat = null
 	door_cat = null
@@ -177,6 +180,12 @@ func _on_ui_end_day() -> void:
 	update_stats()
 	total_pop += popularity
 	total_cash += cash
+		
+	for cat in cat_sprites:
+		cat.score_cat(
+			cat.cat.get_popularity(cats_inside, cat_tower_size), 
+			cat.cat.get_cash(cats_inside))
+		await get_tree().create_timer(1).timeout
 	
 	# Check Win
 	var count = 0

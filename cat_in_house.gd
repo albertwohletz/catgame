@@ -32,6 +32,40 @@ func update_labels():
 	else:
 		self.tooltip_text = ""
 
+func score_cat(pop : int, cash: int):
+	if pop == 0 and cash == 0:
+		return
+
+	$ScoreCat.visible = true
+	$ScoreMeow.play()
+	
+	# Score pop if not 0
+	if pop != 0:
+		$ScorePopLabel.visible = true
+		
+	if pop > 0:
+		$ScorePopLabel.text = "+" + str(pop)
+		await get_tree().create_timer(0.5).timeout
+	elif pop < 0:
+		$ScorePopLabel.text = str(pop)
+		$ScorePopLabel.modulate = Color(1, 0, 0)
+		await get_tree().create_timer(0.5).timeout
+	$ScorePopLabel.visible = false
+		
+	# Score cash if not 0
+	if cash != 0:
+		$ScoreCashLabel.visible = true
+	if cash > 0:
+		$ScoreCashLabel.text = "+" + str(pop)
+		await get_tree().create_timer(0.5).timeout
+	elif cash < 0:
+		$ScoreCashLabel.text = str(pop)
+		$ScoreCashLabel.modulate = Color(1, 0, 0)
+		await get_tree().create_timer(0.5).timeout
+	$ScoreCashLabel.visible = false
+		
+	$ScoreCat.visible = false
+
 func _ready():
 	if cat == null:
 		print('cat is unexpectedly null in cat_in_house._ready')

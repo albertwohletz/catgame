@@ -17,3 +17,4 @@ cats = Array[ExtResource("3_lquwl")]([ExtResource("4_7mycd"), ExtResource("4_7my
 
 [node name="GameOver" parent="." instance=ExtResource("8_5vw27")]
 visible = false
+z_index = 1000

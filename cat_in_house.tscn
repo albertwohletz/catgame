@@ -1,6 +1,7 @@
-[gd_scene load_steps=4 format=3 uid="uid://5dp6jyn5hd4q"]
+[gd_scene load_steps=5 format=3 uid="uid://5dp6jyn5hd4q"]
 
 [ext_resource type="Script" uid="uid://bciu6fb1m4wav" path="res://cat_in_house.gd" id="1_55n7w"]
+[ext_resource type="AudioStream" uid="uid://bqvnwjt4hatcg" path="res://sounds/meow.mp3" id="3_473ne"]
 [ext_resource type="SpriteFrames" uid="uid://i7g1obsuvdy6" path="res://sprites/cats/fat_luckycat.gif" id="3_xb22b"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_55n7w"]
@@ -12,6 +13,13 @@ tooltip_text = "This should be the ability text of the cat."
 theme_override_colors/icon_normal_color = Color(0, 0, 0, 0)
 theme_override_styles/normal = SubResource("StyleBoxTexture_55n7w")
 script = ExtResource("1_55n7w")
+
+[node name="ScoreCat" type="ColorRect" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 172.0
+offset_bottom = 128.0
+color = Color(0.882353, 0.905882, 0.482353, 0.415686)
 
 [node name="AbilityActiveRect" type="ColorRect" parent="."]
 visible = false
@@ -56,5 +64,30 @@ horizontal_alignment = 2
 position = Vector2(70.7483, 63)
 sprite_frames = ExtResource("3_xb22b")
 animation = &"gif"
+
+[node name="ScoreMeow" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("3_473ne")
+
+[node name="ScorePopLabel" type="Label" parent="."]
+visible = false
+offset_left = 76.0
+offset_top = -46.0
+offset_right = 133.0
+offset_bottom = 23.0
+theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
+theme_override_font_sizes/font_size = 50
+text = "+2"
+horizontal_alignment = 2
+
+[node name="ScoreCashLabel" type="Label" parent="."]
+visible = false
+offset_left = 76.0
+offset_top = -46.0
+offset_right = 133.0
+offset_bottom = 23.0
+theme_override_colors/font_color = Color(0.0235294, 0.490196, 0.12549, 1)
+theme_override_font_sizes/font_size = 50
+text = "+2"
+horizontal_alignment = 2
 
 [connection signal="pressed" from="." to="." method="_on_pressed"]
