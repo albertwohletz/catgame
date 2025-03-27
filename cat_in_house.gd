@@ -37,7 +37,15 @@ func score_cat(pop : int, cash: int):
 		return
 
 	$ScoreCat.visible = true
-	$ScoreMeow.play()
+	var meow = 0
+	if meow == 0:
+		$ScoreMeow1.play()
+	elif meow == 1:
+		$ScoreMeow2.play()
+	elif meow == 2:
+		$ScoreMeow3.play()
+	elif meow == 3:
+		$ScoreMeow4.play()
 	
 	# Score pop if not 0
 	if pop != 0:
@@ -48,7 +56,7 @@ func score_cat(pop : int, cash: int):
 		await get_tree().create_timer(0.5).timeout
 	elif pop < 0:
 		$ScorePopLabel.text = str(pop)
-		$ScorePopLabel.modulate = Color(1, 0, 0)
+		$ScorePopLabel.modulate = Color.RED
 		await get_tree().create_timer(0.5).timeout
 	$ScorePopLabel.visible = false
 		
@@ -56,11 +64,11 @@ func score_cat(pop : int, cash: int):
 	if cash != 0:
 		$ScoreCashLabel.visible = true
 	if cash > 0:
-		$ScoreCashLabel.text = "+" + str(pop)
+		$ScoreCashLabel.text = "+" + str(cash)
 		await get_tree().create_timer(0.5).timeout
 	elif cash < 0:
-		$ScoreCashLabel.text = str(pop)
-		$ScoreCashLabel.modulate = Color(1, 0, 0)
+		$ScoreCashLabel.text = str(cash)
+		$ScoreCashLabel.modulate = Color.RED
 		await get_tree().create_timer(0.5).timeout
 	$ScoreCashLabel.visible = false
 		

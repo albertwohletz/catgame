@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3 uid="uid://cu7g6kf4uw1gh"]
+[gd_scene load_steps=15 format=3 uid="uid://cu7g6kf4uw1gh"]
 
 [ext_resource type="Script" uid="uid://xu4n1kme3wt3" path="res://house.gd" id="1_hfkix"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_o1325"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" uid="uid://7uhjjmr2wbpt" path="res://cats/cat_tower.tscn" id="8_obbqb"]
 [ext_resource type="SpriteFrames" uid="uid://ygrkbk7773ll" path="res://sprites/tree/meow_angry-intensifies.gif" id="9_kjvky"]
 [ext_resource type="PackedScene" uid="uid://cjunag0b5v0kb" path="res://win_game.tscn" id="10_0l6dv"]
+[ext_resource type="AudioStream" uid="uid://dd8200f1hbdkq" path="res://sounds/angrymeow.mp3" id="10_q8yd6"]
 [ext_resource type="PackedScene" uid="uid://cmym41b1xe306" path="res://view_deck.tscn" id="11_k3v7f"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0l6dv"]
@@ -82,6 +83,9 @@ offset_bottom = 677.0
 theme_override_font_sizes/font_size = 60
 text = "End Day
 "
+
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="TroublePanel"]
+stream = ExtResource("10_q8yd6")
 
 [node name="WinGame" parent="." instance=ExtResource("10_0l6dv")]
 visible = false

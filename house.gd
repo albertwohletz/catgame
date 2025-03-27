@@ -7,8 +7,6 @@ extends Node2D
 @export var cat_in_house: PackedScene
 @export var day: int
 
-var popularity = 0
-var cash = 0
 var trouble = 0
 
 var targeting_ability = false
@@ -116,14 +114,17 @@ func _on_click_cat(cat: Cat, cat_object):
 		print(targeting_cat.name + ' is using an ability on ' + cat.name)
 		
 		if targeting_cat.ability_type == Cat.AbilityType.BOOT:
-			# TODO How to remove sprite?
 			boot_cat(cat)
 		
 		targeting_cat = null
 		targeting_ability = false
-		
+		return
+	
+	if cat.ability_used:
+		return
+	
 	# We are trying to use a cat's ability.
-	elif cat.targeted_ability:
+	if cat.targeted_ability:
 		print(cat.name + ' is targeting an ability')
 		targeting_ability = true
 		targeted_from = get_viewport().get_mouse_position()
@@ -134,20 +135,18 @@ func _on_click_cat(cat: Cat, cat_object):
 		pick_cat()
 	
 func update_stats():
-	popularity = 0
-	cash = 0
 	trouble = 0
 	for cat in cats_inside:
 		if cat != null:
-			popularity += cat.get_popularity(cats_inside, cat_tower_size)
-			cash += cat.cash
 			trouble += cat.trouble
-	$UI.update_stats(popularity, cash, trouble)
+			
+	$UI.update_stats(total_pop,total_cash, trouble)
 	$CatTower.set_trouble(trouble)
 	
 	if trouble >= 3:
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
+		$TroublePanel.get_node("AudioStreamPlayer").play()
 
 func clear_next_cat():
 	if door_cat != null:
@@ -177,15 +176,22 @@ func _draw():
 		draw_line(targeted_from, mouse_position, Color.RED, 2)
 	
 func _on_ui_end_day() -> void:
-	update_stats()
-	total_pop += popularity
-	total_cash += cash
-		
 	for cat in cat_sprites:
-		cat.score_cat(
-			cat.cat.get_popularity(cats_inside, cat_tower_size), 
-			cat.cat.get_cash(cats_inside))
-		await get_tree().create_timer(1).timeout
+		var pop = cat.cat.get_popularity(cats_inside, cat_tower_size)
+		var cash = cat.cat.get_cash(cats_inside)
+		
+		if pop > 0 or cash > 0:
+			cat.score_cat(pop, cash)
+			
+		if pop != 0:
+			total_pop += pop
+			await get_tree().create_timer(0.5).timeout
+		$UI.update_stats(total_pop,total_cash, trouble)
+			
+		if cash != 0:
+			total_cash += cash
+			await get_tree().create_timer(0.5).timeout
+		$UI.update_stats(total_pop,total_cash, trouble)
 	
 	# Check Win
 	var count = 0
