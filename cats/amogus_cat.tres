@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
+resource_local_to_scene = true
 script = ExtResource("2_poul4")
 name = "Sus Cat"
 cost = 4

@@ -53,12 +53,10 @@ func open_door():
 	update_stats()
 
 func display_cats(cat_resources : Array[Cat]):
-	print('freeing ' + str(len(cat_sprites)) + " cats")
 	for cat in cat_sprites:
 		cat.queue_free()
 	cat_sprites = []
 	var i = 0
-	print('spawning ' + str(len(cat_resources)) + " cats")
 	for cat_resource in cat_resources:
 		var cat_pos = $CatTower.get_cat_position(i)
 		display_cat(cat_resource, cat_pos.x, cat_pos.y)
@@ -71,11 +69,6 @@ func display_cat(cat : Cat, x_pos: int, y_pos: int):
 	if not cat.animated_sprite:
 		print("Warning: Cat resource '", cat.name, "' has no animated_sprite assigned.")
 		return
-	#var cat_instance = cat.animated_sprite.instantiate()
-	#add_child(cat_instance)
-	#cat_instance.position.x = x_pos
-	#cat_instance.position.y = y_pos
-	#cat_instance.play()
 	
 	var cat_in_house_instance = cat_in_house.instantiate()
 	cat_in_house_instance.connect("click_cat", _on_click_cat) # Connect
@@ -105,8 +98,10 @@ func show_next_cat():
 		$Door.add_child(door_cat)
 		$Door.get_node("DoorButton").visible = true
 	
+# Used to pick a cat from outside
 func pick_cat():
-	pass
+	if not cats_outside.is_empty():
+		view_deck(true)
 	
 func _on_click_cat(cat: Cat, cat_object):
 	# We are actively targeting an ability, use on clicked cat.
@@ -115,6 +110,8 @@ func _on_click_cat(cat: Cat, cat_object):
 		
 		if targeting_cat.ability_type == Cat.AbilityType.BOOT:
 			boot_cat(cat)
+			print(targeting_cat.name + ' using ability')
+			targeting_cat.ability_used = true
 		
 		targeting_cat = null
 		targeting_ability = false
@@ -128,11 +125,15 @@ func _on_click_cat(cat: Cat, cat_object):
 		print(cat.name + ' is targeting an ability')
 		targeting_ability = true
 		targeted_from = get_viewport().get_mouse_position()
-		targeting_cat = cat
+		targeting_cat = cat 
 	elif cat.ability_type == Cat.AbilityType.PEEK:
 		show_next_cat()
+		cat.ability_used = true
+		print(cat.name + ' using ability')
 	elif cat.ability_type == Cat.AbilityType.FETCH:
+		cat.ability_used = true
 		pick_cat()
+		print(cat.name + ' using ability')
 	
 func update_stats():
 	trouble = 0
@@ -159,6 +160,9 @@ func clear_next_cat():
 	
 func _ready():
 	cats_outside = cat_resources
+	for cat in cats_outside:
+		cat.ability_used = false
+	
 	$CatTower.create_tower(cat_tower_size)
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 	
@@ -176,36 +180,39 @@ func _draw():
 		draw_line(targeted_from, mouse_position, Color.RED, 2)
 	
 func _on_ui_end_day() -> void:
-	for cat in cat_sprites:
-		var pop = cat.cat.get_popularity(cats_inside, cat_tower_size)
-		var cash = cat.cat.get_cash(cats_inside)
-		
-		if pop > 0 or cash > 0:
-			cat.score_cat(pop, cash)
-			
-		if pop != 0:
-			total_pop += pop
-			await get_tree().create_timer(0.5).timeout
-		$UI.update_stats(total_pop,total_cash, trouble)
-			
-		if cash != 0:
-			total_cash += cash
-			await get_tree().create_timer(0.5).timeout
-		$UI.update_stats(total_pop,total_cash, trouble)
-	
 	# Check Win
-	var count = 0
+	var star_count = 0
 	for cat in cats_inside:
 		if cat.ability_type == Cat.AbilityType.STAR: 
-			count += 1
-	
-	if count >= 4:
+			star_count += 1
+			
+	if star_count >= 4:
 		# You win!
 		$WinGame.visible = true
 		$WinGame.get_node("AnimatedSprite2D").play()
 	else:
+		for cat in cat_sprites:
+			var pop = cat.cat.get_popularity(cats_inside, cat_tower_size)
+			var cash = cat.cat.get_cash(cats_inside)
+			
+			if pop > 0 or cash > 0:
+				cat.score_cat(pop, cash)
+				
+			if pop != 0:
+				total_pop += pop
+				await get_tree().create_timer(0.5).timeout
+			$UI.update_stats(total_pop,total_cash, trouble)
+				
+			if cash != 0:
+				total_cash += cash
+				await get_tree().create_timer(0.5).timeout
+			$UI.update_stats(total_pop,total_cash, trouble)
 		emit_signal("scene_ended")
 	
+func view_deck(pick_cat : bool):
+	$ViewDeck.visible = true
+	$ViewDeck.draw_cats(cats_outside, pick_cat)
+		
 func _on_end_day_pressed() -> void:
 	emit_signal("scene_ended")
 
@@ -216,7 +223,9 @@ func _on_door_button_pressed() -> void:
 
 
 func _on_view_deck_button_pressed() -> void:
-	$ViewDeck.visible = true
-	$ViewDeck.draw_cats(cats_outside)
-	
-	
+	view_deck(false)
+
+func _on_view_deck_picked_cat(cat: Cat) -> void:
+	print("_on_view_deck_picked_cat")
+	next_cat = cat
+	open_door()

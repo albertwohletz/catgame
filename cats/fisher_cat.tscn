@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://bow7kiqf583vv"]
+
+[ext_resource type="Texture2D" uid="uid://d1fgmqe75g52r" path="res://sprites/cats/fishing-cat-2.png" id="1_7iync"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_7iync"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_7iync")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="FisherCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_7iync")

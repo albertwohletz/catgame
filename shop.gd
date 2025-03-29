@@ -69,7 +69,7 @@ func _on_buy_cat(cat : Cat):
 	print("Buying " + cat.name)
 	if popularity >= cat.cost:
 		popularity -= cat.cost
-		current_cats.append(cat)
+		current_cats.append(cat.duplicate())
 	
 	update_labels()
 

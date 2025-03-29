@@ -21,16 +21,12 @@ func get_cat_position(cat_num: int) -> Vector2:
 	return pos
 
 func set_trouble(trouble):
-	$LotsTroubleCat.hide()
-	$SomeTroubleCat.hide()
-	$NoTroubleCat.hide()
-	
-	if trouble <= 0:
+	if trouble <= 1:
 		$NoTroubleCat.show()
-	elif trouble == 1:
-		$SomeTroubleCat.show()
+		$TroubleCat.hide()
 	elif trouble == 2:
-		$LotsTroubleCat.show()
+		$TroubleCat.show()
+		$NoTroubleCat.hide()
 	
 func get_segment_position(top_node, segment):
 	var x = top_node.position.x+top_node.texture.get_size().x/2 - 10 + (segment / max_height) * (top_node.texture.get_size().x + 100)

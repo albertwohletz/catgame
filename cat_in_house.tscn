@@ -82,6 +82,7 @@ stream = ExtResource("6_5y870")
 
 [node name="ScorePopLabel" type="Label" parent="."]
 visible = false
+layout_mode = 0
 offset_left = 76.0
 offset_top = -46.0
 offset_right = 133.0
@@ -93,6 +94,7 @@ horizontal_alignment = 2
 
 [node name="ScoreCashLabel" type="Label" parent="."]
 visible = false
+layout_mode = 0
 offset_left = 76.0
 offset_top = -46.0
 offset_right = 133.0

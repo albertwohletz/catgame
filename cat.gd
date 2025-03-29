@@ -41,6 +41,7 @@ func get_debug_string() -> String:
 	debug_str += "Cash: " + str(cash) + "\n"
 	debug_str += "Ability: " + ability_description + "\n"
 	debug_str += "animated_sprite " + str(animated_sprite) + "\n"
+	debug_str += "ability_used: " + str(ability_used)
 	return debug_str
 
 func reset_ability():

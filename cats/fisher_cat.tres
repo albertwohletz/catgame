@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://cx715pvcfjcum"]
+
+[ext_resource type="PackedScene" uid="uid://bow7kiqf583vv" path="res://cats/fisher_cat.tscn" id="1_mkru0"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_gqrno"]
+
+[resource]
+script = ExtResource("2_gqrno")
+name = "Fisher Cat"
+cost = 4
+popularity = 0
+cash = 0
+trouble = 0
+ability_description = "Fetch a cat from outside."
+animated_sprite = ExtResource("1_mkru0")
+targeted_ability = false
+ability_used = false
+ability_type = 3
+metadata/_custom_type_script = "uid://dak7klr482ix0"

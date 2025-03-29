@@ -31,6 +31,9 @@ func update_labels():
 		self.tooltip_text = cat.ability_description
 	else:
 		self.tooltip_text = ""
+		
+	if cat.ability_used:
+		$AbilityActiveRect.visible = true
 
 func score_cat(pop : int, cash: int):
 	if pop == 0 and cash == 0:
@@ -75,18 +78,11 @@ func score_cat(pop : int, cash: int):
 	$ScoreCat.visible = false
 
 func _ready():
-	if cat == null:
-		print('cat is unexpectedly null in cat_in_house._ready')
-		return
-	else:
-		update_labels()
+	pass
 
-	
-func _on_pressed() -> void:
-	emit_signal("click_cat", cat, self)
-	$AbilityActiveRect.visible = true
-	
-func ability_done():
-	$AbilityActiveRect.visible = false
-	cat.ability_used = true
+func _process(delta):
 	update_labels()
+
+func _on_pressed() -> void:
+	print('_on_pressed: ' + cat.name)
+	emit_signal("click_cat", cat, self)
