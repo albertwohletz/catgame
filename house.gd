@@ -52,10 +52,13 @@ func open_door():
 	var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
 	display_cat(cat, cat_pos.x, cat_pos.y)
 	
+	$Door.get_node("DoorSound").play()
+	
 	if cat.ability_type == Cat.AbilityType.EXTRA:
 		if len(cats_inside) == cat_tower_size:
 			house_full = true
 		else:
+			cat.ability_used = true
 			open_door()
 			
 	update_stats()
