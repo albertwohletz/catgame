@@ -20,6 +20,7 @@ var cats_outside : Array[Cat]
 var cat_sprites : Array[Node] = []
 var next_cat : Cat
 var door_cat : Node
+var door_can_be_opened : bool = true
 
 signal scene_ended
 		
@@ -31,6 +32,14 @@ func get_next_cat() -> Cat:
 	return cat
 
 func open_door():
+	if not door_can_be_opened:
+		return
+	
+	# Allow door to be opened again in 0.5 second.
+	door_can_be_opened = false
+	var tempTimer = get_tree().create_timer(0.5)
+	tempTimer.timeout.connect(func(): door_can_be_opened = true)
+		
 	if trouble >= 3:
 		return
 		
@@ -58,7 +67,8 @@ func open_door():
 		if len(cats_inside) == cat_tower_size:
 			house_full = true
 		else:
-			cat.ability_used = true
+			await get_tree().create_timer(0.4).timeout
+			door_can_be_opened = true
 			open_door()
 			
 	update_stats()
@@ -156,6 +166,7 @@ func update_stats():
 	$CatTower.set_trouble(trouble)
 	
 	if trouble >= 3 or house_full:
+		await get_tree().create_timer(1).timeout
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 		$TroublePanel.get_node("AudioStreamPlayer").play()

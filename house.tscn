@@ -56,27 +56,29 @@ stream = ExtResource("9_fl8vv")
 visible = false
 z_index = 1000
 material = SubResource("CanvasItemMaterial_0l6dv")
-offset_left = 6.0
-offset_top = 382.0
-offset_right = 1503.0
-offset_bottom = 1106.0
-color = Color(1, 0.416988, 0.264606, 1)
+offset_left = 12.0
+offset_top = 8.0
+offset_right = 1137.0
+offset_bottom = 147.0
+color = Color(1, 0.415686, 0.262745, 0)
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="TroublePanel"]
-position = Vector2(744, 272)
-scale = Vector2(9.84069, 10.2623)
+position = Vector2(420, 43)
+scale = Vector2(3, 3)
 sprite_frames = ExtResource("9_kjvky")
 animation = &"gif"
-frame_progress = 0.205553
+frame_progress = 0.931556
 
 [node name="TroubleLabel" type="Label" parent="TroublePanel"]
+modulate = Color(0.937594, 0, 0.364662, 1)
 layout_mode = 0
-offset_left = 450.0
-offset_top = 466.0
-offset_right = 1079.0
-offset_bottom = 562.0
+offset_left = 487.0
+offset_top = 1.0
+offset_right = 1116.0
+offset_bottom = 97.0
 theme_override_font_sizes/font_size = 70
-text = "You woke me up!"
+text = "You woke me up!
+GET OUT!!!!!!!!!!!!!"
 
 [node name="End Day" type="Button" parent="TroublePanel"]
 layout_mode = 0
