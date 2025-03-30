@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3 uid="uid://blol44w6usvgd"]
+[gd_scene load_steps=23 format=3 uid="uid://blol44w6usvgd"]
 
 [ext_resource type="Script" uid="uid://c3rg2qwxfu5re" path="res://main.gd" id="1_ig7tw"]
 [ext_resource type="PackedScene" uid="uid://cu7g6kf4uw1gh" path="res://house.tscn" id="2_h2yge"]
@@ -21,6 +21,7 @@
 [ext_resource type="Resource" uid="uid://c2rp2rqqxrxej" path="res://cats/catjam.tres" id="17_074og"]
 [ext_resource type="Resource" uid="uid://236kg1h1slfj" path="res://cats/clown_cat.tres" id="18_cegan"]
 [ext_resource type="Resource" uid="uid://bxxblv55akw5o" path="res://cats/party_cat.tres" id="20_getpj"]
+[ext_resource type="PackedScene" uid="uid://c2qdk8gsnss11" path="res://cats/stretch_cat.tscn" id="22_ryguw"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_ig7tw")
@@ -32,3 +33,5 @@ available_cat_types = Array[ExtResource("3_lquwl")]([ExtResource("8_82xsv"), Ext
 [node name="GameOver" parent="." instance=ExtResource("8_5vw27")]
 visible = false
 z_index = 1000
+
+[node name="StretchCat" parent="." instance=ExtResource("22_ryguw")]

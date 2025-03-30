@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://bqqe24so8ei7q"
+path="res://.godot/imported/coder_cat.gif-68c87f626542938e168e915568b98229.tres"
+
+[deps]
+
+source_file="res://sprites/cats/coder_cat.gif"
+dest_files=["res://.godot/imported/coder_cat.gif-68c87f626542938e168e915568b98229.tres"]
+
+[params]
+
+frames_per_second=30

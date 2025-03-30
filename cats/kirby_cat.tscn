@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://grj3spvqs7m0"]
+
+[ext_resource type="Texture2D" uid="uid://cofnrm1ig8foj" path="res://sprites/cats/kirby_cat.png" id="1_pem2j"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_pem2j")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Kirby Cat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_p7in0")

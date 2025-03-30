@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://gen_tres_b31a99143d840e39"]
+
+[ext_resource type="PackedScene" uid="uid://gen_tscn_bdfd3c831d63d9f6" path="res://cats/hero_cat.tscn" id="1_stofa"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="/Users/wohletz/catgame/cat.gd" id="2_poul4"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_poul4")
+name = "Hero Cat"
+cost = 8
+popularity = 1
+cash = 0
+trouble = 0
+ability_description = "Double Boot"
+animated_sprite = ExtResource("1_stofa")
+targeted_ability = false
+ability_used = false
+ability_type = 1
+metadata/_custom_type_script = "uid://dak7klr482ix0"

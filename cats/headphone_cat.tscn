@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://ngpuqwr3flb7"]
+
+[ext_resource type="SpriteFrames" uid="uid://db083l511nbh" path="res://sprites/cats/headphone_cat.gif" id="1_dmu7o"]
+
+[node name="Headphone Cat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_dmu7o")
+animation = &"gif"

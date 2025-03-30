@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://du27fsfmt2qif"]
+
+[ext_resource type="Texture2D" uid="uid://dnjupgimplpif" path="res://sprites/cats/knife_cat.png" id="1_t0il6"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_t0il6")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Knife Cat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_p7in0")

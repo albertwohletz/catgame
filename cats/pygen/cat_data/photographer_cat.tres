@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://dtdh2duup7fir"]
+
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
+
+[sub_resource type="Resource" id="Resource_hedwi"]
+metadata/__load_path__ = "res://cats/photographer_cat.tscn"
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_poul4")
+name = "Photographer Cat"
+cost = 5
+popularity = 1
+cash = -1
+trouble = 0
+ability_description = "Scores Guest"
+animated_sprite = SubResource("Resource_hedwi")
+targeted_ability = false
+ability_used = false
+ability_type = 1
+metadata/_custom_type_script = "uid://dak7klr482ix0"

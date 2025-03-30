@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://d3ww3417y55tq"]
+
+[ext_resource type="Texture2D" uid="uid://buqtgxbrucdu3" path="res://sprites/cats/meow_missing.png" id="1_02c3l"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_02c3l")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="BaseCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_p7in0")

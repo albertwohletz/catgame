@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://cxfalhrat4px0"]
+
+[ext_resource type="Texture2D" uid="uid://bvaxfpjesdi7u" path="res://sprites/cats/king_cat.png" id="1_qq55p"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_qq55p")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="King Cat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_p7in0")

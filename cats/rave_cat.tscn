@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://byfa80qkfq2kn"]
+
+[ext_resource type="SpriteFrames" uid="uid://cwrybmrhfmorj" path="res://sprites/cats/rave_cat.gif" id="1_ueoms"]
+
+[node name="Dancing Cat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_ueoms")
+animation = &"gif"
+frame_progress = 0.346063

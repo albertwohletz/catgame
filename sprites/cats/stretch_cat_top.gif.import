@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://d13cuuaswxig3"
+path="res://.godot/imported/stretch_cat_top.gif-3efb1c78c2715e89d16eec2e9faf602a.tres"
+
+[deps]
+
+source_file="res://sprites/cats/stretch_cat_top.gif"
+dest_files=["res://.godot/imported/stretch_cat_top.gif-3efb1c78c2715e89d16eec2e9faf602a.tres"]
+
+[params]
+
+frames_per_second=30

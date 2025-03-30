@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://dn7f5jtggchqt"]
+
+[ext_resource type="SpriteFrames" uid="uid://00tudj6xmapo" path="res://sprites/cats/maracas_cat.gif" id="1_0kpfj"]
+
+[node name="Marracas Cat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_0kpfj")
+animation = &"gif"

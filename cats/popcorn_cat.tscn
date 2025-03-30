@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://dum8pl58clcfn"]
+
+[ext_resource type="SpriteFrames" uid="uid://s4xqy6t2c43e" path="res://sprites/cats/popcorn_cat.gif" id="1_mtx7e"]
+
+[node name="Popcorn Cat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_mtx7e")
+animation = &"gif"

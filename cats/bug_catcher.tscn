@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://8yepbp5kr2xj"]
+
+[ext_resource type="Texture2D" uid="uid://ds441w11j1dic" path="res://sprites/cats/bug_catcher_cat.png" id="1_bw11h"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_bw11h")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Cat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_p7in0")

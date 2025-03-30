@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://faacel15r11w"]
+
+[ext_resource type="SpriteFrames" uid="uid://ckvnbxvkspvns" path="res://sprites/cats/hero_cat.gif" id="1_cmi5v"]
+
+[node name="Hero Cat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_cmi5v")
+animation = &"gif"
+frame_progress = 0.263883

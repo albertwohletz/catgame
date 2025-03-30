@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://c1i5dmlwp4ct8"
+path="res://.godot/imported/dj_cat.gif-706416f9c0256a1a6114ea0d6c723c72.tres"
+
+[deps]
+
+source_file="res://sprites/cats/dj_cat.gif"
+dest_files=["res://.godot/imported/dj_cat.gif-706416f9c0256a1a6114ea0d6c723c72.tres"]
+
+[params]
+
+frames_per_second=30

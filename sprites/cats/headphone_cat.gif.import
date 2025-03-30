@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://db083l511nbh"
+path="res://.godot/imported/headphone_cat.gif-c8ce56a151ab8d766d7c678ab24b7b4a.tres"
+
+[deps]
+
+source_file="res://sprites/cats/headphone_cat.gif"
+dest_files=["res://.godot/imported/headphone_cat.gif-c8ce56a151ab8d766d7c678ab24b7b4a.tres"]
+
+[params]
+
+frames_per_second=30

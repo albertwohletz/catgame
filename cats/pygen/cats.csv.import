@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cm24lq03bwiuy"
+
+[deps]
+
+files=["res://cats/pygen/cats.ImageLink.translation", "res://cats/pygen/cats.Cost.translation", "res://cats/pygen/cats.Popularity.translation", "res://cats/pygen/cats.Cash.translation", "res://cats/pygen/cats.Ability.translation"]
+
+source_file="res://cats/pygen/cats.csv"
+dest_files=["res://cats/pygen/cats.ImageLink.translation", "res://cats/pygen/cats.Cost.translation", "res://cats/pygen/cats.Popularity.translation", "res://cats/pygen/cats.Cash.translation", "res://cats/pygen/cats.Ability.translation"]
+
+[params]
+
+compress=true
+delimiter=0

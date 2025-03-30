@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://dn4ol3u2lyg3b"]
+
+[ext_resource type="Texture2D" uid="uid://dreffmb7044jx" path="res://sprites/cats/witch_cat.png" id="1_7lvec"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_7lvec")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Witch Cat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_p7in0")
