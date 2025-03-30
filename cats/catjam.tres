@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=3 format=3 uid="uid://c2rp2rqqxrxej"]
+[gd_resource type="Resource" script_class="CatJam" load_steps=3 format=3 uid="uid://c2rp2rqqxrxej"]
 
 [ext_resource type="Script" uid="uid://bvpc21qpc4mm" path="res://cats/catjam.gd" id="1_bxul2"]
 [ext_resource type="PackedScene" uid="uid://bjpbq25pqnljg" path="res://cats/catjam.tscn" id="1_y31hd"]

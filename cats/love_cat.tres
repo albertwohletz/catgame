@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://dey4bf37x2spm"]
+
+[ext_resource type="PackedScene" uid="uid://cw50htm0ug51q" path="res://cats/chef_cat.tscn" id="1_aerf8"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_ohebe"]
+
+[resource]
+script = ExtResource("2_ohebe")
+name = "Love Cat"
+cost = 5
+popularity = 3
+cash = 0
+trouble = 0
+ability_description = "This cat brings one cat with it."
+animated_sprite = ExtResource("1_aerf8")
+targeted_ability = false
+ability_used = false
+ability_type = 0
+metadata/_custom_type_script = "uid://dak7klr482ix0"

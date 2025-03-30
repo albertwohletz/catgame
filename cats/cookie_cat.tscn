@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://b0kem0a2pkp8d"]
+
+[ext_resource type="SpriteFrames" uid="uid://bcm26hwwhe8y7" path="res://sprites/cats/cookie_cat.gif" id="1_anoy3"]
+
+[node name="CookieCat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_anoy3")
+animation = &"gif"

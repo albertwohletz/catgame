@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://dxvqcqg8k51k"]
+
+[ext_resource type="SpriteFrames" uid="uid://01biod7q7qix" path="res://sprites/cats/bongo_cat.gif" id="1_8no46"]
+
+[node name="BongoCat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_8no46")
+animation = &"gif"

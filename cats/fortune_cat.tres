@@ -1,17 +1,17 @@
 [gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://lw6ltr3q4oe6"]
 
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="1_da77t"]
-[ext_resource type="PackedScene" uid="uid://dykpw52ei6e7g" path="res://cats/fat_lucky_cat.tscn" id="1_l3ubx"]
+[ext_resource type="PackedScene" uid="uid://dykpw52ei6e7g" path="res://cats/fortune_cat.tscn" id="1_yitfi"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_g1cc1"]
 
 [resource]
-script = ExtResource("1_da77t")
-name = "Lucky Cat"
+script = ExtResource("2_g1cc1")
+name = "Fortune Cat"
 cost = 9
 popularity = 0
 cash = 3
 trouble = 0
 ability_description = ""
-animated_sprite = ExtResource("1_l3ubx")
+animated_sprite = ExtResource("1_yitfi")
 targeted_ability = false
 ability_used = false
 ability_type = 0

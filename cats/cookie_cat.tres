@@ -1,17 +1,17 @@
 [gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://dydgkj0a7kwwl"]
 
-[ext_resource type="PackedScene" uid="uid://b0kem0a2pkp8d" path="res://cats/pirate_cat.tscn" id="1_dwy1f"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
+[ext_resource type="PackedScene" uid="uid://b0kem0a2pkp8d" path="res://cats/cookie_cat.tscn" id="1_exr3g"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_1vbk2"]
 
 [resource]
-script = ExtResource("2_poul4")
-name = "Pirate Cat"
+script = ExtResource("2_1vbk2")
+name = "Cookie Cat"
 cost = 5
 popularity = 3
 cash = 2
 trouble = 1
 ability_description = ""
-animated_sprite = ExtResource("1_dwy1f")
+animated_sprite = ExtResource("1_exr3g")
 targeted_ability = false
 ability_used = false
 ability_type = 0

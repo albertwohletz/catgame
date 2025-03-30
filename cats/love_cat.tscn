@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://bn0ykcypqemx7"]
+
+[ext_resource type="SpriteFrames" uid="uid://bjfrmxm2m3mm4" path="res://sprites/cats/love_cat.gif" id="1_ukl0a"]
+
+[node name="LoveCat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_ukl0a")
+animation = &"gif"

@@ -1,4 +1,5 @@
 extends Cat
+class_name CatJam
 
 func get_popularity(cats : Array[Cat], tree_size : int):
 	# Count the number of catjams

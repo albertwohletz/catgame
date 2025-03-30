@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://x21185myjel7"]
+
+[ext_resource type="PackedScene" uid="uid://dxvqcqg8k51k" path="res://cats/bongo_cat.tscn" id="1_uyefq"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_8ptmu"]
+
+[resource]
+script = ExtResource("2_8ptmu")
+name = "Bongo Cat"
+cost = 3
+popularity = 4
+cash = 0
+trouble = 1
+ability_description = ""
+animated_sprite = ExtResource("1_uyefq")
+targeted_ability = false
+ability_used = false
+ability_type = 6
+metadata/_custom_type_script = "uid://dak7klr482ix0"
