@@ -10,7 +10,6 @@ extends Node2D
 @export var day: int
 
 signal scene_ended
-
 	
 func cat_sorter(a, b):
 	# Sorts by ascending cost

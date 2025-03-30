@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://dhjh42eu53ffh" path="res://shop.gd" id="1_e7rdd"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_6lah5"]
 [ext_resource type="Texture2D" uid="uid://bal3pghffq0u3" path="res://sprites/tree/cat_tower_segment-removebg-preview.png" id="3_blqjs"]
-[ext_resource type="Resource" uid="uid://bsqe6fbbemlm0" path="res://cats/burglar_cat.tres" id="4_gmb2m"]
+[ext_resource type="Resource" uid="uid://bsqe6fbbemlm0" path="res://cats/thief_cat.tres" id="4_gmb2m"]
 [ext_resource type="PackedScene" uid="uid://hnq53iqwgy4" path="res://cat_in_shop.tscn" id="6_gmb2m"]
 [ext_resource type="Resource" uid="uid://cbiiok2kjrpw1" path="res://cats/amogus_cat.tres" id="6_myf4l"]
 

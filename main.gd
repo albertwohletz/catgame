@@ -2,13 +2,13 @@ extends Node2D
 
 @export var house_scene: PackedScene
 @export var shop_scene: PackedScene
-@export var cats : Array[Cat]
+@export var cats : Array[Cat] # Starting deck
+@export var available_cat_types : Array[Cat] # Cats avaialable in shop.
 @export var tree_size : int = 5
 @export var popularity : int = 0
 @export var cash : int = 0
 @export var day : int = 1
 @export var max_days : int = 25
-@export var available_cat_types : Array[Cat]
 @export var cat_resource_folder: String = "res://cats/"
 
 var current_scene = null
@@ -23,9 +23,6 @@ func debug_string():
 
 func _ready():
 	load_house()
-	
-	# Preload available cats from filesystem (slow) while the first day is going..
-	get_cats_from_dir()
  
 func load_house():
 	print('loading house with\n' + debug_string())
@@ -68,19 +65,3 @@ func _on_shop_switch_scene():
 	tree_size = current_scene.cat_tower_size
 	load_house()
 	day += 1
-
-func get_cats_from_dir():
-	var dir = DirAccess.open(cat_resource_folder)
-	dir.list_dir_begin()
-	var filename = dir.get_next()
-	while filename != "":
-		if filename.get_extension() == "tres" and filename != "base_cat.tres":
-			var resource_path = cat_resource_folder + filename
-			var resource = load(resource_path)
-			if resource is Cat: # Make sure the resource is a Cat
-				if resource.cost > 0: # 0 cost cats can't be bought.
-					available_cat_types.append(resource)
-			else:
-				print("Warning: Resource at '", resource_path, "' is not a Cat resource.")
-		filename = dir.get_next()
-	dir.list_dir_end()

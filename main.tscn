@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://blol44w6usvgd"]
+[gd_scene load_steps=22 format=3 uid="uid://blol44w6usvgd"]
 
 [ext_resource type="Script" uid="uid://c3rg2qwxfu5re" path="res://main.gd" id="1_ig7tw"]
 [ext_resource type="PackedScene" uid="uid://cu7g6kf4uw1gh" path="res://house.tscn" id="2_h2yge"]
@@ -7,13 +7,27 @@
 [ext_resource type="Resource" uid="uid://6xf6uxqe8nbp" path="res://cats/chill_cat.tres" id="4_7mycd"]
 [ext_resource type="Resource" uid="uid://dry4xq4t2i60t" path="res://cats/troublemaker_cat.tres" id="5_272bh"]
 [ext_resource type="Resource" uid="uid://bhgl3ncsvhbep" path="res://cats/fat_cat.tres" id="6_5vw27"]
+[ext_resource type="Resource" uid="uid://lw6ltr3q4oe6" path="res://cats/fortune_cat.tres" id="8_4c57u"]
 [ext_resource type="PackedScene" uid="uid://c61hg3axf8hv" path="res://game_over.tscn" id="8_5vw27"]
+[ext_resource type="Resource" uid="uid://cqr1d232urst2" path="res://cats/chef_cat.tres" id="8_82xsv"]
+[ext_resource type="Resource" uid="uid://cx715pvcfjcum" path="res://cats/fisher_cat.tres" id="8_vivmo"]
+[ext_resource type="Resource" uid="uid://bsqe6fbbemlm0" path="res://cats/thief_cat.tres" id="9_efxa6"]
+[ext_resource type="Resource" uid="uid://x21185myjel7" path="res://cats/bongo_cat.tres" id="10_074og"]
+[ext_resource type="Resource" uid="uid://b0pji5hjf0adb" path="res://cats/police_cat.tres" id="10_yaehf"]
+[ext_resource type="Resource" uid="uid://dydgkj0a7kwwl" path="res://cats/cookie_cat.tres" id="11_cegan"]
+[ext_resource type="Resource" uid="uid://b8q00korj5cm2" path="res://cats/quiet_cat.tres" id="12_82xsv"]
+[ext_resource type="Resource" uid="uid://cbiiok2kjrpw1" path="res://cats/amogus_cat.tres" id="14_getpj"]
+[ext_resource type="Resource" uid="uid://dey4bf37x2spm" path="res://cats/love_cat.tres" id="16_ryguw"]
+[ext_resource type="Resource" uid="uid://c2rp2rqqxrxej" path="res://cats/catjam.tres" id="17_074og"]
+[ext_resource type="Resource" uid="uid://236kg1h1slfj" path="res://cats/clown_cat.tres" id="18_cegan"]
+[ext_resource type="Resource" uid="uid://bxxblv55akw5o" path="res://cats/party_cat.tres" id="20_getpj"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_ig7tw")
 house_scene = ExtResource("2_h2yge")
 shop_scene = ExtResource("3_1bvp3")
 cats = Array[ExtResource("3_lquwl")]([ExtResource("4_7mycd"), ExtResource("4_7mycd"), ExtResource("4_7mycd"), ExtResource("4_7mycd"), ExtResource("5_272bh"), ExtResource("5_272bh"), ExtResource("5_272bh"), ExtResource("5_272bh"), ExtResource("6_5vw27"), ExtResource("6_5vw27")])
+available_cat_types = Array[ExtResource("3_lquwl")]([ExtResource("8_82xsv"), ExtResource("8_4c57u"), ExtResource("9_efxa6"), ExtResource("18_cegan"), ExtResource("10_074og"), ExtResource("11_cegan"), ExtResource("12_82xsv"), ExtResource("10_yaehf"), ExtResource("14_getpj"), ExtResource("8_vivmo"), ExtResource("17_074og"), ExtResource("16_ryguw"), ExtResource("20_getpj")])
 
 [node name="GameOver" parent="." instance=ExtResource("8_5vw27")]
 visible = false
