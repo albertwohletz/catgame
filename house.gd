@@ -53,7 +53,7 @@ func open_door():
 	display_cat(cat, cat_pos.x, cat_pos.y)
 	
 	if cat.ability_type == Cat.AbilityType.EXTRA:
-		if len(cat_in_house) == cat_tower_size:
+		if len(cats_inside) == cat_tower_size:
 			house_full = true
 		else:
 			open_door()
