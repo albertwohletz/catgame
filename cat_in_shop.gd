@@ -33,6 +33,8 @@ func _process(delta):
 			$TroubleLabel.text = "*"
 		elif cat.ability_type == Cat.AbilityType.SCORE: 
 			$TroubleLabel.text = "S"
+		elif cat.ability_type == Cat.AbilityType.EXTRA: 
+			$TroubleLabel.text = "+"
 		self.tooltip_text = cat.ability_description
 	else:
 		self.tooltip_text = ""

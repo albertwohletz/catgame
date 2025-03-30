@@ -8,6 +8,7 @@ extends Node2D
 @export var day: int
 
 var trouble = 0
+var house_full : bool = false
 
 var targeting_ability = false
 var targeting_cat : Cat
@@ -50,10 +51,14 @@ func open_door():
 	cats_inside.append(cat)
 	var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
 	display_cat(cat, cat_pos.x, cat_pos.y)
-	update_stats()
 	
 	if cat.ability_type == Cat.AbilityType.EXTRA:
-		open_door()
+		if len(cat_in_house) == cat_tower_size:
+			house_full = true
+		else:
+			open_door()
+			
+	update_stats()
 
 func display_cats(cat_resources : Array[Cat]):
 	for cat in cat_sprites:
@@ -147,7 +152,7 @@ func update_stats():
 	$UI.update_stats(total_pop,total_cash, trouble)
 	$CatTower.set_trouble(trouble)
 	
-	if trouble >= 3 or len(cats_inside) > cat_tower_size:
+	if trouble >= 3 or house_full:
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 		$TroublePanel.get_node("AudioStreamPlayer").play()
