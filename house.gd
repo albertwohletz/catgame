@@ -51,6 +51,9 @@ func open_door():
 	var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
 	display_cat(cat, cat_pos.x, cat_pos.y)
 	update_stats()
+	
+	if cat.ability_type == Cat.AbilityType.EXTRA:
+		open_door()
 
 func display_cats(cat_resources : Array[Cat]):
 	for cat in cat_sprites:
@@ -144,7 +147,7 @@ func update_stats():
 	$UI.update_stats(total_pop,total_cash, trouble)
 	$CatTower.set_trouble(trouble)
 	
-	if trouble >= 3:
+	if trouble >= 3 or len(cats_inside) > cat_tower_size:
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 		$TroublePanel.get_node("AudioStreamPlayer").play()
