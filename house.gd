@@ -166,6 +166,7 @@ func update_stats():
 	$CatTower.set_trouble(trouble)
 	
 	if trouble >= 3 or house_full:
+		$UI.visible = false
 		await get_tree().create_timer(1).timeout
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
