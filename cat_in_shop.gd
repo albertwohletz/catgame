@@ -54,3 +54,7 @@ func _on_buy_button_pressed() -> void:
 	print('emiting_buy_cat')
 	emit_signal("buy_cat", cat) # Emit signal with cat resource
 	num_available -= 1
+
+func disable():
+	print('disabling ' + cat.name)
+	$BuyButton.disabled = true

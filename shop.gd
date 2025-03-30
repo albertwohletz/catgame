@@ -9,6 +9,7 @@ extends Node2D
 @export var cat_tower_size : int = 0
 @export var day: int
 
+var cats_in_shop : Array[Node]
 signal scene_ended
 	
 func cat_sorter(a, b):
@@ -24,9 +25,11 @@ func update_labels():
 	$UpgradeTree.get_node("TreeLevelLabel").text = str(cat_tower_size)
 	$DayLabel.text = 'Days left: ' + str(25-day)
 	
-func _ready():
-	update_labels()
+	for cat_in_shop in cats_in_shop:
+		if cat_in_shop.cat.cost > popularity:
+			cat_in_shop.disable()
 	
+func _ready():
 	# Sort cats by price
 	available_cat_types.  sort_custom(cat_sorter)
 	var xpos = 10
@@ -63,6 +66,8 @@ func _ready():
 		if cat_count % num_cats_per_row == 0:
 			xpos = 10
 			ypos += cat_shop_instance.get_size().y
+		cats_in_shop.append(cat_shop_instance)
+	update_labels()
 
 func _on_buy_cat(cat : Cat):
 	print("Buying " + cat.name)
