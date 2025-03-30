@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://bcm26hwwhe8y7"
+path="res://.godot/imported/cookie_cat.gif-82ff0d209f8cd9abd1598661fb6b8c6a.tres"
+
+[deps]
+
+source_file="res://sprites/cats/cookie_cat.gif"
+dest_files=["res://.godot/imported/cookie_cat.gif-82ff0d209f8cd9abd1598661fb6b8c6a.tres"]
+
+[params]
+
+frames_per_second=30
