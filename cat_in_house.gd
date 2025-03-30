@@ -21,6 +21,14 @@ func shake():
 	# Bounce down
 	tween.tween_property($TroubleLabel, "position:y", original_position.y, bounce_duration).set_ease(Tween.EASE_IN_OUT)
 
+func remove_button_styling():
+	var style = StyleBoxEmpty.new() # An empty style box
+
+	# Clear or override the styles
+	self.add_theme_stylebox_override("hover", style)
+	self.add_theme_stylebox_override("pressed", style)
+	self.add_theme_stylebox_override("focus", style) #Optional, removes focus outline.
+
 func update_labels():
 	$PopularityLabel.text = str(cat.popularity)
 	$CashLabel.text = str(cat.cash)
@@ -49,6 +57,7 @@ func update_labels():
 		self.tooltip_text = cat.ability_description
 	else:
 		self.tooltip_text = ""
+		remove_button_styling()
 		
 	if cat.ability_used:
 		$AbilityActiveRect.visible = true
