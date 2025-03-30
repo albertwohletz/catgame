@@ -26,12 +26,12 @@ func update_labels():
 	$DayLabel.text = 'Days left: ' + str(25-day)
 	
 	for cat_in_shop in cats_in_shop:
-		if cat_in_shop.cat.cost > popularity:
+		if cat_in_shop.cat.cost > popularity and cat_in_shop.cat.ability_type != Cat.AbilityType.STAR:
 			cat_in_shop.disable()
 	
 func _ready():
 	# Sort cats by price
-	available_cat_types.  sort_custom(cat_sorter)
+	available_cat_types.sort_custom(cat_sorter)
 	var xpos = 10
 	var ypos = 10
 	const num_cats_per_row = 4
@@ -48,7 +48,10 @@ func _ready():
 		var cat_shop_instance = cat_in_shop.instantiate()
 		cat_shop_instance.connect("buy_cat", _on_buy_cat) # Connect
 		cat_shop_instance.cat = cat
-		cat_shop_instance.num_available = max_each_cat - num_owned
+		if cat.ability_type == Cat.AbilityType.STAR:
+			cat_shop_instance.num_available = 999
+		else:
+			cat_shop_instance.num_available = max_each_cat - num_owned
 		$ShopContainer.add_child(cat_shop_instance)
 		cat_shop_instance.position.x = xpos
 		cat_shop_instance.position.y = ypos

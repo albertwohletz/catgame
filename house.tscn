@@ -67,7 +67,7 @@ position = Vector2(420, 43)
 scale = Vector2(3, 3)
 sprite_frames = ExtResource("9_kjvky")
 animation = &"gif"
-frame_progress = 0.833131
+frame_progress = 0.155726
 
 [node name="TroubleLabel" type="Label" parent="TroublePanel"]
 modulate = Color(0.937594, 0, 0.364662, 1)
