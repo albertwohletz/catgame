@@ -19,7 +19,7 @@ script = ExtResource("1_e7rdd")
 available_cat_types = Array[ExtResource("2_6lah5")]([ExtResource("6_myf4l"), ExtResource("4_gmb2m")])
 cat_in_shop = ExtResource("6_gmb2m")
 popularity = 12
-cash = 15
+cash = 900
 cat_tower_size = 5
 
 [node name="Sidebar" type="ColorRect" parent="."]

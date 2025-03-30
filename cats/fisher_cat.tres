@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("2_gqrno")
 name = "Fisher Cat"
-cost = 4
+cost = 3
 popularity = 0
 cash = 0
 trouble = 0

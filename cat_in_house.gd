@@ -3,17 +3,35 @@ extends Button
 @export var cat : Cat
 signal click_cat(cat_resource, object)
 
+var delta_x = 0
+var delta_y = 0
+
+func shake():
+	var shake_amount = 5.0
+	var shake_duration = 0.1
+	var original_position = $TroubleLabel.position
+	var tween = create_tween()
+
+	# Shake horizontally and vertically
+	tween.tween_property($TroubleLabel, "position", original_position + Vector2(shake_amount, 0), shake_duration).set_ease(Tween.EASE_OUT)
+	tween.tween_property($TroubleLabel, "position", original_position + Vector2(-shake_amount, 0), shake_duration).set_ease(Tween.EASE_OUT).set_delay(shake_duration)
+	tween.tween_property($TroubleLabel, "position", original_position + Vector2(0, shake_amount), shake_duration).set_ease(Tween.EASE_OUT).set_delay(shake_duration * 2)
+	tween.tween_property($TroubleLabel, "position", original_position + Vector2(0, -shake_amount), shake_duration).set_ease(Tween.EASE_OUT).set_delay(shake_duration * 3)
+	tween.tween_property($TroubleLabel, "position", original_position, shake_duration).set_ease(Tween.EASE_OUT).set_delay(shake_duration * 4)
+
+
 func update_labels():
 	$PopularityLabel.text = str(cat.popularity)
 	$CashLabel.text = str(cat.cash)
 	
 	$TroubleLabel.text = ""
 	if cat.trouble > 0:
-		$TroubleLabel.text = "T"
+		$TroubleLabel.text = "♫"
 		$TroubleLabel.modulate = Color.RED
 	elif cat.trouble < 0:
-		$TroubleLabel.text = "T"
+		$TroubleLabel.text = "♫"
 		$TroubleLabel.modulate = Color.LAWN_GREEN
+		shake()
 		
 	if cat.ability_type != Cat.AbilityType.NONE and not cat.ability_used:
 		$TroubleLabel.modulate = Color.PURPLE

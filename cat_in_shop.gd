@@ -5,7 +5,7 @@ extends Panel
 
 signal buy_cat(cat_resource)
 
-func _ready():
+func _process(delta):
 	if cat == null:
 		print('cat is unexpectedly null in cat_in_shop._ready')
 		return
@@ -14,10 +14,10 @@ func _ready():
 	
 	$TroubleLabel.text = ""
 	if cat.trouble > 0:
-		$TroubleLabel.text = "T"
+		$TroubleLabel.text = "♫"
 		$TroubleLabel.modulate = Color.RED
 	elif cat.trouble < 0:
-		$TroubleLabel.text = "T"
+		$TroubleLabel.text = "♫"
 		$TroubleLabel.modulate = Color.LAWN_GREEN
 		
 	if cat.ability_type != Cat.AbilityType.NONE:
@@ -39,9 +39,13 @@ func _ready():
 		
 	if num_available > 0 or cat.ability_type == Cat.AbilityType.STAR:
 		$BuyButton.text = str(cat.cost)
+		$BuyButton.get_node("CatRemaining").text = str(num_available)
 	else:
 		$BuyButton.text = "SOLD OUT"
 		$BuyButton.disabled = true
+		$BuyButton.get_node("CatRemaining").visible = false
+		$BuyButton.get_node("LeftLabel").visible = false
+		
 	$NameLabel.text = cat.name
 
 func _on_buy_button_pressed() -> void:

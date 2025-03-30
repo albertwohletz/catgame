@@ -6,9 +6,9 @@
 [resource]
 script = ExtResource("2_poul4")
 name = "Spy Cat"
-cost = 8
+cost = 4
 popularity = 0
-cash = 2
+cash = 0
 trouble = 0
 ability_description = "Peek"
 animated_sprite = ExtResource("1_ukr2k")
