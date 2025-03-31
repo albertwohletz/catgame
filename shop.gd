@@ -6,8 +6,9 @@ extends Node2D
 @export var cat_in_shop: PackedScene
 @export var popularity : int = 0
 @export var cash : int = 0
-@export var cat_tower_size : int = 0
+@export var cat_tower_size : int = 5
 @export var day: int
+const num_cats_per_row : int = 5
 
 var cats_in_shop : Array[Node]
 signal scene_ended
@@ -19,11 +20,11 @@ func cat_sorter(a, b):
 	return false
 	
 func update_labels():
-	$PopularityLabel.text = 'Popularity: ' + str(popularity)
+	$PopularityLabel.text = str(popularity)
 	$CashLabel.text = '$' + str(cash)
 	$UpgradeTree.get_node("TreeUpgradeCostLabel").text = '$' + str(cat_tower_size-3)
 	$UpgradeTree.get_node("TreeLevelLabel").text = str(cat_tower_size)
-	$DayLabel.text = 'Days left: ' + str(25-day)
+	$DayLabel.text = str(25-day)
 	
 	for cat_in_shop in cats_in_shop:
 		if cat_in_shop.cat.cost > popularity and cat_in_shop.cat.ability_type != Cat.AbilityType.STAR:
@@ -34,7 +35,6 @@ func _ready():
 	available_cat_types.sort_custom(cat_sorter)
 	var xpos = 10
 	var ypos = 10
-	const num_cats_per_row = 4
 	var cat_count = 0
 	for cat in available_cat_types:
 		cat_count += 1

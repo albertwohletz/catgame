@@ -5,7 +5,7 @@ extends Node2D
 @export var x_pos: int = 100
 @export var y_pos_start: int = 200
 @export var gap: int = 150
-@export var max_height: int = 8 # How big before second level
+@export var max_height: int = 6 # How big before second level
 
 var sprites : Array[Sprite2D]
 
@@ -29,7 +29,7 @@ func set_trouble(trouble):
 		$NoTroubleCat.hide()
 	
 func get_segment_position(top_node, segment):
-	var x = top_node.position.x+top_node.texture.get_size().x/2 - 10 + (segment / max_height) * (top_node.texture.get_size().x + 100)
+	var x = top_node.position.x+top_node.texture.get_size().x/2 - 10 + (segment / max_height) * (top_node.texture.get_size().x + 65)
 	return Vector2(
 			x, 
 			top_node.position.y+top_node.texture.get_size().y + (segment % max_height) * gap - 60

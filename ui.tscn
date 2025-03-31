@@ -8,13 +8,14 @@ script = ExtResource("1_fyqef")
 [node name="ColorRect" type="ColorRect" parent="."]
 offset_right = 384.0
 offset_bottom = 248.0
+color = Color(1, 1, 0, 0)
 
 [node name="Popularity" type="Label" parent="."]
 offset_left = 8.0
 offset_top = 16.0
 offset_right = 313.0
 offset_bottom = 85.0
-theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
+theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 50
 text = "Popularity: 0"
 

@@ -5,7 +5,7 @@
 [ext_resource type="Resource" uid="uid://dey4bf37x2spm" path="res://cats/love_cat.tres" id="3_q8yd6"]
 [ext_resource type="Resource" uid="uid://x21185myjel7" path="res://cats/bongo_cat.tres" id="4_fl8vv"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="5_obbqb"]
-[ext_resource type="Texture2D" uid="uid://fkw3xvvy2el6" path="res://sprites/cat_house_inside_no_stairs.png" id="6_fl8vv"]
+[ext_resource type="Texture2D" uid="uid://bxim4lcftth5i" path="res://sprites/house_inside_no_stairs_ai.png" id="6_fl8vv"]
 [ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="7_2y50f"]
 [ext_resource type="PackedScene" uid="uid://7uhjjmr2wbpt" path="res://cats/cat_tower.tscn" id="8_obbqb"]
 [ext_resource type="AudioStream" uid="uid://wip2ops3jlou" path="res://sounds/door.mp3" id="9_fl8vv"]
@@ -23,33 +23,34 @@ cat_tower_size = 20
 cat_in_house = ExtResource("5_obbqb")
 
 [node name="Background" type="Sprite2D" parent="."]
-position = Vector2(1296, 744)
-scale = Vector2(1.395, 1.5)
+position = Vector2(1032, 536)
+scale = Vector2(2, 2)
 texture = ExtResource("6_fl8vv")
+flip_h = true
 
 [node name="UI" parent="." instance=ExtResource("7_2y50f")]
-position = Vector2(3, 16)
+position = Vector2(1352, 208)
 metadata/_edit_group_ = true
 
 [node name="CatTower" parent="." instance=ExtResource("8_obbqb")]
-position = Vector2(1072, 32)
+position = Vector2(80, 32)
 
 [node name="Door" type="Sprite2D" parent="."]
-position = Vector2(336, 1016)
+position = Vector2(1137, 376)
 
 [node name="DoorButton" type="Button" parent="Door"]
-offset_left = 304.0
-offset_top = 184.0
-offset_right = 411.0
-offset_bottom = 261.0
+offset_left = 335.0
+offset_top = 536.0
+offset_right = 442.0
+offset_bottom = 613.0
 theme_override_font_sizes/font_size = 50
 text = "Kick"
 
 [node name="ViewDeckButton" type="Button" parent="Door"]
-offset_left = 632.0
-offset_top = -432.0
-offset_right = 1184.0
-offset_bottom = -8.0
+offset_left = -281.0
+offset_top = 48.0
+offset_right = 138.0
+offset_bottom = 366.0
 
 [node name="DoorSound" type="AudioStreamPlayer" parent="Door"]
 stream = ExtResource("9_fl8vv")
