@@ -1,12 +1,12 @@
-[gd_scene load_steps=16 format=3 uid="uid://cu7g6kf4uw1gh"]
+[gd_scene load_steps=15 format=3 uid="uid://cu7g6kf4uw1gh"]
 
 [ext_resource type="Script" uid="uid://xu4n1kme3wt3" path="res://house.gd" id="1_hfkix"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_o1325"]
 [ext_resource type="Resource" uid="uid://dey4bf37x2spm" path="res://cats/love_cat.tres" id="3_q8yd6"]
 [ext_resource type="Resource" uid="uid://x21185myjel7" path="res://cats/bongo_cat.tres" id="4_fl8vv"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="5_obbqb"]
+[ext_resource type="Texture2D" uid="uid://fkw3xvvy2el6" path="res://sprites/cat_house_inside_no_stairs.png" id="6_fl8vv"]
 [ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="7_2y50f"]
-[ext_resource type="Texture2D" uid="uid://cpcrkhcw0pb4d" path="res://sprites/tree/front_door.png" id="8_kjvky"]
 [ext_resource type="PackedScene" uid="uid://7uhjjmr2wbpt" path="res://cats/cat_tower.tscn" id="8_obbqb"]
 [ext_resource type="AudioStream" uid="uid://wip2ops3jlou" path="res://sounds/door.mp3" id="9_fl8vv"]
 [ext_resource type="SpriteFrames" uid="uid://ygrkbk7773ll" path="res://sprites/tree/meow_angry-intensifies.gif" id="9_kjvky"]
@@ -14,40 +14,42 @@
 [ext_resource type="AudioStream" uid="uid://dd8200f1hbdkq" path="res://sounds/angrymeow.mp3" id="10_q8yd6"]
 [ext_resource type="PackedScene" uid="uid://cmym41b1xe306" path="res://view_deck.tscn" id="11_k3v7f"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0l6dv"]
-bg_color = Color(0.6, 0.6, 0.6, 0)
-
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_0l6dv"]
 
 [node name="House" type="Node2D"]
 script = ExtResource("1_hfkix")
-cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_q8yd6"), ExtResource("3_q8yd6"), ExtResource("3_q8yd6"), ExtResource("3_q8yd6"), ExtResource("4_fl8vv"), ExtResource("3_q8yd6"), ExtResource("3_q8yd6"), ExtResource("3_q8yd6"), ExtResource("3_q8yd6")])
-cat_tower_size = 6
+cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_q8yd6"), ExtResource("3_q8yd6"), ExtResource("4_fl8vv"), ExtResource("3_q8yd6")])
+cat_tower_size = 20
 cat_in_house = ExtResource("5_obbqb")
 
+[node name="Background" type="Sprite2D" parent="."]
+position = Vector2(1296, 744)
+scale = Vector2(1.395, 1.5)
+texture = ExtResource("6_fl8vv")
+
 [node name="UI" parent="." instance=ExtResource("7_2y50f")]
+position = Vector2(3, 16)
+metadata/_edit_group_ = true
 
 [node name="CatTower" parent="." instance=ExtResource("8_obbqb")]
-position = Vector2(-125, 2)
+position = Vector2(1072, 32)
 
 [node name="Door" type="Sprite2D" parent="."]
-position = Vector2(182, 1225)
-texture = ExtResource("8_kjvky")
+position = Vector2(336, 1016)
 
 [node name="DoorButton" type="Button" parent="Door"]
-offset_left = -49.0
-offset_top = 199.0
-offset_right = 58.0
-offset_bottom = 276.0
+offset_left = 304.0
+offset_top = 184.0
+offset_right = 411.0
+offset_bottom = 261.0
 theme_override_font_sizes/font_size = 50
 text = "Kick"
 
 [node name="ViewDeckButton" type="Button" parent="Door"]
-offset_left = -84.0
-offset_top = -187.0
-offset_right = 85.0
-offset_bottom = 193.0
-theme_override_styles/normal = SubResource("StyleBoxFlat_0l6dv")
+offset_left = 632.0
+offset_top = -432.0
+offset_right = 1184.0
+offset_bottom = -8.0
 
 [node name="DoorSound" type="AudioStreamPlayer" parent="Door"]
 stream = ExtResource("9_fl8vv")
@@ -67,7 +69,7 @@ position = Vector2(420, 43)
 scale = Vector2(3, 3)
 sprite_frames = ExtResource("9_kjvky")
 animation = &"gif"
-frame_progress = 0.509717
+frame_progress = 0.958478
 
 [node name="TroubleLabel" type="Label" parent="TroublePanel"]
 modulate = Color(0.937594, 0, 0.364662, 1)

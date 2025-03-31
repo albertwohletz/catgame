@@ -162,7 +162,7 @@ func update_stats():
 		if cat != null:
 			trouble += cat.trouble
 			
-	$UI.update_stats(total_pop,total_cash, trouble)
+	$UI.update_stats(total_pop,total_cash)
 	$CatTower.set_trouble(trouble)
 	
 	if trouble >= 3 or house_full:
@@ -224,12 +224,12 @@ func _on_ui_end_day() -> void:
 			if pop != 0:
 				total_pop += pop
 				await get_tree().create_timer(0.5).timeout
-			$UI.update_stats(total_pop,total_cash, trouble)
+			$UI.update_stats(total_pop,total_cash)
 				
 			if cash != 0:
 				total_cash += cash
 				await get_tree().create_timer(0.5).timeout
-			$UI.update_stats(total_pop,total_cash, trouble)
+			$UI.update_stats(total_pop,total_cash)
 		emit_signal("scene_ended")
 	
 func view_deck(pick_cat : bool):

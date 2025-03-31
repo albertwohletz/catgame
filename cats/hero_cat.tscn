@@ -5,4 +5,4 @@
 [node name="Hero Cat" type="AnimatedSprite2D"]
 sprite_frames = ExtResource("1_cmi5v")
 animation = &"gif"
-frame_progress = 0.263883
+frame_progress = 0.616465

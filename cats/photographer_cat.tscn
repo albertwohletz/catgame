@@ -1,4 +1,17 @@
-[gd_scene format=3 uid="uid://blf3ohvhci0ct"]
+[gd_scene load_steps=3 format=3 uid="uid://blf3ohvhci0ct"]
 
-[node name="PhotographerCat" type="AnimatedSprite2D"]
-animation = &""
+[ext_resource type="Texture2D" uid="uid://cb31k5iv7u8lu" path="res://sprites/cats/photographer_cat.png" id="1_qi5v3"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_qf5ue"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_qi5v3")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Photographer Cat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_qf5ue")

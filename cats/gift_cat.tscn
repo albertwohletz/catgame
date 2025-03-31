@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://bvk5coqlntmdq"]
 
-[ext_resource type="Texture2D" uid="uid://buqtgxbrucdu3" path="res://sprites/cats/meow_missing.png" id="1_brakc"]
+[ext_resource type="Texture2D" uid="uid://nokhg7fjfxgq" path="res://sprites/cats/gift_cat.png" id="1_brakc"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
 animations = [{
@@ -13,5 +13,5 @@ animations = [{
 "speed": 5.0
 }]
 
-[node name="BaseCat" type="AnimatedSprite2D"]
+[node name="Gift Cat" type="AnimatedSprite2D"]
 sprite_frames = SubResource("SpriteFrames_p7in0")

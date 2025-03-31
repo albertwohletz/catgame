@@ -5,4 +5,4 @@
 [node name="Dancing Cat" type="AnimatedSprite2D"]
 sprite_frames = ExtResource("1_ueoms")
 animation = &"gif"
-frame_progress = 0.346063
+frame_progress = 0.296165
