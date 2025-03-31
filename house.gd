@@ -222,12 +222,12 @@ func _on_ui_end_day() -> void:
 				cat.score_cat(pop, cash)
 				
 			if pop != 0:
-				total_pop += pop
+				total_pop = min(65, total_pop + pop)
 				await get_tree().create_timer(0.5).timeout
 			$UI.update_stats(total_pop,total_cash)
 				
 			if cash != 0:
-				total_cash += cash
+				total_cash = min(65, total_cash + cash)
 				await get_tree().create_timer(0.5).timeout
 			$UI.update_stats(total_pop,total_cash)
 		emit_signal("scene_ended")
