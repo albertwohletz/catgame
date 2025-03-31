@@ -236,10 +236,6 @@ func view_deck(pick_cat : bool):
 	$ViewDeck.visible = true
 	$ViewDeck.draw_cats(cats_outside, pick_cat)
 		
-func _on_end_day_pressed() -> void:
-	emit_signal("scene_ended")
-
-
 func _on_door_button_pressed() -> void:
 	$Door.get_node("DoorButton").visible = false
 	clear_next_cat()
@@ -252,3 +248,6 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 	print("_on_view_deck_picked_cat")
 	next_cat = cat
 	open_door()
+
+func _on_end_day_button_pressed() -> void:
+	emit_signal("scene_ended")

@@ -36,7 +36,7 @@ metadata/_edit_group_ = true
 position = Vector2(80, 32)
 
 [node name="Door" type="Sprite2D" parent="."]
-position = Vector2(1137, 376)
+position = Vector2(1144, 384)
 
 [node name="DoorButton" type="Button" parent="Door"]
 offset_left = 335.0
@@ -83,18 +83,17 @@ theme_override_font_sizes/font_size = 70
 text = "You woke me up!
 GET OUT!!!!!!!!!!!!!"
 
-[node name="End Day" type="Button" parent="TroublePanel"]
-layout_mode = 0
-offset_left = 617.0
-offset_top = 586.0
-offset_right = 861.0
-offset_bottom = 677.0
-theme_override_font_sizes/font_size = 60
-text = "End Day
-"
-
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="TroublePanel"]
 stream = ExtResource("10_q8yd6")
+
+[node name="EndDayButton" type="Button" parent="TroublePanel"]
+layout_mode = 0
+offset_left = 548.0
+offset_top = 184.0
+offset_right = 1020.0
+offset_bottom = 302.0
+theme_override_font_sizes/font_size = 80
+text = "End Day"
 
 [node name="WinGame" parent="." instance=ExtResource("10_0l6dv")]
 visible = false
@@ -107,5 +106,5 @@ z_index = 1000
 [connection signal="end_day" from="UI" to="." method="_on_ui_end_day"]
 [connection signal="pressed" from="Door/DoorButton" to="." method="_on_door_button_pressed"]
 [connection signal="pressed" from="Door/ViewDeckButton" to="." method="_on_view_deck_button_pressed"]
-[connection signal="pressed" from="TroublePanel/End Day" to="." method="_on_end_day_pressed"]
+[connection signal="pressed" from="TroublePanel/EndDayButton" to="." method="_on_end_day_button_pressed"]
 [connection signal="picked_cat" from="ViewDeck" to="." method="_on_view_deck_picked_cat"]

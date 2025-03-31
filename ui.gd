@@ -6,4 +6,5 @@ func update_stats(popularity, cash):
 	$Cash.text = "Cash: " + str(cash)
 
 func _on_sleep_pressed() -> void:
+	$Sleep.disabled = true
 	end_day.emit()
