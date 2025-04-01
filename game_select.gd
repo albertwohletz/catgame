@@ -8,7 +8,8 @@ signal start_game(cats)
 var scenario_map = {
 	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "love_cat", "party_cat"], 
 	# Update
-	1: ["laser_pointer_cat", "stretch_cat", "wizard_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat"], 
+	1: ["laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat"], 
+	
 }
 
 var cat_resources = {

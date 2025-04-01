@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://bsg6ou8as4n1o"]
+
+[ext_resource type="PackedScene" uid="uid://cu3uba324ytx" path="res://cats/spock_cat.tscn" id="1_xb8id"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_vjcbt"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_vjcbt")
+name = "Vulcan Cat"
+cost = 5
+popularity = 2
+cash = 0
+trouble = 0
+ability_description = "Teleports all cats outside of the house (including itself)."
+animated_sprite = ExtResource("1_xb8id")
+targeted_ability = false
+ability_used = false
+ability_type = 8
+metadata/_custom_type_script = "uid://dak7klr482ix0"

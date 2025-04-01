@@ -6545,14 +6545,14 @@ script = ExtResource("1_2mcmo")
 
 [node name="Top" type="AnimatedSprite2D" parent="."]
 sprite_frames = SubResource("SpriteFrames_j0f5m")
-frame_progress = 0.353215
+frame_progress = 0.447118
 
 [node name="Mid" type="AnimatedSprite2D" parent="."]
 position = Vector2(0, 128)
 sprite_frames = SubResource("SpriteFrames_6ae0f")
-frame_progress = 0.956275
+frame_progress = 0.0501773
 
 [node name="Bot" type="AnimatedSprite2D" parent="."]
 position = Vector2(0, 256)
 sprite_frames = SubResource("SpriteFrames_5llpy")
-frame_progress = 0.71721
+frame_progress = 0.811112

@@ -150,6 +150,22 @@ func _on_click_cat(cat: Cat, cat_object):
 		cat.ability_used = true
 		pick_cat()
 		print(cat.name + ' using ability')
+	elif cat.ability_type == Cat.AbilityType.TELEPORT:
+		# TODO play sound effect
+		# TODO play graphic effect
+		print('before teleport')
+		print(cats_inside)
+		print(cats_outside)
+		cat.ability_used = true
+		while not cats_inside.is_empty():
+			var c = cats_inside.front()
+			cats_outside.append(c)
+			cats_inside.erase(c)
+		print('after teleport')
+		print(cats_inside)
+		print(cats_outside)
+		
+		display_cats(cats_inside)
 	
 func update_stats():
 	trouble = 0
