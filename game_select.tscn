@@ -18,10 +18,9 @@ color = Color(0, 0, 0, 1)
 
 [node name="Scenario List" type="ItemList" parent="ColorRect2"]
 layout_mode = 0
-offset_left = 4.0
-offset_top = 16.0
-offset_right = 1904.0
-offset_bottom = 824.0
+offset_left = 8.0
+offset_right = 1908.0
+offset_bottom = 600.0
 theme_override_font_sizes/font_size = 100
 item_count = 7
 max_columns = 2
@@ -33,3 +32,14 @@ item_2/text = "Scenario 3"
 item_3/text = "Scenario 4"
 item_4/text = "Scenario 5"
 item_6/text = "Scenario 6"
+
+[node name="Button" type="Button" parent="ColorRect2"]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 632.0
+offset_right = 717.0
+offset_bottom = 777.0
+theme_override_font_sizes/font_size = 100
+text = "Start Scenario"
+
+[connection signal="item_selected" from="ColorRect2/Scenario List" to="." method="_on_scenario_list_item_selected"]

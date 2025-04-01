@@ -108,7 +108,13 @@ func score_cat(pop : int, cash: int):
 func _ready():
 	if cat.trouble > 0:
 		shake()
-	pass
+		
+	if cat.animated_sprite:
+		var cat_sprite_instance = cat.animated_sprite.instantiate()
+		cat_sprite_instance.position = $AnimatedSprite.position
+		add_child(cat_sprite_instance)
+		cat_sprite_instance.play()
+		remove_child($AnimatedSprite)
 
 func _process(delta):
 	update_labels()

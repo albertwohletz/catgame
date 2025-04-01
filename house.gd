@@ -94,16 +94,9 @@ func display_cat(cat : Cat, x_pos: int, y_pos: int):
 	var cat_in_house_instance = cat_in_house.instantiate()
 	cat_in_house_instance.connect("click_cat", _on_click_cat) # Connect
 	cat_in_house_instance.cat = cat
-	add_child(cat_in_house_instance)
 	cat_in_house_instance.position.x = x_pos
 	cat_in_house_instance.position.y = y_pos
-	if cat.animated_sprite:
-		var cat_sprite_instance = cat.animated_sprite.instantiate()
-		var placeholder_node = cat_in_house_instance.get_node("AnimatedSprite")
-		cat_sprite_instance.position = placeholder_node.position
-		cat_in_house_instance.add_child(cat_sprite_instance)
-		cat_sprite_instance.play()
-		cat_in_house_instance.remove_child(placeholder_node)
+	add_child(cat_in_house_instance)
 		
 	cat_sprites.append(cat_in_house_instance)
 	print('now there are ' + str(len(cat_sprites)) + " cats in cat_sprites")
