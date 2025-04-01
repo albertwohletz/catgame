@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://gen_tres_6cdfd06b2ed317d4"]
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://c1s6fm5gaemrv"]
 
-[ext_resource type="PackedScene" uid="uid://gen_tscn_a9615d95553eaefd" path="res://cats/bug_catcher.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="/Users/wohletz/catgame/cat.gd" id="2_poul4"]
+[ext_resource type="PackedScene" uid="uid://8yepbp5kr2xj" path="res://cats/bug_catcher.tscn" id="1_stofa"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 resource_local_to_scene = true
@@ -11,7 +11,7 @@ cost = 5
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "Score next guest"
+ability_description = "Let the next guest into the house and score them."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false

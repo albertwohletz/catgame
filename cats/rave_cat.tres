@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://dk31dnap44mlp"]
 
 [ext_resource type="PackedScene" uid="uid://byfa80qkfq2kn" path="res://cats/rave_cat.tscn" id="1_stofa"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
@@ -11,7 +11,7 @@ cost = 8
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "+2 pop per trouble"
+ability_description = "+2 [color=yellow]popularity[/color] per [color=red]♫ Noise[/color]."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false

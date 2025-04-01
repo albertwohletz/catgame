@@ -1,16 +1,17 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://gen_tres_ee574385963ef706"]
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://wl5mcq6kf6ph"]
 
-[ext_resource type="PackedScene" uid="uid://gen_tscn_d55a7d72cd3f1638" path="res://cats/popcorn_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="/Users/wohletz/catgame/cat.gd" id="2_poul4"]
+[ext_resource type="PackedScene" uid="uid://dum8pl58clcfn" path="res://cats/popcorn_cat.tscn" id="1_stofa"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 resource_local_to_scene = true
 script = ExtResource("2_poul4")
 name = "Popcorn Cat"
-cost = 0
-popularity = 0
+cost = 4
+popularity = 1
+cash = 0
 trouble = 0
-ability_description = "+1 pop per old friend"
+ability_description = "+1 [color=yellow]popularity[color] per chill cat."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false

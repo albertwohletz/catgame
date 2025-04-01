@@ -10,7 +10,7 @@ cost = 3
 popularity = 0
 cash = 0
 trouble = 0
-ability_description = "Fetch a cat from outside."
+ability_description = "[color=purple]Fetch[/color] a cat from outside."
 animated_sprite = ExtResource("1_mkru0")
 targeted_ability = false
 ability_used = false

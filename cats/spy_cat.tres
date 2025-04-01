@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://gen_tres_4643b31bb202aa8e"]
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://ctynt1q1h42bq"]
 
-[ext_resource type="PackedScene" uid="uid://gen_tscn_0e30e43c143b4b3d" path="res://cats/spy_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="/Users/wohletz/catgame/cat.gd" id="2_poul4"]
+[ext_resource type="PackedScene" uid="uid://d3v06yljr1hwp" path="res://cats/spy_cat.tscn" id="1_stofa"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 resource_local_to_scene = true
@@ -11,7 +11,7 @@ cost = 8
 popularity = 0
 cash = 2
 trouble = 0
-ability_description = "Peek"
+ability_description = "[color=purple\\Peek[/color] at the next cat.  Admit or reject it."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false

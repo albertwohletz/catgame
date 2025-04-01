@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://gen_tres_bd1131ef545b1138"]
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://tca6mav64is2"]
 
-[ext_resource type="PackedScene" uid="uid://gen_tscn_8e1e323c03ab46a4" path="res://cats/witch_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="/Users/wohletz/catgame/cat.gd" id="2_poul4"]
+[ext_resource type="PackedScene" uid="uid://dn4ol3u2lyg3b" path="res://cats/witch_cat.tscn" id="1_stofa"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 resource_local_to_scene = true
@@ -11,7 +11,7 @@ cost = 5
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "Swap for star guest"
+ability_description = "Teleports all cats outside of the house (including itself)."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false

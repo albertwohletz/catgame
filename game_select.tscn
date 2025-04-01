@@ -1,8 +1,11 @@
-[gd_scene format=3 uid="uid://n0hiuenvy02m"]
+[gd_scene load_steps=2 format=3 uid="uid://n0hiuenvy02m"]
+
+[ext_resource type="Script" uid="uid://bhs7fhexmv77n" path="res://game_select.gd" id="1_rsw2t"]
 
 [node name="StartGame" type="Node2D"]
+script = ExtResource("1_rsw2t")
 
-[node name="ColorRect" type="ColorRect" parent="."]
+[node name="CatsAvailable" type="ColorRect" parent="."]
 offset_right = 1920.0
 offset_bottom = 256.0
 
@@ -13,14 +16,20 @@ offset_right = 1920.0
 offset_bottom = 1088.0
 color = Color(0, 0, 0, 1)
 
-[node name="ItemList" type="ItemList" parent="ColorRect2"]
+[node name="Scenario List" type="ItemList" parent="ColorRect2"]
 layout_mode = 0
 offset_left = 4.0
 offset_top = 16.0
-offset_right = 1124.0
+offset_right = 1904.0
 offset_bottom = 824.0
 theme_override_font_sizes/font_size = 100
-item_count = 3
-item_0/text = "Foo"
-item_1/text = "Bar"
-item_2/text = "Baz"
+item_count = 7
+max_columns = 2
+same_column_width = true
+fixed_column_width = 900
+item_0/text = "Scenario 1"
+item_1/text = "Scenario 2"
+item_2/text = "Scenario 3"
+item_3/text = "Scenario 4"
+item_4/text = "Scenario 5"
+item_6/text = "Scenario 6"

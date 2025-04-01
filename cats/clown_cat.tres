@@ -10,7 +10,7 @@ cost = 5
 popularity = 0
 cash = -1
 trouble = 0
-ability_description = "If the tree is full, +5 popularity"
+ability_description = "If the tree is full, +5 [color=yellow]popularity[/color]."
 animated_sprite = ExtResource("1_q50iw")
 targeted_ability = false
 ability_used = false

@@ -11,7 +11,7 @@ cost = 4
 popularity = 2
 cash = 0
 trouble = 0
-ability_description = "Peek at the next guest planning to enter. The player can admit the guest or reject them."
+ability_description = "[color=purple]Peek[/color] at the next cat.  Admit or reject it."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false

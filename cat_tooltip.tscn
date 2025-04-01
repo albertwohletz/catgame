@@ -1,0 +1,22 @@
+[gd_scene load_steps=2 format=3 uid="uid://ctoqxls8i8bw4"]
+
+[ext_resource type="Script" uid="uid://d20yesma0isxe" path="res://cat_tooltip.gd" id="1_yu58n"]
+
+[node name="CatTooltip" type="PanelContainer"]
+z_index = 1000
+anchors_preset = -1
+anchor_right = 0.018
+offset_right = -33.56
+offset_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("1_yu58n")
+
+[node name="RichTextLabel" type="RichTextLabel" parent="."]
+layout_mode = 2
+theme_override_font_sizes/bold_italics_font_size = 50
+theme_override_font_sizes/italics_font_size = 50
+theme_override_font_sizes/mono_font_size = 50
+theme_override_font_sizes/normal_font_size = 50
+theme_override_font_sizes/bold_font_size = 50
+bbcode_enabled = true
+fit_content = true

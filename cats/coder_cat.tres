@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://gen_tres_6a0a427057cc1eb1"]
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://cehst3k3qg0nb"]
 
-[ext_resource type="PackedScene" uid="uid://gen_tscn_1ac8d088a6729631" path="res://cats/coder_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="/Users/wohletz/catgame/cat.gd" id="2_poul4"]
+[ext_resource type="PackedScene" uid="uid://3ee1elroeuf4" path="res://cats/coder_cat.tscn" id="1_stofa"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 resource_local_to_scene = true
@@ -11,7 +11,7 @@ cost = 6
 popularity = 0
 cash = 4
 trouble = 0
-ability_description = "Trouble"
+ability_description = "Causes [color=red]♫ Noise[/color]."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false

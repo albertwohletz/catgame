@@ -11,7 +11,7 @@ cost = 4
 popularity = 0
 cash = 0
 trouble = 0
-ability_description = "Kicks a cat out of the house for the day."
+ability_description = "[color=purple]Boot[/color] a cat from the house for the day."
 animated_sprite = ExtResource("1_wf5h1")
 targeted_ability = true
 ability_used = false

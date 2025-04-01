@@ -35,9 +35,6 @@ func _process(delta):
 			$TroubleLabel.text = "S"
 		elif cat.ability_type == Cat.AbilityType.EXTRA: 
 			$TroubleLabel.text = "+"
-		self.tooltip_text = cat.ability_description
-	else:
-		self.tooltip_text = ""
 		
 	if num_available > 0 or cat.ability_type == Cat.AbilityType.STAR:
 		$BuyButton.text = str(cat.cost)
@@ -58,3 +55,11 @@ func _on_buy_button_pressed() -> void:
 func disable():
 	print('disabling ' + cat.name)
 	$BuyButton.disabled = true
+	
+func _on_mouse_entered():
+	print('mouse_entered' + cat.ability_description)
+	$CatTooltip.show_tooltip(cat.ability_description)
+
+func _on_mouse_exited():
+	print('mouse_exited')
+	$CatTooltip.hide_tooltip()

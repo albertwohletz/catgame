@@ -56,7 +56,6 @@ func update_labels():
 			$TroubleLabel.text = "S"
 		elif cat.ability_type == Cat.AbilityType.EXTRA: 
 			$TroubleLabel.text = "+"
-		self.tooltip_text = cat.ability_description
 	else:
 		self.tooltip_text = ""
 		remove_button_styling()
@@ -117,3 +116,9 @@ func _process(delta):
 func _on_pressed() -> void:
 	print('_on_pressed: ' + cat.name)
 	emit_signal("click_cat", cat, self)
+	
+func _on_mouse_entered():
+	$CatTooltip.show_tooltip('[b]' + cat.name + '[/b]' + '\n' + cat.ability_description)
+
+func _on_mouse_exited():
+	$CatTooltip.hide_tooltip()

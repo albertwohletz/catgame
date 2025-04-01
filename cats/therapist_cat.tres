@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://gen_tres_8cf537ac8ba54a76"]
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://diwd8uhdtqx5"]
 
-[ext_resource type="PackedScene" uid="uid://gen_tscn_f4b2495abb5db350" path="res://cats/therapist_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="/Users/wohletz/catgame/cat.gd" id="2_poul4"]
+[ext_resource type="PackedScene" uid="uid://j6i7b8f0l3ce" path="res://cats/therapist_cat.tscn" id="1_stofa"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 resource_local_to_scene = true
@@ -11,7 +11,7 @@ cost = 7
 popularity = 0
 cash = 0
 trouble = 0
-ability_description = "Clear all trouble"
+ability_description = "Clears all Causes [color=red]♫ Noise[/color] from all cats in the house."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false

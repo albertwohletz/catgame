@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://gen_tres_3ae9402dfd0658ad"]
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://ci4x3wdxw3ay1"]
 
-[ext_resource type="PackedScene" uid="uid://gen_tscn_ae47f4026b8c3ef2" path="res://cats/maracas_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="/Users/wohletz/catgame/cat.gd" id="2_poul4"]
+[ext_resource type="PackedScene" uid="uid://dn7f5jtggchqt" path="res://cats/marracas_cat.tscn" id="1_pw3nb"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 resource_local_to_scene = true
@@ -10,9 +10,9 @@ name = "Maracas Cat"
 cost = 7
 popularity = 2
 cash = 3
-trouble = 0
-ability_description = "Trouble"
-animated_sprite = ExtResource("1_stofa")
+trouble = 1
+ability_description = "Causes [color=red]♫ Noise[/color]."
+animated_sprite = ExtResource("1_pw3nb")
 targeted_ability = false
 ability_used = false
 ability_type = 1

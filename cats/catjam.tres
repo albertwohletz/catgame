@@ -10,7 +10,7 @@ cost = 7
 popularity = 0
 cash = 0
 trouble = 0
-ability_description = "Popularity equals number of CatJams on the tree"
+ability_description = "[color=yellow]Popularity[/color] equals number of CatJams on the tree."
 animated_sprite = ExtResource("1_y31hd")
 targeted_ability = false
 ability_used = false

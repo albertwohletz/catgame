@@ -11,7 +11,7 @@ cost = 4
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "+1 pop per empty"
+ability_description = "+1 [color=yellow]popularity[/color] per empty space in the cat tree."
 animated_sprite = ExtResource("1_0ymsh")
 targeted_ability = false
 ability_used = false

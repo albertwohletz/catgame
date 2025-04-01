@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://gen_tres_b512f8e104cf920b"]
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://wffhcwry05bs"]
 
-[ext_resource type="PackedScene" uid="uid://gen_tscn_ed728222b4330c3e" path="res://cats/king_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="/Users/wohletz/catgame/cat.gd" id="2_poul4"]
+[ext_resource type="PackedScene" uid="uid://cxfalhrat4px0" path="res://cats/king_cat.tscn" id="1_stofa"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 resource_local_to_scene = true
@@ -11,7 +11,7 @@ cost = 11
 popularity = 2
 cash = 3
 trouble = 0
-ability_description = "Extra Guest x2"
+ability_description = "Brings two extra cats with them when let into the house (their royal entourage)."
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false
