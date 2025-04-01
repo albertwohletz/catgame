@@ -1,18 +1,16 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://ddigbp5kgnhfi"]
+[gd_resource type="Resource" load_steps=2 format=3 uid="uid://ddigbp5kgnhfi"]
 
-[ext_resource type="PackedScene" uid="uid://c67n23pldg12b" path="res://cats/super_saiyan_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
+[ext_resource type="Script" uid="uid://bgbhp3l04kmoc" path="res://cats/super_saiyan_cat.gd" id="1_soedx"]
 
 [resource]
 resource_local_to_scene = true
-script = ExtResource("2_poul4")
+script = ExtResource("1_soedx")
 name = "DBZ Cat"
 cost = 12
 popularity = 0
 cash = 0
 trouble = 0
 ability_description = "Power Up: +1 [color=yellow]popularity[/color] permanently per entrance."
-animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false
 ability_type = 1

@@ -57,6 +57,7 @@ func open_door():
 	clear_next_cat()
 	cats_outside.erase(cat)
 	
+	cat.on_enter()
 	cats_inside.append(cat)
 	var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
 	display_cat(cat, cat_pos.x, cat_pos.y)

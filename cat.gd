@@ -52,3 +52,7 @@ func get_popularity(cats : Array[Cat], tree_size : int):
 
 func get_cash(cats : Array[Cat]):
 	return cash
+
+# Called when cat enters the house
+func on_enter():
+	pass
