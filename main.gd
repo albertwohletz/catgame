@@ -22,7 +22,7 @@ func debug_string():
 	return s
 
 func _ready():
-	load_house()
+	pass
  
 func load_house():
 	print('loading house with\n' + debug_string())
@@ -65,3 +65,9 @@ func _on_shop_switch_scene():
 	tree_size = current_scene.cat_tower_size
 	load_house()
 	day += 1
+
+
+func _on_start_game_start_game(cats: Variant) -> void:
+	available_cat_types = cats
+	$StartGame.queue_free()
+	load_house()
