@@ -6,7 +6,7 @@
 [resource]
 resource_local_to_scene = true
 script = ExtResource("2_poul4")
-name = "Dancing Cat"
+name = "Rave Cat"
 cost = 8
 popularity = 1
 cash = 0
