@@ -136,6 +136,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		
 		targeting_cat = null
 		targeting_ability = false
+		$ToolTip.hide()
 		return
 	
 	if cat.ability_used:
@@ -147,6 +148,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		targeting_ability = true
 		targeted_from = get_viewport().get_mouse_position()
 		targeting_cat = cat 
+		$ToolTip.show_tooltip(cat.ability_description)
 	elif cat.ability_type == Cat.AbilityType.PEEK:
 		show_next_cat()
 		cat.ability_used = true

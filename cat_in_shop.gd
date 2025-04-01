@@ -48,18 +48,14 @@ func _process(delta):
 	$NameLabel.text = cat.name
 
 func _on_buy_button_pressed() -> void:
-	print('emiting_buy_cat')
 	emit_signal("buy_cat", cat) # Emit signal with cat resource
 	num_available -= 1
 
 func disable():
-	print('disabling ' + cat.name)
 	$BuyButton.disabled = true
 	
 func _on_mouse_entered():
-	print('mouse_entered' + cat.ability_description)
 	$CatTooltip.show_tooltip(cat.ability_description)
 
 func _on_mouse_exited():
-	print('mouse_exited')
 	$CatTooltip.hide_tooltip()

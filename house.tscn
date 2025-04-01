@@ -1,7 +1,8 @@
-[gd_scene load_steps=15 format=3 uid="uid://cu7g6kf4uw1gh"]
+[gd_scene load_steps=17 format=3 uid="uid://cu7g6kf4uw1gh"]
 
 [ext_resource type="Script" uid="uid://xu4n1kme3wt3" path="res://house.gd" id="1_hfkix"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_o1325"]
+[ext_resource type="Resource" uid="uid://b0pji5hjf0adb" path="res://cats/police_cat.tres" id="3_2y50f"]
 [ext_resource type="Resource" uid="uid://dey4bf37x2spm" path="res://cats/love_cat.tres" id="3_q8yd6"]
 [ext_resource type="Resource" uid="uid://x21185myjel7" path="res://cats/bongo_cat.tres" id="4_fl8vv"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="5_obbqb"]
@@ -13,12 +14,13 @@
 [ext_resource type="PackedScene" uid="uid://cjunag0b5v0kb" path="res://win_game.tscn" id="10_0l6dv"]
 [ext_resource type="AudioStream" uid="uid://dd8200f1hbdkq" path="res://sounds/angrymeow.mp3" id="10_q8yd6"]
 [ext_resource type="PackedScene" uid="uid://cmym41b1xe306" path="res://view_deck.tscn" id="11_k3v7f"]
+[ext_resource type="PackedScene" uid="uid://ctoqxls8i8bw4" path="res://cat_tooltip.tscn" id="14_umavc"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_0l6dv"]
 
 [node name="House" type="Node2D"]
 script = ExtResource("1_hfkix")
-cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_q8yd6"), ExtResource("3_q8yd6"), ExtResource("4_fl8vv"), ExtResource("3_q8yd6")])
+cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_q8yd6"), ExtResource("3_q8yd6"), ExtResource("4_fl8vv"), ExtResource("3_q8yd6"), ExtResource("3_2y50f"), ExtResource("3_2y50f")])
 cat_tower_size = 20
 cat_in_house = ExtResource("5_obbqb")
 
@@ -102,6 +104,12 @@ z_index = 1000
 [node name="ViewDeck" parent="." instance=ExtResource("11_k3v7f")]
 visible = false
 z_index = 1000
+
+[node name="ToolTip" parent="." instance=ExtResource("14_umavc")]
+offset_left = 150.0
+offset_top = 16.0
+offset_right = 1150.0
+offset_bottom = 116.0
 
 [connection signal="end_day" from="UI" to="." method="_on_ui_end_day"]
 [connection signal="pressed" from="Door/DoorButton" to="." method="_on_door_button_pressed"]
