@@ -1,19 +1,19 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://bdkgm3qqfoa5y"]
+[gd_resource type="Resource" load_steps=3 format=3 uid="uid://bdkgm3qqfoa5y"]
 
 [ext_resource type="PackedScene" uid="uid://c2qdk8gsnss11" path="res://cats/stretch_cat.tscn" id="1_0ymsh"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_r8mtx"]
+[ext_resource type="Script" uid="uid://b14caijt72r1w" path="res://cats/stretch_cat_score.gd" id="1_t38ib"]
 
 [resource]
 resource_local_to_scene = true
-script = ExtResource("2_r8mtx")
-name = "Introvert Cat"
+script = ExtResource("1_t38ib")
+name = "Stretch Cat"
 cost = 4
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "+1 [color=yellow]popularity[/color] per empty space in the cat tree."
+ability_description = "+1 [color=yellow]popularity[/color] for each empty spot in the cat tree."
 animated_sprite = ExtResource("1_0ymsh")
 targeted_ability = false
 ability_used = false
-ability_type = 1
+ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

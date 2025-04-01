@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://bvaeimtxlcw0h"]
 
-[ext_resource type="Texture2D" uid="uid://buqtgxbrucdu3" path="res://sprites/cats/meow_missing.png" id="1_upy11"]
+[ext_resource type="Texture2D" uid="uid://dlcuix55gbap8" path="res://sprites/cats/laser_pointer_cat.png" id="1_upy11"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
 animations = [{
@@ -13,5 +13,5 @@ animations = [{
 "speed": 5.0
 }]
 
-[node name="BaseCat" type="AnimatedSprite2D"]
+[node name="Laser Pointer Cat" type="AnimatedSprite2D"]
 sprite_frames = SubResource("SpriteFrames_p7in0")
