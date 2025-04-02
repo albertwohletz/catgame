@@ -8,7 +8,7 @@ signal start_game(cats)
 var scenario_map = {
 	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "love_cat", "party_cat"], 
 	# Update
-	1: ["laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "party_cat", "cowboy_cat", "box_cat"], 
+	1: ["laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "cowboy_cat", "box_cat"], 
 	2: ["bongo_cat", "quiet_cat", "photographer_cat", "kirby_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "nyan_cat", "hero_cat"], 
 	3: ["laser_pointer_cat", "thief_cat", "police_cat", "photographer_cat", "clown_cat", "chef_cat", "coder_cat", "wizard_cat", "witch_cat", "headphone_cat", "spy_cat", "meowth", "ghostbuster_cat"], 
 	# NeedsMagician and wherewolf and cupid
@@ -77,7 +77,7 @@ func set_cats_available(cats : Array[Cat]):
 		my_label.label_settings = settings
 		
 		$CatsAvailable.add_child(my_label)
-		x+=170
+		x+=150
 
 func load_cat(cat_name):
 	if cat_name in cat_resources:

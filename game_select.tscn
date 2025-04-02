@@ -22,7 +22,7 @@ offset_left = 8.0
 offset_right = 1908.0
 offset_bottom = 600.0
 theme_override_font_sizes/font_size = 100
-item_count = 7
+item_count = 5
 max_columns = 2
 same_column_width = true
 fixed_column_width = 900
@@ -31,7 +31,6 @@ item_1/text = "Scenario 2"
 item_2/text = "Scenario 3"
 item_3/text = "Scenario 4"
 item_4/text = "Scenario 5"
-item_6/text = "Scenario 6"
 
 [node name="Button" type="Button" parent="ColorRect2"]
 layout_mode = 0

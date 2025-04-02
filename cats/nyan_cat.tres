@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://cww3lb3dvhrfg"]
 
-[ext_resource type="PackedScene" uid="uid://cyfems0qdiaac" path="res://cats/ghostbuster_cat.tscn" id="1_mjivm"]
+[ext_resource type="PackedScene" uid="uid://d8i2yqwee0ip" path="res://cats/nyan_cat.tscn" id="1_mjivm"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_ytban"]
 
 [resource]
