@@ -15,5 +15,5 @@ ability_description = "Clears all Causes [color=red]♫ Noise[/color] from all c
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false
-ability_type = 1
+ability_type = 4
 metadata/_custom_type_script = "uid://dak7klr482ix0"

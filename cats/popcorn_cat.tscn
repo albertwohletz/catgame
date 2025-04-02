@@ -4,4 +4,4 @@
 
 [node name="Popcorn Cat" type="AnimatedSprite2D"]
 sprite_frames = ExtResource("1_mtx7e")
-animation = &"gif"
+frame_progress = 0.492106

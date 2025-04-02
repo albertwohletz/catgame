@@ -35,6 +35,8 @@ func _process(delta):
 			$TroubleLabel.text = "S"
 		elif cat.ability_type == Cat.AbilityType.EXTRA: 
 			$TroubleLabel.text = "+"
+		elif cat.ability_type == Cat.AbilityType.TELEPORT: 
+			$TroubleLabel.text = "T"
 		
 	if num_available > 0 or cat.ability_type == Cat.AbilityType.STAR:
 		$BuyButton.text = str(cat.cost)

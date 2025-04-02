@@ -4,4 +4,4 @@
 
 [node name="Super Saiyan Cat" type="AnimatedSprite2D"]
 sprite_frames = ExtResource("1_uwlm1")
-animation = &"gif"
+frame_progress = 0.126309

@@ -35,5 +35,6 @@ visible = false
 z_index = 1000
 
 [node name="StartGame" parent="." instance=ExtResource("22_ryguw")]
+position = Vector2(0, -1)
 
 [connection signal="start_game" from="StartGame" to="." method="_on_start_game_start_game"]

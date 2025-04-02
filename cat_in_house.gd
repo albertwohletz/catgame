@@ -63,7 +63,8 @@ func update_labels():
 		remove_button_styling()
 		
 	if cat.ability_used:
-		$AbilityActiveRect.visible = true
+		#$AbilityActiveRect.visible = true
+		pass
 
 func score_cat(pop : int, cash: int):
 	if pop == 0 and cash == 0:
