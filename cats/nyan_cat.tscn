@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://d8i2yqwee0ip"]
+
+[ext_resource type="SpriteFrames" uid="uid://d4mkw2r0604jr" path="res://sprites/cats/nyan_cat.gif" id="1_aat6w"]
+
+[node name="NyanCat" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_aat6w")
+animation = &"gif"

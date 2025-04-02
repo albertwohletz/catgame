@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://h8gq55ve3db6"]
+
+[ext_resource type="SpriteFrames" uid="uid://ddu6ji5eufhf1" path="res://sprites/cats/meowth.gif" id="1_ixcic"]
+
+[node name="Meowth" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_ixcic")

@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://bjdq1p0xaow6b"]
+
+[ext_resource type="Texture2D" uid="uid://0k5rtpwyj1a4" path="res://sprites/cats/astronaut_cat.png" id="1_uxxcc"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_sbbdk"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_uxxcc")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="PartyCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_sbbdk")

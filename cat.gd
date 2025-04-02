@@ -10,8 +10,9 @@ class_name Cat
 @export var animated_sprite : PackedScene
 @export var targeted_ability : bool # If ability requires a target.
 @export var ability_used : bool # If ability has been used.
+@export var star : bool
 
-enum AbilityType {NONE, PEEK, BOOT, FETCH, SPECIAL, SCORE, STAR, EXTRA, TELEPORT}
+enum AbilityType {NONE, PEEK, BOOT, FETCH, SPECIAL, SCORE, EXTRA, TELEPORT}
 @export var ability_type : AbilityType
 
 # Function to be overridden by individual cat types

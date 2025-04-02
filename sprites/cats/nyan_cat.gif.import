@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://d4mkw2r0604jr"
+path="res://.godot/imported/nyan_cat.gif-2a316835c5224223146299c8bad910bd.tres"
+
+[deps]
+
+source_file="res://sprites/cats/nyan_cat.gif"
+dest_files=["res://.godot/imported/nyan_cat.gif-2a316835c5224223146299c8bad910bd.tres"]
+
+[params]
+
+frames_per_second=30

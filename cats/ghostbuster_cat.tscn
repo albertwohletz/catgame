@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://cyfems0qdiaac"]
+
+[ext_resource type="Texture2D" uid="uid://ch5gyqnsywmhh" path="res://sprites/cats/ghostbuster_cat.png" id="1_lopdj"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_58icq"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_lopdj")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Ghostbuster Cat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_58icq")

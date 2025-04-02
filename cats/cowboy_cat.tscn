@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://4ci6sbh3ni1x"]
+
+[ext_resource type="Texture2D" uid="uid://bkb2r18n4f0b8" path="res://sprites/cats/cowboy_cat.png" id="1_so36u"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_ks35g"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_so36u")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="PartyCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_ks35g")

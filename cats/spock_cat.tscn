@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://cu3uba324ytx"]
 
-[ext_resource type="Texture2D" uid="uid://bq32s24y8h45t" path="res://sprites/cats/wizard_cat.png" id="1_u3x7g"]
+[ext_resource type="Texture2D" uid="uid://bc3q4mhmtnb82" path="res://sprites/cats/spock_cat.png" id="1_u3x7g"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
 animations = [{

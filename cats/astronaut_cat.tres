@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://bpxucf47ae33f"]
+
+[ext_resource type="PackedScene" uid="uid://bjdq1p0xaow6b" path="res://cats/astronaut_cat.tscn" id="1_ysk0a"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_rq2f1"]
+
+[resource]
+script = ExtResource("2_rq2f1")
+name = "Ghostbuster Cat"
+cost = 45
+popularity = 0
+cash = 0
+trouble = -1
+ability_description = "Have 4 on your cat tree to win the game!"
+animated_sprite = ExtResource("1_ysk0a")
+targeted_ability = false
+ability_used = false
+star = true
+ability_type = 0
+metadata/_custom_type_script = "uid://dak7klr482ix0"

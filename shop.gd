@@ -19,15 +19,18 @@ func cat_sorter(a, b):
 		return true
 	return false
 	
+func get_cat_tower_upgrade_cost(cat_tower_size):
+	return min(cat_tower_size-3, 12)
+
 func update_labels():
 	$PopularityLabel.text = str(popularity)
 	$CashLabel.text = '$' + str(cash)
-	$UpgradeTree.get_node("TreeUpgradeCostLabel").text = '$' + str(cat_tower_size-3)
+	$UpgradeTree.get_node("TreeUpgradeCostLabel").text = '$' + str(get_cat_tower_upgrade_cost(cat_tower_size))
 	$UpgradeTree.get_node("TreeLevelLabel").text = str(cat_tower_size)
 	$DayLabel.text = str(25-day)
 	
 	for cat_in_shop in cats_in_shop:
-		if cat_in_shop.cat.cost > popularity and cat_in_shop.cat.ability_type != Cat.AbilityType.STAR:
+		if cat_in_shop.cat.cost > popularity and not cat_in_shop.cat.star:
 			cat_in_shop.disable()
 	
 func _ready():
@@ -48,7 +51,7 @@ func _ready():
 		var cat_shop_instance = cat_in_shop.instantiate()
 		cat_shop_instance.connect("buy_cat", _on_buy_cat) # Connect
 		cat_shop_instance.cat = cat
-		if cat.ability_type == Cat.AbilityType.STAR:
+		if cat.star:
 			cat_shop_instance.num_available = 999
 		else:
 			cat_shop_instance.num_available = max_each_cat - num_owned
@@ -85,7 +88,7 @@ func _on_end_day_pressed() -> void:
 
 
 func _on_upgrade_tree_button_pressed() -> void:
-	var cost = cat_tower_size-3
+	var cost = get_cat_tower_upgrade_cost(cat_tower_size)
 	if cash >= cost:
 		cash -= cost
 		cat_tower_size += 1

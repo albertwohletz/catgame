@@ -29,8 +29,6 @@ func _process(delta):
 			$TroubleLabel.text = "B"
 		elif cat.ability_type == Cat.AbilityType.FETCH: 
 			$TroubleLabel.text = "F"
-		elif cat.ability_type == Cat.AbilityType.STAR: 
-			$TroubleLabel.text = "*"
 		elif cat.ability_type == Cat.AbilityType.SCORE: 
 			$TroubleLabel.text = "S"
 		elif cat.ability_type == Cat.AbilityType.EXTRA: 
@@ -38,9 +36,10 @@ func _process(delta):
 		elif cat.ability_type == Cat.AbilityType.TELEPORT: 
 			$TroubleLabel.text = "T"
 		
-	if num_available > 0 or cat.ability_type == Cat.AbilityType.STAR:
+	if num_available > 0:
 		$BuyButton.text = str(cat.cost)
-		$BuyButton.get_node("CatRemaining").text = str(num_available)
+		if not cat.star:
+			$BuyButton.get_node("CatRemaining").text = str(num_available)
 	else:
 		$BuyButton.text = "SOLD OUT"
 		$BuyButton.disabled = true

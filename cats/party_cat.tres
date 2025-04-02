@@ -14,5 +14,6 @@ ability_description = "Have 4 on your cat tree to win the game!"
 animated_sprite = ExtResource("1_v0bs2")
 targeted_ability = false
 ability_used = false
-ability_type = 6
+star = true
+ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

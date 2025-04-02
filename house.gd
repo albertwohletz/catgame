@@ -218,7 +218,7 @@ func _on_ui_end_day() -> void:
 	# Check Win
 	var star_count = 0
 	for cat in cats_inside:
-		if cat.ability_type == Cat.AbilityType.STAR: 
+		if cat.star:
 			star_count += 1
 			
 	if star_count >= 4:
