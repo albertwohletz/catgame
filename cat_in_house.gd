@@ -54,6 +54,8 @@ func update_labels():
 			$TroubleLabel.text = "S"
 		elif cat.ability_type == Cat.AbilityType.EXTRA: 
 			$TroubleLabel.text = "+"
+		elif cat.ability_type == Cat.AbilityType.EXTRA_2: 
+			$TroubleLabel.text = "++"
 		elif cat.ability_type == Cat.AbilityType.TELEPORT: 
 			$TroubleLabel.text = "T"
 	else:
