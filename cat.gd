@@ -12,7 +12,7 @@ class_name Cat
 @export var ability_used : bool # If ability has been used.
 @export var star : bool
 
-enum AbilityType {NONE, PEEK, BOOT, FETCH, SPECIAL, SCORE, EXTRA, EXTRA_2, TELEPORT}
+enum AbilityType {NONE, PEEK, BOOT, FETCH, SPECIAL, SCORE, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS}
 @export var ability_type : AbilityType
 
 # Function to be overridden by individual cat types

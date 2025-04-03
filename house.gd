@@ -124,16 +124,19 @@ func pick_cat():
 	if not cats_outside.is_empty():
 		view_deck(true)
 	
+
 func _on_click_cat(cat: Cat, cat_object):
 	# We are actively targeting an ability, use on clicked cat.
 	if targeting_ability:
-		print(targeting_cat.name + ' is using an ability on ' + cat.name)
+		print(targeting_cat.name + ' is using ' + str(targeting_cat.ability_type) + ' on ' + cat.name)
 		
-		if targeting_cat.ability_type == Cat.AbilityType.BOOT:
-			boot_cat(cat)
-			print(targeting_cat.name + ' using ability')
-			targeting_cat.ability_used = true
-		
+		match targeting_cat.ability_type:
+			Cat.AbilityType.BOOT:
+				boot_cat(cat)
+				targeting_cat.ability_used = true
+			Cat.AbilityType.SCORE_CAT:
+				score_cat(cat)
+			
 		targeting_cat = null
 		targeting_ability = false
 		$ToolTip.hide()
@@ -142,6 +145,8 @@ func _on_click_cat(cat: Cat, cat_object):
 	if cat.ability_used:
 		return
 	
+	print(cat.name + ' using ability' + str(cat.ability_type))
+	
 	# We are trying to use a cat's ability.
 	if cat.targeted_ability:
 		print(cat.name + ' is targeting an ability')
@@ -149,30 +154,35 @@ func _on_click_cat(cat: Cat, cat_object):
 		targeted_from = get_viewport().get_mouse_position()
 		targeting_cat = cat 
 		$ToolTip.show_tooltip(cat.ability_description)
-	elif cat.ability_type == Cat.AbilityType.PEEK:
-		show_next_cat()
-		cat.ability_used = true
-		print(cat.name + ' using ability')
-	elif cat.ability_type == Cat.AbilityType.FETCH:
-		cat.ability_used = true
-		pick_cat()
-		print(cat.name + ' using ability')
-	elif cat.ability_type == Cat.AbilityType.TELEPORT:
-		# TODO play sound effect
-		# TODO play graphic effect
-		print('before teleport')
-		print(cats_inside)
-		print(cats_outside)
-		cat.ability_used = true
-		while not cats_inside.is_empty():
-			var c = cats_inside.front()
-			cats_outside.append(c)
-			cats_inside.erase(c)
-		print('after teleport')
-		print(cats_inside)
-		print(cats_outside)
-		
-		display_cats(cats_inside)
+		return
+	
+	match targeting_cat.ability_type:
+		Cat.AbilityType.PEEK:
+			show_next_cat()
+			cat.ability_used = true
+		Cat.AbilityType.FETCH:
+			cat.ability_used = true
+			pick_cat()
+		Cat.AbilityType.TELEPORT:
+			# TODO play sound effect
+			# TODO play graphic effect
+			cat.ability_used = true
+			while not cats_inside.is_empty():
+				var c = cats_inside.front()
+				cats_outside.append(c)
+				cats_inside.erase(c)
+			
+			display_cats(cats_inside)
+		Cat.AbilityType.REFRESH_CATS:
+			for c in cats_inside:
+				# Can't refresh themselves.
+				if c.ability_type != Cat.AbilityType.REFRESH_CATS:
+					c.ability_used = false
+			cat.ability_used = true
+		Cat.AbilityType.SILENCE_CATS:
+			for c in cats_inside:
+				if c.trouble > 0:
+					c.trouble = 0
 	
 func update_stats():
 	trouble = 0
@@ -220,6 +230,23 @@ func _draw():
 	if targeting_ability:
 		draw_line(targeted_from, mouse_position, Color.RED, 2)
 	
+func score_cat(cat):
+	var pop = cat.cat.get_popularity(cats_inside, cat_tower_size)
+	var cash = cat.cat.get_cash(cats_inside)
+	
+	if pop > 0 or cash > 0:
+		cat.score_cat(pop, cash)
+		
+	if pop != 0:
+		total_pop = min(65, total_pop + pop)
+		await get_tree().create_timer(0.5).timeout
+	$UI.update_stats(total_pop,total_cash)
+		
+	if cash != 0:
+		total_cash = min(65, total_cash + cash)
+		await get_tree().create_timer(0.5).timeout
+	$UI.update_stats(total_pop,total_cash)
+	
 func _on_ui_end_day() -> void:
 	# Check Win
 	var star_count = 0
@@ -233,21 +260,8 @@ func _on_ui_end_day() -> void:
 		$WinGame.get_node("AnimatedSprite2D").play()
 	else:
 		for cat in cat_sprites:
-			var pop = cat.cat.get_popularity(cats_inside, cat_tower_size)
-			var cash = cat.cat.get_cash(cats_inside)
-			
-			if pop > 0 or cash > 0:
-				cat.score_cat(pop, cash)
-				
-			if pop != 0:
-				total_pop = min(65, total_pop + pop)
-				await get_tree().create_timer(0.5).timeout
-			$UI.update_stats(total_pop,total_cash)
-				
-			if cash != 0:
-				total_cash = min(65, total_cash + cash)
-				await get_tree().create_timer(0.5).timeout
-			$UI.update_stats(total_pop,total_cash)
+			score_cat(cat)
+		
 		emit_signal("scene_ended")
 	
 func view_deck(pick_cat : bool):

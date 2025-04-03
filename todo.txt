@@ -1,0 +1,2 @@
+Transport star trek sound effect + graphic effect
+Some sort of function that causes a cat to glow, used for targeting abilities, refreshing abilites, etc.
