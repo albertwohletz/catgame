@@ -15,5 +15,6 @@ ability_description = "Teleports all cats outside of the house (including itself
 animated_sprite = ExtResource("1_xb8id")
 targeted_ability = false
 ability_used = false
+star = false
 ability_type = 8
 metadata/_custom_type_script = "uid://dak7klr482ix0"

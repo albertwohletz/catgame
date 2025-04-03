@@ -1,19 +1,20 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://donljh5fubu1h"]
+[gd_resource type="Resource" load_steps=3 format=3 uid="uid://donljh5fubu1h"]
 
 [ext_resource type="PackedScene" uid="uid://grj3spvqs7m0" path="res://cats/kirby_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
+[ext_resource type="Script" uid="uid://iyvcgyhjvou4" path="res://cats/kirby_cat.gd" id="2_d8r54"]
 
 [resource]
 resource_local_to_scene = true
-script = ExtResource("2_poul4")
+script = ExtResource("2_d8r54")
 name = "Kirby Cat"
 cost = 5
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "[color=purple]Copy[/color] another cat's ability."
+ability_description = "[color=purple]Copies[/color] another cat's ability."
 animated_sprite = ExtResource("1_stofa")
-targeted_ability = false
+targeted_ability = true
 ability_used = false
+star = false
 ability_type = 4
 metadata/_custom_type_script = "uid://dak7klr482ix0"

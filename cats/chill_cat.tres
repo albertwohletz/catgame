@@ -15,5 +15,6 @@ ability_description = "You start the game with 4 of these, they have no special 
 animated_sprite = ExtResource("1_ajmax")
 targeted_ability = false
 ability_used = false
+star = false
 ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

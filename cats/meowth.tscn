@@ -5,3 +5,4 @@
 [node name="Meowth" type="AnimatedSprite2D"]
 scale = Vector2(0.25, 0.25)
 sprite_frames = ExtResource("1_ixcic")
+animation = &"gif"

@@ -31,6 +31,14 @@ func get_next_cat() -> Cat:
 	var cat = cats_outside.pick_random()
 	return cat
 
+func extra_cat():
+	if len(cats_inside) == cat_tower_size:
+		house_full = true
+	else:
+		await get_tree().create_timer(0.4).timeout
+		door_can_be_opened = true
+		open_door()
+
 func open_door():
 	if not door_can_be_opened:
 		return
@@ -65,12 +73,10 @@ func open_door():
 	$Door.get_node("DoorSound").play()
 	
 	if cat.ability_type == Cat.AbilityType.EXTRA:
-		if len(cats_inside) == cat_tower_size:
-			house_full = true
-		else:
-			await get_tree().create_timer(0.4).timeout
-			door_can_be_opened = true
-			open_door()
+		extra_cat()
+	elif cat.ability_type == Cat.AbilityType.EXTRA_2:
+		extra_cat()
+		extra_cat()
 			
 	update_stats()
 

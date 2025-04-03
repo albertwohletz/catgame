@@ -14,5 +14,6 @@ ability_description = "If the tree is full, +5 [color=yellow]popularity[/color].
 animated_sprite = ExtResource("1_q50iw")
 targeted_ability = false
 ability_used = false
+star = false
 ability_type = 5
 metadata/_custom_type_script = "uid://dak7klr482ix0"
