@@ -1,41 +1,22 @@
 extends Panel
+@export var cat: Cat:
+	set(value):
+		cat = value
+		if $CatInHouse != null:
+			$CatInHouse.cat = cat
 
-@export var cat : Cat
 @export var num_available : int
 
 signal buy_cat(cat_resource)
+
+func _ready():
+	print('cat_in_shop_ready' + cat.name)
 
 func _process(delta):
 	if cat == null:
 		print('cat is unexpectedly null in cat_in_shop._ready')
 		return
-	$PopularityLabel.text = str(cat.popularity)
-	$CashLabel.text = str(cat.cash)
-	
-	$TroubleLabel.text = ""
-	if cat.trouble > 0:
-		$TroubleLabel.text = "♫"
-		$TroubleLabel.modulate = Color.RED
-	elif cat.trouble < 0:
-		$TroubleLabel.text = "♫"
-		$TroubleLabel.modulate = Color.LAWN_GREEN
-		
-	if cat.ability_type != Cat.AbilityType.NONE:
-		$TroubleLabel.modulate = Color.PURPLE
-		
-		if cat.ability_type == Cat.AbilityType.PEEK: 
-			$TroubleLabel.text = "P"
-		elif cat.ability_type == Cat.AbilityType.BOOT: 
-			$TroubleLabel.text = "B"
-		elif cat.ability_type == Cat.AbilityType.FETCH: 
-			$TroubleLabel.text = "F"
-		elif cat.ability_type == Cat.AbilityType.SCORE: 
-			$TroubleLabel.text = "S"
-		elif cat.ability_type == Cat.AbilityType.EXTRA: 
-			$TroubleLabel.text = "+"
-		elif cat.ability_type == Cat.AbilityType.TELEPORT: 
-			$TroubleLabel.text = "T"
-		
+
 	if num_available > 0:
 		$BuyButton.text = str(cat.cost)
 		if not cat.star:
@@ -54,9 +35,3 @@ func _on_buy_button_pressed() -> void:
 
 func disable():
 	$BuyButton.disabled = true
-	
-func _on_mouse_entered():
-	$CatTooltip.show_tooltip(cat.ability_description)
-
-func _on_mouse_exited():
-	$CatTooltip.hide_tooltip()

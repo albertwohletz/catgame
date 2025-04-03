@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3 uid="uid://hnq53iqwgy4"]
+[gd_scene load_steps=8 format=3 uid="uid://hnq53iqwgy4"]
 
 [ext_resource type="Script" uid="uid://1s822bw436ys" path="res://cat_in_shop.gd" id="1_va247"]
 [ext_resource type="Resource" uid="uid://cbiiok2kjrpw1" path="res://cats/amogus_cat.tres" id="2_va247"]
-[ext_resource type="SpriteFrames" uid="uid://i7g1obsuvdy6" path="res://sprites/cats/fat_luckycat.gif" id="3_mrmi8"]
-[ext_resource type="PackedScene" uid="uid://ctoqxls8i8bw4" path="res://cat_tooltip.tscn" id="4_rk3dp"]
+[ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="3_48whw"]
+[ext_resource type="PackedScene" uid="uid://dodiqj0h6k77e" path="res://cats/amogus_cat.tscn" id="4_48whw"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="5_qqnvv"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_va247"]
 bg_color = Color(1, 0.243652, 0.66039, 1)
@@ -12,6 +13,22 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0, 0, 0, 1)
+
+[sub_resource type="Resource" id="Resource_l1o83"]
+resource_local_to_scene = true
+script = ExtResource("5_qqnvv")
+name = "Sus Cat"
+cost = 4
+popularity = 2
+cash = 0
+trouble = 0
+ability_description = "[color=purple]Peek[/color] at the next cat.  Admit or reject it."
+animated_sprite = ExtResource("4_48whw")
+targeted_ability = false
+ability_used = false
+star = false
+ability_type = 1
+metadata/_custom_type_script = "uid://dak7klr482ix0"
 
 [node name="CatInShop" type="Panel"]
 custom_minimum_size = Vector2(250, 250)
@@ -48,61 +65,18 @@ Left"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="PopularityLabel" type="Label" parent="."]
+[node name="CatInHouse" parent="." instance=ExtResource("3_48whw")]
 layout_mode = 0
-offset_left = 140.0
-offset_top = 29.0
-offset_right = 190.0
-offset_bottom = 98.0
-theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
-theme_override_font_sizes/font_size = 50
-text = "2"
-horizontal_alignment = 2
-
-[node name="TroubleLabel" type="Label" parent="."]
-layout_mode = 0
-offset_left = 140.0
-offset_top = -15.0
-offset_right = 190.0
-offset_bottom = 54.0
-theme_override_font_sizes/font_size = 50
-text = "T"
-horizontal_alignment = 2
-
-[node name="CashLabel" type="Label" parent="."]
-layout_mode = 0
-offset_left = 140.0
-offset_top = 74.0
-offset_right = 190.0
-offset_bottom = 143.0
-theme_override_colors/font_color = Color(0.022417, 0.489361, 0.12737, 1)
-theme_override_font_sizes/font_size = 50
-text = "2"
-horizontal_alignment = 2
+cat = SubResource("Resource_l1o83")
 
 [node name="NameLabel" type="Label" parent="."]
 layout_mode = 0
-offset_left = 10.0
-offset_top = 133.0
-offset_right = 243.0
-offset_bottom = 188.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
+offset_left = 8.0
+offset_top = 128.0
+offset_right = 240.0
+offset_bottom = 183.0
 theme_override_font_sizes/font_size = 40
 text = "CatName"
-horizontal_alignment = 1
-
-[node name="AnimatedSprite" type="AnimatedSprite2D" parent="."]
-position = Vector2(70.7483, 63)
-sprite_frames = ExtResource("3_mrmi8")
-animation = &"gif"
-
-[node name="CatTooltip" parent="." instance=ExtResource("4_rk3dp")]
-layout_mode = 0
-anchors_preset = 0
-anchor_right = 0.0
-offset_top = 192.0
-offset_right = 500.0
-offset_bottom = 292.0
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
 [connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]

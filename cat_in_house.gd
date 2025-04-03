@@ -1,6 +1,7 @@
 extends Button
 
-@export var cat : Cat
+@export var cat: Cat
+			
 signal click_cat(cat_resource, object)
 
 var delta_x = 0
@@ -109,11 +110,20 @@ func score_cat(pop : int, cash: int):
 	$ScoreCat.visible = false
 
 func _ready():
+	print('cat_in_house_ready' + cat.name)
+	if cat != null:
+		animate_cat()
+		
+func animate_cat():
+	print('animate_cat' + cat.name)
 	if cat.trouble > 0:
 		shake()
-		
 	if cat.animated_sprite:
 		var cat_sprite_instance = cat.animated_sprite.instantiate()
+		var foo = $AnimatedSprite
+		if $AnimatedSprite == null:
+			printerr("Placeholder sprite for " + cat.name + " unexpectedly null")
+			return
 		cat_sprite_instance.position = $AnimatedSprite.position
 		add_child(cat_sprite_instance)
 		cat_sprite_instance.play()

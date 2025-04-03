@@ -48,6 +48,7 @@ func _ready():
 			if owned_cat.name == cat.name:
 				num_owned += 1
 		
+		print('creating cat_in_shop_instance' + cat.name)
 		var cat_shop_instance = cat_in_shop.instantiate()
 		cat_shop_instance.connect("buy_cat", _on_buy_cat) # Connect
 		cat_shop_instance.cat = cat
@@ -55,18 +56,20 @@ func _ready():
 			cat_shop_instance.num_available = 999
 		else:
 			cat_shop_instance.num_available = max_each_cat - num_owned
+			
 		$ShopContainer.add_child(cat_shop_instance)
 		cat_shop_instance.position.x = xpos
 		cat_shop_instance.position.y = ypos
-		if cat.animated_sprite:
-			var cat_sprite_instance = cat.animated_sprite.instantiate()
-			var placeholder_node = cat_shop_instance.get_node("AnimatedSprite")
-			cat_sprite_instance.position = placeholder_node.position
-			cat_shop_instance.add_child(cat_sprite_instance)
-			cat_sprite_instance.play()
-			cat_shop_instance.remove_child(placeholder_node)
-		else:
-			print("Could not find animated sprite for" + cat.name)
+		
+		#if cat.animated_sprite:
+			#var cat_sprite_instance = cat.animated_sprite.instantiate()
+			#var placeholder_node = cat_shop_instance.get_node("AnimatedSprite")
+			#cat_sprite_instance.position = placeholder_node.position
+			#cat_shop_instance.add_child(cat_sprite_instance)
+			#cat_sprite_instance.play()
+			#cat_shop_instance.remove_child(placeholder_node)
+		#else:
+			#print("Could not find animated sprite for" + cat.name)
 		
 		xpos += cat_shop_instance.get_size().x
 		if cat_count % num_cats_per_row == 0:
