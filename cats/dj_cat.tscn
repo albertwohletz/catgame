@@ -3,6 +3,7 @@
 [ext_resource type="SpriteFrames" uid="uid://c1i5dmlwp4ct8" path="res://sprites/cats/dj_cat.gif" id="1_tfc4q"]
 
 [node name="DJ Cat" type="AnimatedSprite2D"]
+scale = Vector2(2, 2)
 sprite_frames = ExtResource("1_tfc4q")
 animation = &"gif"
 frame_progress = 0.757446

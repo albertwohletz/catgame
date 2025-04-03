@@ -1,11 +1,11 @@
-[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://cg7xyx5d0xiqm"]
+[gd_resource type="Resource" load_steps=3 format=3 uid="uid://cg7xyx5d0xiqm"]
 
+[ext_resource type="Script" uid="uid://8cwyce7u163p" path="res://cats/dj_cat.gd" id="1_4molf"]
 [ext_resource type="PackedScene" uid="uid://crc1f7n7phdgc" path="res://cats/dj_cat.tscn" id="1_stofa"]
-[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 resource_local_to_scene = true
-script = ExtResource("2_poul4")
+script = ExtResource("1_4molf")
 name = "DJ Cat"
 cost = 11
 popularity = 1
@@ -15,5 +15,6 @@ ability_description = "+2 [color=green]cash[/color] per [color=red]Noise ♫[/co
 animated_sprite = ExtResource("1_stofa")
 targeted_ability = false
 ability_used = false
+star = false
 ability_type = 5
 metadata/_custom_type_script = "uid://dak7klr482ix0"

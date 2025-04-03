@@ -136,6 +136,10 @@ func _on_click_cat(cat: Cat, cat_object):
 				targeting_cat.ability_used = true
 			Cat.AbilityType.SCORE_CAT:
 				score_cat(cat)
+				targeting_cat.ability_used = true
+			Cat.AbilityType.BUFF_CAT:
+				targeting_cat.ability_used = true
+				cat.popularity += 1
 			
 		targeting_cat = null
 		targeting_ability = false
@@ -156,7 +160,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		$ToolTip.show_tooltip(cat.ability_description)
 		return
 	
-	match targeting_cat.ability_type:
+	match cat.ability_type:
 		Cat.AbilityType.PEEK:
 			show_next_cat()
 			cat.ability_used = true
@@ -230,12 +234,9 @@ func _draw():
 	if targeting_ability:
 		draw_line(targeted_from, mouse_position, Color.RED, 2)
 	
-func score_cat(cat):
-	var pop = cat.cat.get_popularity(cats_inside, cat_tower_size)
-	var cash = cat.cat.get_cash(cats_inside)
-	
-	if pop > 0 or cash > 0:
-		cat.score_cat(pop, cash)
+func score_cat(cat: Cat):
+	var pop = cat.get_popularity(cats_inside, cat_tower_size)
+	var cash = cat.get_cash(cats_inside)
 		
 	if pop != 0:
 		total_pop = min(65, total_pop + pop)
@@ -260,7 +261,8 @@ func _on_ui_end_day() -> void:
 		$WinGame.get_node("AnimatedSprite2D").play()
 	else:
 		for cat in cat_sprites:
-			score_cat(cat)
+			score_cat(cat.cat)
+			await get_tree().create_timer(0.5).timeout
 		
 		emit_signal("scene_ended")
 	
