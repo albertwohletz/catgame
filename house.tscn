@@ -2,8 +2,7 @@
 
 [ext_resource type="Script" uid="uid://xu4n1kme3wt3" path="res://house.gd" id="1_hfkix"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_o1325"]
-[ext_resource type="Resource" uid="uid://du62oyf2065w0" path="res://cats/photographer_cat.tres" id="3_umavc"]
-[ext_resource type="Resource" uid="uid://tca6mav64is2" path="res://cats/witch_cat.tres" id="4_shbcp"]
+[ext_resource type="Resource" uid="uid://cx715pvcfjcum" path="res://cats/fisher_cat.tres" id="3_umavc"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="5_obbqb"]
 [ext_resource type="Texture2D" uid="uid://bxim4lcftth5i" path="res://sprites/house_inside_no_stairs_ai.png" id="6_fl8vv"]
 [ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="7_2y50f"]
@@ -14,14 +13,15 @@
 [ext_resource type="AudioStream" uid="uid://dd8200f1hbdkq" path="res://sounds/angrymeow.mp3" id="10_q8yd6"]
 [ext_resource type="PackedScene" uid="uid://cmym41b1xe306" path="res://view_deck.tscn" id="11_k3v7f"]
 [ext_resource type="PackedScene" uid="uid://ctoqxls8i8bw4" path="res://cat_tooltip.tscn" id="14_umavc"]
+[ext_resource type="AudioStream" uid="uid://bqvnwjt4hatcg" path="res://sounds/meow.mp3" id="21_1xqxo"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_0l6dv"]
 
 [node name="House" type="Node2D"]
 script = ExtResource("1_hfkix")
-cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_umavc"), ExtResource("3_umavc"), ExtResource("3_umavc"), ExtResource("4_shbcp"), ExtResource("4_shbcp"), ExtResource("4_shbcp"), ExtResource("4_shbcp"), ExtResource("4_shbcp"), ExtResource("4_shbcp")])
-cat_tower_size = 20
+cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_umavc")])
 cat_in_house = ExtResource("5_obbqb")
+metadata/_edit_group_ = true
 
 [node name="Background" type="Sprite2D" parent="."]
 position = Vector2(1032, 536)
@@ -109,6 +109,9 @@ offset_left = 150.0
 offset_top = 16.0
 offset_right = 1150.0
 offset_bottom = 116.0
+
+[node name="Meow" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("21_1xqxo")
 
 [connection signal="end_day" from="UI" to="." method="_on_ui_end_day"]
 [connection signal="pressed" from="Door/DoorButton" to="." method="_on_door_button_pressed"]

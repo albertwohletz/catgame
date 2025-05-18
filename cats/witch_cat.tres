@@ -13,8 +13,7 @@ cash = -1
 trouble = 0
 ability_description = "Permanently adds +1 [color=yellow]popularity[/color] to any guest in the house (only usable on guests with [color=yellow]popularity[/color] less than 9)."
 animated_sprite = ExtResource("1_stofa")
-targeted_ability = false
 ability_used = false
 star = false
-ability_type = 12
+ability_type = 15
 metadata/_custom_type_script = "uid://dak7klr482ix0"

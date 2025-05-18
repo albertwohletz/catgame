@@ -13,8 +13,7 @@ cash = 0
 trouble = 0
 ability_description = "[color=purple]Boot[/color] a cat from the house for the day."
 animated_sprite = ExtResource("1_wf5h1")
-targeted_ability = true
 ability_used = false
 star = false
-ability_type = 2
+ability_type = 4
 metadata/_custom_type_script = "uid://dak7klr482ix0"

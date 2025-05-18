@@ -11,15 +11,12 @@ func _ready() -> void:
 	tooltip_timer.timeout.connect(_on_tooltip_timer_timeout)
 	
 func show_tooltip(text: String):
-	print('show_tooltip')
 	tooltip_timer.start()
 	$RichTextLabel.text = text
 	
 func hide_tooltip():
-	print('hide_tooltip')
 	tooltip_timer.stop()
 	hide()
 
 func _on_tooltip_timer_timeout():
-	print('_on_tooltip_timer_timeout')
 	show()

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=3 format=3 uid="uid://cg7xyx5d0xiqm"]
+[gd_resource type="Resource" script_class="DjCat" load_steps=3 format=3 uid="uid://cg7xyx5d0xiqm"]
 
 [ext_resource type="Script" uid="uid://8cwyce7u163p" path="res://cats/dj_cat.gd" id="1_4molf"]
 [ext_resource type="PackedScene" uid="uid://crc1f7n7phdgc" path="res://cats/dj_cat.tscn" id="1_stofa"]
@@ -13,8 +13,7 @@ cash = 0
 trouble = 0
 ability_description = "+2 [color=green]cash[/color] per [color=red]Noise ♫[/color]."
 animated_sprite = ExtResource("1_stofa")
-targeted_ability = false
 ability_used = false
 star = false
-ability_type = 5
+ability_type = 8
 metadata/_custom_type_script = "uid://dak7klr482ix0"

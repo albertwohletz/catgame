@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://bbopqo24ycw21"
+path="res://.godot/imported/meow_trampoline.gif-90e9ed7b23b1b363aa6580d3fb3522ec.tres"
+
+[deps]
+
+source_file="res://sprites/cats/meow_trampoline.gif"
+dest_files=["res://.godot/imported/meow_trampoline.gif-90e9ed7b23b1b363aa6580d3fb3522ec.tres"]
+
+[params]
+
+frames_per_second=30

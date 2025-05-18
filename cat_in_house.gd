@@ -3,6 +3,8 @@ extends Button
 @export var cat: Cat
 			
 signal click_cat(cat_resource, object)
+@export var targeting_ability = false
+@export var show_name: bool = false
 
 var delta_x = 0
 var delta_y = 0
@@ -31,109 +33,156 @@ func remove_button_styling():
 	self.add_theme_stylebox_override("focus", style) #Optional, removes focus outline.
 
 func update_labels():
-	$PopularityLabel.text = str(cat.popularity)
-	$CashLabel.text = str(cat.cash)
-	
 	$TroubleLabel.text = ""
+	$AbilityLabel.text = ""
 	if cat.trouble > 0:
-		$TroubleLabel.text = "♫"
+		$TroubleLabel.text = "🔊"
 		$TroubleLabel.modulate = Color.RED
 	elif cat.trouble < 0:
-		$TroubleLabel.text = "♫"
+		$TroubleLabel.text = "🔇"
 		$TroubleLabel.modulate = Color.LAWN_GREEN
-		
-	if cat.ability_type != Cat.AbilityType.NONE and not cat.ability_used:
-		$TroubleLabel.modulate = Color.PURPLE
-		
-		if cat.ability_type == Cat.AbilityType.PEEK: 
-			$TroubleLabel.text = "P"
-		elif cat.ability_type == Cat.AbilityType.BOOT: 
-			$TroubleLabel.text = "B"
-		elif cat.ability_type == Cat.AbilityType.FETCH: 
-			$TroubleLabel.text = "F"
-		elif cat.ability_type == Cat.AbilityType.SCORE: 
-			$TroubleLabel.text = "S"
-		elif cat.ability_type == Cat.AbilityType.EXTRA: 
-			$TroubleLabel.text = "+"
-		elif cat.ability_type == Cat.AbilityType.EXTRA_2: 
-			$TroubleLabel.text = "++"
-		elif cat.ability_type == Cat.AbilityType.TELEPORT: 
-			$TroubleLabel.text = "T"
-	else:
-		self.tooltip_text = ""
-		remove_button_styling()
+	if cat != null and show_name:
+		$CatLabel.text = cat.name
 		
 	if cat.ability_used:
-		#$AbilityActiveRect.visible = true
-		pass
-
-func score_cat(pop : int, cash: int):
-	if pop == 0 and cash == 0:
 		return
-
-	$ScoreCat.visible = true
-	var meow = 0
-	if meow == 0:
-		$ScoreMeow1.play()
-	elif meow == 1:
-		$ScoreMeow2.play()
-	elif meow == 2:
-		$ScoreMeow3.play()
-	elif meow == 3:
-		$ScoreMeow4.play()
+		
+	$StarLabel.visible = cat.star
 	
-	# Score pop if not 0
-	if pop != 0:
-		$ScorePopLabel.visible = true
-		
-	if pop > 0:
-		$ScorePopLabel.text = "+" + str(pop)
-		await get_tree().create_timer(0.5).timeout
-	elif pop < 0:
-		$ScorePopLabel.text = str(pop)
+	match cat.ability_type:
+		Cat.AbilityType.PEEK: 
+			$AbilityLabel.text = "👀"
+		Cat.AbilityType.BOOT: 
+			$AbilityLabel.text = "👉"
+		Cat.AbilityType.FETCH: 
+			$AbilityLabel.text = "🎣"
+		Cat.AbilityType.EXTRA: 
+			$AbilityLabel.text = "+"
+		Cat.AbilityType.EXTRA_2: 
+			$AbilityLabel.text = "++"
+		Cat.AbilityType.TELEPORT: 
+			$AbilityLabel.text = "⬅"
+		Cat.AbilityType.SILENCE_CATS: 
+			$AbilityLabel.text = "S"
+		Cat.AbilityType.STAR_SWAP: 
+			$AbilityLabel.text = "🔄"
+		Cat.AbilityType.SCORE_NEXT_CAT: 
+			$AbilityLabel.text = "🚪"
+		Cat.AbilityType.SCORE_CAT:
+			$AbilityLabel.text = "📷"
+		Cat.AbilityType.BUFF_CAT:
+			$AbilityLabel.text = "✨"
+		Cat.AbilityType.REFRESH_CATS:
+			$AbilityLabel.text = "☕"
+		Cat.AbilityType.SCORE_CASH: 
+			if not $CashLabel.text.ends_with("+"):
+				$CashLabel.text = $CashLabel.text + '+'
+		Cat.AbilityType.SCORE_POP: 
+			if not $PopularityLabel.text.ends_with("+"):
+				$PopularityLabel.text = $PopularityLabel.text + '+'
+
+	
+
+
+func score_popularity_animation(popularity, animation_duration):
+	$ScoreCat.visible = true
+	$ScorePopLabel.visible = true
+	
+	if popularity > 0:
+		$ScorePopLabel.text = "+" + str(popularity)
+	elif popularity < 0:
+		$ScorePopLabel.text = str(popularity)
 		$ScorePopLabel.modulate = Color.RED
-		await get_tree().create_timer(0.5).timeout
-	$ScorePopLabel.visible = false
 		
-	# Score cash if not 0
-	if cash != 0:
-		$ScoreCashLabel.visible = true
+	await get_tree().create_timer(animation_duration).timeout
+	$ScorePopLabel.visible = false
+	$ScoreCat.visible = false
+
+func score_cash_animation(cash, animation_duration):
+	$ScoreCat.visible = true
+	$ScoreCashLabel.visible = true
+	
 	if cash > 0:
 		$ScoreCashLabel.text = "+" + str(cash)
-		await get_tree().create_timer(0.5).timeout
 	elif cash < 0:
 		$ScoreCashLabel.text = str(cash)
 		$ScoreCashLabel.modulate = Color.RED
-		await get_tree().create_timer(0.5).timeout
-	$ScoreCashLabel.visible = false
 		
+	await get_tree().create_timer(animation_duration).timeout
+	$ScoreCashLabel.visible = false
 	$ScoreCat.visible = false
-
+		
 func _ready():
-	print('cat_in_house_ready' + cat.name)
+	$PopularityLabel.text = str(cat.get_popularity([], 0))
+	$CashLabel.text = str(cat.get_cash([]))
+		
 	if cat != null:
 		animate_cat()
 		
+func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector2:
+	if not sprite:
+		printerr("Error: AnimatedSprite2D node is null.")
+		return Vector2.ZERO
+
+	var sprite_frames: SpriteFrames = sprite.sprite_frames
+	if not sprite_frames:
+		print_rich("[color=orange]Warning:[/color] AnimatedSprite2D '", sprite.name, "' does not have a SpriteFrames resource assigned.")
+		return Vector2.ZERO
+
+	var animation_name: StringName = sprite.animation # Get current animation
+	if animation_name == "" or not sprite_frames.has_animation(animation_name):
+		# If no animation is set or the set animation doesn't exist,
+		# try to get the first animation in the list.
+		var anim_names = sprite_frames.get_animation_names()
+		if anim_names.is_empty():
+			print_rich("[color=orange]Warning:[/color] SpriteFrames in '", sprite.name, "' has no animations defined.")
+			return Vector2.ZERO
+		animation_name = anim_names[0]
+		print_rich("[color=gray_light]Info:[/color] AnimatedSprite2D '", sprite.name, "' has no active animation or it's invalid. Using first available animation '", animation_name, "' for size check.")
+
+	if sprite_frames.get_frame_count(animation_name) == 0:
+		print_rich("[color=orange]Warning:[/color] Animation '", animation_name, "' in '", sprite.name, "' has no frames.")
+		return Vector2.ZERO
+
+	var frame_texture: Texture2D = sprite_frames.get_frame_texture(animation_name, 0)
+	if not frame_texture:
+		print_rich("[color=orange]Warning:[/color] Could not retrieve texture for the first frame of animation '", animation_name, "' in '", sprite.name, "'.")
+		return Vector2.ZERO
+
+	return frame_texture.get_size()
+
 func animate_cat():
-	print('animate_cat' + cat.name)
 	if cat.trouble > 0:
 		shake()
 	if cat.animated_sprite:
 		var cat_sprite_instance = cat.animated_sprite.instantiate()
-		var foo = $AnimatedSprite
 		if $AnimatedSprite == null:
 			printerr("Placeholder sprite for " + cat.name + " unexpectedly null")
 			return
 		cat_sprite_instance.position = $AnimatedSprite.position
 		add_child(cat_sprite_instance)
+		if cat_sprite_instance  is AnimatedSprite2D:
+			var sprite_v2 = get_animated_sprite_original_frame_size(cat_sprite_instance)
+			if (sprite_v2.x != 128 or sprite_v2.y != 128):
+				cat_sprite_instance.scale = Vector2(128.0/sprite_v2.x, 128.0/sprite_v2.y)
+				printerr("Adjusting scale of " + cat.name + " to ", cat_sprite_instance.scale)
 		cat_sprite_instance.play()
 		remove_child($AnimatedSprite)
 
 func _process(delta):
 	update_labels()
+	if cat.ability_used:
+		$AbilityInUseRect.visible = false
+		targeting_ability = false
+	elif targeting_ability:
+		$AbilityInUseRect.visible = true
+	
+	if cat.has_active_ability():
+		$AbilityActiveRect.visible = true
+	else:
+		$AbilityActiveRect.visible = false
 
 func _on_pressed() -> void:
-	print('_on_pressed: ' + cat.name)
 	emit_signal("click_cat", cat, self)
 	
 func _on_mouse_entered():

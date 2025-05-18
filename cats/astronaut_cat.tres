@@ -5,14 +5,13 @@
 
 [resource]
 script = ExtResource("2_rq2f1")
-name = "Ghostbuster Cat"
+name = "Astronaut Cat"
 cost = 45
 popularity = 0
 cash = 0
 trouble = -1
 ability_description = "Have 4 on your cat tree to win the game!"
 animated_sprite = ExtResource("1_ysk0a")
-targeted_ability = false
 ability_used = false
 star = true
 ability_type = 0

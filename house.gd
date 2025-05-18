@@ -70,15 +70,15 @@ func open_door():
 	var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
 	display_cat(cat, cat_pos.x, cat_pos.y)
 	
-	$Door.get_node("DoorSound").play()
+	# $Door.get_node("DoorSound").play()
+	$Meow.play()
 	
 	if cat.ability_type == Cat.AbilityType.EXTRA:
 		extra_cat()
 	elif cat.ability_type == Cat.AbilityType.EXTRA_2:
 		extra_cat()
 		extra_cat()
-			
-	update_stats()
+	return cat
 
 func display_cats(cat_resources : Array[Cat]):
 	for cat in cat_sprites:
@@ -135,42 +135,46 @@ func _on_click_cat(cat: Cat, cat_object):
 				boot_cat(cat)
 				targeting_cat.ability_used = true
 			Cat.AbilityType.SCORE_CAT:
-				score_cat(cat)
+				score_cat(cat_object, 1)
 				targeting_cat.ability_used = true
 			Cat.AbilityType.BUFF_CAT:
 				targeting_cat.ability_used = true
 				cat.popularity += 1
-			
+			Cat.AbilityType.BUFF_CAT:
+				for outside_cat in cats_outside:
+					if outside_cat.star:
+						targeting_cat.ability_used = true
+						cats_outside.append(cat)
+						cats_inside.append(outside_cat)
+						cats_outside.erase(outside_cat)
+
 		targeting_cat = null
 		targeting_ability = false
-		$ToolTip.hide()
 		return
 	
-	if cat.ability_used:
+	if not cat.has_active_ability():
 		return
 	
-	print(cat.name + ' using ability' + str(cat.ability_type))
+	print('===>' + cat.name + ' using ability' + cat.AbilityType.keys()[cat.ability_type])
 	
 	# We are trying to use a cat's ability.
-	if cat.targeted_ability:
+	if cat.targeted_ability():
 		print(cat.name + ' is targeting an ability')
 		targeting_ability = true
 		targeted_from = get_viewport().get_mouse_position()
 		targeting_cat = cat 
+		cat_object.targeting_ability = true
 		$ToolTip.show_tooltip(cat.ability_description)
 		return
 	
 	match cat.ability_type:
 		Cat.AbilityType.PEEK:
 			show_next_cat()
-			cat.ability_used = true
 		Cat.AbilityType.FETCH:
-			cat.ability_used = true
 			pick_cat()
 		Cat.AbilityType.TELEPORT:
 			# TODO play sound effect
 			# TODO play graphic effect
-			cat.ability_used = true
 			while not cats_inside.is_empty():
 				var c = cats_inside.front()
 				cats_outside.append(c)
@@ -182,19 +186,35 @@ func _on_click_cat(cat: Cat, cat_object):
 				# Can't refresh themselves.
 				if c.ability_type != Cat.AbilityType.REFRESH_CATS:
 					c.ability_used = false
-			cat.ability_used = true
 		Cat.AbilityType.SILENCE_CATS:
 			for c in cats_inside:
 				if c.trouble > 0:
 					c.trouble = 0
+		Cat.AbilityType.SCORE_NEXT_CAT:
+			print('score_next_cat')
+			var next_cat = open_door()
+			var cash = next_cat.get_cash(cats_inside)
+			var pop = next_cat.get_popularity(cats_inside, cat_tower_size)
+			print('got next cat' + next_cat.name + str(cash) + str(pop))
+			total_pop += cash
+			total_cash += pop
+			#cat_object.score_cash_animation(cash, 0)
+			#cat_object.score_popularity_animation(pop, 0)
+		_:
+			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
+	cat.ability_used = true
 	
 func update_stats():
 	trouble = 0
+	var earned_pop = 0
+	var earned_cash = 0
 	for cat in cats_inside:
 		if cat != null:
 			trouble += cat.trouble
+			earned_pop += cat.get_popularity(cats_inside, cat_tower_size)
+			earned_cash += cat.get_cash(cats_inside)
 			
-	$UI.update_stats(total_pop,total_cash)
+	$UI.update_stats(total_pop,total_cash, earned_pop, earned_cash)
 	$CatTower.set_trouble(trouble)
 	
 	if trouble >= 3 or house_full:
@@ -229,26 +249,38 @@ func _process(delta):
 	if targeting_ability:
 		mouse_position = get_global_mouse_position()
 		queue_redraw() # Request a redraw
-
+		
+	for cat_sprite in cat_sprites:
+		cat_sprite.get_node("PopularityLabel").text = str(cat_sprite.cat.get_popularity(cats_inside, cat_tower_size))
+		cat_sprite.get_node("CashLabel").text = str(cat_sprite.cat.get_cash(cats_inside))
+		
+	update_stats()
+	
+	if not targeting_ability:
+		$ToolTip.hide()
 func _draw():
 	if targeting_ability:
 		draw_line(targeted_from, mouse_position, Color.RED, 2)
-	
-func score_cat(cat: Cat):
+
+func score_cat(cat_in_house: Node, animation_duration):
+	var cat = cat_in_house.cat
 	var pop = cat.get_popularity(cats_inside, cat_tower_size)
 	var cash = cat.get_cash(cats_inside)
 		
 	if pop != 0:
 		total_pop = min(65, total_pop + pop)
-		await get_tree().create_timer(0.5).timeout
-	$UI.update_stats(total_pop,total_cash)
+		cat_in_house.score_popularity_animation(pop, animation_duration)
+	await get_tree().create_timer(animation_duration).timeout
 		
 	if cash != 0:
 		total_cash = min(65, total_cash + cash)
-		await get_tree().create_timer(0.5).timeout
-	$UI.update_stats(total_pop,total_cash)
+		cat_in_house.score_cash_animation(cash, animation_duration)
+	await get_tree().create_timer(animation_duration).timeout
+	$UI.update_stats(total_pop,total_cash, 0, 0)
 	
 func _on_ui_end_day() -> void:
+	var timeout = 2
+	
 	# Check Win
 	var star_count = 0
 	for cat in cats_inside:
@@ -260,11 +292,14 @@ func _on_ui_end_day() -> void:
 		$WinGame.visible = true
 		$WinGame.get_node("AnimatedSprite2D").play()
 	else:
-		for cat in cat_sprites:
-			score_cat(cat.cat)
-			await get_tree().create_timer(0.5).timeout
-		
-		emit_signal("scene_ended")
+		for cat_in_house in cat_sprites:
+			score_cat(cat_in_house, 0)
+			
+	await get_tree().create_timer(0.5).timeout
+	
+	for cat in cats_inside:
+		cat.clean_up()
+	emit_signal("scene_ended")
 	
 func view_deck(pick_cat : bool):
 	$ViewDeck.visible = true

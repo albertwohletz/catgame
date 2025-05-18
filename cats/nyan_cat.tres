@@ -12,7 +12,6 @@ cash = 0
 trouble = 1
 ability_description = "Have 4 on your cat tree to win the game!"
 animated_sprite = ExtResource("1_mjivm")
-targeted_ability = false
 ability_used = false
 star = true
 ability_type = 0

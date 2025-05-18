@@ -13,7 +13,7 @@ cash = 0
 trouble = 0
 ability_description = "+2 [color=yellow]popularity[/color] per [color=red]♫ Noise[/color]."
 animated_sprite = ExtResource("1_stofa")
-targeted_ability = false
 ability_used = false
-ability_type = 5
+star = false
+ability_type = 7
 metadata/_custom_type_script = "uid://dak7klr482ix0"

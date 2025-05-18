@@ -4,6 +4,7 @@ extends Panel
 		cat = value
 		if $CatInHouse != null:
 			$CatInHouse.cat = cat
+			$CatInHouse.get_node("AbilityActiveRect").visible = false
 
 @export var num_available : int
 

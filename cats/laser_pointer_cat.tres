@@ -13,7 +13,7 @@ cash = -1
 trouble = 0
 ability_description = "[color=purple]Fetch[/color] a cat from outside."
 animated_sprite = ExtResource("1_stofa")
-targeted_ability = false
 ability_used = false
-ability_type = 3
+star = false
+ability_type = 5
 metadata/_custom_type_script = "uid://dak7klr482ix0"

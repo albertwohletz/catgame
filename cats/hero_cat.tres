@@ -13,8 +13,7 @@ cash = 0
 trouble = 0
 ability_description = "Have 4 star cats on your tree to win the game.  [color=purple]Boot[/color] a cat from the house for the day."
 animated_sprite = ExtResource("1_stofa")
-targeted_ability = false
 ability_used = false
 star = true
-ability_type = 2
+ability_type = 4
 metadata/_custom_type_script = "uid://dak7klr482ix0"

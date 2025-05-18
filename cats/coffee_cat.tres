@@ -6,13 +6,13 @@
 [resource]
 script = ExtResource("2_poul4")
 name = "Coffee Cat"
-cost = 7
-popularity = 2
-cash = 3
-trouble = 1
-ability_description = "Causes [color=red]♫ Noise[/color]."
+cost = 5
+popularity = 1
+cash = 0
+trouble = 0
+ability_description = "Refreshes any used cat's ability.  Does not refresh other coffee cats."
 animated_sprite = ExtResource("1_cdds4")
-targeted_ability = false
 ability_used = false
-ability_type = 0
+star = false
+ability_type = 13
 metadata/_custom_type_script = "uid://dak7klr482ix0"

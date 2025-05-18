@@ -12,7 +12,6 @@ cash = 0
 trouble = 0
 ability_description = "[color=purple]Fetch[/color] a cat from outside."
 animated_sprite = ExtResource("1_mkru0")
-targeted_ability = false
 ability_used = false
 star = false
 ability_type = 3

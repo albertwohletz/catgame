@@ -6,14 +6,13 @@
 [resource]
 script = ExtResource("2_du4p0")
 name = "Clown Cat"
-cost = 5
+cost = 0
 popularity = 0
 cash = -1
 trouble = 0
 ability_description = "If the tree is full, +5 [color=yellow]popularity[/color]."
 animated_sprite = ExtResource("1_q50iw")
-targeted_ability = false
 ability_used = false
 star = false
-ability_type = 5
+ability_type = 7
 metadata/_custom_type_script = "uid://dak7klr482ix0"

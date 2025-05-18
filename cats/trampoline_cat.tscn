@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://dw8bts6sr78hu"]
+
+[ext_resource type="SpriteFrames" uid="uid://bbopqo24ycw21" path="res://sprites/cats/meow_trampoline.gif" id="1_qfa68"]
+
+[node name="Trampoline Cat" type="AnimatedSprite2D"]
+scale = Vector2(3, 3)
+sprite_frames = ExtResource("1_qfa68")
+animation = &"gif"

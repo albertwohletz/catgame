@@ -8,11 +8,10 @@ class_name Cat
 @export var trouble : int = 0
 @export var ability_description : String = "Base Cat Does nothing."
 @export var animated_sprite : PackedScene
-@export var targeted_ability : bool # If ability requires a target.
 @export var ability_used : bool # If ability has been used.
 @export var star : bool
 
-enum AbilityType {NONE, PEEK, BOOT, FETCH, SPECIAL, SCORE, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT}
+enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT}
 @export var ability_type : AbilityType
 
 # Function to be overridden by individual cat types
@@ -45,6 +44,21 @@ func get_debug_string() -> String:
 	debug_str += "ability_used: " + str(ability_used)
 	return debug_str
 
+func has_active_ability():
+	if ability_used:
+		return false
+	return ability_type in [
+		AbilityType.STAR_SWAP,
+		AbilityType.PEEK, 
+		AbilityType.BOOT, 
+		AbilityType.FETCH, 
+		AbilityType.TELEPORT, 
+		AbilityType.SCORE_CAT, 
+		AbilityType.REFRESH_CATS, 
+		AbilityType.SILENCE_CATS, 
+		AbilityType.COPY_CAT, 
+		AbilityType.BUFF_CAT]
+
 func reset_ability():
 	ability_used = false
 
@@ -57,3 +71,15 @@ func get_cash(cats : Array[Cat]):
 # Called when cat enters the house
 func on_enter():
 	pass
+	
+func targeted_ability():
+	return ability_type in [
+		AbilityType.BOOT, 
+		AbilityType.SCORE_CAT, 
+		AbilityType.BUFF_CAT,
+		AbilityType.STAR_SWAP]
+		
+# Called at end of day
+func clean_up():
+	pass
+	

@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://5dp6jyn5hd4q"]
+[gd_scene load_steps=16 format=3 uid="uid://5dp6jyn5hd4q"]
 
 [ext_resource type="Script" uid="uid://bciu6fb1m4wav" path="res://cat_in_house.gd" id="1_55n7w"]
 [ext_resource type="Resource" uid="uid://b0pji5hjf0adb" path="res://cats/police_cat.tres" id="2_lor5x"]
@@ -9,68 +9,137 @@
 [ext_resource type="AudioStream" uid="uid://drgjve8m556eo" path="res://sounds/adrian_meow.mp3" id="6_5y870"]
 [ext_resource type="PackedScene" uid="uid://ctoqxls8i8bw4" path="res://cat_tooltip.tscn" id="7_lor5x"]
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5y870"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_u1vw3"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_l1cup"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_h0aaj"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_4tr2g"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hvyoq"]
+
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_55n7w"]
 
 [node name="CatInHouse" type="Button"]
 offset_right = 174.0
 offset_bottom = 129.0
-theme_override_colors/icon_normal_color = Color(0, 0, 0, 0)
+theme_override_colors/icon_normal_color = Color(0.960784, 0.819608, 0, 0)
+theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_5y870")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_u1vw3")
+theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_l1cup")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_h0aaj")
+theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_4tr2g")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_hvyoq")
 theme_override_styles/normal = SubResource("StyleBoxTexture_55n7w")
 script = ExtResource("1_55n7w")
 cat = ExtResource("2_lor5x")
+
+[node name="AbilityActiveRect" type="ColorRect" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 5.0
+offset_right = 125.0
+offset_bottom = 129.0
+mouse_filter = 1
+color = Color(0, 0.72549, 0.670588, 0.207843)
+
+[node name="AbilityInUseRect" type="ColorRect" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 5.0
+offset_right = 125.0
+offset_bottom = 129.0
+mouse_filter = 1
+color = Color(0.988235, 0.360784, 0.686275, 0.411765)
 
 [node name="ScoreCat" type="ColorRect" parent="."]
 visible = false
 layout_mode = 0
 offset_right = 172.0
 offset_bottom = 128.0
-color = Color(0.882353, 0.905882, 0.482353, 0.415686)
-
-[node name="AbilityActiveRect" type="ColorRect" parent="."]
-visible = false
-layout_mode = 0
-offset_right = 173.0
-offset_bottom = 129.0
-color = Color(0, 0.725316, 0.670527, 1)
+color = Color(0.882353, 0.905882, 0.482353, 0.054902)
 
 [node name="PopularityLabel" type="Label" parent="."]
 layout_mode = 0
-offset_left = 120.0
-offset_top = 27.0
-offset_right = 170.0
-offset_bottom = 96.0
-theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
+offset_left = -76.0
+offset_top = 15.0
+offset_right = -26.0
+offset_bottom = 84.0
+theme_override_colors/font_color = Color(0.412833, 0.373437, 0.0818268, 1)
 theme_override_font_sizes/font_size = 50
 text = "2"
 horizontal_alignment = 2
 
+[node name="CatLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = -8.0
+offset_top = 128.0
+offset_right = 133.0
+offset_bottom = 187.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 20
+text = "Photographer Cat"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
 [node name="TroubleLabel" type="Label" parent="."]
 layout_mode = 0
-offset_left = 118.0
-offset_top = -15.0
-offset_right = 168.0
-offset_bottom = 54.0
+offset_left = 17.0
+offset_top = -14.0
+offset_right = 49.0
+offset_bottom = 55.0
+scale = Vector2(-1, 1)
+theme_override_font_sizes/font_size = 50
+text = "T"
+horizontal_alignment = 2
+
+[node name="StarLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 136.0
+offset_top = -1.0
+offset_right = 172.0
+offset_bottom = 72.0
+scale = Vector2(-1, 1)
+theme_override_font_sizes/font_size = 25
+text = "🌟
+"
+horizontal_alignment = 2
+
+[node name="AbilityLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = -23.0
+offset_top = -26.0
+offset_right = 9.0
+offset_bottom = 43.0
+scale = Vector2(-1, 1)
 theme_override_font_sizes/font_size = 50
 text = "T"
 horizontal_alignment = 2
 
 [node name="CashLabel" type="Label" parent="."]
 layout_mode = 0
-offset_left = 120.0
-offset_top = 68.0
-offset_right = 170.0
-offset_bottom = 137.0
+offset_left = -76.0
+offset_top = 62.0
+offset_right = -26.0
+offset_bottom = 131.0
 theme_override_colors/font_color = Color(0.022417, 0.489361, 0.12737, 1)
 theme_override_font_sizes/font_size = 50
 text = "2"
 horizontal_alignment = 2
 
 [node name="AnimatedSprite" type="AnimatedSprite2D" parent="."]
-position = Vector2(70.7483, 63)
+position = Vector2(64, 64)
 sprite_frames = ExtResource("3_xb22b")
 animation = &"gif"
 
 [node name="ScoreMeow1" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("3_473ne")
+
+[node name="Kaching" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("3_473ne")
 
 [node name="ScoreMeow2" type="AudioStreamPlayer" parent="."]
@@ -85,34 +154,32 @@ stream = ExtResource("6_5y870")
 [node name="ScorePopLabel" type="Label" parent="."]
 visible = false
 layout_mode = 0
-offset_left = 76.0
-offset_top = -46.0
-offset_right = 133.0
-offset_bottom = 23.0
+offset_left = 112.0
+offset_top = -17.0
+offset_right = 169.0
+offset_bottom = 52.0
 theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
 theme_override_font_sizes/font_size = 50
-text = "+2"
 horizontal_alignment = 2
 
 [node name="ScoreCashLabel" type="Label" parent="."]
 visible = false
 layout_mode = 0
-offset_left = 76.0
-offset_top = -46.0
-offset_right = 133.0
-offset_bottom = 23.0
+offset_left = 112.0
+offset_top = -17.0
+offset_right = 169.0
+offset_bottom = 52.0
 theme_override_colors/font_color = Color(0.0235294, 0.490196, 0.12549, 1)
 theme_override_font_sizes/font_size = 50
-text = "+2"
 horizontal_alignment = 2
 
 [node name="CatTooltip" parent="." instance=ExtResource("7_lor5x")]
 layout_mode = 0
 anchors_preset = 0
 anchor_right = 0.0
-offset_left = 184.0
+offset_left = 173.0
 offset_top = 1.0
-offset_right = 1588.44
+offset_right = 1577.44
 offset_bottom = 165.0
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://2fpoeyvrjr1k"]
+
+[ext_resource type="PackedScene" uid="uid://dw8bts6sr78hu" path="res://cats/trampoline_cat.tscn" id="1_akatc"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_nqirv"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_nqirv")
+name = "Trampoline Cat"
+cost = 5
+popularity = 1
+cash = 0
+trouble = 0
+ability_description = "Swaps a non-star cat for a star cat, or vice-versa."
+animated_sprite = ExtResource("1_akatc")
+ability_used = false
+star = false
+ability_type = 1
+metadata/_custom_type_script = "uid://dak7klr482ix0"

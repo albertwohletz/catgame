@@ -6,14 +6,14 @@
 [resource]
 resource_local_to_scene = true
 script = ExtResource("2_poul4")
-name = "Therapist Cat"
+name = "Librarian Cat"
 cost = 7
 popularity = 0
 cash = 0
 trouble = 0
-ability_description = "Clears all Causes [color=red]♫ Noise[/color] from all cats in the house."
+ability_description = "Silences all Causes [color=red]♫ Noise[/color] from all cats in the house."
 animated_sprite = ExtResource("1_stofa")
-targeted_ability = false
 ability_used = false
-ability_type = 4
+star = false
+ability_type = 14
 metadata/_custom_type_script = "uid://dak7klr482ix0"

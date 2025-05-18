@@ -13,7 +13,6 @@ cash = 0
 trouble = 0
 ability_description = "You start the game with 4 of these, they have no special ability."
 animated_sprite = ExtResource("1_ajmax")
-targeted_ability = false
 ability_used = false
 star = false
 ability_type = 0

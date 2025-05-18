@@ -1,7 +1,17 @@
-[gd_scene load_steps=2 format=3 uid="uid://ba0mw6hrdgdxl"]
+[gd_scene load_steps=3 format=3 uid="uid://ba0mw6hrdgdxl"]
 
-[ext_resource type="SpriteFrames" uid="uid://bxqs3m5n1dk8i" path="res://sprites/cats/meow_party.gif" id="1_hfvtx"]
+[ext_resource type="Texture2D" uid="uid://dbm2ih8k60tgg" path="res://sprites/cats/alien_cat.png" id="1_hfvtx"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_harpf"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_hfvtx")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
 
 [node name="PartyCat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_hfvtx")
-animation = &"gif"
+sprite_frames = SubResource("SpriteFrames_harpf")

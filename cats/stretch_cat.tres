@@ -13,7 +13,7 @@ cash = 0
 trouble = 0
 ability_description = "+1 [color=yellow]popularity[/color] for each empty spot in the cat tree."
 animated_sprite = ExtResource("1_0ymsh")
-targeted_ability = false
 ability_used = false
-ability_type = 5
+star = false
+ability_type = 7
 metadata/_custom_type_script = "uid://dak7klr482ix0"

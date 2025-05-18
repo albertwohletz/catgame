@@ -12,7 +12,6 @@ cash = 0
 trouble = 0
 ability_description = "[color=yellow]Popularity[/color] equals number of CatJams on the tree."
 animated_sprite = ExtResource("1_y31hd")
-targeted_ability = false
 ability_used = false
 star = false
 ability_type = 5

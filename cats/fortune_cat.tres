@@ -12,7 +12,6 @@ cash = 3
 trouble = 0
 ability_description = "No Special Ability"
 animated_sprite = ExtResource("1_yitfi")
-targeted_ability = false
 ability_used = false
 star = false
 ability_type = 0

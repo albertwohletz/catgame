@@ -29,6 +29,8 @@ house_scene = ExtResource("2_h2yge")
 shop_scene = ExtResource("3_1bvp3")
 cats = Array[ExtResource("3_lquwl")]([ExtResource("4_7mycd"), ExtResource("4_7mycd"), ExtResource("4_7mycd"), ExtResource("4_7mycd"), ExtResource("5_272bh"), ExtResource("5_272bh"), ExtResource("5_272bh"), ExtResource("5_272bh"), ExtResource("6_5vw27"), ExtResource("6_5vw27")])
 available_cat_types = Array[ExtResource("3_lquwl")]([ExtResource("8_82xsv"), ExtResource("8_4c57u"), ExtResource("9_efxa6"), ExtResource("18_cegan"), ExtResource("10_074og"), ExtResource("11_cegan"), ExtResource("12_82xsv"), ExtResource("10_yaehf"), ExtResource("14_getpj"), ExtResource("8_vivmo"), ExtResource("17_074og"), ExtResource("16_ryguw"), ExtResource("20_getpj")])
+popularity = 50
+cash = 50
 
 [node name="GameOver" parent="." instance=ExtResource("8_5vw27")]
 visible = false

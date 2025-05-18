@@ -2,6 +2,7 @@ extends Node2D
 
 var CATS_DIRECTORY = "res://cats/"
 @export var cats_out : Array[Cat]
+@export var cat_in_house: PackedScene
 
 signal start_game(cats)
 		
@@ -9,10 +10,11 @@ var scenario_map = {
 	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "love_cat", "party_cat"], 
 	# Update
 	1: ["laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "cowboy_cat", "box_cat"], 
-	2: ["bongo_cat", "quiet_cat", "photographer_cat", "kirby_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "nyan_cat", "hero_cat"], 
+	2: ["bongo_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "nyan_cat", "hero_cat"], 
 	3: ["laser_pointer_cat", "thief_cat", "police_cat", "photographer_cat", "clown_cat", "chef_cat", "coder_cat", "wizard_cat", "witch_cat", "headphone_cat", "spy_cat", "meowth", "ghostbuster_cat"], 
 	# NeedsMagician and wherewolf and cupid
-	4: ["stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"]
+	4: [
+		"trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"]
 }
 
 var cat_resources = {
@@ -50,34 +52,19 @@ func clear_node_children(target_node: Node):
 		child.queue_free()
 	print("All children of %s queued for deletion." % target_node.name)
 
+func add_cat(cat : Cat):
+	var cat_in_house_instance = cat_in_house.instantiate()
+	cat_in_house_instance.cat = cat
+	cat_in_house_instance.show_name = true
+	$CatsAvailable.add_child(cat_in_house_instance)
+
 func set_cats_available(cats : Array[Cat]):
 	clear_node_children($CatsAvailable)
 	cats_out = cats
 	var x = 100
 	var y = 100
 	for cat in cats:
-		if cat.animated_sprite == null:
-			printerr("No animated sprite for " + cat.name)
-		else:
-			var cat_sprite_instance = cat.animated_sprite.instantiate()
-			cat_sprite_instance.play()
-			cat_sprite_instance.position.x = x
-			cat_sprite_instance.position.y = y
-			$CatsAvailable.add_child(cat_sprite_instance)
-		
-		# Label for Cat.
-		var my_label = Label.new()
-		my_label.text = cat.name
-		my_label.position = Vector2(x-50, y+50)
-		my_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		my_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var settings = LabelSettings.new()
-		settings.font_size = 24
-		settings.font_color = Color.BLACK
-		my_label.label_settings = settings
-		
-		$CatsAvailable.add_child(my_label)
-		x+=150
+		add_cat(cat)
 
 func load_cat(cat_name):
 	if cat_name in cat_resources:
@@ -89,14 +76,6 @@ func load_cat(cat_name):
 		ResourceLoader.ThreadLoadStatus.THREAD_LOAD_LOADED:
 			cat_resources[cat_name] = ResourceLoader.load_threaded_get(filepath)
 			return cat_resources[cat_name]
-		ResourceLoader.ThreadLoadStatus.THREAD_LOAD_IN_PROGRESS:
-			printerr("THREAD_LOAD_IN_PROGRESS: ", cat_name)
-		ResourceLoader.ThreadLoadStatus.THREAD_LOAD_FAILED:
-			printerr("Error: THREAD_LOAD_FAILED: ", cat_name)
-		ResourceLoader.ThreadLoadStatus.THREAD_LOAD_INVALID_RESOURCE:
-			printerr("Error: THREAD_LOAD_INVALID_RESOURCE: ", cat_name)
-		_:
-			printerr("Error: Unknown load status for key: ", cat_name)
 	return null
 	
 func load_cats(cats_list) -> Array[Cat]:

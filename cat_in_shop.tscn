@@ -24,7 +24,6 @@ cash = 0
 trouble = 0
 ability_description = "[color=purple]Peek[/color] at the next cat.  Admit or reject it."
 animated_sprite = ExtResource("4_48whw")
-targeted_ability = false
 ability_used = false
 star = false
 ability_type = 1
@@ -67,6 +66,10 @@ vertical_alignment = 1
 
 [node name="CatInHouse" parent="." instance=ExtResource("3_48whw")]
 layout_mode = 0
+offset_left = 96.0
+offset_top = 3.0
+offset_right = 270.0
+offset_bottom = 132.0
 cat = SubResource("Resource_l1o83")
 
 [node name="NameLabel" type="Label" parent="."]
@@ -77,6 +80,7 @@ offset_right = 240.0
 offset_bottom = 183.0
 theme_override_font_sizes/font_size = 40
 text = "CatName"
+horizontal_alignment = 1
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
 [connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]
