@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("2_du4p0")
 name = "Clown Cat"
-cost = 0
+cost = 5
 popularity = 0
 cash = -1
 trouble = 0

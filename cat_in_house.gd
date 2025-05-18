@@ -43,6 +43,8 @@ func update_labels():
 		$TroubleLabel.modulate = Color.LAWN_GREEN
 	if cat != null and show_name:
 		$CatLabel.text = cat.name
+	else:
+		$CatLabel.visible = false
 		
 	if cat.ability_used:
 		return
@@ -80,8 +82,6 @@ func update_labels():
 		Cat.AbilityType.SCORE_POP: 
 			if not $PopularityLabel.text.ends_with("+"):
 				$PopularityLabel.text = $PopularityLabel.text + '+'
-
-	
 
 
 func score_popularity_animation(popularity, animation_duration):

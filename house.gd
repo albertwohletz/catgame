@@ -208,13 +208,16 @@ func update_stats():
 	trouble = 0
 	var earned_pop = 0
 	var earned_cash = 0
+	var stars = 0
 	for cat in cats_inside:
 		if cat != null:
 			trouble += cat.trouble
 			earned_pop += cat.get_popularity(cats_inside, cat_tower_size)
 			earned_cash += cat.get_cash(cats_inside)
+			if cat.star:
+				stars += 1
 			
-	$UI.update_stats(total_pop,total_cash, earned_pop, earned_cash)
+	$UI.update_stats(total_pop,total_cash, earned_pop, earned_cash, stars)
 	$CatTower.set_trouble(trouble)
 	
 	if trouble >= 3 or house_full:
@@ -276,7 +279,7 @@ func score_cat(cat_in_house: Node, animation_duration):
 		total_cash = min(65, total_cash + cash)
 		cat_in_house.score_cash_animation(cash, animation_duration)
 	await get_tree().create_timer(animation_duration).timeout
-	$UI.update_stats(total_pop,total_cash, 0, 0)
+	$UI.update_stats(total_pop,total_cash, 0, 0, 0)
 	
 func _on_ui_end_day() -> void:
 	var timeout = 2

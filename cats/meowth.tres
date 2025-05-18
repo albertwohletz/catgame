@@ -6,13 +6,12 @@
 [resource]
 script = ExtResource("2_poul4")
 name = "Meowth"
-cost = 50
+cost = 30
 popularity = 0
 cash = -3
 trouble = 0
 ability_description = "Have 4 on your cat tree to win the game!"
 animated_sprite = ExtResource("1_jbdnd")
-targeted_ability = false
 ability_used = false
 star = true
 ability_type = 0

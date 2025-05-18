@@ -30,10 +30,19 @@ text = "Cash: 0"
 
 [node name="Sleep" type="Button" parent="."]
 offset_left = 8.0
-offset_top = 166.0
+offset_top = 208.0
 offset_right = 336.0
-offset_bottom = 243.0
+offset_bottom = 285.0
 theme_override_font_sizes/font_size = 50
 text = "End Day"
+
+[node name="Stars" type="Label" parent="."]
+offset_left = 8.0
+offset_top = 136.0
+offset_right = 181.0
+offset_bottom = 205.0
+theme_override_colors/font_color = Color(0.917647, 0.823529, 0.341176, 1)
+theme_override_font_sizes/font_size = 50
+text = "Stars: 0/4"
 
 [connection signal="pressed" from="Sleep" to="." method="_on_sleep_pressed"]
