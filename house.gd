@@ -21,6 +21,10 @@ var cat_sprites : Array[Node] = []
 var next_cat : Cat
 var door_cat : Node
 var door_can_be_opened : bool = true
+var score_animation_delay = 1.5
+
+var earned_pop = 0
+var earned_cash = 0
 
 signal scene_ended
 		
@@ -135,7 +139,7 @@ func _on_click_cat(cat: Cat, cat_object):
 				boot_cat(cat)
 				targeting_cat.ability_used = true
 			Cat.AbilityType.SCORE_CAT:
-				score_cat(cat_object, 1)
+				score_cat(cat_object, score_animation_delay)
 				targeting_cat.ability_used = true
 			Cat.AbilityType.BUFF_CAT:
 				targeting_cat.ability_used = true
@@ -202,8 +206,8 @@ func _on_click_cat(cat: Cat, cat_object):
 	
 func update_stats():
 	trouble = 0
-	var earned_pop = 0
-	var earned_cash = 0
+	earned_pop = 0
+	earned_cash = 0
 	var stars = 0
 	for cat in cats_inside:
 		if cat != null:
@@ -261,6 +265,21 @@ func _draw():
 	if targeting_ability:
 		draw_line(targeted_from, mouse_position, Color.RED, 2)
 
+func score_cats():
+	for cat_in_house in cat_sprites:
+		var pop = cat_in_house.cat.get_popularity(cats_inside, cat_tower_size)
+		if pop != 0:
+			total_pop = min(65, total_pop + pop)
+			cat_in_house.score_popularity_animation(pop, score_animation_delay)
+	await get_tree().create_timer(score_animation_delay).timeout
+	$UI.update_stats(total_pop,total_cash, 0, earned_cash, 0)
+	
+	for cat_in_house in cat_sprites:
+		var cash = cat_in_house.cat.get_cash(cats_inside)
+		total_cash = min(30, total_cash + cash)
+		cat_in_house.score_cash_animation(cash, score_animation_delay)
+	$UI.update_stats(total_pop,total_cash, 0, 0, 0)
+		
 func score_cat(cat_in_house: Node, animation_duration):
 	var cat = cat_in_house.cat
 	var pop = cat.get_popularity(cats_inside, cat_tower_size)
@@ -269,12 +288,12 @@ func score_cat(cat_in_house: Node, animation_duration):
 	if pop != 0:
 		total_pop = min(65, total_pop + pop)
 		cat_in_house.score_popularity_animation(pop, animation_duration)
-	await get_tree().create_timer(animation_duration).timeout
+		await get_tree().create_timer(animation_duration).timeout
 		
 	if cash != 0:
-		total_cash = min(65, total_cash + cash)
+		total_cash = min(30, total_cash + cash)
 		cat_in_house.score_cash_animation(cash, animation_duration)
-	await get_tree().create_timer(animation_duration).timeout
+		await get_tree().create_timer(animation_duration).timeout
 	$UI.update_stats(total_pop,total_cash, 0, 0, 0)
 	
 func _on_ui_end_day() -> void:
@@ -291,10 +310,9 @@ func _on_ui_end_day() -> void:
 		$WinGame.visible = true
 		$WinGame.get_node("AnimatedSprite2D").play()
 	else:
-		for cat_in_house in cat_sprites:
-			score_cat(cat_in_house, 0)
+		score_cats()
 			
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(3.5).timeout
 	
 	for cat in cats_inside:
 		cat.clean_up()

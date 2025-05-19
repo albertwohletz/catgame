@@ -131,26 +131,25 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="UpgradeTree" type="Panel" parent="."]
-offset_left = 1024.0
+offset_left = 1016.0
 offset_top = 776.0
-offset_right = 1269.0
+offset_right = 1261.0
 offset_bottom = 1061.0
 tooltip_text = "Increase the size of your cat tree."
 
 [node name="UpgradeTreeButton" type="TextureButton" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 9.0
-offset_right = 259.0
+offset_right = 250.0
 offset_bottom = 282.0
 tooltip_text = "Increase the size of your cat tree."
 texture_normal = ExtResource("3_blqjs")
 
 [node name="TreeUpgradeCostLabel" type="Label" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 97.0
-offset_top = 141.0
-offset_right = 211.0
-offset_bottom = 278.0
+offset_left = 72.0
+offset_top = 144.0
+offset_right = 186.0
+offset_bottom = 281.0
 theme_override_colors/font_color = Color(0, 0.8, 0, 1)
 theme_override_font_sizes/font_size = 100
 text = "4$"
