@@ -1,12 +1,10 @@
-[gd_scene load_steps=16 format=3 uid="uid://5dp6jyn5hd4q"]
+[gd_scene load_steps=14 format=3 uid="uid://5dp6jyn5hd4q"]
 
 [ext_resource type="Script" uid="uid://bciu6fb1m4wav" path="res://cat_in_house.gd" id="1_55n7w"]
 [ext_resource type="Resource" uid="uid://b0pji5hjf0adb" path="res://cats/police_cat.tres" id="2_lor5x"]
-[ext_resource type="AudioStream" uid="uid://bqvnwjt4hatcg" path="res://sounds/meow.mp3" id="3_473ne"]
 [ext_resource type="SpriteFrames" uid="uid://i7g1obsuvdy6" path="res://sprites/cats/fat_luckycat.gif" id="3_xb22b"]
-[ext_resource type="AudioStream" uid="uid://dwt31cc615c5l" path="res://sounds/brooke_cat_meow.mp3" id="4_3l4rs"]
-[ext_resource type="AudioStream" uid="uid://bjemm0g3xne5c" path="res://sounds/brooke_deep_meow.mp3" id="5_lor5x"]
-[ext_resource type="AudioStream" uid="uid://drgjve8m556eo" path="res://sounds/adrian_meow.mp3" id="6_5y870"]
+[ext_resource type="AudioStream" uid="uid://c4m0t354n1t8p" path="res://sounds/popularity_bing.mp3" id="4_3l4rs"]
+[ext_resource type="AudioStream" uid="uid://c8ynof2qi5omy" path="res://sounds/kaching.mp3" id="5_lor5x"]
 [ext_resource type="PackedScene" uid="uid://ctoqxls8i8bw4" path="res://cat_tooltip.tscn" id="7_lor5x"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5y870"]
@@ -136,20 +134,14 @@ position = Vector2(64, 64)
 sprite_frames = ExtResource("3_xb22b")
 animation = &"gif"
 
-[node name="ScoreMeow1" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("3_473ne")
-
-[node name="Kaching" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("3_473ne")
-
-[node name="ScoreMeow2" type="AudioStreamPlayer" parent="."]
+[node name="ScorePopularity" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("4_3l4rs")
 
-[node name="ScoreMeow3" type="AudioStreamPlayer" parent="."]
+[node name="ScoreCash" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("5_lor5x")
 
-[node name="ScoreMeow4" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("6_5y870")
+[node name="UseAbility" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("5_lor5x")
 
 [node name="ScorePopLabel" type="Label" parent="."]
 visible = false

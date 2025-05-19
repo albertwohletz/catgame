@@ -90,11 +90,13 @@ func score_popularity_animation(popularity, animation_duration):
 	
 	if popularity > 0:
 		$ScorePopLabel.text = "+" + str(popularity)
+		$ScorePopularity.play()
 	elif popularity < 0:
 		$ScorePopLabel.text = str(popularity)
 		$ScorePopLabel.modulate = Color.RED
 		
-	await get_tree().create_timer(animation_duration).timeout
+	if popularity != 0:
+		await get_tree().create_timer(animation_duration).timeout
 	$ScorePopLabel.visible = false
 	$ScoreCat.visible = false
 
@@ -104,11 +106,13 @@ func score_cash_animation(cash, animation_duration):
 	
 	if cash > 0:
 		$ScoreCashLabel.text = "+" + str(cash)
+		$ScoreCash.play()
 	elif cash < 0:
 		$ScoreCashLabel.text = str(cash)
 		$ScoreCashLabel.modulate = Color.RED
 		
-	await get_tree().create_timer(animation_duration).timeout
+	if cash != 0:
+		await get_tree().create_timer(animation_duration).timeout
 	$ScoreCashLabel.visible = false
 	$ScoreCat.visible = false
 		

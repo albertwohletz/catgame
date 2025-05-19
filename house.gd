@@ -47,7 +47,7 @@ func open_door():
 	door_can_be_opened = false
 	var tempTimer = get_tree().create_timer(0.5)
 	tempTimer.timeout.connect(func(): door_can_be_opened = true)
-		
+	
 	if trouble >= 3:
 		return
 		
@@ -140,13 +140,13 @@ func _on_click_cat(cat: Cat, cat_object):
 			Cat.AbilityType.BUFF_CAT:
 				targeting_cat.ability_used = true
 				cat.popularity += 1
-			Cat.AbilityType.BUFF_CAT:
+			Cat.AbilityType.STAR_SWAP:
 				for outside_cat in cats_outside:
 					if outside_cat.star:
 						targeting_cat.ability_used = true
-						cats_outside.append(cat)
-						cats_inside.append(outside_cat)
-						cats_outside.erase(outside_cat)
+						boot_cat(cat)
+						door_cat = outside_cat.animated_sprite.instantiate()
+						open_door()
 
 		targeting_cat = null
 		targeting_ability = false
@@ -191,15 +191,11 @@ func _on_click_cat(cat: Cat, cat_object):
 				if c.trouble > 0:
 					c.trouble = 0
 		Cat.AbilityType.SCORE_NEXT_CAT:
-			print('score_next_cat')
 			var next_cat = open_door()
 			var cash = next_cat.get_cash(cats_inside)
 			var pop = next_cat.get_popularity(cats_inside, cat_tower_size)
-			print('got next cat' + next_cat.name + str(cash) + str(pop))
 			total_pop += cash
 			total_cash += pop
-			#cat_object.score_cash_animation(cash, 0)
-			#cat_object.score_popularity_animation(pop, 0)
 		_:
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	cat.ability_used = true
@@ -298,7 +294,7 @@ func _on_ui_end_day() -> void:
 		for cat_in_house in cat_sprites:
 			score_cat(cat_in_house, 0)
 			
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(2.0).timeout
 	
 	for cat in cats_inside:
 		cat.clean_up()

@@ -15,5 +15,5 @@ ability_description = "[color=purple]Peek[/color] at the next cat.  Admit or rej
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false
-ability_type = 1
+ability_type = 3
 metadata/_custom_type_script = "uid://dak7klr482ix0"
