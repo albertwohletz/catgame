@@ -217,7 +217,7 @@ func update_stats():
 			if cat.star:
 				stars += 1
 			
-	$UI.update_stats(total_pop,total_cash, earned_pop, earned_cash, stars)
+	$UI.update_stats(total_pop,total_cash, earned_pop, earned_cash, day)
 	$CatTower.set_trouble(trouble)
 	
 	if trouble >= 3 or house_full:
@@ -272,13 +272,13 @@ func score_cats():
 			total_pop = min(65, total_pop + pop)
 			cat_in_house.score_popularity_animation(pop, score_animation_delay)
 	await get_tree().create_timer(score_animation_delay).timeout
-	$UI.update_stats(total_pop,total_cash, 0, earned_cash, 0)
+	$UI.update_stats(total_pop,total_cash, earned_cash, 0, day)
 	
 	for cat_in_house in cat_sprites:
 		var cash = cat_in_house.cat.get_cash(cats_inside)
 		total_cash = min(30, total_cash + cash)
 		cat_in_house.score_cash_animation(cash, score_animation_delay)
-	$UI.update_stats(total_pop,total_cash, 0, 0, 0)
+	$UI.update_stats(total_pop,total_cash, 0, 0, day)
 		
 func score_cat(cat_in_house: Node, animation_duration):
 	var cat = cat_in_house.cat
@@ -296,7 +296,7 @@ func score_cat(cat_in_house: Node, animation_duration):
 		await get_tree().create_timer(animation_duration).timeout
 	$UI.update_stats(total_pop,total_cash, 0, 0, 0)
 	
-func _on_ui_end_day() -> void:
+func end_day() -> void:
 	var timeout = 2
 	
 	# Check Win
@@ -319,6 +319,7 @@ func _on_ui_end_day() -> void:
 	emit_signal("scene_ended")
 	
 func view_deck(pick_cat : bool):
+	print('viewing deck????')
 	$ViewDeck.visible = true
 	$ViewDeck.draw_cats(cats_outside, pick_cat)
 		
@@ -326,8 +327,8 @@ func _on_door_button_pressed() -> void:
 	$Door.get_node("DoorButton").visible = false
 	clear_next_cat()
 
-
 func _on_view_deck_button_pressed() -> void:
+	print("_on_view_deck_button_pressed")
 	view_deck(false)
 
 func _on_view_deck_picked_cat(cat: Cat) -> void:
@@ -336,4 +337,5 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 	open_door()
 
 func _on_end_day_button_pressed() -> void:
-	emit_signal("scene_ended")
+	print("_on_end_day_button_pressed")
+	end_day()

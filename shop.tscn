@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3 uid="uid://42s082wrdlcc"]
+[gd_scene load_steps=23 format=3 uid="uid://42s082wrdlcc"]
 
 [ext_resource type="Script" uid="uid://dhjh42eu53ffh" path="res://shop.gd" id="1_e7rdd"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_6lah5"]
@@ -19,6 +19,7 @@
 [ext_resource type="Texture2D" uid="uid://dlmalduf7sxjh" path="res://sprites/shop_roof.png" id="16_jtxfs"]
 [ext_resource type="Texture2D" uid="uid://cyn7nb78eihst" path="res://sprites/shop_sign_trans.png" id="16_tuxin"]
 [ext_resource type="Texture2D" uid="uid://cogb6omo1rgtm" path="res://sprites/cats/cute_cat.png" id="19_8lh4o"]
+[ext_resource type="PackedScene" uid="uid://cmym41b1xe306" path="res://view_deck.tscn" id="20_il0eq"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_blqjs"]
 bg_color = Color(0.247809, 0.630902, 0.907524, 1)
@@ -114,6 +115,15 @@ offset_bottom = 1077.0
 theme_override_font_sizes/font_size = 50
 text = "Next Day"
 
+[node name="ViewDeckBtn" type="Button" parent="."]
+offset_left = 816.0
+offset_top = 944.0
+offset_right = 1109.0
+offset_bottom = 1053.0
+scale = Vector2(0.655015, 1.0861)
+theme_override_font_sizes/font_size = 50
+text = "View Cats"
+
 [node name="Roof" type="Sprite2D" parent="."]
 position = Vector2(712.75, 88)
 scale = Vector2(3.00313, 3)
@@ -195,5 +205,11 @@ scale = Vector2(1.5, 1.5)
 texture = ExtResource("19_8lh4o")
 flip_h = true
 
+[node name="ViewDeck" parent="." instance=ExtResource("20_il0eq")]
+visible = false
+scale = Vector2(1, 1.08)
+
 [connection signal="pressed" from="EndDay" to="." method="_on_end_day_pressed"]
+[connection signal="button_down" from="ViewDeckBtn" to="." method="_on_view_deck_button_down"]
+[connection signal="pressed" from="ViewDeckBtn" to="." method="_on_end_day_pressed"]
 [connection signal="pressed" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_button_pressed"]

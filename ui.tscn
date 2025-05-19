@@ -6,43 +6,29 @@
 script = ExtResource("1_fyqef")
 
 [node name="ColorRect" type="ColorRect" parent="."]
-offset_right = 384.0
-offset_bottom = 248.0
+offset_right = 456.0
+offset_bottom = 280.0
 color = Color(1, 1, 0, 0)
 
 [node name="Popularity" type="Label" parent="."]
-offset_left = 8.0
-offset_top = 16.0
-offset_right = 313.0
-offset_bottom = 85.0
+offset_right = 305.0
+offset_bottom = 69.0
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 50
-text = "Popularity: 0"
+text = "Popularity: 0/65"
 
 [node name="Cash" type="Label" parent="."]
-offset_left = 8.0
-offset_top = 80.0
-offset_right = 181.0
-offset_bottom = 149.0
+offset_top = 56.0
+offset_right = 173.0
+offset_bottom = 125.0
 theme_override_colors/font_color = Color(0.0235294, 0.490196, 0.12549, 1)
 theme_override_font_sizes/font_size = 50
-text = "Cash: 0"
+text = "Cash: 0/30"
 
-[node name="Sleep" type="Button" parent="."]
-offset_left = 8.0
-offset_top = 208.0
-offset_right = 336.0
-offset_bottom = 285.0
+[node name="Days" type="Label" parent="."]
+offset_top = 112.0
+offset_right = 235.0
+offset_bottom = 189.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 50
-text = "End Day"
-
-[node name="Stars" type="Label" parent="."]
-offset_left = 8.0
-offset_top = 136.0
-offset_right = 181.0
-offset_bottom = 205.0
-theme_override_colors/font_color = Color(0.917647, 0.823529, 0.341176, 1)
-theme_override_font_sizes/font_size = 50
-text = "Stars: 0/4"
-
-[connection signal="pressed" from="Sleep" to="." method="_on_sleep_pressed"]
+text = "Day 2/25"

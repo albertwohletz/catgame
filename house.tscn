@@ -20,8 +20,8 @@
 [node name="House" type="Node2D"]
 script = ExtResource("1_hfkix")
 cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_umavc")])
+cat_tower_size = 25
 cat_in_house = ExtResource("5_obbqb")
-metadata/_edit_group_ = true
 
 [node name="Background" type="Sprite2D" parent="."]
 position = Vector2(1032, 536)
@@ -30,28 +30,39 @@ texture = ExtResource("6_fl8vv")
 flip_h = true
 
 [node name="UI" parent="." instance=ExtResource("7_2y50f")]
-position = Vector2(1352, 208)
+position = Vector2(272, -1)
 metadata/_edit_group_ = true
 
 [node name="CatTower" parent="." instance=ExtResource("8_obbqb")]
 position = Vector2(80, 32)
 
+[node name="ViewDeckButton" type="Button" parent="."]
+offset_left = 1360.0
+offset_top = 344.0
+offset_right = 1694.0
+offset_bottom = 448.0
+theme_override_font_sizes/font_size = 70
+text = "View Cats"
+
+[node name="EndDayButton" type="Button" parent="."]
+offset_left = 1360.0
+offset_top = 216.0
+offset_right = 1694.0
+offset_bottom = 334.0
+theme_override_font_sizes/font_size = 80
+text = "End Day"
+
 [node name="Door" type="Sprite2D" parent="."]
 position = Vector2(1144, 384)
 
 [node name="DoorButton" type="Button" parent="Door"]
+visible = false
 offset_left = 335.0
 offset_top = 536.0
 offset_right = 442.0
 offset_bottom = 613.0
 theme_override_font_sizes/font_size = 50
 text = "Kick"
-
-[node name="ViewDeckButton" type="Button" parent="Door"]
-offset_left = -281.0
-offset_top = 48.0
-offset_right = 138.0
-offset_bottom = 366.0
 
 [node name="DoorSound" type="AudioStreamPlayer" parent="Door"]
 stream = ExtResource("9_fl8vv")
@@ -87,15 +98,6 @@ GET OUT!!!!!!!!!!!!!"
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="TroublePanel"]
 stream = ExtResource("10_q8yd6")
 
-[node name="EndDayButton" type="Button" parent="TroublePanel"]
-layout_mode = 0
-offset_left = 548.0
-offset_top = 184.0
-offset_right = 1020.0
-offset_bottom = 302.0
-theme_override_font_sizes/font_size = 80
-text = "End Day"
-
 [node name="WinGame" parent="." instance=ExtResource("10_0l6dv")]
 visible = false
 z_index = 1000
@@ -105,16 +107,16 @@ visible = false
 z_index = 1000
 
 [node name="ToolTip" parent="." instance=ExtResource("14_umavc")]
-offset_left = 150.0
-offset_top = 16.0
-offset_right = 1150.0
-offset_bottom = 116.0
+offset_left = 152.0
+offset_top = 24.0
+offset_right = 1176.0
+offset_bottom = 152.0
 
 [node name="Meow" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("21_1xqxo")
 
 [connection signal="end_day" from="UI" to="." method="_on_ui_end_day"]
+[connection signal="pressed" from="ViewDeckButton" to="." method="_on_view_deck_button_pressed"]
+[connection signal="pressed" from="EndDayButton" to="." method="_on_end_day_button_pressed"]
 [connection signal="pressed" from="Door/DoorButton" to="." method="_on_door_button_pressed"]
-[connection signal="pressed" from="Door/ViewDeckButton" to="." method="_on_view_deck_button_pressed"]
-[connection signal="pressed" from="TroublePanel/EndDayButton" to="." method="_on_end_day_button_pressed"]
 [connection signal="picked_cat" from="ViewDeck" to="." method="_on_view_deck_picked_cat"]

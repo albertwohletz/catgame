@@ -87,6 +87,7 @@ func _on_buy_cat(cat : Cat):
 	update_labels()
 
 func _on_end_day_pressed() -> void:
+	print("_on_end_day_pressed")
 	emit_signal("scene_ended") # Replace with function body.
 
 
@@ -96,3 +97,8 @@ func _on_upgrade_tree_button_pressed() -> void:
 		cash -= cost
 		cat_tower_size += 1
 		update_labels()
+
+
+func _on_view_deck_button_down() -> void:
+	$ViewDeck.visible = true
+	$ViewDeck.draw_cats(current_cats, false)
