@@ -21,7 +21,7 @@ var cat_sprites : Array[Node] = []
 var next_cat : Cat
 var door_cat : Node
 var door_can_be_opened : bool = true
-var score_animation_delay = 1.5
+var score_animation_delay = 1.3
 
 var earned_pop = 0
 var earned_cash = 0
@@ -47,9 +47,9 @@ func open_door():
 	if not door_can_be_opened:
 		return
 	
-	# Allow door to be opened again in 0.5 second.
+	# Allow door to be opened again in 0.25 second.
 	door_can_be_opened = false
-	var tempTimer = get_tree().create_timer(0.5)
+	var tempTimer = get_tree().create_timer(0.25)
 	tempTimer.timeout.connect(func(): door_can_be_opened = true)
 	
 	if trouble >= 3:
@@ -309,10 +309,9 @@ func end_day() -> void:
 		# You win!
 		$WinGame.visible = true
 		$WinGame.get_node("AnimatedSprite2D").play()
-	else:
+	elif trouble < 3:
 		score_cats()
-			
-	await get_tree().create_timer(3.5).timeout
+		await get_tree().create_timer(score_animation_delay * 2).timeout
 	
 	for cat in cats_inside:
 		cat.clean_up()

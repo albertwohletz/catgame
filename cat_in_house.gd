@@ -169,19 +169,16 @@ func animate_cat():
 				printerr("Adjusting scale of " + cat.name + " to ", cat_sprite_instance.scale)
 		cat_sprite_instance.play()
 		remove_child($AnimatedSprite)
-
+	
 func _process(delta):
 	update_labels()
 	if cat.ability_used:
-		$AbilityInUseRect.visible = false
 		targeting_ability = false
-	elif targeting_ability:
-		$AbilityInUseRect.visible = true
-	
-	if cat.has_active_ability():
-		$AbilityActiveRect.visible = true
-	else:
-		$AbilityActiveRect.visible = false
+		
+	if targeting_ability:
+		$AnimationPlayer.play("ability_active")
+	elif $AnimationPlayer.current_animation == "ability_active":
+		$AnimationPlayer.stop()
 
 func _on_pressed() -> void:
 	emit_signal("click_cat", cat, self)

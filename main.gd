@@ -33,6 +33,7 @@ func load_house():
 	current_scene.cat_tower_size = tree_size
 	current_scene.total_pop = popularity
 	current_scene.total_cash = cash
+	current_scene.day = day
 	current_scene.connect("scene_ended", _on_house_switch_scene) # Connect the signal.
 	add_child(current_scene)
 
