@@ -35,11 +35,21 @@ cat_in_shop = ExtResource("6_gmb2m")
 popularity = 12
 cash = 900
 
-[node name="ShopContainer" type="Panel" parent="."]
+[node name="ShopContainer" type="GridContainer" parent="."]
 offset_left = 8.0
-offset_top = 264.0
+offset_top = 288.0
 offset_right = 1269.0
-offset_bottom = 1088.0
+offset_bottom = 1112.0
+theme_override_constants/h_separation = 0
+theme_override_constants/v_separation = 0
+columns = 5
+
+[node name="ShopContainerOld" type="Panel" parent="."]
+visible = false
+offset_left = 8.0
+offset_top = 262.0
+offset_right = 1269.0
+offset_bottom = 1086.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_blqjs")
 
 [node name="BlueRect" type="ColorRect" parent="."]
@@ -130,10 +140,10 @@ scale = Vector2(3.00313, 3)
 texture = ExtResource("16_jtxfs")
 
 [node name="ShopHeaderLabel" type="Label" parent="."]
-offset_left = -184.0
-offset_top = 32.0
-offset_right = 1600.0
-offset_bottom = 235.0
+offset_left = -152.0
+offset_top = -56.0
+offset_right = 1632.0
+offset_bottom = 147.0
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 100
 text = "Le Chet Shoppe"
@@ -142,9 +152,9 @@ vertical_alignment = 1
 
 [node name="UpgradeTree" type="Panel" parent="."]
 offset_left = 1016.0
-offset_top = 776.0
-offset_right = 1261.0
-offset_bottom = 1061.0
+offset_top = 792.0
+offset_right = 1264.0
+offset_bottom = 1080.0
 tooltip_text = "Increase the size of your cat tree."
 
 [node name="UpgradeTreeButton" type="TextureButton" parent="UpgradeTree"]
@@ -166,12 +176,13 @@ text = "4$"
 
 [node name="TreeLevelLabel" type="Label" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 9.0
-offset_top = 5.0
-offset_right = 110.0
-offset_bottom = 108.0
+offset_left = -24.0
+offset_top = 16.0
+offset_right = 77.0
+offset_bottom = 119.0
 theme_override_font_sizes/font_size = 75
 text = "12"
+horizontal_alignment = 2
 
 [node name="ColorRect" type="ColorRect" parent="."]
 offset_left = 1272.0

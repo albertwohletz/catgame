@@ -36,12 +36,7 @@ func update_labels():
 func _ready():
 	# Sort cats by price
 	available_cat_types.sort_custom(cat_sorter)
-	var xpos = 10
-	var ypos = 10
-	var cat_count = 0
 	for cat in available_cat_types:
-		cat_count += 1
-		
 		# Count how many of this cat is owned
 		var num_owned = 0
 		for owned_cat in current_cats:
@@ -58,23 +53,6 @@ func _ready():
 			cat_shop_instance.num_available = max_each_cat - num_owned
 			
 		$ShopContainer.add_child(cat_shop_instance)
-		cat_shop_instance.position.x = xpos
-		cat_shop_instance.position.y = ypos
-		
-		#if cat.animated_sprite:
-			#var cat_sprite_instance = cat.animated_sprite.instantiate()
-			#var placeholder_node = cat_shop_instance.get_node("AnimatedSprite")
-			#cat_sprite_instance.position = placeholder_node.position
-			#cat_shop_instance.add_child(cat_sprite_instance)
-			#cat_sprite_instance.play()
-			#cat_shop_instance.remove_child(placeholder_node)
-		#else:
-			#print("Could not find animated sprite for" + cat.name)
-		
-		xpos += cat_shop_instance.get_size().x
-		if cat_count % num_cats_per_row == 0:
-			xpos = 10
-			ypos += cat_shop_instance.get_size().y
 		cats_in_shop.append(cat_shop_instance)
 	update_labels()
 
