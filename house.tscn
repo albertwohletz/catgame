@@ -101,6 +101,7 @@ stream = ExtResource("10_q8yd6")
 [node name="WinGame" parent="." instance=ExtResource("10_0l6dv")]
 visible = false
 z_index = 1000
+scale = Vector2(1.4, 1)
 
 [node name="ViewDeck" parent="." instance=ExtResource("11_k3v7f")]
 visible = false

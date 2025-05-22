@@ -6,6 +6,7 @@ extends Node2D
 @export var total_cash: int = 0
 @export var cat_in_house: PackedScene
 @export var day: int
+@export var run_stats: RunStats
 
 var trouble = 0
 var house_full : bool = false
@@ -23,10 +24,12 @@ var door_cat : Node
 var door_can_be_opened : bool = true
 var score_animation_delay = 1.3
 
-var earned_pop = 0
-var earned_cash = 0
+var scored_pop = 0 # How much pop was scored today (used for stats)
+var scored_cash = 0 # How much cash was scored today (used for stats)
 
 signal scene_ended
+signal click_cat(cat_resource, object)
+signal win_game
 		
 func get_next_cat() -> Cat:
 	if next_cat:
@@ -53,6 +56,7 @@ func open_door():
 	tempTimer.timeout.connect(func(): door_can_be_opened = true)
 	
 	if trouble >= 3:
+		run_stats.days_failed += 1
 		return
 		
 	if door_cat != null:
@@ -200,14 +204,16 @@ func _on_click_cat(cat: Cat, cat_object):
 			var pop = next_cat.get_popularity(cats_inside, cat_tower_size)
 			total_pop += cash
 			total_cash += pop
+			scored_cash += cash
+			scored_pop += pop
 		_:
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	cat.ability_used = true
 	
 func update_stats():
 	trouble = 0
-	earned_pop = 0
-	earned_cash = 0
+	var earned_pop = 0
+	var earned_cash = 0
 	var stars = 0
 	for cat in cats_inside:
 		if cat != null:
@@ -270,15 +276,15 @@ func score_cats():
 		var pop = cat_in_house.cat.get_popularity(cats_inside, cat_tower_size)
 		if pop != 0:
 			total_pop = min(65, total_pop + pop)
+			scored_pop += pop
 			cat_in_house.score_popularity_animation(pop, score_animation_delay)
 	await get_tree().create_timer(score_animation_delay).timeout
-	$UI.update_stats(total_pop,total_cash, earned_cash, 0, day)
 	
 	for cat_in_house in cat_sprites:
 		var cash = cat_in_house.cat.get_cash(cats_inside)
 		total_cash = min(30, total_cash + cash)
+		scored_cash += cash
 		cat_in_house.score_cash_animation(cash, score_animation_delay)
-	$UI.update_stats(total_pop,total_cash, 0, 0, day)
 		
 func score_cat(cat_in_house: Node, animation_duration):
 	var cat = cat_in_house.cat
@@ -288,11 +294,13 @@ func score_cat(cat_in_house: Node, animation_duration):
 	if pop != 0:
 		total_pop = min(65, total_pop + pop)
 		cat_in_house.score_popularity_animation(pop, animation_duration)
+		scored_pop += pop
 		await get_tree().create_timer(animation_duration).timeout
 		
 	if cash != 0:
 		total_cash = min(30, total_cash + cash)
 		cat_in_house.score_cash_animation(cash, animation_duration)
+		scored_cash += cash
 		await get_tree().create_timer(animation_duration).timeout
 	$UI.update_stats(total_pop,total_cash, 0, 0, 0)
 	
@@ -306,9 +314,8 @@ func end_day() -> void:
 			star_count += 1
 			
 	if star_count >= 4:
-		# You win!
-		$WinGame.visible = true
-		$WinGame.get_node("AnimatedSprite2D").play()
+		emit_signal("win_game")
+		return
 	elif trouble < 3:
 		score_cats()
 		await get_tree().create_timer(score_animation_delay * 2).timeout

@@ -11,21 +11,15 @@ extends Node2D
 @export var max_days : int = 25
 @export var cat_resource_folder: String = "res://cats/"
 
+var run_stats : RunStats
+var start_time : float
+
 var current_scene = null
 
-func debug_string():
-	var s = 'Num Cats: ' + str(len(cats)) + "\n"
-	s += "TreeSize: " + str(tree_size) + "\n"
-	s += "Popularity: " + str(popularity) + "\n"
-	s += "Cash: " + str(cash) + "\n"
-	s += "Day: " + str(day) + "\n"
-	return s
-
 func _ready():
-	pass
+	run_stats = RunStats.new()
  
 func load_house():
-	print('loading house with\n' + debug_string())
 	if current_scene:
 		current_scene.queue_free()
 	current_scene = house_scene.instantiate()
@@ -33,12 +27,13 @@ func load_house():
 	current_scene.cat_tower_size = tree_size
 	current_scene.total_pop = popularity
 	current_scene.total_cash = cash
+	current_scene.run_stats = run_stats
 	current_scene.day = day
-	current_scene.connect("scene_ended", _on_house_switch_scene) # Connect the signal.
+	current_scene.connect("scene_ended", _on_house_switch_scene)
+	current_scene.connect("win_game", win_game)
 	add_child(current_scene)
 
 func load_shop():
-	print('loading shop with\n' + debug_string())
 	if current_scene:
 		current_scene.queue_free()
 	current_scene = shop_scene.instantiate()
@@ -50,11 +45,25 @@ func load_shop():
 	current_scene.day = day
 	current_scene.connect("scene_ended", _on_shop_switch_scene) # Connect the signal.
 	add_child(current_scene)
-	
+
+func win_game():
+	current_scene.queue_free()
+	run_stats.days = day
+	run_stats.cats = cats
+	run_stats.time_seconds = int(Time.get_unix_time_from_system() - start_time)
+	run_stats.cat_tower_size = tree_size
+
+	$WinGame.set_stats(run_stats)
 	
 func _on_house_switch_scene():
 	cash = current_scene.total_cash
 	popularity = current_scene.total_pop
+	
+	run_stats.total_popularity += current_scene.scored_pop
+	run_stats.total_cash += current_scene.scored_cash
+	run_stats.best_pop_day = max(run_stats.best_pop_day, current_scene.scored_pop)
+	run_stats.best_cash_day = max(run_stats.best_cash_day, current_scene.scored_cash)
+	
 	if day < max_days:
 		load_shop()
 	else:
@@ -71,4 +80,5 @@ func _on_shop_switch_scene():
 func _on_start_game_start_game(cats: Variant) -> void:
 	available_cat_types = cats
 	$StartGame.queue_free()
+	start_time = Time.get_unix_time_from_system()
 	load_house()

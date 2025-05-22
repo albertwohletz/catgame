@@ -29,15 +29,6 @@ func draw_cats(cats : Array[Cat], pick_cat: bool):
 		add_child(cat_in_house_instance)
 		cat_in_house_instance.position.x = x_pos
 		cat_in_house_instance.position.y = y_pos
-		#if cat.animated_sprite:
-			#var cat_sprite_instance = cat.animated_sprite.instantiate()
-			#var placeholder_node = cat_in_house_instance.get_node("AnimatedSprite")
-			#if placeholder_node != null:
-				#printerr("No placeholder node for" + str(cat_sprite_instance))
-				#cat_sprite_instance.position = placeholder_node.position
-			#cat_in_house_instance.add_child(cat_sprite_instance)
-			#cat_sprite_instance.play()
-			#cat_in_house_instance.remove_child(placeholder_node)
 		cat_num += 1
 		x_pos += 220
 		if cat_num % 7 == 0:

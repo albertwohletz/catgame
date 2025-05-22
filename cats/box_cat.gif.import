@@ -1,0 +1,15 @@
+[remap]
+
+importer="import_gif_to_sprite_frames"
+type="SpriteFrames"
+uid="uid://dxaqgnskep20h"
+path="res://.godot/imported/box_cat.gif-0cf3478952be92b8e94e90877c04b004.tres"
+
+[deps]
+
+source_file="res://cats/box_cat.gif"
+dest_files=["res://.godot/imported/box_cat.gif-0cf3478952be92b8e94e90877c04b004.tres"]
+
+[params]
+
+frames_per_second=30

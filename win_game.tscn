@@ -1,26 +1,53 @@
-[gd_scene load_steps=2 format=3 uid="uid://cjunag0b5v0kb"]
+[gd_scene load_steps=3 format=3 uid="uid://cjunag0b5v0kb"]
 
-[ext_resource type="SpriteFrames" uid="uid://ckqi23m3w1vxu" path="res://sprites/meow_box-colors.gif" id="1_ryb5v"]
+[ext_resource type="Script" uid="uid://bjgyoi24li1es" path="res://win_game.gd" id="1_kf1ky"]
+[ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="2_pslnv"]
 
 [node name="WinGame" type="Node2D"]
+script = ExtResource("1_kf1ky")
+cat_in_house = ExtResource("2_pslnv")
 
 [node name="ColorRect" type="ColorRect" parent="."]
-offset_right = 1506.0
-offset_bottom = 1503.0
-color = Color(0.679428, 0, 0.339091, 1)
+offset_top = 8.0
+offset_right = 1944.0
+offset_bottom = 1104.0
+metadata/_edit_lock_ = true
 
-[node name="Win" type="Label" parent="."]
-offset_left = 7.0
-offset_top = 1078.0
-offset_right = 1503.0
-offset_bottom = 1501.0
-theme_override_font_sizes/font_size = 150
-text = "You Win!"
+[node name="Cats" type="GridContainer" parent="."]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 1144.0
+offset_bottom = 1096.0
+theme_override_constants/h_separation = 200
+theme_override_constants/v_separation = 150
+columns = 7
+
+[node name="RunStatsText" type="RichTextLabel" parent="."]
+offset_left = 1408.0
+offset_top = 168.0
+offset_right = 1920.0
+offset_bottom = 936.0
+theme_override_colors/default_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/normal_font_size = 30
+text = "Stats:
+Days: 
+Days Failed: 4
+Total Popularity: 200
+Total Cash: 500
+Time: 
+Most Pop in a day:
+Most cash in a day:"
+
+[node name="Text" type="Label" parent="."]
+offset_left = 1400.0
+offset_top = 32.0
+offset_right = 1912.0
+offset_bottom = 272.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 100
+text = "VICTORY!"
 horizontal_alignment = 1
-vertical_alignment = 1
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
-position = Vector2(755, 603)
-scale = Vector2(10, 10)
-sprite_frames = ExtResource("1_ryb5v")
-frame_progress = 0.77227
+[node name="Node2D" type="Container" parent="."]
+offset_left = 392.0
+offset_right = 392.0

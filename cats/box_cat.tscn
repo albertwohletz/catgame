@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3 uid="uid://bv65ycc8k8dop"]
 
-[ext_resource type="SpriteFrames" uid="uid://dxaqgnskep20h" path="res://sprites/cats/box_cat.gif" id="1_7yupv"]
+[ext_resource type="SpriteFrames" uid="uid://dxaqgnskep20h" path="res://cats/box_cat.gif" id="1_7yupv"]
 
 [node name="PartyCat" type="AnimatedSprite2D"]
 sprite_frames = ExtResource("1_7yupv")
