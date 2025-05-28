@@ -1,8 +1,9 @@
-[gd_scene load_steps=16 format=3 uid="uid://cu7g6kf4uw1gh"]
+[gd_scene load_steps=17 format=3 uid="uid://cu7g6kf4uw1gh"]
 
 [ext_resource type="Script" uid="uid://xu4n1kme3wt3" path="res://house.gd" id="1_hfkix"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_o1325"]
-[ext_resource type="Resource" uid="uid://cx715pvcfjcum" path="res://cats/fisher_cat.tres" id="3_umavc"]
+[ext_resource type="Resource" uid="uid://6xf6uxqe8nbp" path="res://cats/chill_cat.tres" id="3_shbcp"]
+[ext_resource type="Resource" uid="uid://wffhcwry05bs" path="res://cats/king_cat.tres" id="4_qj8ql"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="5_obbqb"]
 [ext_resource type="Texture2D" uid="uid://bxim4lcftth5i" path="res://sprites/house_inside_no_stairs_ai.png" id="6_fl8vv"]
 [ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="7_2y50f"]
@@ -19,8 +20,8 @@
 
 [node name="House" type="Node2D"]
 script = ExtResource("1_hfkix")
-cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_umavc")])
-cat_tower_size = 25
+cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("3_shbcp"), ExtResource("3_shbcp")])
+cat_tower_size = 8
 cat_in_house = ExtResource("5_obbqb")
 
 [node name="Background" type="Sprite2D" parent="."]

@@ -7,12 +7,13 @@
 script = ExtResource("2_1vbk2")
 name = "Cookie Cat"
 cost = 5
-popularity = 3
-cash = 2
+popularity = 4
+cash = 3
 trouble = 1
 ability_description = "Causes [color=red]♫ Noise[/color]."
 animated_sprite = ExtResource("1_exr3g")
-targeted_ability = false
 ability_used = false
+star = false
+silenced = false
 ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

@@ -11,10 +11,9 @@ func set_stats(stats: RunStats):
 	str += "Total Cash: %d\n" % stats.total_cash
 	str += "Time: %d\n" % stats.time_seconds
 	str += "Best Day (Pop): %d\n" % stats.best_pop_day
-	str += "Best Day (Cash)q`q``: %d\n" % stats.best_cash_day
+	str += "Best Day (Cash): %d\n" % stats.best_cash_day
 	
 	$RunStatsText.text = str
-
 
 	stats.cats.sort_custom(_sort_cats_by_cost)
 	

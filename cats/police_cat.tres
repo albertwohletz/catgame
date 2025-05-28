@@ -15,5 +15,6 @@ ability_description = "[color=purple]Boot[/color] a cat from the house for the d
 animated_sprite = ExtResource("1_wf5h1")
 ability_used = false
 star = false
+silenced = false
 ability_type = 4
 metadata/_custom_type_script = "uid://dak7klr482ix0"
