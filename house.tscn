@@ -1,11 +1,10 @@
-[gd_scene load_steps=17 format=3 uid="uid://cu7g6kf4uw1gh"]
+[gd_scene load_steps=16 format=3 uid="uid://cu7g6kf4uw1gh"]
 
 [ext_resource type="Script" uid="uid://xu4n1kme3wt3" path="res://house.gd" id="1_hfkix"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_o1325"]
-[ext_resource type="Resource" uid="uid://6xf6uxqe8nbp" path="res://cats/chill_cat.tres" id="3_shbcp"]
-[ext_resource type="Resource" uid="uid://wffhcwry05bs" path="res://cats/king_cat.tres" id="4_qj8ql"]
+[ext_resource type="Resource" uid="uid://tca6mav64is2" path="res://cats/witch_cat.tres" id="3_umavc"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="5_obbqb"]
-[ext_resource type="Texture2D" uid="uid://bxim4lcftth5i" path="res://sprites/house_inside_no_stairs_ai.png" id="6_fl8vv"]
+[ext_resource type="Texture2D" uid="uid://do7o0eh55l5yy" path="res://sprites/house_inside.jpeg" id="5_umavc"]
 [ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="7_2y50f"]
 [ext_resource type="PackedScene" uid="uid://7uhjjmr2wbpt" path="res://cats/cat_tower.tscn" id="8_obbqb"]
 [ext_resource type="AudioStream" uid="uid://wip2ops3jlou" path="res://sounds/door.mp3" id="9_fl8vv"]
@@ -20,14 +19,14 @@
 
 [node name="House" type="Node2D"]
 script = ExtResource("1_hfkix")
-cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("4_qj8ql"), ExtResource("3_shbcp"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql")])
-cat_tower_size = 8
+cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_umavc"), ExtResource("3_umavc"), ExtResource("3_umavc"), ExtResource("3_umavc"), ExtResource("3_umavc")])
+cat_tower_size = 9
 cat_in_house = ExtResource("5_obbqb")
 
 [node name="Background" type="Sprite2D" parent="."]
 position = Vector2(1032, 536)
 scale = Vector2(2, 2)
-texture = ExtResource("6_fl8vv")
+texture = ExtResource("5_umavc")
 flip_h = true
 
 [node name="UI" parent="." instance=ExtResource("7_2y50f")]
@@ -72,10 +71,10 @@ stream = ExtResource("9_fl8vv")
 visible = false
 z_index = 1000
 material = SubResource("CanvasItemMaterial_0l6dv")
-offset_left = 12.0
-offset_top = 8.0
-offset_right = 1137.0
-offset_bottom = 147.0
+offset_left = -336.0
+offset_top = 24.0
+offset_right = 789.0
+offset_bottom = 163.0
 color = Color(1, 0.415686, 0.262745, 0)
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="TroublePanel"]
@@ -93,8 +92,7 @@ offset_top = 1.0
 offset_right = 1116.0
 offset_bottom = 97.0
 theme_override_font_sizes/font_size = 70
-text = "You woke me up!
-GET OUT!!!!!!!!!!!!!"
+text = "You woke me up!!!!!!"
 
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="TroublePanel"]
 stream = ExtResource("10_q8yd6")
@@ -109,10 +107,10 @@ visible = false
 z_index = 1000
 
 [node name="ToolTip" parent="." instance=ExtResource("14_umavc")]
-offset_left = 152.0
-offset_top = 24.0
-offset_right = 1176.0
-offset_bottom = 152.0
+offset_left = 160.0
+offset_top = 32.0
+offset_right = 1184.0
+offset_bottom = 160.0
 
 [node name="Meow" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("21_1xqxo")

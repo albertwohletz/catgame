@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3 uid="uid://blol44w6usvgd"]
+[gd_scene load_steps=25 format=3 uid="uid://blol44w6usvgd"]
 
 [ext_resource type="Script" uid="uid://c3rg2qwxfu5re" path="res://main.gd" id="1_ig7tw"]
 [ext_resource type="PackedScene" uid="uid://cu7g6kf4uw1gh" path="res://house.tscn" id="2_h2yge"]
@@ -23,6 +23,7 @@
 [ext_resource type="Resource" uid="uid://bxxblv55akw5o" path="res://cats/party_cat.tres" id="20_getpj"]
 [ext_resource type="PackedScene" uid="uid://n0hiuenvy02m" path="res://game_select.tscn" id="22_ryguw"]
 [ext_resource type="PackedScene" uid="uid://cjunag0b5v0kb" path="res://win_game.tscn" id="23_d13ii"]
+[ext_resource type="PackedScene" uid="uid://hac31f6b8vc6" path="res://iou_scene.tscn" id="24_1u8w0"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_ig7tw")
@@ -39,6 +40,9 @@ z_index = 1000
 position = Vector2(0, -1)
 
 [node name="WinGame" parent="." instance=ExtResource("23_d13ii")]
+visible = false
+
+[node name="IOUScene" parent="." instance=ExtResource("24_1u8w0")]
 visible = false
 
 [connection signal="start_game" from="StartGame" to="." method="_on_start_game_start_game"]

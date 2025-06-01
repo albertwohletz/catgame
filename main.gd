@@ -66,6 +66,23 @@ func _on_house_switch_scene(lost: bool):
 	run_stats.best_pop_day = max(run_stats.best_pop_day, current_scene.scored_pop)
 	run_stats.best_cash_day = max(run_stats.best_cash_day, current_scene.scored_cash)
 	
+	if cash < 0:
+		current_scene.queue_free()
+		$IOUScene.show()
+		$IOUScene.get_node("UI").update_stats(popularity, cash, max(-1 * popularity, -10), -1 * cash, -1)
+		await get_tree().create_timer(10).timeout
+		$IOUScene.hide()
+		popularity = max(popularity - 10, 0)
+		cash = 0
+	elif popularity < 0:
+		current_scene.queue_free()
+		$IOUScene.show()
+		$IOUScene.get_node("UI").update_stats(popularity, cash, -1 * popularity, max(-1 * cash, -10), -1)
+		await get_tree().create_timer(10).timeout
+		$IOUScene.hide()
+		cash = max(cash - 10, 0)
+		popularity = 0
+	
 	if day < max_days:
 		load_shop()
 	else:

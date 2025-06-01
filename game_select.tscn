@@ -25,7 +25,7 @@ offset_right = 1948.0
 offset_bottom = 928.0
 theme = SubResource("Theme_w616s")
 theme_override_font_sizes/font_size = 100
-item_count = 5
+item_count = 6
 max_columns = 2
 same_column_width = true
 fixed_column_width = 900
@@ -34,6 +34,7 @@ item_1/text = "Scenario 2"
 item_2/text = "Scenario 3"
 item_3/text = "Scenario 4"
 item_4/text = "Scenario 5"
+item_5/text = "Random Cats"
 
 [node name="Button" type="Button" parent="."]
 offset_left = 8.0

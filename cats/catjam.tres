@@ -15,5 +15,6 @@ animated_sprite = ExtResource("1_y31hd")
 ability_used = false
 star = false
 silenced = false
+targeting_ability = false
 ability_type = 7
 metadata/_custom_type_script = "uid://dak7klr482ix0"

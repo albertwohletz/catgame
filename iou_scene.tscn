@@ -1,0 +1,42 @@
+[gd_scene load_steps=5 format=3 uid="uid://hac31f6b8vc6"]
+
+[ext_resource type="Texture2D" uid="uid://do7o0eh55l5yy" path="res://sprites/house_inside.jpeg" id="1_pq8qk"]
+[ext_resource type="Texture2D" uid="uid://beq1yguak46gw" path="res://cats/meow_yikes.png" id="2_1ygjd"]
+[ext_resource type="Texture2D" uid="uid://prrxobuir81y" path="res://sprites/cats/meow_iou.png" id="3_ap0or"]
+[ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="4_eqvsp"]
+
+[node name="IouScene" type="Node2D"]
+
+[node name="HouseNoStairs" type="Sprite2D" parent="."]
+position = Vector2(1024, 535)
+scale = Vector2(-2, 2)
+texture = ExtResource("1_pq8qk")
+
+[node name="MeowYikes" type="Sprite2D" parent="."]
+position = Vector2(504, 647)
+scale = Vector2(3, 3)
+texture = ExtResource("2_1ygjd")
+
+[node name="MeowIou" type="Sprite2D" parent="."]
+position = Vector2(1206, 771)
+scale = Vector2(3, 3)
+texture = ExtResource("3_ap0or")
+
+[node name="Label" type="Label" parent="."]
+offset_left = 125.0
+offset_top = 920.0
+offset_right = 1917.0
+offset_bottom = 1181.0
+theme_override_font_sizes/font_size = 50
+text = "That's as good as money, meow. 
+Those are I.O.U.'s. Go ahead and add it up, every cent's accounted for."
+
+[node name="UI" parent="." instance=ExtResource("4_eqvsp")]
+position = Vector2(248, 3)
+metadata/_edit_group_ = true
+
+[node name="Button" type="Button" parent="."]
+offset_left = 1357.0
+offset_top = 318.0
+offset_right = 1642.0
+offset_bottom = 455.0

@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_dcph2"]
 
 [resource]
+resource_local_to_scene = true
 script = ExtResource("2_dcph2")
 name = "Chef Cat"
 cost = 5
@@ -15,5 +16,6 @@ animated_sprite = ExtResource("1_0550x")
 ability_used = false
 star = false
 silenced = false
+targeting_ability = false
 ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

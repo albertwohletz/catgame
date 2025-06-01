@@ -38,6 +38,7 @@ func get_next_cat() -> Cat:
 		return next_cat
 		
 	var cat = cats_outside.pick_random()
+	cats_outside.erase(cat)
 	return cat
 
 func extra_cat(num_cat : int):
@@ -71,12 +72,9 @@ func open_door():
 		
 	var cat = get_next_cat()
 	clear_next_cat()
-	cats_outside.erase(cat)
 	
 	cat.on_enter()
 	cats_inside.append(cat)
-	#var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
-	#var cat_in_house = display_cat(cat, cat_pos.x, cat_pos.y)
 	
 	var cat_in_house = display_cat_new(cat, len(cats_inside) - 1)
 	
@@ -105,6 +103,7 @@ func display_cat_new(cat : Cat, cat_index : int):
 	cat_in_house_instance.position = Vector2(-85, -220)
 	var tower_sprite = $CatTower.get_tower_node(cat_index)
 	tower_sprite.add_child(cat_in_house_instance)
+	
 	cat_sprites.append(cat_in_house_instance)
 	return cat_in_house_instance
 
@@ -185,7 +184,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		targeting_ability = true
 		targeted_from = get_viewport().get_mouse_position()
 		targeting_cat = cat 
-		cat_object.targeting_ability = true
+		cat_object.cat.targeting_ability = true
 		$ToolTip.show_tooltip(cat.ability_description)
 		return
 	
@@ -219,6 +218,8 @@ func _on_click_cat(cat: Cat, cat_object):
 	cat.ability_used = true
 	
 func update_stats():
+	if day_over:
+		return
 	trouble = 0
 	var earned_pop = 0
 	var earned_cash = 0
@@ -243,13 +244,13 @@ func update_stats():
 func lose_day(trouble: bool):
 	if day_over:
 		return
-		
 	day_over = true
 	$UI.visible = false
 	if trouble:
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 		$TroublePanel.get_node("AudioStreamPlayer").play()
+		$CatTower.hide_cat()
 	else:
 		var cat = get_next_cat()
 		var cat_in_house_instance = cat_in_house.instantiate()
@@ -288,7 +289,17 @@ func _process(delta):
 			)
 		else:
 			printerr("Cannot open door")
-			
+	
+	# Cancel Active Ability
+	if Input.is_action_just_pressed("cancel"):
+		if targeting_cat:
+			targeting_cat.targeting_ability = false
+			targeting_cat = null
+			targeting_ability = false
+		
+	if Input.is_action_just_pressed("end_day"):
+		end_day()
+		
 	queue_redraw() # Request a redraw
 	
 	if targeting_ability:
@@ -359,7 +370,7 @@ func end_day() -> void:
 		
 	for cat in cats_inside:
 		cat.clean_up()
-	
+		
 	emit_signal("scene_ended", trouble >= 3 or house_full)
 	
 func view_deck(pick_cat : bool):

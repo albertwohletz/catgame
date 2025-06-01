@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://dpm5j5e2ns5q0" path="res://cats/clown_cat.gd" id="2_du4p0"]
 
 [resource]
+resource_local_to_scene = true
 script = ExtResource("2_du4p0")
 name = "Clown Cat"
 cost = 5
@@ -15,5 +16,6 @@ animated_sprite = ExtResource("1_q50iw")
 ability_used = false
 star = false
 silenced = false
+targeting_ability = false
 ability_type = 7
 metadata/_custom_type_script = "uid://dak7klr482ix0"

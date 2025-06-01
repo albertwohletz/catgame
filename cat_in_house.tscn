@@ -241,6 +241,7 @@ mouse_filter = 1
 color = Color(0.988235, 0.360784, 0.686275, 0.411765)
 
 [node name="PopularityLabel" type="Label" parent="."]
+z_index = 999
 layout_mode = 0
 offset_left = -45.0
 offset_top = 29.0
@@ -265,6 +266,7 @@ vertical_alignment = 1
 autowrap_mode = 3
 
 [node name="TroubleLabel" type="Label" parent="."]
+z_index = 999
 layout_mode = 0
 offset_left = 83.0
 offset_top = -13.0
@@ -276,6 +278,7 @@ text = "T"
 horizontal_alignment = 2
 
 [node name="StarLabel" type="Label" parent="."]
+z_index = 999
 layout_mode = 0
 offset_left = 168.0
 offset_top = 2.0
@@ -288,6 +291,7 @@ text = "🌟
 horizontal_alignment = 2
 
 [node name="AbilityLabel" type="Label" parent="."]
+z_index = 999
 layout_mode = 0
 offset_left = 48.0
 offset_top = -8.0
@@ -299,6 +303,7 @@ text = "📷"
 horizontal_alignment = 2
 
 [node name="CashLabel" type="Label" parent="."]
+z_index = 999
 layout_mode = 0
 offset_left = -37.0
 offset_top = 70.0

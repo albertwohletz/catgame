@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_8ptmu"]
 
 [resource]
+resource_local_to_scene = true
 script = ExtResource("2_8ptmu")
 name = "Bongo Cat"
 cost = 3
@@ -15,5 +16,6 @@ animated_sprite = ExtResource("1_uyefq")
 ability_used = false
 star = false
 silenced = false
+targeting_ability = false
 ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

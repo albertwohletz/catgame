@@ -3,7 +3,6 @@ extends Button
 @export var cat: Cat
 			
 signal click_cat(cat_resource, object)
-@export var targeting_ability = false
 @export var show_name: bool = false
 
 var delta_x = 0
@@ -46,10 +45,13 @@ func update_labels():
 	else:
 		$CatLabel.visible = false
 		
+	if cat.star:
+		$StarLabel.show()
+	else:
+		$StarLabel.hide()
+		
 	if cat.ability_used:
 		return
-		
-	$StarLabel.visible = cat.star
 	
 	match cat.ability_type:
 		Cat.AbilityType.PEEK: 
@@ -124,6 +126,14 @@ func _ready():
 	if cat != null:
 		animate_cat()
 		
+	if cat.name == "DBZ Cat":
+		var start_pos = position
+		var freq = 10/float(cat.popularity * cat.popularity)
+		var mag = cat.popularity * 2
+		var tween = create_tween().set_loops() # Loop the animation
+		tween.tween_property(self, "position:y", start_pos.y+mag, freq)
+		tween.tween_property(self, "position:y", start_pos.y, freq)
+		
 func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector2:
 	if not sprite:
 		printerr("Error: AnimatedSprite2D node is null.")
@@ -177,9 +187,9 @@ func animate_cat():
 func _process(delta):
 	update_labels()
 	if cat.ability_used:
-		targeting_ability = false
+		cat.targeting_ability = false
 		
-	if targeting_ability:
+	if cat.targeting_ability:
 		$AnimationPlayer.play("ability_active")
 	elif $AnimationPlayer.current_animation == "ability_active":
 		$AnimationPlayer.stop()

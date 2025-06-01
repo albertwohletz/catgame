@@ -10,19 +10,19 @@ offset_right = 456.0
 offset_bottom = 280.0
 color = Color(1, 1, 0, 0)
 
-[node name="Popularity" type="Label" parent="."]
-offset_right = 305.0
-offset_bottom = 69.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 50
-text = "Popularity: 0/65"
+[node name="Popularity" type="RichTextLabel" parent="."]
+offset_right = 760.0
+offset_bottom = 80.0
+theme_override_font_sizes/normal_font_size = 50
+bbcode_enabled = true
+text = "[color=#695f15]Popularity: 0 / 65 [/color][color=#695f15] +4[/color]"
 
-[node name="Cash" type="Label" parent="."]
+[node name="Cash" type="RichTextLabel" parent="."]
 offset_top = 56.0
-offset_right = 173.0
-offset_bottom = 125.0
-theme_override_colors/font_color = Color(0.0235294, 0.490196, 0.12549, 1)
-theme_override_font_sizes/font_size = 50
+offset_right = 624.0
+offset_bottom = 152.0
+theme_override_font_sizes/normal_font_size = 50
+bbcode_enabled = true
 text = "Cash: 0/30"
 
 [node name="Days" type="Label" parent="."]

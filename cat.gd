@@ -11,6 +11,7 @@ class_name Cat
 @export var ability_used : bool # If ability has been used.
 @export var star : bool
 @export var silenced : bool
+@export var targeting_ability : bool
 
 enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT}
 @export var ability_type : AbilityType

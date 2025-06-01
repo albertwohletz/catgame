@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
+resource_local_to_scene = true
 script = ExtResource("2_poul4")
 name = "Sshhh Cat"
 cost = 4
@@ -12,7 +13,9 @@ cash = 0
 trouble = -1
 ability_description = "Cancels one [color=red]♫ Noise[/color]."
 animated_sprite = ExtResource("1_o81xx")
-targeted_ability = false
 ability_used = false
+star = false
+silenced = false
+targeting_ability = false
 ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

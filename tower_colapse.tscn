@@ -16,28 +16,24 @@ texture = ExtResource("2_hjf7v")
 [node name="CatTowerSegment-removebg-preview5" type="Sprite2D" parent="."]
 position = Vector2(662, 981)
 rotation = 0.487405
-scale = Vector2(1, 1)
 texture = ExtResource("3_3u6wq")
 offset = Vector2(-190, -4)
 
 [node name="CatTowerSegment-removebg-preview4" type="Sprite2D" parent="."]
 position = Vector2(706, 754)
 rotation = 0.243702
-scale = Vector2(1, 1)
 texture = ExtResource("3_3u6wq")
 offset = Vector2(-190, -4)
 
 [node name="CatTowerSegment-removebg-preview3" type="Sprite2D" parent="."]
 position = Vector2(742, 693)
 rotation = 0.785398
-scale = Vector2(1, 1)
 texture = ExtResource("3_3u6wq")
 offset = Vector2(-190, -4)
 
 [node name="CatTowerSegment-removebg-preview2" type="Sprite2D" parent="."]
 position = Vector2(758, 953)
 rotation = 1.5708
-scale = Vector2(1, 1)
 texture = ExtResource("3_3u6wq")
 offset = Vector2(-190, -4)
 

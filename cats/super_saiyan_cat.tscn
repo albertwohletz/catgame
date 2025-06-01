@@ -1,8 +1,8 @@
 [gd_scene load_steps=2 format=3 uid="uid://c67n23pldg12b"]
 
-[ext_resource type="SpriteFrames" uid="uid://c4hqcxooiubfl" path="res://sprites/cats/dbz_cat.gif" id="1_uwlm1"]
+[ext_resource type="SpriteFrames" uid="uid://cwfjux5i755p5" path="res://sprites/cats/dbz_cat_transparent.gif" id="1_uwlm1"]
 
 [node name="Super Saiyan Cat" type="AnimatedSprite2D"]
 sprite_frames = ExtResource("1_uwlm1")
 animation = &"gif"
-frame_progress = 0.126309
+frame_progress = 0.589678

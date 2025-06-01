@@ -26,12 +26,13 @@ func set_trouble(trouble):
 	
 func get_segment_position(top_node, segment):
 	var x = top_node.position.x+top_node.texture.get_size().x/2 - 10 + (segment / max_height) * (top_node.texture.get_size().x + 65)
-	return Vector2(
-			x, 
-			# top_node.position.y+top_node.texture.get_size().y + (segment % max_height) * gap - 60
-			top_node.position.y+top_node.texture.get_size().y + (segment % max_height) * gap
-		)
-		
+	var y = top_node.position.y+top_node.texture.get_size().y + (5-segment % max_height) * gap
+	return Vector2(x,y)
+
+func hide_cat():
+	$Pivot.get_node("NoTroubleCat").hide()
+	$Pivot.get_node("TroubleCat").hide()
+
 func collapse(cat_in_house):
 	$Pivot.get_node("AngryCat").visible = true
 	$Pivot.get_node("AngryCat").play()
