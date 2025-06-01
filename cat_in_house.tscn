@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3 uid="uid://5dp6jyn5hd4q"]
+[gd_scene load_steps=21 format=3 uid="uid://5dp6jyn5hd4q"]
 
 [ext_resource type="Script" uid="uid://bciu6fb1m4wav" path="res://cat_in_house.gd" id="1_55n7w"]
 [ext_resource type="Resource" uid="uid://b0pji5hjf0adb" path="res://cats/police_cat.tres" id="2_lor5x"]
@@ -95,6 +95,37 @@ tracks/1/keys = {
 }
 tracks/1/use_blend = true
 
+[sub_resource type="Animation" id="Animation_l1cup"]
+resource_name = "score_cash_negative_flash"
+length = 1.4
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ScoreCat:color")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.7, 1.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(1, 0, 0, 0.0666667), Color(0.478431, 0, 0, 1), Color(1, 0, 0, 0.0901961)]
+}
+tracks/1/type = "audio"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AudioPlayer")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.3,
+"stream": ExtResource("5_lor5x")
+}],
+"times": PackedFloat32Array(0)
+}
+tracks/1/use_blend = true
+
 [sub_resource type="Animation" id="Animation_3l4rs"]
 resource_name = "score_popularity_flash"
 length = 1.4
@@ -126,12 +157,45 @@ tracks/1/keys = {
 }
 tracks/1/use_blend = true
 
+[sub_resource type="Animation" id="Animation_h0aaj"]
+resource_name = "score_popularity_negative_flash"
+length = 1.4
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ScoreCat:color")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.7, 1.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(0.882353, 0.866667, 0, 0.0980392), Color(0.882353, 0, 0, 1), Color(0.882353, 0.866667, 0, 0.101961)]
+}
+tracks/1/type = "audio"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AudioPlayer")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("4_3l4rs")
+}],
+"times": PackedFloat32Array(0)
+}
+tracks/1/use_blend = true
+
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_5y870"]
 _data = {
 &"RESET": SubResource("Animation_lor5x"),
 &"ability_active": SubResource("Animation_u1vw3"),
 &"score_cash_flash": SubResource("Animation_5y870"),
-&"score_popularity_flash": SubResource("Animation_3l4rs")
+&"score_cash_negative_flash": SubResource("Animation_l1cup"),
+&"score_popularity_flash": SubResource("Animation_3l4rs"),
+&"score_popularity_negative_flash": SubResource("Animation_h0aaj")
 }
 
 [node name="CatInHouse" type="Button"]
@@ -247,28 +311,6 @@ horizontal_alignment = 2
 
 [node name="AudioPlayer" type="AudioStreamPlayer" parent="."]
 
-[node name="ScorePopLabel" type="Label" parent="."]
-visible = false
-layout_mode = 0
-offset_left = 112.0
-offset_top = -17.0
-offset_right = 169.0
-offset_bottom = 52.0
-theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
-theme_override_font_sizes/font_size = 50
-horizontal_alignment = 2
-
-[node name="ScoreCashLabel" type="Label" parent="."]
-visible = false
-layout_mode = 0
-offset_left = 112.0
-offset_top = -17.0
-offset_right = 169.0
-offset_bottom = 52.0
-theme_override_colors/font_color = Color(0.0235294, 0.490196, 0.12549, 1)
-theme_override_font_sizes/font_size = 50
-horizontal_alignment = 2
-
 [node name="CatTooltip" parent="." instance=ExtResource("7_lor5x")]
 layout_mode = 0
 anchors_preset = 0
@@ -279,6 +321,32 @@ offset_right = 995.0
 offset_bottom = 323.0
 localize_numeral_system = false
 tooltip_delay = 0
+
+[node name="ScorePopLabel" type="Label" parent="."]
+visible = false
+z_index = 999
+layout_mode = 0
+offset_left = 112.0
+offset_top = -17.0
+offset_right = 169.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
+theme_override_font_sizes/font_size = 50
+text = "+2"
+horizontal_alignment = 2
+
+[node name="ScoreCashLabel" type="Label" parent="."]
+visible = false
+z_index = 999
+layout_mode = 0
+offset_left = 112.0
+offset_top = -17.0
+offset_right = 169.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(0.0235294, 0.490196, 0.12549, 1)
+theme_override_font_sizes/font_size = 50
+text = "+2"
+horizontal_alignment = 2
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
 [connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]

@@ -1,0 +1,88 @@
+[gd_scene load_steps=6 format=3 uid="uid://byu8awvhwpq0j"]
+
+[ext_resource type="Script" uid="uid://wkgs2x18p5c6" path="res://tower_colapse.gd" id="1_3u6wq"]
+[ext_resource type="Texture2D" uid="uid://d4c6t2hcqaxot" path="res://sprites/tree/cat_tower_toper-removebg-preview.png" id="2_hjf7v"]
+[ext_resource type="Texture2D" uid="uid://bal3pghffq0u3" path="res://sprites/tree/cat_tower_segment-removebg-preview.png" id="3_3u6wq"]
+[ext_resource type="SpriteFrames" uid="uid://ygrkbk7773ll" path="res://sprites/tree/meow_angry-intensifies.gif" id="4_s0tug"]
+[ext_resource type="Texture2D" uid="uid://cj7x1kluf1m7i" path="res://sprites/meow_sweats2.png" id="6_3u6wq"]
+
+[node name="TowerColapse" type="Node2D"]
+script = ExtResource("1_3u6wq")
+
+[node name="CatTowerToper-removebg-preview" type="Sprite2D" parent="."]
+position = Vector2(677, 259)
+texture = ExtResource("2_hjf7v")
+
+[node name="CatTowerSegment-removebg-preview5" type="Sprite2D" parent="."]
+position = Vector2(662, 981)
+rotation = 0.487405
+scale = Vector2(1, 1)
+texture = ExtResource("3_3u6wq")
+offset = Vector2(-190, -4)
+
+[node name="CatTowerSegment-removebg-preview4" type="Sprite2D" parent="."]
+position = Vector2(706, 754)
+rotation = 0.243702
+scale = Vector2(1, 1)
+texture = ExtResource("3_3u6wq")
+offset = Vector2(-190, -4)
+
+[node name="CatTowerSegment-removebg-preview3" type="Sprite2D" parent="."]
+position = Vector2(742, 693)
+rotation = 0.785398
+scale = Vector2(1, 1)
+texture = ExtResource("3_3u6wq")
+offset = Vector2(-190, -4)
+
+[node name="CatTowerSegment-removebg-preview2" type="Sprite2D" parent="."]
+position = Vector2(758, 953)
+rotation = 1.5708
+scale = Vector2(1, 1)
+texture = ExtResource("3_3u6wq")
+offset = Vector2(-190, -4)
+
+[node name="CatTowerSegment-removebg-preview" type="Sprite2D" parent="."]
+position = Vector2(832, 557)
+rotation = 0.785398
+texture = ExtResource("3_3u6wq")
+offset = Vector2(-190, -4)
+
+[node name="AngryCat" type="AnimatedSprite2D" parent="."]
+position = Vector2(671, 129)
+scale = Vector2(2.93627, 3.02451)
+sprite_frames = ExtResource("4_s0tug")
+animation = &"gif"
+frame_progress = 0.904072
+
+[node name="MeowSweats3" type="Sprite2D" parent="."]
+position = Vector2(689, 510)
+texture = ExtResource("6_3u6wq")
+
+[node name="MeowSweats2" type="Sprite2D" parent="."]
+position = Vector2(800, 373)
+texture = ExtResource("6_3u6wq")
+
+[node name="MeowSweats7" type="Sprite2D" parent="."]
+position = Vector2(646, 280)
+texture = ExtResource("6_3u6wq")
+
+[node name="MeowSweats4" type="Sprite2D" parent="."]
+position = Vector2(556, 821)
+texture = ExtResource("6_3u6wq")
+
+[node name="MeowSweats6" type="Sprite2D" parent="."]
+position = Vector2(846, 798)
+rotation = 1.5708
+texture = ExtResource("6_3u6wq")
+
+[node name="MeowSweats5" type="Sprite2D" parent="."]
+position = Vector2(580, 626)
+texture = ExtResource("6_3u6wq")
+
+[node name="Label" type="Label" parent="."]
+offset_left = 1140.0
+offset_top = 269.0
+offset_right = 1789.0
+offset_bottom = 464.0
+theme_override_font_sizes/font_size = 70
+text = "Too Many Cats!"

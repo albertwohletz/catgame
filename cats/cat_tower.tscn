@@ -12,17 +12,20 @@ tower_segment = ExtResource("3_6puvw")
 segment_count = 15
 gap = 160
 
-[node name="Top" type="Sprite2D" parent="."]
-position = Vector2(0, 150)
+[node name="Pivot" type="Node2D" parent="."]
+position = Vector2(2, 1080)
+
+[node name="Top" type="Sprite2D" parent="Pivot"]
+position = Vector2(-2, -930)
 texture = ExtResource("2_lrqfv")
 
-[node name="NoTroubleCat" type="Sprite2D" parent="."]
-position = Vector2(-8, 21)
+[node name="NoTroubleCat" type="Sprite2D" parent="Pivot"]
+position = Vector2(-10, -1059)
 scale = Vector2(0.804688, 0.894531)
 texture = ExtResource("4_6puvw")
 
-[node name="TroubleCat" type="Sprite2D" parent="."]
+[node name="TroubleCat" type="Sprite2D" parent="Pivot"]
 visible = false
-position = Vector2(-8, 21)
+position = Vector2(-10, -1059)
 scale = Vector2(0.804688, 0.894531)
 texture = ExtResource("5_08lmy")

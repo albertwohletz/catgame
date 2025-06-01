@@ -55,7 +55,9 @@ func win_game():
 
 	$WinGame.set_stats(run_stats)
 	
-func _on_house_switch_scene():
+func _on_house_switch_scene(lost: bool):
+	if lost:
+		run_stats.days_failed += 1 
 	cash = current_scene.total_cash
 	popularity = current_scene.total_pop
 	

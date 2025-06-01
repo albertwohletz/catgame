@@ -28,7 +28,7 @@ var score_animation_delay = 1.3
 var scored_pop = 0 # How much pop was scored today (used for stats)
 var scored_cash = 0 # How much cash was scored today (used for stats)
 
-signal scene_ended
+signal scene_ended(day_failed)
 signal click_cat(cat_resource, object)
 signal win_game
 		
@@ -43,17 +43,16 @@ func extra_cat(num_cat : int):
 	door_can_be_opened = false
 	timer_cancelled = true
 	num_cat = min(num_cat, len(cats_outside))
-	printerr("num_extra=", num_cat)
 	if len(cats_inside) + num_cat > cat_tower_size:
 		house_full = true
 		printerr("HOUSE IS FULL!!!!!")
 	else:
 		for i in range(num_cat):
 			await get_tree().create_timer(1).timeout
-			print("score_cat")
 			score_next_cat()
 
 	door_can_be_opened = true
+	timer_cancelled = false
 		
 func open_door():
 	if trouble >= 3:
@@ -75,8 +74,10 @@ func open_door():
 	
 	cat.on_enter()
 	cats_inside.append(cat)
-	var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
-	var cat_in_house = display_cat(cat, cat_pos.x, cat_pos.y)
+	#var cat_pos = $CatTower.get_cat_position(len(cats_inside) - 1)
+	#var cat_in_house = display_cat(cat, cat_pos.x, cat_pos.y)
+	
+	var cat_in_house = display_cat_new(cat, len(cats_inside) - 1)
 	
 	# $Door.get_node("DoorSound").play()
 	$Meow.play()
@@ -93,9 +94,18 @@ func display_cats(cat_resources : Array[Cat]):
 	cat_sprites = []
 	var i = 0
 	for cat_resource in cat_resources:
-		var cat_pos = $CatTower.get_cat_position(i)
-		display_cat(cat_resource, cat_pos.x, cat_pos.y)
+		var cat_in_house = display_cat_new(cat_resource, i)
 		i = i+1
+
+func display_cat_new(cat : Cat, cat_index : int):
+	var cat_in_house_instance = cat_in_house.instantiate()
+	cat_in_house_instance.connect("click_cat", _on_click_cat) # Connect
+	cat_in_house_instance.cat = cat
+	cat_in_house_instance.position = Vector2(-85, -220)
+	var tower_sprite = $CatTower.get_tower_node(cat_index)
+	tower_sprite.add_child(cat_in_house_instance)
+	cat_sprites.append(cat_in_house_instance)
+	return cat_in_house_instance
 
 func display_cat(cat : Cat, x_pos: int, y_pos: int):
 	if cat == null:
@@ -113,7 +123,6 @@ func display_cat(cat : Cat, x_pos: int, y_pos: int):
 	add_child(cat_in_house_instance)
 		
 	cat_sprites.append(cat_in_house_instance)
-	print('now there are ' + str(len(cat_sprites)) + " cats in cat_sprites")
 	return cat_in_house_instance
 
 func boot_cat(cat: Cat):
@@ -133,7 +142,6 @@ func pick_cat():
 		view_deck(true)
 
 func score_next_cat():
-	door_can_be_opened = false
 	var cat_in_house = open_door()
 	if cat_in_house:
 		score_cat(cat_in_house, score_animation_delay)
@@ -215,6 +223,7 @@ func update_stats():
 	var earned_cash = 0
 	var stars = 0
 	for cat in cats_inside:
+		print(cat.trouble)
 		if cat != null:
 			if not cat.silenced:
 				trouble += cat.trouble
@@ -226,13 +235,20 @@ func update_stats():
 	$UI.update_stats(total_pop,total_cash, earned_pop, earned_cash, day)
 	$CatTower.set_trouble(trouble)
 	
-	if trouble >= 3 or house_full:
-		$UI.visible = false
-		await get_tree().create_timer(1).timeout
+	if trouble >= 3:
+		lose_day(true)
+	elif house_full:
+		lose_day(false)
+
+func lose_day(trouble: bool):
+	$UI.visible = false
+	if trouble:
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 		$TroublePanel.get_node("AudioStreamPlayer").play()
-
+	else:
+		$CatTower.collapse()
+		
 func clear_next_cat():
 	if door_cat != null:
 		door_cat.queue_free()
@@ -256,7 +272,7 @@ func _process(delta):
 			printerr("Opening door")
 			open_door()
 			door_can_be_opened = false
-			var tempTimer = get_tree().create_timer(1.0)
+			var tempTimer = get_tree().create_timer(0.25)
 			tempTimer.timeout.connect(func(): 
 				if not timer_cancelled:
 					door_can_be_opened = true
@@ -264,6 +280,7 @@ func _process(delta):
 			)
 		else:
 			printerr("Cannot open door")
+			
 	queue_redraw() # Request a redraw
 	
 	if targeting_ability:
@@ -321,6 +338,7 @@ func end_day() -> void:
 	# Check Win
 	var star_count = 0
 	for cat in cats_inside:
+		cat.silenced = false
 		if cat.star:
 			star_count += 1
 			
@@ -330,10 +348,11 @@ func end_day() -> void:
 	elif trouble < 3 and not house_full:
 		score_cats()
 		await get_tree().create_timer(score_animation_delay * 2).timeout
-	
+		
 	for cat in cats_inside:
 		cat.clean_up()
-	emit_signal("scene_ended")
+	
+	emit_signal("scene_ended", trouble >= 3 or house_full)
 	
 func view_deck(pick_cat : bool):
 	$ViewDeck.visible = true

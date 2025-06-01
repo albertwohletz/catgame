@@ -7,4 +7,4 @@ func get_cash(cats : Array[Cat]):
 	for cat in cats:
 		if cat.trouble > 0:
 			trouble_count += 1
-	return cash + 2 * trouble_count
+	return cash + trouble_count

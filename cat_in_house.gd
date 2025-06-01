@@ -35,7 +35,7 @@ func remove_button_styling():
 func update_labels():
 	$TroubleLabel.text = ""
 	$AbilityLabel.text = ""
-	if cat.trouble > 0:
+	if cat.trouble > 0 and not cat.silenced:
 		$TroubleLabel.text = "🔊"
 		$TroubleLabel.modulate = Color.RED
 	elif cat.trouble < 0:
@@ -85,34 +85,38 @@ func update_labels():
 
 
 func score_popularity_animation(popularity, animation_duration):
-	print('Playing score popularity')
+	if popularity == 0:
+		return
+	
 	if popularity > 0:
 		$ScorePopLabel.text = "+" + str(popularity)
+		$AnimationPlayer.play("score_popularity_flash")
 	elif popularity < 0:
 		$ScorePopLabel.text = str(popularity)
 		$ScorePopLabel.modulate = Color.RED
+		$AnimationPlayer.play("score_popularity_negative_flash")
 		
-	if popularity != 0:
-		$AnimationPlayer.play("score_popularity_flash")
-		$ScorePopLabel.visible = true
-		await get_tree().create_timer(animation_duration).timeout	
-		$ScorePopLabel.visible = false
+	$ScorePopLabel.visible = true
+	await get_tree().create_timer(animation_duration).timeout	
+	$ScorePopLabel.visible = false
 
 func score_cash_animation(cash, animation_duration):
-	print('Playing score cash')
+	if cash == 0:
+		return
+		
+	$ScoreCashLabel.visible = true
 	
 	if cash > 0:
 		$ScoreCashLabel.text = "+" + str(cash)
-	elif cash < 0:
+		$AnimationPlayer.play("score_cash_flash")
+	else:
 		$ScoreCashLabel.text = str(cash)
 		$ScoreCashLabel.modulate = Color.RED
+		$AnimationPlayer.play("score_cash_negative_flash")
 		
-	if cash != 0:
-		$ScoreCashLabel.visible = true
-		$AnimationPlayer.play("score_cash_flash")
-		await get_tree().create_timer(animation_duration).timeout
-		$ScoreCashLabel.visible = false
-		
+	await get_tree().create_timer(animation_duration).timeout
+	$ScoreCashLabel.visible = false
+	
 func _ready():
 	$PopularityLabel.text = str(cat.get_popularity([], 0))
 	$CashLabel.text = str(cat.get_cash([]))
