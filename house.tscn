@@ -20,7 +20,7 @@
 
 [node name="House" type="Node2D"]
 script = ExtResource("1_hfkix")
-cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql")])
+cat_resources = Array[ExtResource("2_o1325")]([ExtResource("3_shbcp"), ExtResource("3_shbcp"), ExtResource("4_qj8ql"), ExtResource("3_shbcp"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql"), ExtResource("4_qj8ql")])
 cat_tower_size = 8
 cat_in_house = ExtResource("5_obbqb")
 
@@ -116,6 +116,15 @@ offset_bottom = 152.0
 
 [node name="Meow" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("21_1xqxo")
+
+[node name="OverflowLabel" type="Label" parent="."]
+visible = false
+offset_left = 608.0
+offset_top = 272.0
+offset_right = 1313.0
+offset_bottom = 375.0
+theme_override_font_sizes/font_size = 75
+text = "Cat Stack Overflow!"
 
 [connection signal="end_day" from="UI" to="." method="_on_ui_end_day"]
 [connection signal="pressed" from="ViewDeckButton" to="." method="_on_view_deck_button_pressed"]

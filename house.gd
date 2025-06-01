@@ -27,6 +27,7 @@ var score_animation_delay = 1.3
 
 var scored_pop = 0 # How much pop was scored today (used for stats)
 var scored_cash = 0 # How much cash was scored today (used for stats)
+var day_over : bool = false
 
 signal scene_ended(day_failed)
 signal click_cat(cat_resource, object)
@@ -223,7 +224,6 @@ func update_stats():
 	var earned_cash = 0
 	var stars = 0
 	for cat in cats_inside:
-		print(cat.trouble)
 		if cat != null:
 			if not cat.silenced:
 				trouble += cat.trouble
@@ -241,13 +241,21 @@ func update_stats():
 		lose_day(false)
 
 func lose_day(trouble: bool):
+	if day_over:
+		return
+		
+	day_over = true
 	$UI.visible = false
 	if trouble:
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 		$TroublePanel.get_node("AudioStreamPlayer").play()
 	else:
-		$CatTower.collapse()
+		var cat = get_next_cat()
+		var cat_in_house_instance = cat_in_house.instantiate()
+		cat_in_house_instance.cat = cat
+		$OverflowLabel.visible = true
+		$CatTower.collapse(cat_in_house_instance)
 		
 func clear_next_cat():
 	if door_cat != null:

@@ -16,14 +16,6 @@ func get_tower_node(cat_num: int) -> Sprite2D:
 	var tower_sprite = sprites[cat_num]
 	return tower_sprite
 
-func get_cat_position(cat_num: int) -> Vector2:
-	var top_node = $Pivot.get_node("Top")
-	var tower_sprite = sprites[cat_num]
-	var pos = tower_sprite.position + position
-	pos.y = pos.y - tower_sprite.texture.get_size().y / 4 - 80
-	pos.x = pos.x - 95
-	return pos
-
 func set_trouble(trouble):
 	if trouble <= 1:
 		$Pivot.get_node("NoTroubleCat").show()
@@ -37,12 +29,26 @@ func get_segment_position(top_node, segment):
 	return Vector2(
 			x, 
 			# top_node.position.y+top_node.texture.get_size().y + (segment % max_height) * gap - 60
-			top_node.position.y+top_node.texture.get_size().y + (segment % max_height) * gap - 60
+			top_node.position.y+top_node.texture.get_size().y + (segment % max_height) * gap
 		)
 		
-func collapse():
+func collapse(cat_in_house):
+	$Pivot.get_node("AngryCat").visible = true
+	$Pivot.get_node("AngryCat").play()
+	$Pivot.get_node("NoTroubleCat").hide()
+	$Pivot.get_node("TroubleCat").hide()
+	
+	$Pivot.get_node("Top").add_child(cat_in_house)
 	var tween = create_tween().set_loops()
-	tween.tween_property($Pivot, "rotation_degrees", 90, 5.0)
+	tween.tween_property($Pivot, "rotation_degrees", 75, 5.0).set_ease(Tween.EASE_IN_OUT)
+	var original_position = $Pivot.get_node("Top").position
+	var bounce_duration = 2.0
+	var bounce_height = 50
+	cat_in_house.position.x = -90.0
+	
+	var tween2 = create_tween().set_loops() # Loop the animation
+	tween2.tween_property(cat_in_house, "position:y", -300 - bounce_height, 0.2).set_ease(Tween.EASE_IN_OUT)
+	tween2.tween_property(cat_in_house, "position:y", -300, 0.2).set_ease(Tween.EASE_IN_OUT)
 	
 func create_tower(segment_count):
 	print('create_tower with ' + str(segment_count))
