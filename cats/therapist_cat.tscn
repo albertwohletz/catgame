@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://j6i7b8f0l3ce"]
 
-[ext_resource type="Texture2D" uid="uid://buqtgxbrucdu3" path="res://sprites/cats/meow_missing.png" id="1_842bg"]
+[ext_resource type="Texture2D" uid="uid://qwb10ujqy7b8" path="res://sprites/cats/librarian_cat.png" id="1_842bg"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_p7in0"]
 animations = [{

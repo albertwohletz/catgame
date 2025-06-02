@@ -4,10 +4,11 @@ extends Button
 			
 signal click_cat(cat_resource, object)
 @export var show_name: bool = false
+@onready var particles: GPUParticles2D = $GPUParticles2D
 
 var delta_x = 0
 var delta_y = 0
-
+	
 func shake():
 	var bounce_height = 10.0
 	var bounce_duration = 0.5
@@ -22,6 +23,34 @@ func shake():
 
 	# Bounce down
 	tween.tween_property($TroubleLabel, "position:y", original_position.y, bounce_duration).set_ease(Tween.EASE_IN_OUT)
+
+func transporter_animation() -> void:
+	var animation_duration = 3.0
+	if $AnimatedSprite == null:
+		printerr("Can't teleport null $AnimatedSprite")
+		return
+		
+	print("transporter_animation...")
+	# A Tween is perfect for animating properties over time.
+	var tween = create_tween()
+
+	# We want to animate the shader's "dissolve_amount" parameter.
+	# We target the sprite's material property.
+	# The property string is "shader_parameter/dissolve_amount".
+	# We animate it from its current value (should be 0) to 1.0 over 3 seconds.
+	tween.tween_property($AnimatedSprite.material, "shader_parameter/dissolve_amount", 1.0, animation_duration).from(0.0)
+	tween.set_ease(Tween.EASE_IN) # Makes the animation start slow and accelerate.
+
+	# Start the particle effect at the same time.
+	particles.emitting = true
+	await get_tree().create_timer(animation_duration).timeout	
+	
+	# Reset
+	particles.emitting = false
+	var retween = create_tween()
+	
+	# For rematerializing, we animate from 1.0 down to 0.0.
+	retween.tween_property($AnimatedSprite.material, "shader_parameter/dissolve_amount", 0.0, 0).from(1.0)
 
 func remove_button_styling():
 	var style = StyleBoxEmpty.new() # An empty style box
@@ -171,10 +200,11 @@ func animate_cat():
 		shake()
 	if cat.animated_sprite:
 		var cat_sprite_instance = cat.animated_sprite.instantiate()
-		if $AnimatedSprite == null:
+		if $PlaceholderAnimatedSprite == null:
 			printerr("Placeholder sprite for " + cat.name + " unexpectedly null")
 			return
-		cat_sprite_instance.position = $AnimatedSprite.position
+		cat_sprite_instance.position = $PlaceholderAnimatedSprite.position
+		cat_sprite_instance.name = "AnimatedSprite"
 		add_child(cat_sprite_instance)
 		if cat_sprite_instance  is AnimatedSprite2D:
 			var sprite_v2 = get_animated_sprite_original_frame_size(cat_sprite_instance)
@@ -182,7 +212,9 @@ func animate_cat():
 				cat_sprite_instance.scale = Vector2(128.0/sprite_v2.x, 128.0/sprite_v2.y)
 				printerr("Adjusting scale of " + cat.name + " to ", cat_sprite_instance.scale)
 		cat_sprite_instance.play()
-		remove_child($AnimatedSprite)
+		cat_sprite_instance.material = $PlaceholderAnimatedSprite.material
+#		cat_sprite_instance.particles = $PlaceholderAnimatedSprite.particles
+		remove_child($PlaceholderAnimatedSprite)
 	
 func _process(delta):
 	update_labels()

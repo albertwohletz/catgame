@@ -194,13 +194,17 @@ func _on_click_cat(cat: Cat, cat_object):
 		Cat.AbilityType.FETCH:
 			pick_cat()
 		Cat.AbilityType.TELEPORT:
-			# TODO play sound effect
-			# TODO play graphic effect
 			while not cats_inside.is_empty():
 				var c = cats_inside.front()
 				cats_outside.append(c)
 				cats_inside.erase(c)
 			
+			$TransporterSound.play()
+			for cat_in_house in cat_sprites:
+				cat_in_house.transporter_animation()
+			
+			await get_tree().create_timer(3).timeout
+				
 			display_cats(cats_inside)
 		Cat.AbilityType.REFRESH_CATS:
 			for c in cats_inside:

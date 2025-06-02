@@ -15,5 +15,7 @@ ability_description = "+1 [color=yellow]popularity[/color] per chill cat."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false
+silenced = false
+targeting_ability = false
 ability_type = 7
 metadata/_custom_type_script = "uid://dak7klr482ix0"

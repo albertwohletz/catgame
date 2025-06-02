@@ -1,10 +1,9 @@
-[gd_scene load_steps=21 format=3 uid="uid://5dp6jyn5hd4q"]
+[gd_scene load_steps=27 format=3 uid="uid://5dp6jyn5hd4q"]
 
 [ext_resource type="Script" uid="uid://bciu6fb1m4wav" path="res://cat_in_house.gd" id="1_55n7w"]
 [ext_resource type="Resource" uid="uid://b0pji5hjf0adb" path="res://cats/police_cat.tres" id="2_lor5x"]
+[ext_resource type="Shader" uid="uid://benwa2utl530w" path="res://cat_in_house.gdshader" id="3_lor5x"]
 [ext_resource type="SpriteFrames" uid="uid://i7g1obsuvdy6" path="res://sprites/cats/fat_luckycat.gif" id="3_xb22b"]
-[ext_resource type="AudioStream" uid="uid://c4m0t354n1t8p" path="res://sounds/popularity_bing.mp3" id="4_3l4rs"]
-[ext_resource type="AudioStream" uid="uid://c8ynof2qi5omy" path="res://sounds/kaching.mp3" id="5_lor5x"]
 [ext_resource type="PackedScene" uid="uid://ctoqxls8i8bw4" path="res://cat_tooltip.tscn" id="7_lor5x"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5y870"]
@@ -20,6 +19,15 @@
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hvyoq"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_55n7w"]
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_lor5x"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_5y870"]
+shader = ExtResource("3_lor5x")
+shader_parameter/dissolve_amount = 0.0
+shader_parameter/edge_thickness = 0.1
+shader_parameter/edge_color = Color(0.5, 1, 1, 1)
+shader_parameter/noise_texture = SubResource("NoiseTexture2D_lor5x")
 
 [sub_resource type="Animation" id="Animation_lor5x"]
 length = 0.001
@@ -52,17 +60,6 @@ tracks/0/keys = {
 "update": 0,
 "values": [Color(7.12335e-06, 0.96865, 0.819557, 0.0980392), Color(0, 0.953669, 0.938371, 1), Color(0, 0.956863, 0.913725, 0.0392157)]
 }
-tracks/1/type = "audio"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("AudioPlayer")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"clips": [],
-"times": PackedFloat32Array()
-}
-tracks/1/use_blend = true
 
 [sub_resource type="Animation" id="Animation_5y870"]
 resource_name = "score_cash_flash"
@@ -79,21 +76,6 @@ tracks/0/keys = {
 "update": 0,
 "values": [Color(0, 0.745098, 0, 0.0666667), Color(0, 0.745098, 0, 1), Color(0.215686, 0.8, 0.215686, 0.0901961)]
 }
-tracks/1/type = "audio"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("AudioPlayer")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"clips": [{
-"end_offset": 0.0,
-"start_offset": 0.3,
-"stream": ExtResource("5_lor5x")
-}],
-"times": PackedFloat32Array(0)
-}
-tracks/1/use_blend = true
 
 [sub_resource type="Animation" id="Animation_l1cup"]
 resource_name = "score_cash_negative_flash"
@@ -110,21 +92,6 @@ tracks/0/keys = {
 "update": 0,
 "values": [Color(1, 0, 0, 0.0666667), Color(0.478431, 0, 0, 1), Color(1, 0, 0, 0.0901961)]
 }
-tracks/1/type = "audio"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("AudioPlayer")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"clips": [{
-"end_offset": 0.0,
-"start_offset": 0.3,
-"stream": ExtResource("5_lor5x")
-}],
-"times": PackedFloat32Array(0)
-}
-tracks/1/use_blend = true
 
 [sub_resource type="Animation" id="Animation_3l4rs"]
 resource_name = "score_popularity_flash"
@@ -141,21 +108,6 @@ tracks/0/keys = {
 "update": 0,
 "values": [Color(0.882353, 0.866667, 0, 0.0980392), Color(0.882353, 0.866667, 0, 1), Color(0.882353, 0.866667, 0, 0.101961)]
 }
-tracks/1/type = "audio"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("AudioPlayer")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"clips": [{
-"end_offset": 0.0,
-"start_offset": 0.0,
-"stream": ExtResource("4_3l4rs")
-}],
-"times": PackedFloat32Array(0)
-}
-tracks/1/use_blend = true
 
 [sub_resource type="Animation" id="Animation_h0aaj"]
 resource_name = "score_popularity_negative_flash"
@@ -172,21 +124,6 @@ tracks/0/keys = {
 "update": 0,
 "values": [Color(0.882353, 0.866667, 0, 0.0980392), Color(0.882353, 0, 0, 1), Color(0.882353, 0.866667, 0, 0.101961)]
 }
-tracks/1/type = "audio"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("AudioPlayer")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"clips": [{
-"end_offset": 0.0,
-"start_offset": 0.0,
-"stream": ExtResource("4_3l4rs")
-}],
-"times": PackedFloat32Array(0)
-}
-tracks/1/use_blend = true
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_5y870"]
 _data = {
@@ -197,6 +134,33 @@ _data = {
 &"score_popularity_flash": SubResource("Animation_3l4rs"),
 &"score_popularity_negative_flash": SubResource("Animation_h0aaj")
 }
+
+[sub_resource type="Gradient" id="Gradient_5y870"]
+colors = PackedColorArray(0, 0, 1, 1, 0.101961, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_u1vw3"]
+gradient = SubResource("Gradient_5y870")
+width = 4
+height = 4
+
+[sub_resource type="Gradient" id="Gradient_lor5x"]
+colors = PackedColorArray(0.398642, 0.587427, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_5y870"]
+gradient = SubResource("Gradient_lor5x")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_u1vw3"]
+particle_flag_disable_z = true
+emission_shape_offset = Vector3(48, 48, 0)
+emission_shape = 3
+emission_box_extents = Vector3(64, 64, 1)
+direction = Vector3(1, -1, 0)
+spread = 180.0
+initial_velocity_min = 20.0
+initial_velocity_max = 50.0
+gravity = Vector3(0, 0, 0)
+scale_min = 0.5
+color_ramp = SubResource("GradientTexture1D_5y870")
 
 [node name="CatInHouse" type="Button"]
 offset_right = 180.0
@@ -213,7 +177,8 @@ script = ExtResource("1_55n7w")
 cat = ExtResource("2_lor5x")
 metadata/_edit_lock_ = true
 
-[node name="AnimatedSprite" type="AnimatedSprite2D" parent="."]
+[node name="PlaceholderAnimatedSprite" type="AnimatedSprite2D" parent="."]
+material = SubResource("ShaderMaterial_5y870")
 position = Vector2(104, 71)
 sprite_frames = ExtResource("3_xb22b")
 animation = &"gif"
@@ -314,8 +279,6 @@ theme_override_font_sizes/font_size = 50
 text = "2"
 horizontal_alignment = 2
 
-[node name="AudioPlayer" type="AudioStreamPlayer" parent="."]
-
 [node name="CatTooltip" parent="." instance=ExtResource("7_lor5x")]
 layout_mode = 0
 anchors_preset = 0
@@ -352,6 +315,13 @@ theme_override_colors/font_color = Color(0.0235294, 0.490196, 0.12549, 1)
 theme_override_font_sizes/font_size = 50
 text = "+2"
 horizontal_alignment = 2
+
+[node name="GPUParticles2D" type="GPUParticles2D" parent="."]
+emitting = false
+amount = 100
+texture = SubResource("GradientTexture2D_u1vw3")
+lifetime = 1.5
+process_material = SubResource("ParticleProcessMaterial_u1vw3")
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
 [connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]
