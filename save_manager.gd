@@ -1,0 +1,161 @@
+extends Node
+
+# The path to our save file. "user://" is a special Godot path that points to the
+# application's data folder on the user's computer, which is the correct place for save files.
+const SAVE_PATH = "user://save_data.json"
+
+# This dictionary will hold all our stats data in memory while the game is running.
+# We will initialize it with a default structure.
+var stats_data = {
+	"0": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
+	"1": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
+	"2": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
+	"3": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
+	"4": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},  "5": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	}
+}
+
+func _ready():
+	load_stats()
+
+# Function to load stats from the file.
+func load_stats():
+	# First, check if the file exists. If not, there's nothing to load.
+	# The game will just use the default 'stats_data' we defined above.
+	if not FileAccess.file_exists(SAVE_PATH):
+		print("No save file found. Using default stats.")
+		return # Exit the function
+
+	# Open the file for reading.
+	var file = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		print("Error opening stats file for reading: ", FileAccess.get_open_error())
+		return
+
+	# Read the file's content as text.
+	var json_data = file.get_as_text()
+	file.close() # Close the file as we are done with it.
+
+	# Parse the JSON string into a Godot variant (which will be a Dictionary).
+	var parse_result = JSON.parse_string(json_data)
+
+	# If parsing fails, 'parse_result' will be null. This can happen if the save file is corrupt.
+	if parse_result == null:
+		print("Error parsing stats file (might be corrupt). Using default stats.")
+		return
+
+	# If successful, overwrite our in-memory dictionary with the loaded data.
+	stats_data = parse_result
+	print("Stats loaded successfully.", stats_data)
+
+
+# Function to save the current 'stats_data' dictionary to the file.
+func save_stats():
+	# Open the file for writing. This will create the file if it doesn't exist.
+	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		print("Error opening stats file for writing: ", FileAccess.get_open_error())
+		return
+	
+	for scenario_id in stats_data:
+		var scenario = stats_data[scenario_id]
+		scenario.current_streak = int(scenario.current_streak)
+		scenario.best_streak = int(scenario.best_streak)
+		scenario.fastest_clear = int(scenario.fastest_clear)
+		scenario.wins = int(scenario.wins)
+		scenario.losses = int(scenario.losses)
+	
+	# Convert our Godot dictionary into a JSON string. The "\t" makes it "pretty"
+	# (indented and human-readable), which is great for debugging.
+	var json_string = JSON.stringify(stats_data, "\t")
+	
+	print("saving ", json_string)
+	# Store the string in the file.
+	file.store_string(json_string)
+	
+	# Close the file to ensure the data is written to disk.
+	file.close()
+	
+# A generic function to get the full dictionary of stats for a specific scenario.
+# Returns null if the scenario doesn't exist.
+# Example: var data = StatsManager.get_stats_for_scenario("scenario_1")
+func get_stats_for_scenario(scenario_id: int):
+	var scenario_key = str(scenario_id)
+	if stats_data.has(scenario_key):
+		return stats_data[scenario_key]
+	return null
+
+func get_max_unlocked_scenario() -> int:
+	for i in stats_data:
+		if stats_data[i]["wins"] == 0:
+			return int(i)
+	return 5
+
+# A generic function to update the stats for a scenario after a game ends.
+# This is where you would put your game logic.
+# Example: StatsManager.update_after_game("scenario_1", true, 125.5)
+func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
+	print("updating ", scenario_id, player_won, clear_time)
+	var scenario_key = str(scenario_id)
+	if not stats_data.has(scenario_key):
+		print("Error: Tried to update non-existent scenario: ", scenario_key)
+		return
+
+	var scenario = stats_data[scenario_key]
+
+	# Update current streak
+	if player_won:
+		scenario.current_streak += 1
+		scenario.wins += 1
+	else:
+		scenario.current_streak = 0
+		scenario.losses += 1
+		
+
+	# Update best streak
+	if scenario.current_streak > scenario.best_streak:
+		scenario.best_streak = scenario.current_streak
+	
+	# Update fastest clear time if the player won
+	if player_won:
+		# Check if there's no time set yet, or if the new time is better (lower).
+		if scenario.fastest_clear == -1 or clear_time < scenario.fastest_clear:
+			scenario.fastest_clear = clear_time
+
+	# IMPORTANT: After changing the data, we must save it to disk.
+	save_stats()

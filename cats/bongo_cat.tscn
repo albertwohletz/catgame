@@ -1,7 +1,29 @@
-[gd_scene load_steps=2 format=3 uid="uid://dxvqcqg8k51k"]
+[gd_scene load_steps=5 format=3 uid="uid://dxvqcqg8k51k"]
 
-[ext_resource type="SpriteFrames" uid="uid://01biod7q7qix" path="res://sprites/cats/bongo_cat.gif" id="1_8no46"]
+[ext_resource type="Texture2D" uid="uid://bu3ptdsutmngs" path="res://sprites/cats/bongo_cat.png" id="1_8no46"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nyhwx"]
+atlas = ExtResource("1_8no46")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nqrb0"]
+atlas = ExtResource("1_8no46")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_6iwjc"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nyhwx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nqrb0")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
 
 [node name="BongoCat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_8no46")
-animation = &"gif"
+sprite_frames = SubResource("SpriteFrames_6iwjc")
+frame_progress = 0.247717

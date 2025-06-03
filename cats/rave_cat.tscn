@@ -1,6 +1,78 @@
-[gd_scene load_steps=2 format=3 uid="uid://byfa80qkfq2kn"]
+[gd_scene load_steps=12 format=3 uid="uid://byfa80qkfq2kn"]
 
-[ext_resource type="SpriteFrames" uid="uid://cwrybmrhfmorj" path="res://sprites/cats/rave_cat.gif" id="1_ueoms"]
+[ext_resource type="Texture2D" uid="uid://lwh8w5s1op1q" path="res://sprites/cats/rave_cat.png" id="1_ueoms"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dstfh"]
+atlas = ExtResource("1_ueoms")
+region = Rect2(0, 0, 128, 125)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mx4d7"]
+atlas = ExtResource("1_ueoms")
+region = Rect2(128, 0, 128, 125)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5oyjd"]
+atlas = ExtResource("1_ueoms")
+region = Rect2(256, 0, 128, 125)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tewf2"]
+atlas = ExtResource("1_ueoms")
+region = Rect2(384, 0, 128, 125)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v8dd7"]
+atlas = ExtResource("1_ueoms")
+region = Rect2(512, 0, 128, 125)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sb8j5"]
+atlas = ExtResource("1_ueoms")
+region = Rect2(640, 0, 128, 125)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_n5xrd"]
+atlas = ExtResource("1_ueoms")
+region = Rect2(768, 0, 128, 125)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hiuvn"]
+atlas = ExtResource("1_ueoms")
+region = Rect2(896, 0, 128, 125)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oc3eo"]
+atlas = ExtResource("1_ueoms")
+region = Rect2(1024, 0, 128, 125)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_e4tr3"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dstfh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mx4d7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5oyjd")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tewf2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v8dd7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sb8j5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_n5xrd")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hiuvn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oc3eo")
+}],
+"loop": true,
+"name": &"default",
+"speed": 15.0
+}]
 
 [node name="Dancing Cat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_ueoms")
+sprite_frames = SubResource("SpriteFrames_e4tr3")
+frame_progress = 0.276227

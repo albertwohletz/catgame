@@ -1,7 +1,42 @@
-[gd_scene load_steps=2 format=3 uid="uid://dykpw52ei6e7g"]
+[gd_scene load_steps=7 format=3 uid="uid://dykpw52ei6e7g"]
 
-[ext_resource type="SpriteFrames" uid="uid://i7g1obsuvdy6" path="res://sprites/cats/fat_luckycat.gif" id="1_q2s00"]
+[ext_resource type="Texture2D" uid="uid://6ai3p4fxpkir" path="res://sprites/cats/fat_lucky_cat.png" id="1_xfq54"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vf4fo"]
+atlas = ExtResource("1_xfq54")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lvt24"]
+atlas = ExtResource("1_xfq54")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_82frs"]
+atlas = ExtResource("1_xfq54")
+region = Rect2(256, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xl33s"]
+atlas = ExtResource("1_xfq54")
+region = Rect2(384, 0, 128, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_7rwdw"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vf4fo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lvt24")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_82frs")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xl33s")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
 
 [node name="Fortune Cat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_q2s00")
-animation = &"gif"
+sprite_frames = SubResource("SpriteFrames_7rwdw")

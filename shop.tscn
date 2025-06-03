@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3 uid="uid://42s082wrdlcc"]
+[gd_scene load_steps=25 format=3 uid="uid://42s082wrdlcc"]
 
 [ext_resource type="Script" uid="uid://dhjh42eu53ffh" path="res://shop.gd" id="1_e7rdd"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_6lah5"]
@@ -20,6 +20,8 @@
 [ext_resource type="Texture2D" uid="uid://cyn7nb78eihst" path="res://sprites/shop_sign_trans.png" id="16_tuxin"]
 [ext_resource type="Texture2D" uid="uid://cogb6omo1rgtm" path="res://sprites/cats/cute_cat.png" id="19_8lh4o"]
 [ext_resource type="PackedScene" uid="uid://cmym41b1xe306" path="res://view_deck.tscn" id="20_il0eq"]
+[ext_resource type="AudioStream" uid="uid://dantkgc7qj2kh" path="res://sounds/hammer_wood.mp3" id="21_acxsc"]
+[ext_resource type="AudioStream" uid="uid://k3dtfq5m1m4" path="res://sounds/saw.mp3" id="21_k3iel"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_blqjs"]
 bg_color = Color(0.247809, 0.630902, 0.907524, 1)
@@ -216,11 +218,17 @@ scale = Vector2(1.5, 1.5)
 texture = ExtResource("19_8lh4o")
 flip_h = true
 
+[node name="UpgradeSound" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("21_acxsc")
+pitch_scale = 3.0
+
+[node name="UpgradeSound2" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("21_k3iel")
+
 [node name="ViewDeck" parent="." instance=ExtResource("20_il0eq")]
 visible = false
 scale = Vector2(1, 1.08)
 
 [connection signal="pressed" from="EndDay" to="." method="_on_end_day_pressed"]
 [connection signal="button_down" from="ViewDeckBtn" to="." method="_on_view_deck_button_down"]
-[connection signal="pressed" from="ViewDeckBtn" to="." method="_on_end_day_pressed"]
 [connection signal="pressed" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_button_pressed"]

@@ -1,8 +1,71 @@
-[gd_scene load_steps=2 format=3 uid="uid://c67n23pldg12b"]
+[gd_scene load_steps=11 format=3 uid="uid://c67n23pldg12b"]
 
-[ext_resource type="SpriteFrames" uid="uid://cwfjux5i755p5" path="res://sprites/cats/dbz_cat_transparent.gif" id="1_uwlm1"]
+[ext_resource type="Texture2D" uid="uid://d3igb2cbkqpnm" path="res://sprites/cats/dbz_cat.png" id="1_uwlm1"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pycia"]
+atlas = ExtResource("1_uwlm1")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_86d6j"]
+atlas = ExtResource("1_uwlm1")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_64sv3"]
+atlas = ExtResource("1_uwlm1")
+region = Rect2(256, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0ovv6"]
+atlas = ExtResource("1_uwlm1")
+region = Rect2(384, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_82iml"]
+atlas = ExtResource("1_uwlm1")
+region = Rect2(512, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dhbgq"]
+atlas = ExtResource("1_uwlm1")
+region = Rect2(0, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jbxne"]
+atlas = ExtResource("1_uwlm1")
+region = Rect2(128, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_umi16"]
+atlas = ExtResource("1_uwlm1")
+region = Rect2(256, 128, 128, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_w8j4s"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pycia")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_86d6j")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_64sv3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0ovv6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_82iml")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dhbgq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jbxne")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_umi16")
+}],
+"loop": true,
+"name": &"default",
+"speed": 15.0
+}]
 
 [node name="Super Saiyan Cat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_uwlm1")
-animation = &"gif"
-frame_progress = 0.589678
+sprite_frames = SubResource("SpriteFrames_w8j4s")
+frame_progress = 0.793254

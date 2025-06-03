@@ -161,9 +161,11 @@ func _on_click_cat(cat: Cat, cat_object):
 			Cat.AbilityType.BUFF_CAT:
 				targeting_cat.ability_used = true
 				cat.popularity += 1
+				$BuffCat.play()
 			Cat.AbilityType.STAR_SWAP:
+				# Get the opposite of what we had.
 				for outside_cat in cats_outside:
-					if outside_cat.star:
+					if outside_cat.star != cat.star:
 						targeting_cat.ability_used = true
 						boot_cat(cat)
 						door_cat = outside_cat.animated_sprite.instantiate()

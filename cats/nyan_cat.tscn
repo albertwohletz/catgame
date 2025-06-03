@@ -1,7 +1,85 @@
-[gd_scene load_steps=2 format=3 uid="uid://d8i2yqwee0ip"]
+[gd_scene load_steps=13 format=3 uid="uid://d8i2yqwee0ip"]
 
-[ext_resource type="SpriteFrames" uid="uid://d4mkw2r0604jr" path="res://sprites/cats/nyan_cat.gif" id="1_aat6w"]
+[ext_resource type="Texture2D" uid="uid://dt0qlqu0p12i7" path="res://sprites/cats/nyan_cat.png" id="1_aat6w"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0e2re"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xf1po"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a1sp6"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qxe3p"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(300, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yyw16"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(400, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1im7k"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(500, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_m6md2"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(600, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jgsny"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(700, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_16w1i"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(800, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nxf2e"]
+atlas = ExtResource("1_aat6w")
+region = Rect2(900, 0, 100, 100)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_avt6n"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0e2re")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xf1po")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a1sp6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qxe3p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yyw16")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1im7k")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_m6md2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jgsny")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_16w1i")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nxf2e")
+}],
+"loop": true,
+"name": &"default",
+"speed": 15.0
+}]
 
 [node name="NyanCat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_aat6w")
-animation = &"gif"
+sprite_frames = SubResource("SpriteFrames_avt6n")
+frame_progress = 0.818162

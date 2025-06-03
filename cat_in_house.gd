@@ -156,12 +156,12 @@ func _ready():
 		animate_cat()
 		
 	if cat.name == "DBZ Cat":
-		var start_pos = position
+		var start_pos = $AnimatedSprite.position
 		var freq = 10/float(cat.popularity * cat.popularity)
 		var mag = cat.popularity * 2
 		var tween = create_tween().set_loops() # Loop the animation
-		tween.tween_property(self, "position:y", start_pos.y+mag, freq)
-		tween.tween_property(self, "position:y", start_pos.y, freq)
+		tween.tween_property($AnimatedSprite, "position:y", start_pos.y+mag, freq)
+		tween.tween_property($AnimatedSprite, "position:y", start_pos.y, freq)
 		
 func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector2:
 	if not sprite:

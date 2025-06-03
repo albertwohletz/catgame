@@ -1,6 +1,8 @@
 extends Node2D
 @export var cat_in_house: PackedScene
 
+signal new_game
+
 func set_stats(stats: RunStats):
 	visible = true 
 	var str = "Days: %d\n" % stats.days
@@ -28,3 +30,6 @@ func _sort_cats_by_cost(cat_a: Cat, cat_b: Cat):
 		return cat_a.name < cat_b.name
 	else:
 		return cat_a.cost < cat_b.cost 
+
+func _on_new_game_button_pressed() -> void:
+	emit_signal("new_game")

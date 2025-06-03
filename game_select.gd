@@ -3,6 +3,7 @@ extends Node2D
 var CATS_DIRECTORY = "res://cats/"
 @export var cats_out : Array[Cat]
 @export var cat_in_house: PackedScene
+@export var selected_scenario: int
 
 signal start_game(cats)
 		
@@ -11,8 +12,7 @@ var scenario_map = {
 	# Update
 	1: ["laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "alien_cat", "box_cat"], 
 	2: ["bongo_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "nyan_cat", "hero_cat"], 
-	3: ["knife_cat", "laser_pointer_cat", "thief_cat", "police_cat", "photographer_cat", "clown_cat", "chef_cat", "coder_cat", "wizard_cat", "witch_cat", "headphone_cat", "spy_cat", "meowth", "ghostbuster_cat"], 
-	# NeedsMagician and wherewolf and cupid
+	3: ["laser_pointer_cat", "thief_cat", "police_cat", "photographer_cat", "clown_cat", "chef_cat", "coder_cat", "wizard_cat", "witch_cat", "headphone_cat", "spy_cat", "meowth", "ghostbuster_cat"], 
 	4: ["knife_cat","bongo_cat",
 		"trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"]
 }
@@ -46,6 +46,12 @@ func _load_cats_in_background():
 
 func _ready() -> void:
 	_load_cats_in_background()
+	$ScenarioList.select(0)
+	_on_scenario_list_item_selected(0)
+	
+	var max_unlocked_scenario : int= SaveManager.get_max_unlocked_scenario()
+	for i in range(max_unlocked_scenario+1, 6):
+		$ScenarioList.set_item_disabled(i, true)
 	
 func clear_node_children(target_node: Node):
 	# Basic check to ensure the target node is valid
@@ -97,7 +103,6 @@ func load_cats(cats_list) -> Array[Cat]:
 func load_scenario(scenario_id: int) :
 	var cats_list
 	if scenario_id == 5:
-		print(cats)
 		cats.shuffle()
 		cats_list = cats.slice(0,11)
 		star_cats.shuffle()
@@ -106,9 +111,24 @@ func load_scenario(scenario_id: int) :
 		cats_list = scenario_map[scenario_id]
 	var cats = load_cats(cats_list)
 	set_cats_available(cats)
+	selected_scenario = scenario_id
 
+func set_stats(current_stats):
+	if current_stats == null:
+		printerr("Could not load stats")
+		return
+		
+	$StatsLabel.text = "Wins: %d\n" % current_stats["wins"]
+	$StatsLabel.text += "Losses: %d\n" % current_stats["losses"]
+	
+	if current_stats["wins"] > 0:
+		$StatsLabel.text += "Current Streak: %d\n" % current_stats["current_streak"]
+		$StatsLabel.text += "Best Streak: %d\n" % current_stats["best_streak"]
+		$StatsLabel.text += "Fastest Clear: %d days\n" % current_stats["fastest_clear"]
+	
 func _on_scenario_list_item_selected(index: int) -> void:
 	load_scenario(index)
+	set_stats(SaveManager.get_stats_for_scenario(index))
 
 func _on_button_pressed() -> void:
 	emit_signal("start_game", cats_out)

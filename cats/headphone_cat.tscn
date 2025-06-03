@@ -1,7 +1,29 @@
-[gd_scene load_steps=2 format=3 uid="uid://ngpuqwr3flb7"]
+[gd_scene load_steps=5 format=3 uid="uid://ngpuqwr3flb7"]
 
-[ext_resource type="SpriteFrames" uid="uid://db083l511nbh" path="res://sprites/cats/headphone_cat.gif" id="1_dmu7o"]
+[ext_resource type="Texture2D" uid="uid://bdkt1mt8nh7ea" path="res://sprites/cats/headphone_cat.png" id="1_dmu7o"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mpwvo"]
+atlas = ExtResource("1_dmu7o")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8pvhc"]
+atlas = ExtResource("1_dmu7o")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_iex30"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mpwvo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8pvhc")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
 
 [node name="Headphone Cat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_dmu7o")
-animation = &"gif"
+sprite_frames = SubResource("SpriteFrames_iex30")
+frame_progress = 0.943169

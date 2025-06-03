@@ -8,12 +8,14 @@ resource_local_to_scene = true
 script = ExtResource("1_4molf")
 name = "DJ Cat"
 cost = 11
-popularity = 1
+popularity = 0
 cash = 0
 trouble = 0
-ability_description = "+2 [color=green]cash[/color] per [color=red]Noise ♫[/color]."
+ability_description = "+2 [color=green]cash[/color] per [color=red]Noise ♫[/color] (max 4)."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false
+silenced = false
+targeting_ability = false
 ability_type = 8
 metadata/_custom_type_script = "uid://dak7klr482ix0"

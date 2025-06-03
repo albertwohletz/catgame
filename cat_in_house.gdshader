@@ -22,9 +22,12 @@ void fragment() {
     // Read the noise value at the current UV coordinate. We only need one channel (e.g., red).
     float noise_value = texture(noise_texture, UV).r;
 
-    // Determine the threshold for dissolving. This combines the master "dissolve_amount"
-    // with the noise value, so the dissolve edge isn't a straight line.
-    float dissolve_threshold = dissolve_amount - noise_value * 0.1; // Adjust 0.1 to control noise intensity
+    // <<< CHANGE: We remap the dissolve_amount to cover the full range from off-screen to fully dissolved.
+    float total_span = 1.0 + edge_thickness + 0.1; // The 1.0 of the sprite, plus the edge and noise influence
+    float start_point = -edge_thickness - 0.1; // Start with the effect completely above the sprite
+
+    // <<< CHANGE: The threshold now moves across this entire new range.
+    float dissolve_threshold = start_point + (dissolve_amount * total_span) - (noise_value * 0.1);
 
     // Get the pixel's vertical position (0.0 at the top, 1.0 at the bottom).
     float y_position = UV.y;

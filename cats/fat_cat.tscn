@@ -1,7 +1,29 @@
-[gd_scene load_steps=2 format=3 uid="uid://bteayonmpg8ya"]
+[gd_scene load_steps=5 format=3 uid="uid://bteayonmpg8ya"]
 
-[ext_resource type="SpriteFrames" uid="uid://by3vsbnd15lg7" path="res://sprites/cats/fat_cat.gif" id="1_gwgrq"]
+[ext_resource type="Texture2D" uid="uid://i4jl5fhq51ly" path="res://sprites/cats/fat_cat.png" id="1_gwgrq"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tltmf"]
+atlas = ExtResource("1_gwgrq")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kajd1"]
+atlas = ExtResource("1_gwgrq")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_jsmjy"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tltmf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kajd1")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
 
 [node name="FatCat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_gwgrq")
-animation = &"gif"
+sprite_frames = SubResource("SpriteFrames_jsmjy")
+frame_progress = 0.720759

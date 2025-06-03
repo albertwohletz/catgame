@@ -6540,6 +6540,7 @@ animations = [{
 }]
 
 [node name="StretchCat" type="Node2D"]
+position = Vector2(100, 500)
 script = ExtResource("1_2mcmo")
 
 [node name="Top" type="AnimatedSprite2D" parent="."]
@@ -6553,6 +6554,5 @@ sprite_frames = SubResource("SpriteFrames_6ae0f")
 frame_progress = 0.357539
 
 [node name="Bot" type="AnimatedSprite2D" parent="."]
-position = Vector2(0, 8)
 sprite_frames = SubResource("SpriteFrames_5llpy")
 frame_progress = 0.118474

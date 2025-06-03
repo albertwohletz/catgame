@@ -1,7 +1,77 @@
-[gd_scene load_steps=2 format=3 uid="uid://dum8pl58clcfn"]
+[gd_scene load_steps=12 format=3 uid="uid://dum8pl58clcfn"]
 
-[ext_resource type="SpriteFrames" uid="uid://s4xqy6t2c43e" path="res://sprites/cats/popcorn_cat.gif" id="1_mtx7e"]
+[ext_resource type="Texture2D" uid="uid://dbdmt40pivy53" path="res://sprites/cats/popcorn_cat.png" id="1_mtx7e"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jc0wc"]
+atlas = ExtResource("1_mtx7e")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ohn2k"]
+atlas = ExtResource("1_mtx7e")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_em0b3"]
+atlas = ExtResource("1_mtx7e")
+region = Rect2(256, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ton8r"]
+atlas = ExtResource("1_mtx7e")
+region = Rect2(384, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qxykq"]
+atlas = ExtResource("1_mtx7e")
+region = Rect2(512, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8o0t5"]
+atlas = ExtResource("1_mtx7e")
+region = Rect2(0, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0lh8t"]
+atlas = ExtResource("1_mtx7e")
+region = Rect2(128, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hw0pi"]
+atlas = ExtResource("1_mtx7e")
+region = Rect2(256, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0ave7"]
+atlas = ExtResource("1_mtx7e")
+region = Rect2(384, 128, 128, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_rqjcp"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jc0wc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ohn2k")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_em0b3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ton8r")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qxykq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8o0t5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0lh8t")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hw0pi")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0ave7")
+}],
+"loop": true,
+"name": &"default",
+"speed": 15.0
+}]
 
 [node name="Popcorn Cat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_mtx7e")
-frame_progress = 0.492106
+sprite_frames = SubResource("SpriteFrames_rqjcp")

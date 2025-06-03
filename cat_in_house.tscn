@@ -1,9 +1,9 @@
-[gd_scene load_steps=27 format=3 uid="uid://5dp6jyn5hd4q"]
+[gd_scene load_steps=28 format=3 uid="uid://5dp6jyn5hd4q"]
 
 [ext_resource type="Script" uid="uid://bciu6fb1m4wav" path="res://cat_in_house.gd" id="1_55n7w"]
 [ext_resource type="Resource" uid="uid://b0pji5hjf0adb" path="res://cats/police_cat.tres" id="2_lor5x"]
 [ext_resource type="Shader" uid="uid://benwa2utl530w" path="res://cat_in_house.gdshader" id="3_lor5x"]
-[ext_resource type="SpriteFrames" uid="uid://i7g1obsuvdy6" path="res://sprites/cats/fat_luckycat.gif" id="3_xb22b"]
+[ext_resource type="AudioStream" uid="uid://c4m0t354n1t8p" path="res://sounds/popularity_bing.mp3" id="4_3l4rs"]
 [ext_resource type="PackedScene" uid="uid://ctoqxls8i8bw4" path="res://cat_tooltip.tscn" id="7_lor5x"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5y870"]
@@ -28,6 +28,8 @@ shader_parameter/dissolve_amount = 0.0
 shader_parameter/edge_thickness = 0.1
 shader_parameter/edge_color = Color(0.5, 1, 1, 1)
 shader_parameter/noise_texture = SubResource("NoiseTexture2D_lor5x")
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_xb22b"]
 
 [sub_resource type="Animation" id="Animation_lor5x"]
 length = 0.001
@@ -76,6 +78,21 @@ tracks/0/keys = {
 "update": 0,
 "values": [Color(0, 0.745098, 0, 0.0666667), Color(0, 0.745098, 0, 1), Color(0.215686, 0.8, 0.215686, 0.0901961)]
 }
+tracks/1/type = "audio"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AudioStreamPlayer2D")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": null
+}],
+"times": PackedFloat32Array(0)
+}
+tracks/1/use_blend = true
 
 [sub_resource type="Animation" id="Animation_l1cup"]
 resource_name = "score_cash_negative_flash"
@@ -108,6 +125,21 @@ tracks/0/keys = {
 "update": 0,
 "values": [Color(0.882353, 0.866667, 0, 0.0980392), Color(0.882353, 0.866667, 0, 1), Color(0.882353, 0.866667, 0, 0.101961)]
 }
+tracks/1/type = "audio"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AudioStreamPlayer2D")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("4_3l4rs")
+}],
+"times": PackedFloat32Array(0.1)
+}
+tracks/1/use_blend = true
 
 [sub_resource type="Animation" id="Animation_h0aaj"]
 resource_name = "score_popularity_negative_flash"
@@ -124,6 +156,21 @@ tracks/0/keys = {
 "update": 0,
 "values": [Color(0.882353, 0.866667, 0, 0.0980392), Color(0.882353, 0, 0, 1), Color(0.882353, 0.866667, 0, 0.101961)]
 }
+tracks/1/type = "audio"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AudioStreamPlayer2D")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("4_3l4rs")
+}],
+"times": PackedFloat32Array(0.0666667)
+}
+tracks/1/use_blend = true
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_5y870"]
 _data = {
@@ -180,8 +227,7 @@ metadata/_edit_lock_ = true
 [node name="PlaceholderAnimatedSprite" type="AnimatedSprite2D" parent="."]
 material = SubResource("ShaderMaterial_5y870")
 position = Vector2(104, 71)
-sprite_frames = ExtResource("3_xb22b")
-animation = &"gif"
+sprite_frames = SubResource("SpriteFrames_xb22b")
 
 [node name="ScoreCat" type="ColorRect" parent="."]
 layout_mode = 0
@@ -322,6 +368,8 @@ amount = 100
 texture = SubResource("GradientTexture2D_u1vw3")
 lifetime = 1.5
 process_material = SubResource("ParticleProcessMaterial_u1vw3")
+
+[node name="AudioStreamPlayer2D" type="AudioStreamPlayer2D" parent="."]
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
 [connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]

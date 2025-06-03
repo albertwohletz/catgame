@@ -75,6 +75,8 @@ func _on_upgrade_tree_button_pressed() -> void:
 		cash -= cost
 		cat_tower_size += 1
 		update_labels()
+		$UpgradeSound.play()
+		$UpgradeSound2.play()
 
 
 func _on_view_deck_button_down() -> void:

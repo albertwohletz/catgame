@@ -1,7 +1,140 @@
-[gd_scene load_steps=2 format=3 uid="uid://bn0ykcypqemx7"]
+[gd_scene load_steps=21 format=3 uid="uid://bn0ykcypqemx7"]
 
-[ext_resource type="SpriteFrames" uid="uid://bjfrmxm2m3mm4" path="res://sprites/cats/love_cat.gif" id="1_ukl0a"]
+[ext_resource type="Texture2D" uid="uid://cjtuibi0ncqgi" path="res://sprites/cats/love_cat.png" id="1_ukl0a"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ygdx8"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(256, 384, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jim1e"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(128, 384, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g1a85"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(0, 384, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vlcq0"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(512, 256, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0smyu"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(384, 256, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_adfau"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(256, 256, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_uulnx"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(128, 256, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_c014l"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(0, 256, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b0osq"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(512, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3iqca"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(384, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pk5tl"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(256, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_23m60"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(128, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_18com"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(0, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tffy2"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(512, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_riqr0"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(384, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3ywxh"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(256, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pin16"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_uh0vn"]
+atlas = ExtResource("1_ukl0a")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_kpmqb"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ygdx8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jim1e")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_g1a85")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vlcq0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0smyu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_adfau")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_uulnx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c014l")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b0osq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3iqca")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pk5tl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_23m60")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_18com")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tffy2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_riqr0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3ywxh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pin16")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_uh0vn")
+}],
+"loop": true,
+"name": &"default",
+"speed": 15.0
+}]
 
 [node name="LoveCat" type="AnimatedSprite2D"]
-sprite_frames = ExtResource("1_ukl0a")
-animation = &"gif"
+sprite_frames = SubResource("SpriteFrames_kpmqb")

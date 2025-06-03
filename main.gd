@@ -13,6 +13,7 @@ extends Node2D
 
 var run_stats : RunStats
 var start_time : float
+@export var selected_scenario : int
 
 var current_scene = null
 
@@ -54,6 +55,7 @@ func win_game():
 	run_stats.cat_tower_size = tree_size
 
 	$WinGame.set_stats(run_stats)
+	SaveManager.update_after_game(selected_scenario, true, day)
 	
 func _on_house_switch_scene(lost: bool):
 	if lost:
@@ -87,6 +89,7 @@ func _on_house_switch_scene(lost: bool):
 		load_shop()
 	else:
 		$GameOver.visible = true
+		SaveManager.update_after_game(selected_scenario, false, 0)
 	
 func _on_shop_switch_scene():
 	cash = current_scene.cash
@@ -98,6 +101,14 @@ func _on_shop_switch_scene():
 
 func _on_start_game_start_game(cats: Variant) -> void:
 	available_cat_types = cats
+	selected_scenario = $StartGame.selected_scenario
 	$StartGame.queue_free()
 	start_time = Time.get_unix_time_from_system()
 	load_house()
+
+
+func _on_win_game_new_game() -> void:
+	get_tree().reload_current_scene()
+
+func _on_game_over_new_game() -> void:
+	get_tree().reload_current_scene()
