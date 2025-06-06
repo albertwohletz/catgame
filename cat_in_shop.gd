@@ -9,9 +9,18 @@ extends Panel
 
 signal buy_cat(cat_resource)
 
+func cat_toggle():
+	cat.shop_toggle_alive()
+	var tempTimer = get_tree().create_timer(1.0)
+	tempTimer.timeout.connect(cat_toggle)
+	
 func _ready():
 	print('cat_in_shop_ready' + cat.name)
-
+	
+	if cat.name == "Schrödinger's cat":
+		var tempTimer = get_tree().create_timer(0.2)
+		tempTimer.timeout.connect(cat_toggle)
+			
 func _process(delta):
 	if cat == null:
 		print('cat is unexpectedly null in cat_in_shop._ready')
@@ -19,15 +28,20 @@ func _process(delta):
 
 	if num_available > 0:
 		$BuyButton.text = str(cat.cost)
-		if not cat.star:
+		if cat.star:
+			$BuyButton.get_node("CatRemaining").text = ""
+			$BuyButton.get_node("LeftLabel").visible = false
+		else:
 			$BuyButton.get_node("CatRemaining").text = str(num_available)
 	else:
 		$BuyButton.text = "SOLD OUT"
 		$BuyButton.disabled = true
 		$BuyButton.get_node("CatRemaining").visible = false
 		$BuyButton.get_node("LeftLabel").visible = false
+		$SoldOut.visible = true
 		
 	$NameLabel.text = cat.name
+
 
 func _on_buy_button_pressed() -> void:
 	emit_signal("buy_cat", cat) # Emit signal with cat resource
@@ -35,3 +49,4 @@ func _on_buy_button_pressed() -> void:
 
 func disable():
 	$BuyButton.disabled = true
+	$BuyButton.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN

@@ -9,20 +9,13 @@ signal click_cat(cat_resource, object)
 var delta_x = 0
 var delta_y = 0
 	
-func shake():
-	var bounce_height = 10.0
-	var bounce_duration = 0.5
-	
-	var original_position = $TroubleLabel.position
-	$TroubleLabel.position.x += 10
+func bounce(node, bounce_height, bounce_duration):
+	var original_position = node.position
 
+	# Bounce NoiseIcon
 	var tween = create_tween().set_loops() # Loop the animation
-
-	# Bounce up
-	tween.tween_property($TroubleLabel, "position:y", original_position.y - bounce_height, bounce_duration).set_ease(Tween.EASE_IN_OUT)
-
-	# Bounce down
-	tween.tween_property($TroubleLabel, "position:y", original_position.y, bounce_duration).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(node, "position:y", original_position.y - bounce_height / 2, bounce_duration).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(node, "position:y", original_position.y + bounce_height / 2, bounce_duration).set_ease(Tween.EASE_IN_OUT)
 
 func transporter_animation() -> void:
 	var animation_duration = 3.0
@@ -61,58 +54,36 @@ func remove_button_styling():
 	self.add_theme_stylebox_override("focus", style) #Optional, removes focus outline.
 
 func update_labels():
-	$TroubleLabel.text = ""
 	$AbilityLabel.text = ""
 	if cat.trouble > 0 and not cat.silenced:
-		$TroubleLabel.text = "🔊"
-		$TroubleLabel.modulate = Color.RED
+		$NoiseIcon.show()
+		$NoiseIcon2.hide()
 	elif cat.trouble < 0:
-		$TroubleLabel.text = "🔇"
-		$TroubleLabel.modulate = Color.LAWN_GREEN
+		$NoiseIcon2.show()
+		$NoiseIcon.hide()
+	else:
+		$NoiseIcon.hide()
+		$NoiseIcon2.hide()
+		
 	if cat != null and show_name:
 		$CatLabel.text = cat.name
 	else:
 		$CatLabel.visible = false
 		
-	if cat.star:
-		$StarLabel.show()
-	else:
-		$StarLabel.hide()
-		
 	if cat.ability_used:
+		$AbilityIcon.visible = false
 		return
 	
 	match cat.ability_type:
-		Cat.AbilityType.PEEK: 
-			$AbilityLabel.text = "👀"
-		Cat.AbilityType.BOOT: 
-			$AbilityLabel.text = "👉"
-		Cat.AbilityType.FETCH: 
-			$AbilityLabel.text = "🎣"
-		Cat.AbilityType.EXTRA: 
-			$AbilityLabel.text = "+"
-		Cat.AbilityType.EXTRA_2: 
-			$AbilityLabel.text = "++"
-		Cat.AbilityType.TELEPORT: 
-			$AbilityLabel.text = "⬅"
-		Cat.AbilityType.SILENCE_CATS: 
-			$AbilityLabel.text = "S"
-		Cat.AbilityType.STAR_SWAP: 
-			$AbilityLabel.text = "🔄"
-		Cat.AbilityType.SCORE_NEXT_CAT: 
-			$AbilityLabel.text = "🚪"
-		Cat.AbilityType.SCORE_CAT:
-			$AbilityLabel.text = "📷"
-		Cat.AbilityType.BUFF_CAT:
-			$AbilityLabel.text = "✨"
-		Cat.AbilityType.REFRESH_CATS:
-			$AbilityLabel.text = "☕"
 		Cat.AbilityType.SCORE_CASH: 
 			if not $CashLabel.text.ends_with("+"):
 				$CashLabel.text = $CashLabel.text + '+'
 		Cat.AbilityType.SCORE_POP: 
 			if not $PopularityLabel.text.ends_with("+"):
 				$PopularityLabel.text = $PopularityLabel.text + '+'
+		Cat.AbilityType.QUANTUM_CAT:
+			$CashLabel.text = str(cat.get_cash([]))
+			$PopularityLabel.text = str(cat.get_popularity([], 0))
 
 
 func score_popularity_animation(popularity, animation_duration):
@@ -155,6 +126,12 @@ func _ready():
 	if cat != null:
 		animate_cat()
 		
+	if cat.star:
+		$StarIcon.show()
+		bounce($StarIcon, 5, 0.5)
+	else:
+		$StarIcon.hide()
+		
 	if cat.name == "DBZ Cat":
 		var start_pos = $AnimatedSprite.position
 		var freq = 10/float(cat.popularity * cat.popularity)
@@ -162,6 +139,36 @@ func _ready():
 		var tween = create_tween().set_loops() # Loop the animation
 		tween.tween_property($AnimatedSprite, "position:y", start_pos.y+mag, freq)
 		tween.tween_property($AnimatedSprite, "position:y", start_pos.y, freq)
+	
+	match cat.ability_type:
+		Cat.AbilityType.PEEK: 
+			$AbilityIcon.texture = load("res://sprites/icons/peek.png")
+		Cat.AbilityType.BOOT: 
+			$AbilityIcon.texture = load("res://sprites/icons/kick.png")
+			$AbilityIcon.modulate = Color.SADDLE_BROWN
+		Cat.AbilityType.FETCH: 
+			$AbilityIcon.texture = load("res://sprites/icons/fishing-pole.png")
+		Cat.AbilityType.EXTRA: 
+			$AbilityIcon.texture = load("res://sprites/icons/cat.png")
+		Cat.AbilityType.EXTRA_2: 
+			$AbilityIcon.texture = load("res://sprites/icons/meow_couple.png")
+			$AbilityIcon.scale = Vector2(0.5, 0.5)
+		Cat.AbilityType.TELEPORT: 
+			$AbilityIcon.texture = load("res://sprites/icons/transportation-rings.png")
+		Cat.AbilityType.SILENCE_CATS: 
+			$AbilityIcon.texture = load("res://sprites/icons/mute.png")
+		Cat.AbilityType.STAR_SWAP: 
+			$AbilityIcon.texture = load("res://sprites/icons/swap.png")
+		Cat.AbilityType.SCORE_NEXT_CAT: 
+			$AbilityIcon.texture = load("res://sprites/icons/coffee-cup.png")
+		Cat.AbilityType.SCORE_CAT:
+			$AbilityIcon.texture = load("res://sprites/icons/photo-camera.png")
+			$AbilityIcon.modulate = Color.BLACK
+		Cat.AbilityType.BUFF_CAT:
+			$AbilityIcon.texture = load("res://sprites/icons/upgrade.png")
+			$AbilityIcon.modulate = Color.SKY_BLUE
+		Cat.AbilityType.REFRESH_CATS:
+			$AbilityIcon.texture = load("res://sprites/icons/coffee-cup.png")
 		
 func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector2:
 	if not sprite:
@@ -196,8 +203,6 @@ func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector
 	return frame_texture.get_size()
 
 func animate_cat():
-	if cat.trouble > 0:
-		shake()
 	if cat.animated_sprite:
 		var cat_sprite_instance = cat.animated_sprite.instantiate()
 		if $PlaceholderAnimatedSprite == null:
@@ -211,10 +216,13 @@ func animate_cat():
 			if (sprite_v2.x != 128 or sprite_v2.y != 128):
 				cat_sprite_instance.scale = Vector2(128.0/sprite_v2.x, 128.0/sprite_v2.y)
 				printerr("Adjusting scale of " + cat.name + " to ", cat_sprite_instance.scale)
+				
 		cat_sprite_instance.play()
-		cat_sprite_instance.material = $PlaceholderAnimatedSprite.material
-#		cat_sprite_instance.particles = $PlaceholderAnimatedSprite.particles
 		remove_child($PlaceholderAnimatedSprite)
+		
+		var enter_sound = cat_sprite_instance.get_node("Enter")
+		if enter_sound:
+			enter_sound.play()
 	
 func _process(delta):
 	update_labels()
@@ -225,6 +233,20 @@ func _process(delta):
 		$AnimationPlayer.play("ability_active")
 	elif $AnimationPlayer.current_animation == "ability_active":
 		$AnimationPlayer.stop()
+	
+	if cat.has_active_ability():
+		$AbilityIcon.visible = true
+	else:
+		$AbilityIcon.visible = false
+		
+	
+	if cat.name == "Schrödinger's cat":
+		if cat.alive:
+			$AnimatedSprite.play("alive")
+			cat.trouble = 0
+		else:
+			cat.trouble = 1
+			$AnimatedSprite.play("dead")
 
 func _on_pressed() -> void:
 	emit_signal("click_cat", cat, self)

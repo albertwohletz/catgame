@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3 uid="uid://42s082wrdlcc"]
+[gd_scene load_steps=36 format=3 uid="uid://42s082wrdlcc"]
 
 [ext_resource type="Script" uid="uid://dhjh42eu53ffh" path="res://shop.gd" id="1_e7rdd"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_6lah5"]
@@ -7,7 +7,6 @@
 [ext_resource type="Resource" uid="uid://dey4bf37x2spm" path="res://cats/love_cat.tres" id="5_rrolr"]
 [ext_resource type="Resource" uid="uid://x21185myjel7" path="res://cats/bongo_cat.tres" id="6_gldgk"]
 [ext_resource type="PackedScene" uid="uid://hnq53iqwgy4" path="res://cat_in_shop.tscn" id="6_gmb2m"]
-[ext_resource type="Resource" uid="uid://cbiiok2kjrpw1" path="res://cats/amogus_cat.tres" id="6_myf4l"]
 [ext_resource type="Resource" uid="uid://bxxblv55akw5o" path="res://cats/party_cat.tres" id="7_763b7"]
 [ext_resource type="Resource" uid="uid://cqr1d232urst2" path="res://cats/chef_cat.tres" id="8_jtxfs"]
 [ext_resource type="Resource" uid="uid://cx715pvcfjcum" path="res://cats/fisher_cat.tres" id="9_tuxin"]
@@ -16,49 +15,95 @@
 [ext_resource type="Resource" uid="uid://dydgkj0a7kwwl" path="res://cats/cookie_cat.tres" id="12_acxsc"]
 [ext_resource type="Resource" uid="uid://6xf6uxqe8nbp" path="res://cats/chill_cat.tres" id="13_763b7"]
 [ext_resource type="Resource" uid="uid://b2xlnuyhmn3rn" path="res://cats/coffee_cat.tres" id="14_jtxfs"]
-[ext_resource type="Texture2D" uid="uid://dlmalduf7sxjh" path="res://sprites/shop_roof.png" id="16_jtxfs"]
+[ext_resource type="Texture2D" uid="uid://ctkxsegxppo7y" path="res://sprites/roof3.png" id="16_2807j"]
 [ext_resource type="Texture2D" uid="uid://cyn7nb78eihst" path="res://sprites/shop_sign_trans.png" id="16_tuxin"]
+[ext_resource type="Texture2D" uid="uid://qc37bsil34g6" path="res://sprites/buttons/CGB02-green_M_btn.png" id="17_2807j"]
 [ext_resource type="Texture2D" uid="uid://cogb6omo1rgtm" path="res://sprites/cats/cute_cat.png" id="19_8lh4o"]
 [ext_resource type="PackedScene" uid="uid://cmym41b1xe306" path="res://view_deck.tscn" id="20_il0eq"]
 [ext_resource type="AudioStream" uid="uid://dantkgc7qj2kh" path="res://sounds/hammer_wood.mp3" id="21_acxsc"]
 [ext_resource type="AudioStream" uid="uid://k3dtfq5m1m4" path="res://sounds/saw.mp3" id="21_k3iel"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_blqjs"]
-bg_color = Color(0.247809, 0.630902, 0.907524, 1)
-
 [sub_resource type="GDScript" id="GDScript_e7rdd"]
 script/source = "extends Node
 "
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_db3q1"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_8f8xc"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_g4q3a"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bv3hj"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_lccd8"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ckaty"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ugyvi"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_kdli5"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ebk4j"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_2807j"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_u7exk"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_2807j"]
+
 [node name="Shop" type="Node2D"]
 script = ExtResource("1_e7rdd")
-available_cat_types = Array[ExtResource("2_6lah5")]([ExtResource("6_myf4l"), ExtResource("4_gmb2m"), ExtResource("5_rrolr"), ExtResource("6_gldgk"), ExtResource("7_763b7"), ExtResource("8_jtxfs"), ExtResource("9_tuxin"), ExtResource("10_8lh4o"), ExtResource("4_gmb2m"), ExtResource("11_il0eq"), ExtResource("12_acxsc"), ExtResource("13_763b7"), ExtResource("14_jtxfs")])
+available_cat_types = Array[ExtResource("2_6lah5")]([ExtResource("4_gmb2m"), ExtResource("5_rrolr"), ExtResource("6_gldgk"), ExtResource("7_763b7"), ExtResource("8_jtxfs"), ExtResource("9_tuxin"), ExtResource("10_8lh4o"), ExtResource("4_gmb2m"), ExtResource("11_il0eq"), ExtResource("12_acxsc"), ExtResource("13_763b7"), ExtResource("14_jtxfs")])
 cat_in_shop = ExtResource("6_gmb2m")
 popularity = 12
-cash = 900
+cash = 30
+
+[node name="ColorRect5" type="ColorRect" parent="."]
+offset_right = 1240.0
+offset_bottom = 136.0
+color = Color(0.701961, 0.780392, 0.866667, 1)
+
+[node name="BlueRect" type="ColorRect" parent="."]
+offset_left = -72.0
+offset_right = 1936.0
+offset_bottom = 1104.0
+color = Color(0.34902, 0.627451, 0.882353, 1)
+
+[node name="ColorRect6" type="ColorRect" parent="."]
+offset_left = 1260.0
+offset_top = 264.0
+offset_right = 1321.0
+offset_bottom = 1104.0
+color = Color(0.347363, 0.164468, 0.0271717, 1)
+
+[node name="ColorRect2" type="ColorRect" parent="."]
+offset_left = 4.0
+offset_top = 234.0
+offset_right = 1260.0
+offset_bottom = 1086.0
+color = Color(0.490196, 0.298039, 0.407843, 1)
 
 [node name="ShopContainer" type="GridContainer" parent="."]
 offset_left = 8.0
-offset_top = 288.0
-offset_right = 1269.0
-offset_bottom = 1112.0
+offset_top = 320.0
+offset_right = 1272.0
+offset_bottom = 1094.0
 theme_override_constants/h_separation = 0
 theme_override_constants/v_separation = 0
 columns = 5
 
-[node name="ShopContainerOld" type="Panel" parent="."]
-visible = false
-offset_left = 8.0
-offset_top = 262.0
-offset_right = 1269.0
-offset_bottom = 1086.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_blqjs")
+[node name="Roof" type="Sprite2D" parent="."]
+position = Vector2(680, 160)
+scale = Vector2(0.75, 0.75)
+texture = ExtResource("16_2807j")
 
-[node name="BlueRect" type="ColorRect" parent="."]
-offset_left = 1304.0
-offset_right = 1920.0
-offset_bottom = 1088.0
-color = Color(0.247059, 0.631373, 0.905882, 1)
+[node name="ColorRect" type="ColorRect" parent="."]
+offset_left = 120.0
+offset_top = 40.0
+offset_right = 794.0
+offset_bottom = 43.0
+scale = Vector2(1.65766, 20.5989)
+color = Color(0.870588, 0.788235, 0.709804, 1)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 position = Vector2(1632, 640)
@@ -67,9 +112,9 @@ texture = ExtResource("16_tuxin")
 
 [node name="PopularityText" type="Label" parent="."]
 offset_left = 1536.0
-offset_top = 384.0
+offset_top = 416.0
 offset_right = 1735.0
-offset_bottom = 464.0
+offset_bottom = 496.0
 theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
 theme_override_font_sizes/font_size = 40
 text = "Popularity"
@@ -87,9 +132,9 @@ vertical_alignment = 1
 
 [node name="CashText" type="Label" parent="."]
 offset_left = 1512.0
-offset_top = 544.0
-offset_right = 1680.0
-offset_bottom = 685.0
+offset_top = 560.0
+offset_right = 1688.0
+offset_bottom = 701.0
 theme_override_colors/font_color = Color(0, 0.854902, 0, 1)
 theme_override_font_sizes/font_size = 50
 text = "Cash
@@ -97,13 +142,14 @@ text = "Cash
 vertical_alignment = 1
 
 [node name="CashLabel" type="Label" parent="."]
-offset_left = 1576.0
-offset_top = 592.0
-offset_right = 1720.0
-offset_bottom = 675.0
+offset_left = 1496.0
+offset_top = 608.0
+offset_right = 1680.0
+offset_bottom = 691.0
 theme_override_colors/font_color = Color(0, 0.854902, 0, 1)
 theme_override_font_sizes/font_size = 60
-text = "4$"
+text = "30/30"
+horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="DayLabel" type="Label" parent="."]
@@ -120,100 +166,148 @@ vertical_alignment = 1
 script = SubResource("GDScript_e7rdd")
 
 [node name="EndDay" type="Button" parent="."]
-offset_left = 1352.0
-offset_top = 968.0
-offset_right = 1908.0
-offset_bottom = 1077.0
+offset_left = 1608.0
+offset_top = 936.0
+offset_right = 1872.0
+offset_bottom = 1084.0
+theme_override_colors/font_disabled_color = Color(0, 0, 0, 1)
+theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
+theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 50
+theme_override_styles/focus = SubResource("StyleBoxEmpty_db3q1")
+theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_8f8xc")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_g4q3a")
+theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_bv3hj")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_lccd8")
+theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_ckaty")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_ugyvi")
+theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_kdli5")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_ebk4j")
+theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_2807j")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_u7exk")
 text = "Next Day"
+icon = ExtResource("17_2807j")
+icon_alignment = 1
 
 [node name="ViewDeckBtn" type="Button" parent="."]
-offset_left = 816.0
-offset_top = 944.0
-offset_right = 1109.0
-offset_bottom = 1053.0
-scale = Vector2(0.655015, 1.0861)
-theme_override_font_sizes/font_size = 50
-text = "View Cats"
-
-[node name="Roof" type="Sprite2D" parent="."]
-position = Vector2(712.75, 88)
-scale = Vector2(3.00313, 3)
-texture = ExtResource("16_jtxfs")
-
-[node name="ShopHeaderLabel" type="Label" parent="."]
-offset_left = -152.0
-offset_top = -56.0
-offset_right = 1632.0
-offset_bottom = 147.0
+offset_left = 1336.0
+offset_top = 936.0
+offset_right = 1600.0
+offset_bottom = 1084.0
+theme_override_colors/font_disabled_color = Color(0, 0, 0, 1)
+theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 100
-text = "Le Chet Shoppe"
-horizontal_alignment = 1
-vertical_alignment = 1
+theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
+theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 50
+theme_override_styles/focus = SubResource("StyleBoxEmpty_db3q1")
+theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_8f8xc")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_g4q3a")
+theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_bv3hj")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_lccd8")
+theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_ckaty")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_ugyvi")
+theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_kdli5")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_ebk4j")
+theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_2807j")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_u7exk")
+text = "View Cats"
+icon = ExtResource("17_2807j")
+icon_alignment = 1
 
 [node name="UpgradeTree" type="Panel" parent="."]
-offset_left = 1016.0
-offset_top = 792.0
-offset_right = 1264.0
-offset_bottom = 1080.0
-tooltip_text = "Increase the size of your cat tree."
+material = SubResource("CanvasItemMaterial_2807j")
+offset_left = 1008.0
+offset_top = 824.0
+offset_right = 1260.0
+offset_bottom = 1084.0
+mouse_default_cursor_shape = 2
 
 [node name="UpgradeTreeButton" type="TextureButton" parent="UpgradeTree"]
 layout_mode = 0
-offset_right = 250.0
-offset_bottom = 282.0
+offset_left = 16.0
+offset_top = 8.0
+offset_right = 264.0
+offset_bottom = 285.0
+scale = Vector2(0.9, 0.9)
 tooltip_text = "Increase the size of your cat tree."
+mouse_default_cursor_shape = 2
 texture_normal = ExtResource("3_blqjs")
 
 [node name="TreeUpgradeCostLabel" type="Label" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 72.0
-offset_top = 144.0
-offset_right = 186.0
-offset_bottom = 281.0
+offset_left = 80.0
+offset_top = 120.0
+offset_right = 258.0
+offset_bottom = 257.0
 theme_override_colors/font_color = Color(0, 0.8, 0, 1)
-theme_override_font_sizes/font_size = 100
+theme_override_font_sizes/font_size = 90
 text = "4$"
+
+[node name="TreeUpgradeCostLabel2" type="Label" parent="UpgradeTree"]
+layout_mode = 0
+offset_left = 88.0
+offset_top = 216.0
+offset_right = 228.0
+offset_bottom = 260.0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "UPGRADE"
 
 [node name="TreeLevelLabel" type="Label" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = -24.0
+offset_left = -16.0
 offset_top = 16.0
-offset_right = 77.0
+offset_right = 96.0
 offset_bottom = 119.0
 theme_override_font_sizes/font_size = 75
 text = "12"
 horizontal_alignment = 2
+metadata/_edit_lock_ = true
 
-[node name="ColorRect" type="ColorRect" parent="."]
-offset_left = 1272.0
-offset_top = 262.0
-offset_right = 1312.0
-offset_bottom = 302.0
-scale = Vector2(1.65766, 20.5989)
-color = Color(0.866667, 0.470588, 0.392157, 1)
+[node name="UpgradeHelp" type="RichTextLabel" parent="UpgradeTree"]
+visible = false
+layout_mode = 0
+offset_left = -216.0
+offset_top = 16.0
+offset_bottom = 257.0
+theme_override_font_sizes/normal_font_size = 25
+text = "Cash is spent to upgrade your cat tower.  Each level allows one more cat to safely sit on it."
 
 [node name="PopularityLabel" type="Label" parent="."]
-offset_left = 1520.0
-offset_top = 440.0
-offset_right = 1744.0
-offset_bottom = 536.0
+offset_left = 1504.0
+offset_top = 456.0
+offset_right = 1728.0
+offset_bottom = 552.0
 theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
 theme_override_font_sizes/font_size = 70
-text = "48
-"
+text = "48/65"
 horizontal_alignment = 1
 vertical_alignment = 1
 max_lines_visible = 1
 
 [node name="Sprite2D2" type="Sprite2D" parent="."]
-position = Vector2(1688, 312)
+position = Vector2(1696, 304)
 scale = Vector2(1.5, 1.5)
 texture = ExtResource("19_8lh4o")
 
+[node name="Sprite2D4" type="Sprite2D" parent="."]
+position = Vector2(1312, 168)
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("19_8lh4o")
+
+[node name="Sprite2D5" type="Sprite2D" parent="."]
+position = Vector2(104, 152)
+scale = Vector2(-1.5, 1.5)
+texture = ExtResource("19_8lh4o")
+
 [node name="Sprite2D3" type="Sprite2D" parent="."]
-position = Vector2(1824, 928)
+position = Vector2(1820, 840)
 scale = Vector2(1.5, 1.5)
 texture = ExtResource("19_8lh4o")
 flip_h = true
@@ -229,6 +323,53 @@ stream = ExtResource("21_k3iel")
 visible = false
 scale = Vector2(1, 1.08)
 
+[node name="ColorRect3" type="ColorRect" parent="."]
+offset_left = 264.0
+offset_top = 32.0
+offset_right = 1024.0
+offset_bottom = 144.0
+color = Color(0.584314, 0.803922, 1, 0)
+
+[node name="ShopHeaderLabel" type="Label" parent="ColorRect3"]
+layout_mode = 0
+offset_left = -48.0
+offset_top = -24.0
+offset_right = 816.0
+offset_bottom = 113.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 80
+text = "Le Chet Shoppe"
+horizontal_alignment = 1
+vertical_alignment = 1
+metadata/_edit_lock_ = true
+
+[node name="ColorRect4" type="ColorRect" parent="."]
+offset_left = 1592.0
+offset_top = 72.0
+offset_right = 1920.0
+offset_bottom = 192.0
+
+[node name="Line2D" type="Line2D" parent="ColorRect4"]
+position = Vector2(-1616, -80)
+points = PackedVector2Array(1736, 232, 1800, 184)
+
+[node name="ShopHeaderLabel" type="RichTextLabel" parent="ColorRect4"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = -32.0
+offset_right = 328.0
+offset_bottom = 144.0
+theme_override_font_sizes/normal_font_size = 40
+bbcode_enabled = true
+text = "[color=black]Buy more cats
+with [/color][color=b7a32d]popularity.[/color]"
+horizontal_alignment = 1
+vertical_alignment = 1
+metadata/_edit_lock_ = true
+
 [connection signal="pressed" from="EndDay" to="." method="_on_end_day_pressed"]
-[connection signal="button_down" from="ViewDeckBtn" to="." method="_on_view_deck_button_down"]
+[connection signal="pressed" from="ViewDeckBtn" to="." method="_on_view_deck_btn_pressed"]
+[connection signal="mouse_entered" from="UpgradeTree" to="." method="_on_upgrade_tree_mouse_entered"]
+[connection signal="mouse_exited" from="UpgradeTree" to="." method="_on_upgrade_tree_mouse_exited"]
+[connection signal="mouse_entered" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_button_mouse_entered"]
 [connection signal="pressed" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_button_pressed"]

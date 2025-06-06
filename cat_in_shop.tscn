@@ -7,7 +7,7 @@
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="5_qqnvv"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_va247"]
-bg_color = Color(1, 0.243137, 0.658824, 0.313726)
+bg_color = Color(0.490196, 0.298039, 0.407843, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
@@ -43,11 +43,13 @@ cat = ExtResource("2_va247")
 [node name="BuyButton" type="Button" parent="."]
 layout_mode = 0
 offset_left = 8.0
-offset_top = 184.0
+offset_top = 173.0
 offset_right = 240.0
-offset_bottom = 240.0
+offset_bottom = 244.0
+tooltip_text = "Click to buy!"
+mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.941176, 0.886275, 0.192157, 1)
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 40
 text = "IntPrice"
 
 [node name="CatRemaining" type="RichTextLabel" parent="BuyButton"]
@@ -80,13 +82,30 @@ cat = SubResource("Resource_l1o83")
 [node name="NameLabel" type="Label" parent="."]
 layout_mode = 0
 offset_left = 8.0
-offset_top = 144.0
+offset_top = 141.0
 offset_right = 240.0
-offset_bottom = 199.0
+offset_bottom = 196.0
 theme_override_font_sizes/font_size = 25
 text = "CatName"
 horizontal_alignment = 1
 autowrap_mode = 2
+
+[node name="SoldOut" type="ColorRect" parent="."]
+visible = false
+layout_mode = 0
+offset_top = 232.0
+offset_right = 330.0
+offset_bottom = 262.0
+rotation = -0.785397
+color = Color(0, 0, 0, 1)
+
+[node name="Label" type="Label" parent="SoldOut"]
+layout_mode = 0
+offset_left = 133.643
+offset_top = 2.12117
+offset_right = 213.643
+offset_bottom = 25.1212
+text = "SOLD OUT"
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
 [connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]

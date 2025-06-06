@@ -11,7 +11,7 @@ var scenario_map = {
 	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "love_cat", "party_cat"], 
 	# Update
 	1: ["laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "alien_cat", "box_cat"], 
-	2: ["bongo_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "nyan_cat", "hero_cat"], 
+	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "nyan_cat", "hero_cat"], 
 	3: ["laser_pointer_cat", "thief_cat", "police_cat", "photographer_cat", "clown_cat", "chef_cat", "coder_cat", "wizard_cat", "witch_cat", "headphone_cat", "spy_cat", "meowth", "ghostbuster_cat"], 
 	4: ["knife_cat","bongo_cat",
 		"trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"]
@@ -31,6 +31,7 @@ func _get_filepath(filename):
 	return CATS_DIRECTORY.path_join(filename + '.tres')
 
 func _load_cats_in_background():
+	print("loading cats in background")
 	var dir = DirAccess.open(CATS_DIRECTORY)
 	dir.list_dir_begin() # Initialize listing
 	var file_name = dir.get_next()
@@ -40,17 +41,19 @@ func _load_cats_in_background():
 			if file_name.ends_with(".tres"):
 				var cat_key = file_name.get_basename() # Get filename without ".tres"
 				var full_path = _get_filepath(cat_key)
-				# cat_resources[cat_key] = ResourceLoader.load_threaded_request(full_path)
 				ResourceLoader.load_threaded_request(full_path)
+				print("loading==", full_path)
 		file_name = dir.get_next()
 
 func _ready() -> void:
-	_load_cats_in_background()
+	print("game_select _ready")
+	print("Select Scenario1")
 	$ScenarioList.select(0)
 	_on_scenario_list_item_selected(0)
 	
 	var max_unlocked_scenario : int= SaveManager.get_max_unlocked_scenario()
 	for i in range(max_unlocked_scenario+1, 6):
+		print("disabling scenario", i)
 		$ScenarioList.set_item_disabled(i, true)
 	
 func clear_node_children(target_node: Node):
@@ -84,19 +87,14 @@ func load_cat(cat_name):
 		return cat_resources[cat_name]
 
 	var filepath = _get_filepath(cat_name)
-	var status = ResourceLoader.load_threaded_get_status(filepath)
-	match status:
-		ResourceLoader.ThreadLoadStatus.THREAD_LOAD_LOADED:
-			cat_resources[cat_name] = ResourceLoader.load_threaded_get(filepath)
-			return cat_resources[cat_name]
-	return null
+	var cat = ResourceLoader.load(filepath)
+	cat_resources[cat_name] = cat
+	return cat
 	
 func load_cats(cats_list) -> Array[Cat]:
 	var cats : Array[Cat]
 	for cat_name in cats_list:
 		var cat = load_cat(cat_name)
-		while cat == null:
-			cat = load_cat(cat_name)
 		cats.append(cat)
 	return cats
 	

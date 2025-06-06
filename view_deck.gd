@@ -8,11 +8,6 @@ func _ready():
 	pass
 	
 func draw_cats(cats : Array[Cat], pick_cat: bool):
-	if pick_cat:
-		$House.visible = false
-	else:
-		$House.visible = true
-		
 	var x_pos = 0
 	var y_pos = 0
 	
@@ -34,12 +29,24 @@ func draw_cats(cats : Array[Cat], pick_cat: bool):
 		if cat_num % 7 == 0:
 			x_pos = 0
 			y_pos += 150
+	
+		if cat.name == "Schrödinger's cat":
+			cat_toggle(cat)
+		
+func cat_toggle(cat):
+	print('cat_toggle')
+	cat.shop_toggle_alive()
+	var tempTimer = get_tree().create_timer(1)
+	tempTimer.timeout.connect(func(): 
+		cat_toggle(cat)
+	)
 
 func clean_up():
 	self.hide()
 	for sprite in sprites:
 		sprite.queue_free()
 	sprites = []
+	emit_signal("picked_cat", null)
 
 func _on_click_cat(cat: Cat, cat_object):
 	emit_signal("picked_cat", cat)

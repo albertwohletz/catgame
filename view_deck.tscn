@@ -14,9 +14,7 @@ offset_right = 1928.0
 offset_bottom = 1080.0
 texture = ExtResource("3_t6kkm")
 
-[node name="House" type="Node2D" parent="."]
-
-[node name="Exit" type="Button" parent="House"]
+[node name="Exit" type="Button" parent="."]
 offset_left = 1384.0
 offset_top = 880.0
 offset_right = 1820.0
@@ -24,9 +22,9 @@ offset_bottom = 1025.0
 theme_override_font_sizes/font_size = 100
 text = "Back -->"
 
-[node name="CartoonHouse" type="Sprite2D" parent="House"]
+[node name="CartoonHouse" type="Sprite2D" parent="."]
 position = Vector2(1584, 616)
 scale = Vector2(1.46111, 1.625)
 texture = ExtResource("7_alk7n")
 
-[connection signal="pressed" from="House/Exit" to="." method="_on_exit_pressed"]
+[connection signal="pressed" from="Exit" to="." method="_on_exit_pressed"]

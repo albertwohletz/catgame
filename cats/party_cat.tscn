@@ -77,9 +77,9 @@ animations = [{
 }],
 "loop": true,
 "name": &"default",
-"speed": 15.0
+"speed": 30.0
 }]
 
 [node name="PartyCat" type="AnimatedSprite2D"]
 sprite_frames = SubResource("SpriteFrames_n1ddl")
-frame_progress = 0.555364
+frame_progress = 0.240879

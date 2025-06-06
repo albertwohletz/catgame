@@ -13,7 +13,7 @@ class_name Cat
 @export var silenced : bool
 @export var targeting_ability : bool
 
-enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT}
+enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT}
 @export var ability_type : AbilityType
 
 # Function to be overridden by individual cat types
@@ -57,6 +57,8 @@ func has_active_ability():
 		AbilityType.TELEPORT, 
 		AbilityType.SCORE_CAT, 
 		AbilityType.REFRESH_CATS, 
+		AbilityType.EXTRA, 
+		AbilityType.EXTRA_2, 
 		AbilityType.SILENCE_CATS, 
 		AbilityType.COPY_CAT, 
 		AbilityType.BUFF_CAT]

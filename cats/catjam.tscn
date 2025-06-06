@@ -1113,9 +1113,9 @@ animations = [{
 }],
 "loop": true,
 "name": &"default",
-"speed": 15.0
+"speed": 30.0
 }]
 
 [node name="CatJam" type="AnimatedSprite2D"]
 sprite_frames = SubResource("SpriteFrames_teuq5")
-frame_progress = 0.0315717
+frame_progress = 0.195999

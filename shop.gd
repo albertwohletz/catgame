@@ -23,14 +23,14 @@ func get_cat_tower_upgrade_cost(cat_tower_size):
 	return min(cat_tower_size-3, 12)
 
 func update_labels():
-	$PopularityLabel.text = str(popularity)
-	$CashLabel.text = '$' + str(cash)
+	$PopularityLabel.text = str(popularity) + '/65'
+	$CashLabel.text = str(cash) + ' / 30'
 	$UpgradeTree.get_node("TreeUpgradeCostLabel").text = '$' + str(get_cat_tower_upgrade_cost(cat_tower_size))
 	$UpgradeTree.get_node("TreeLevelLabel").text = str(cat_tower_size)
 	$DayLabel.text = str(25-day)
 	
 	for cat_in_shop in cats_in_shop:
-		if cat_in_shop.cat.cost > popularity and not cat_in_shop.cat.star:
+		if cat_in_shop.cat.cost > popularity:
 			cat_in_shop.disable()
 	
 func _ready():
@@ -78,7 +78,17 @@ func _on_upgrade_tree_button_pressed() -> void:
 		$UpgradeSound.play()
 		$UpgradeSound2.play()
 
-
-func _on_view_deck_button_down() -> void:
+func _on_view_deck_btn_pressed() -> void:
 	$ViewDeck.visible = true
 	$ViewDeck.draw_cats(current_cats, false)
+
+
+func _on_upgrade_tree_mouse_entered() -> void:
+	$UpgradeTree.get_node("UpgradeHelp").visible = true
+
+func _on_upgrade_tree_mouse_exited() -> void:
+	$UpgradeTree.get_node("UpgradeHelp").visible = false
+
+
+func _on_upgrade_tree_button_mouse_entered() -> void:
+	$UpgradeTree.get_node("UpgradeHelp").visible = true

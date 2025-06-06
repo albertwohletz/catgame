@@ -10,6 +10,7 @@ extends Node2D
 @export var day : int = 1
 @export var max_days : int = 25
 @export var cat_resource_folder: String = "res://cats/"
+var lost_last_day : bool
 
 var run_stats : RunStats
 var start_time : float
@@ -60,6 +61,9 @@ func win_game():
 func _on_house_switch_scene(lost: bool):
 	if lost:
 		run_stats.days_failed += 1 
+		lost_last_day = true
+	else:
+		lost_last_day = false
 	cash = current_scene.total_cash
 	popularity = current_scene.total_pop
 	

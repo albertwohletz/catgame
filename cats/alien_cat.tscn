@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3 uid="uid://ba0mw6hrdgdxl"]
+[gd_scene load_steps=4 format=3 uid="uid://ba0mw6hrdgdxl"]
 
 [ext_resource type="Texture2D" uid="uid://dbm2ih8k60tgg" path="res://sprites/cats/alien_cat.png" id="1_hfvtx"]
+[ext_resource type="AudioStream" uid="uid://dih4qdtdn012n" path="res://sounds/xfiles.mp3" id="2_harpf"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_harpf"]
 animations = [{
@@ -15,3 +16,6 @@ animations = [{
 
 [node name="PartyCat" type="AnimatedSprite2D"]
 sprite_frames = SubResource("SpriteFrames_harpf")
+
+[node name="Enter" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("2_harpf")

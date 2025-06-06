@@ -7,10 +7,10 @@
 script = ExtResource("1_bxul2")
 name = "CatJam"
 cost = 7
-popularity = 0
+popularity = 1
 cash = 0
 trouble = 0
-ability_description = "[color=yellow]Popularity[/color] equals number of CatJams on the tree."
+ability_description = "Bonus [color=yellow]Popularity[/color] equals number of CatJams on the tree."
 animated_sprite = ExtResource("1_y31hd")
 ability_used = false
 star = false

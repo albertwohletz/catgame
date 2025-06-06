@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3 uid="uid://ot31w2ge6lrd"]
+
+[ext_resource type="Script" uid="uid://cbee1bxmmvtco" path="res://cats/shrodinger_cat.gd" id="1_2ryt5"]
+[ext_resource type="PackedScene" uid="uid://b7pgxpxf6c1ac" path="res://cats/shrodinger_cat.tscn" id="1_noi74"]
+
+[resource]
+script = ExtResource("1_2ryt5")
+name = "Schrödinger's cat"
+cost = 5
+popularity = 0
+cash = 0
+trouble = 0
+ability_description = "50% chance to give 4 Popularity, 50% chance to give 4 Cash and cause Noise!"
+animated_sprite = ExtResource("1_noi74")
+ability_used = false
+star = false
+silenced = false
+targeting_ability = false
+ability_type = 17
+metadata/_custom_type_script = "uid://dak7klr482ix0"

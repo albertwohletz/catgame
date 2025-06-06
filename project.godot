@@ -24,6 +24,7 @@ SaveManager="*res://save_manager.gd"
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/size/resizable=false
+window/stretch/mode="canvas_items"
 
 [input]
 
@@ -51,4 +52,6 @@ end_day={
 
 [rendering]
 
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
