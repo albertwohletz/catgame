@@ -16,13 +16,15 @@ var scenario_map = {
 	4: ["knife_cat","bongo_cat",
 		"trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"]
 }
+var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat"]
 
-var cats : Array[String] = ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", 
+var basic_cats : Array[String] = ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", 
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", 
 	"maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "photographer_cat", 
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", 
 	"trampoline_cat", "bug_catcher"]
-var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat"]
+
+var all_cats = basic_cats + star_cats
 
 var cat_resources = {
 }
@@ -51,7 +53,8 @@ func _ready() -> void:
 	$ScenarioList.select(0)
 	_on_scenario_list_item_selected(0)
 	
-	var max_unlocked_scenario : int= SaveManager.get_max_unlocked_scenario()
+	# var max_unlocked_scenario : int= SaveManager.get_max_unlocked_scenario()
+	var max_unlocked_scenario = 6
 	for i in range(max_unlocked_scenario+1, 6):
 		print("disabling scenario", i)
 		$ScenarioList.set_item_disabled(i, true)
@@ -99,17 +102,39 @@ func load_cats(cats_list) -> Array[Cat]:
 	return cats
 	
 func load_scenario(scenario_id: int) :
-	var cats_list
+	var cats_list = []
 	if scenario_id == 5:
+		var cats = basic_cats.duplicate()
 		cats.shuffle()
-		cats_list = cats.slice(0,11)
-		star_cats.shuffle()
-		cats_list.append_array(star_cats.slice(0,2))
+		cats_list.append_array(cats.slice(0,11))
+		var star = star_cats.duplicate()
+		star.shuffle()
+		cats_list.append_array(star.slice(0,2))
+	elif scenario_id == 6:
+		$ScenarioList/TextEdit.visible = true
+		return
 	else:
+		$ScenarioList/TextEdit.visible = false
 		cats_list = scenario_map[scenario_id]
-	var cats = load_cats(cats_list)
-	set_cats_available(cats)
+	var code = load_cat_list(cats_list)
 	selected_scenario = scenario_id
+	if scenario_id == 5:
+		$ScenarioList/TextEdit.visible = true
+		$ScenarioList/TextEdit.text = code
+
+func sort_cost(a : Cat, b : Cat):
+	if a.cost == b.cost:
+		return a.name < b.name
+	if a.cost < b.cost:
+		return true
+	return false
+
+
+func load_cat_list(cats_list) -> String:
+	var cats = load_cats(cats_list)
+	cats_list.sort_custom(sort_cost)
+	set_cats_available(cats)
+	return get_cat_hash(cats)
 
 func set_stats(current_stats):
 	if current_stats == null:
@@ -124,9 +149,40 @@ func set_stats(current_stats):
 		$StatsLabel.text += "Best Streak: %d\n" % current_stats["best_streak"]
 		$StatsLabel.text += "Fastest Clear: %d days\n" % current_stats["fastest_clear"]
 	
+
+func get_cat_hash(cat_selected : Array[Cat]) -> String:
+	var bitmask = 0
+	for cat in cat_selected:
+		for i in range(len(all_cats)):
+			if _get_filepath(all_cats[i]) == cat.resource_path:
+				bitmask |= (1 << i)
+				break
+			
+				
+	var code = Marshalls.variant_to_base64(bitmask)
+	print('hash=', code, ' for ', cat_selected)
+	return code
+
+func get_cats_from_code(code): # -> Array[Cat]:
+	var bitmask = Marshalls.base64_to_variant(code)
+	
+	var selected_cats: Array[String] = []
+	for i in range(all_cats.size()):
+		if (bitmask >> i) & 1:
+			selected_cats.append(all_cats[i])
+	load_cat_list(selected_cats)
+
+
 func _on_scenario_list_item_selected(index: int) -> void:
 	load_scenario(index)
 	set_stats(SaveManager.get_stats_for_scenario(index))
 
 func _on_button_pressed() -> void:
 	emit_signal("start_game", cats_out)
+
+func _on_text_edit_text_changed() -> void:
+	get_cats_from_code($ScenarioList/TextEdit.text)
+
+
+func _on_text_edit_text_set() -> void:
+	get_cats_from_code($ScenarioList/TextEdit.text)
