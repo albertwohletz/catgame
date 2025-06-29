@@ -302,13 +302,13 @@ offset_bottom = 1104.0
 metadata/_edit_lock_ = true
 
 [node name="Cats" type="GridContainer" parent="."]
-offset_top = 16.0
-offset_right = 1136.0
-offset_bottom = 1104.0
+offset_left = 24.0
+offset_top = 17.0
+offset_right = 1160.0
+offset_bottom = 1105.0
 theme_override_constants/h_separation = 200
 theme_override_constants/v_separation = 150
 columns = 7
-metadata/_edit_lock_ = true
 
 [node name="RunStatsText" type="RichTextLabel" parent="."]
 offset_left = 1408.0
