@@ -1,11 +1,30 @@
 extends Node2D
 signal end_day
 
-func update_stats(start_popularity, start_cash, earned_pop, earned_cash, days):
-	if start_popularity >= 0:
-		$Popularity.text = "[color=#695f15]Popularity: " + str(start_popularity) + " / 65 [/color]"
+func set_popularity(pop):
+	if pop >= 0:
+		$Popularity.text = "[color=#695f15]Popularity: " + str(pop) + " / 65 [/color]"
 	else:
-		$Popularity.text = "[color=red]Popularity: " + str(start_popularity) + " / 65 [/color]"
+		$Popularity.text = "[color=red]Popularity: " + str(pop) + " / 65 [/color]"
+	
+func set_cash(cash):
+	if cash >= 0:
+		$Cash.text = "[color=#067d20]Cash: " + str(cash) + " / 30[/color]"
+	else:
+		$Cash.text = "[color=red]Cash: " + str(cash) + " / 30[/color]"
+	
+func update_trouble_chance(num_trouble, num_cats):
+	var ratio = float(num_trouble) / float(num_cats)
+	if ratio > 0.5:
+		$TroubleChanceLabel.bbcode_text = "[color=red]Trouble Chance: %s / %s[/color]" % [num_trouble, num_cats]
+	elif ratio > 0.25:
+		$TroubleChanceLabel.bbcode_text = "[color=yellow]Trouble Chance: %s / %s[/color]" % [num_trouble, num_cats]
+	else:
+		$TroubleChanceLabel.bbcode_text = "[color=green]Trouble Chance: %s / %s[/color]" % [num_trouble, num_cats]
+
+func update_stats(start_popularity, start_cash, earned_pop, earned_cash, days):
+	set_popularity(start_popularity)
+	set_cash(start_cash)
 		
 	if earned_pop > 0:
 		$Popularity.text = $Popularity.text + "[color=#695f15] +" + str(earned_pop) + "[/color]"

@@ -11,10 +11,11 @@ cost = 6
 popularity = 0
 cash = 5
 trouble = 1
-ability_description = "Causes [color=red]♫ Noise[/color]."
+ability_description = "Their mechanical keyboard causes [color=red]Noise[/color]."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false
 silenced = false
+targeting_ability = false
 ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

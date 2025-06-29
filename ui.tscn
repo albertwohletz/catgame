@@ -32,3 +32,12 @@ offset_bottom = 189.0
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 50
 text = "Day 2/25"
+
+[node name="TroubleChanceLabel" type="RichTextLabel" parent="."]
+offset_top = 176.0
+offset_right = 656.0
+offset_bottom = 264.0
+theme_override_font_sizes/normal_font_size = 50
+bbcode_enabled = true
+text = "Trouble Chance: 4/10"
+fit_content = true

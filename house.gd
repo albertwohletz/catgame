@@ -56,6 +56,7 @@ func extra_cat(num_cat : int):
 	timer_cancelled = false
 		
 func open_door():
+	var starting_trouble = trouble
 	if trouble >= 3:
 		return
 		
@@ -73,12 +74,18 @@ func open_door():
 	clear_next_cat()
 	
 	cat.on_enter()
+		
 	cats_inside.append(cat)
 	
 	var cat_in_house = display_cat_new(cat, len(cats_inside) - 1)
-	
-	# $Door.get_node("DoorSound").play()
-	$Meow.play()
+	var enter_sound = cat_in_house.get_node("AnimatedSprite").get_node("Enter")
+	if enter_sound:
+		enter_sound.play()
+	elif starting_trouble == 1 and cat.trouble == 1:
+		$Sounds/Alert.play()
+		$CatTower.show_trouble_exclamation()
+	else:
+		$MeowPlayer.play_random_meow()
 	
 	if cat.ability_type == Cat.AbilityType.EXTRA:
 		extra_cat(1)
@@ -86,6 +93,7 @@ func open_door():
 	elif cat.ability_type == Cat.AbilityType.EXTRA_2:
 		extra_cat(2)
 		cat.ability_used = true
+		
 	return cat_in_house
 
 func display_cats(cat_resources : Array[Cat]):
@@ -151,17 +159,20 @@ func _on_click_cat(cat: Cat, cat_object):
 		match targeting_cat.ability_type:
 			Cat.AbilityType.BOOT:
 				boot_cat(cat)
+				$Sounds/Kick.play()
 				targeting_cat.ability_used = true
 			Cat.AbilityType.SCORE_CAT:
+				$Sounds/Camera.play
 				score_cat(cat_object, score_animation_delay)
 				targeting_cat.ability_used = true
 			Cat.AbilityType.BUFF_CAT:
 				targeting_cat.ability_used = true
 				cat.popularity += 1
-				$BuffCat.play()
+				$Sounds/BuffCat.play()
 			Cat.AbilityType.STAR_SWAP:
 				if star_swap(cat):
 					targeting_cat.ability_used = true
+					$Sounds/StarSwap.play()
 				else:
 					targeting_cat.ability_used = false
 
@@ -196,7 +207,7 @@ func _on_click_cat(cat: Cat, cat_object):
 				cats_outside.append(c)
 				cats_inside.erase(c)
 			
-			$TransporterSound.play()
+			$Sounds/TransporterSound.play()
 			for cat_in_house in cat_sprites:
 				cat_in_house.transporter_animation()
 			
@@ -204,11 +215,13 @@ func _on_click_cat(cat: Cat, cat_object):
 				
 			display_cats(cats_inside)
 		Cat.AbilityType.REFRESH_CATS:
+			$Sounds/Coffee.play()
 			for c in cats_inside:
 				# Can't refresh themselves.
 				if c.ability_type != Cat.AbilityType.REFRESH_CATS:
 					c.ability_used = false
 		Cat.AbilityType.SILENCE_CATS:
+			$Sounds/Shh.play()
 			for c in cats_inside:
 				if c.trouble > 0:
 					c.silenced = true
@@ -217,6 +230,13 @@ func _on_click_cat(cat: Cat, cat_object):
 		_:
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	cat.ability_used = true
+	
+func calculate_trouble_chance():
+	var trouble_count = 0
+	for cat in cats_outside:
+		if cat.trouble and not cat.silenced:
+			trouble_count += 1
+	return trouble_count
 	
 func update_stats():
 	if day_over:
@@ -236,6 +256,7 @@ func update_stats():
 			
 	$UI.update_stats(total_pop,total_cash, earned_pop, earned_cash, day)
 	$CatTower.set_trouble(trouble)
+	$UI.update_trouble_chance(calculate_trouble_chance(), len(cats_outside))
 	
 	if trouble >= 3:
 		lose_day(true)
@@ -272,9 +293,13 @@ func _ready():
 	cats_outside = cat_resources
 	for cat in cats_outside:
 		cat.ability_used = false
+		cat.targeting_ability = false
 	
 	$CatTower.create_tower(cat_tower_size)
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
+	
+	SaveManager.upload_manual_score('adrian_adrian', 1, 1)
+	SaveManager.upload_manual_score('shuorany', 2, 1)
 	
 func _process(delta):
 	if cat_tower_size == len(cats_inside):
@@ -332,12 +357,14 @@ func score_cats():
 			scored_pop += pop
 			cat_in_house.score_popularity_animation(pop, score_animation_delay)
 	await get_tree().create_timer(score_animation_delay).timeout
+	$UI.set_popularity(total_pop)
 	
 	for cat_in_house in cat_sprites:
 		var cash = cat_in_house.cat.get_cash(cats_inside)
 		total_cash = min(30, total_cash + cash)
 		scored_cash += cash
 		cat_in_house.score_cash_animation(cash, score_animation_delay)
+	$UI.set_cash(total_cash)
 		
 func score_cat(cat_in_house: Node, animation_duration):
 	var cat = cat_in_house.cat
@@ -365,10 +392,11 @@ func end_day() -> void:
 		if cat.star:
 			star_count += 1
 			
-	if star_count >= 4:
-		emit_signal("win_game")
-		return
-	elif trouble < 3 and not house_full and not day_over:
+	if trouble < 3 and not house_full and not day_over:
+		if star_count >= 4:
+			emit_signal("win_game")
+			return
+			
 		day_over = true
 		score_cats()
 		await get_tree().create_timer(score_animation_delay * 2).timeout
@@ -381,6 +409,7 @@ func end_day() -> void:
 func view_deck(pick_cat : bool):
 	$ViewDeck.visible = true
 	$ViewDeck.draw_cats(cats_outside, pick_cat)
+	$UI.hide()
 		
 func _on_door_button_pressed() -> void:
 	$Door.get_node("DoorButton").visible = false
@@ -391,6 +420,7 @@ func _on_view_deck_button_pressed() -> void:
 	view_deck(false)
 
 func _on_view_deck_picked_cat(cat: Cat) -> void:
+	$UI.show()
 	print("_on_view_deck_picked_cat")
 	if cat == null:
 		if targeting_cat:
@@ -402,10 +432,29 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 		next_cat = cat
 		cats_outside.erase(cat)
 		open_door()
+		$Sounds/Fish.play()
 
 func _on_end_day_button_pressed() -> void:
 	print("_on_end_day_button_pressed")
 	end_day()
+	$EndDayButton.disabled = true
 
 func _on_next_cat_button_pressed() -> void:
 	open_door()
+
+
+func _on_settings_button_pressed() -> void:
+	$Settings.show()
+
+
+func _on_exit_settings_pressed() -> void:
+	$Settings.hide()
+
+
+func _on_meow_freq_value_changed(value: float) -> void:
+	if value <= 0:
+		$MeowPlayer.meow_delay = 9999.0
+	elif value >= 10:
+		$MeowPlayer.meow_delay = 0
+	else:
+		$MeowPlayer.meow_delay = 10.0 / value

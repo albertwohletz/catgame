@@ -1,0 +1,32 @@
+[gd_scene load_steps=8 format=3 uid="uid://dljl37nkyhy0y"]
+
+[ext_resource type="AudioStream" uid="uid://bqvnwjt4hatcg" path="res://sounds/meow.mp3" id="1_7eup2"]
+[ext_resource type="AudioStream" uid="uid://drgjve8m556eo" path="res://sounds/adrian_meow.mp3" id="2_haynj"]
+[ext_resource type="AudioStream" uid="uid://dwt31cc615c5l" path="res://sounds/brooke_cat_meow.mp3" id="3_k1ahx"]
+[ext_resource type="AudioStream" uid="uid://bjemm0g3xne5c" path="res://sounds/brooke_deep_meow.mp3" id="4_qlu3a"]
+[ext_resource type="AudioStream" uid="uid://cq5kp1435u4va" path="res://sounds/jo_meow.mp3" id="5_xhbek"]
+[ext_resource type="AudioStream" uid="uid://jf7rnbg17nvs" path="res://sounds/thomas_meow_clipped.mp3" id="6_7eup2"]
+[ext_resource type="AudioStream" uid="uid://bytd7lbx13f1u" path="res://sounds/elise_meow_clipped.mp3" id="7_haynj"]
+
+[node name="MeowPlayer" type="Node2D"]
+
+[node name="Meow1" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("1_7eup2")
+
+[node name="AdrianMeow" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("2_haynj")
+
+[node name="BrookeMeow" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("3_k1ahx")
+
+[node name="BrookeMeow2" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("4_qlu3a")
+
+[node name="JoMeow" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("5_xhbek")
+
+[node name="ThomasMeow" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("6_7eup2")
+
+[node name="EliseMeow" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("7_haynj")

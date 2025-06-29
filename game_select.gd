@@ -4,6 +4,7 @@ var CATS_DIRECTORY = "res://cats/"
 @export var cats_out : Array[Cat]
 @export var cat_in_house: PackedScene
 @export var selected_scenario: int
+var meowable = true
 
 signal start_game(cats)
 		
@@ -27,6 +28,8 @@ var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster
 var cat_resources = {
 }
 
+var scores = {}
+
 func _get_filepath(filename):
 	return CATS_DIRECTORY.path_join(filename + '.tres')
 
@@ -45,16 +48,35 @@ func _load_cats_in_background():
 				print("loading==", full_path)
 		file_name = dir.get_next()
 
-func _ready() -> void:
-	print("game_select _ready")
-	print("Select Scenario1")
+func _process(delta: float) -> void:
+	if meowable:
+		meowable = false
+		$MeowPlayer.play_random_meow()
+		var tempTimer = get_tree().create_timer(3)
+		tempTimer.timeout.connect(func():
+			meowable = true
+		)
+
+func _ready() -> void:	
+	SilentWolf.configure({
+		"api_key": "erQ8FXnIYz9wGcl3GyKk21e0g0r9Nr6I7mQkd8dI",
+		"game_id": "catgame1",
+		"game_version": "1.0",
+		"log_level": 1
+	})
+	
 	$ScenarioList.select(0)
 	_on_scenario_list_item_selected(0)
 	
 	var max_unlocked_scenario : int= SaveManager.get_max_unlocked_scenario()
-	for i in range(max_unlocked_scenario+1, 6):
-		print("disabling scenario", i)
-		$ScenarioList.set_item_disabled(i, true)
+	for i in range(6):
+		if i > max_unlocked_scenario:
+			$ScenarioList.set_item_disabled(i, true)
+		else:
+			await fetch_scores(i)
+			if i == 0:	
+				set_leaderboard(0)
+
 	
 func clear_node_children(target_node: Node):
 	# Basic check to ensure the target node is valid
@@ -80,7 +102,8 @@ func set_cats_available(cats : Array[Cat]):
 	var x = 100
 	var y = 100
 	for cat in cats:
-		add_cat(cat)
+		if cat != null:
+			add_cat(cat)
 
 func load_cat(cat_name):
 	if cat_name in cat_resources:
@@ -116,17 +139,58 @@ func set_stats(current_stats):
 		printerr("Could not load stats")
 		return
 		
-	$StatsLabel.text = "Wins: %d\n" % current_stats["wins"]
-	$StatsLabel.text += "Losses: %d\n" % current_stats["losses"]
+	var stats_label = $YourStats/Stats
+	stats_label.text = "Wins: %d\n" % current_stats["wins"]
+	stats_label.text += "Losses: %d\n" % current_stats["losses"]
 	
 	if current_stats["wins"] > 0:
-		$StatsLabel.text += "Current Streak: %d\n" % current_stats["current_streak"]
-		$StatsLabel.text += "Best Streak: %d\n" % current_stats["best_streak"]
-		$StatsLabel.text += "Fastest Clear: %d days\n" % current_stats["fastest_clear"]
+		stats_label.text += "Current Streak: %d\n" % current_stats["current_streak"]
+		stats_label.text += "Best Streak: %d\n" % current_stats["best_streak"]
+		stats_label.text += "Fastest Clear: %d days\n" % current_stats["fastest_clear"]
+
+func get_scores(scenario_id):
+	if scenario_id in scores:
+		return scores[scenario_id]
+	else:
+		return []
+
+func fetch_scores(scenario_id):
+	var sw_result = await SilentWolf.Scores.get_scores(0, "scenario_" + str(scenario_id+1)).sw_get_scores_complete
+	scores[scenario_id] = sw_result.scores
+	print('scores_fetched', scenario_id, sw_result.scores)
+	if scenario_id == selected_scenario:
+		set_leaderboard(scenario_id)
+	return sw_result.scores
+
+			
+func set_leaderboard(scenario_id):
+	var leaderboard = $Leaderboard/Tree
+	leaderboard.clear()
+	leaderboard.set_column_expand(1, false)
+	leaderboard.set_column_expand(2, true)
+	leaderboard.set_column_expand(0, true)
+	
+	leaderboard.set_column_title(0, "Name")
+	leaderboard.set_column_title(1, "Days Left")
+	leaderboard.set_column_title(2, "Date")
+	
+	var root = leaderboard.create_item()
+	leaderboard.hide_root = true
+
+	var highscores = get_scores(scenario_id)
+	
+	for score in highscores:
+		var new_score = leaderboard.create_item(root)
+
+		# Set the text for each column in the new row
+		new_score.set_text(0, score["player_name"]) # Column 0 is 'Name'
+		new_score.set_text(1, str(int(score["score"])))    # Column 1 is 'Score'
+		new_score.set_text(2, Time.get_date_string_from_unix_time(score["timestamp"] / 1000.0)) # Column 2 is 'Date'
 	
 func _on_scenario_list_item_selected(index: int) -> void:
 	load_scenario(index)
 	set_stats(SaveManager.get_stats_for_scenario(index))
+	set_leaderboard(index)
 
 func _on_button_pressed() -> void:
 	emit_signal("start_game", cats_out)

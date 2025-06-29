@@ -16,6 +16,9 @@ func get_tower_node(cat_num: int) -> Sprite2D:
 	var tower_sprite = sprites[cat_num]
 	return tower_sprite
 
+func show_trouble_exclamation():
+	$AnimationPlayer.play("exclamation_flash")
+
 func set_trouble(trouble):
 	if trouble <= 1:
 		$Pivot.get_node("NoTroubleCat").show()

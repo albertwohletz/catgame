@@ -48,6 +48,7 @@ func _ready():
 		cat_shop_instance.connect("buy_cat", _on_buy_cat) # Connect
 		cat_shop_instance.cat = cat
 		if cat.star:
+			cat_shop_instance.num_owned = num_owned
 			cat_shop_instance.num_available = 999
 		else:
 			cat_shop_instance.num_available = max_each_cat - num_owned

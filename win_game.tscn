@@ -1,7 +1,274 @@
-[gd_scene load_steps=3 format=3 uid="uid://cjunag0b5v0kb"]
+[gd_scene load_steps=61 format=3 uid="uid://cjunag0b5v0kb"]
 
 [ext_resource type="Script" uid="uid://bjgyoi24li1es" path="res://win_game.gd" id="1_kf1ky"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="2_pslnv"]
+[ext_resource type="PackedScene" uid="uid://3vxk7ocbdxwv" path="res://cats/party_cat.tscn" id="3_ejjhu"]
+[ext_resource type="Texture2D" uid="uid://kpbqc1jwbvun" path="res://sprites/buttons/CGB02-green_L_btn.png" id="3_pslnv"]
+[ext_resource type="Texture2D" uid="uid://ckbwkf8h4bjnx" path="res://sprites/cats/meow_glare.png" id="5_bmn5l"]
+[ext_resource type="Texture2D" uid="uid://qc37bsil34g6" path="res://sprites/buttons/CGB02-green_M_btn.png" id="5_hmiuj"]
+[ext_resource type="AudioStream" uid="uid://oda14iuande2" path="res://sounds/meow_victory.mp3" id="7_ticir"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_b4vyu"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_t054u"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_rkvnv"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hm7kt"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_vuf8y"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_8npfh"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ema6g"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_aficb"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_8gx86"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_51qk6"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_qpgqk"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ejjhu"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bmn5l"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hmiuj"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ticir"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5mrwl"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_xm0xw"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_klegd"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bt8vf"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_x6e6y"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_lpyoh"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_o4rcs"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hmiuj"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(0, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ticir"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(112, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5mrwl"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(224, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xm0xw"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(336, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_klegd"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(448, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bt8vf"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(560, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_x6e6y"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(672, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lpyoh"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(784, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_o4rcs"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(896, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b4vyu"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(1008, 0, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_t054u"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(0, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rkvnv"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(112, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hm7kt"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(224, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vuf8y"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(336, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8npfh"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(448, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ema6g"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(560, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_aficb"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(672, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8gx86"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(784, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_51qk6"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(896, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qpgqk"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(1008, 105, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_53pen"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(0, 210, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b33id"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(112, 210, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ert8u"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(224, 210, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fjkc2"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(336, 210, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6usiv"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(448, 210, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2k12g"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(560, 210, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cr3oq"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(672, 210, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_byo3f"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(784, 210, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7ll34"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(896, 210, 112, 105)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_aj83h"]
+atlas = ExtResource("5_bmn5l")
+region = Rect2(1008, 210, 112, 105)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_koowy"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hmiuj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ticir")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5mrwl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xm0xw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_klegd")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bt8vf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_x6e6y")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lpyoh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_o4rcs")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b4vyu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_t054u")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rkvnv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hm7kt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vuf8y")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8npfh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ema6g")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_aficb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8gx86")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_51qk6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qpgqk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_53pen")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b33id")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ert8u")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fjkc2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6usiv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2k12g")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cr3oq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_byo3f")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7ll34")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_aj83h")
+}],
+"loop": true,
+"name": &"default",
+"speed": 10.0
+}]
 
 [node name="WinGame" type="Node2D"]
 script = ExtResource("1_kf1ky")
@@ -14,13 +281,13 @@ offset_bottom = 1104.0
 metadata/_edit_lock_ = true
 
 [node name="Cats" type="GridContainer" parent="."]
-offset_left = 8.0
-offset_top = 8.0
-offset_right = 1144.0
-offset_bottom = 1096.0
+offset_top = 16.0
+offset_right = 1136.0
+offset_bottom = 1104.0
 theme_override_constants/h_separation = 200
 theme_override_constants/v_separation = 150
 columns = 7
+metadata/_edit_lock_ = true
 
 [node name="RunStatsText" type="RichTextLabel" parent="."]
 offset_left = 1408.0
@@ -37,6 +304,7 @@ Total Cash: 500
 Time: 
 Most Pop in a day:
 Most cash in a day:"
+metadata/_edit_lock_ = true
 
 [node name="Text" type="Label" parent="."]
 offset_left = 1400.0
@@ -53,12 +321,178 @@ offset_left = 392.0
 offset_right = 392.0
 
 [node name="NewGameButton" type="Button" parent="."]
-offset_left = 1544.0
-offset_top = 960.0
-offset_right = 1888.0
-offset_bottom = 1056.0
+offset_left = 1400.0
+offset_top = 944.0
+offset_right = 1920.0
+offset_bottom = 1092.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
+theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 50
+theme_override_styles/focus = SubResource("StyleBoxEmpty_b4vyu")
+theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_t054u")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_rkvnv")
+theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_hm7kt")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_vuf8y")
+theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_8npfh")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_ema6g")
+theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_aficb")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_8gx86")
+theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_51qk6")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_qpgqk")
 text = "Play Again"
+icon = ExtResource("3_pslnv")
+icon_alignment = 1
 
-[connection signal="pressed" from="NewGameButton" to="." method="_on_new_game_button_pressed"]
+[node name="NamePopup" type="Window" parent="."]
+title = "New High Score"
+initial_position = 1
+size = Vector2i(500, 500)
+visible = false
+
+[node name="PartyCat" parent="NamePopup" instance=ExtResource("3_ejjhu")]
+position = Vector2(40, 46)
+scale = Vector2(0.5, 0.5)
+
+[node name="PartyCat2" parent="NamePopup" instance=ExtResource("3_ejjhu")]
+position = Vector2(458, 46)
+scale = Vector2(-0.5, 0.5)
+
+[node name="WinLabel" type="Label" parent="NamePopup"]
+anchors_preset = -1
+anchor_left = 0.132
+anchor_top = 0.08
+anchor_right = 0.132
+anchor_bottom = 0.08
+offset_left = -64.0
+offset_top = -58.0
+offset_right = 432.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 75
+text = "YOU WIN"
+horizontal_alignment = 1
+
+[node name="WinLabel2" type="Label" parent="NamePopup"]
+anchors_preset = -1
+anchor_left = 0.132
+anchor_top = 0.08
+anchor_right = 0.132
+anchor_bottom = 0.08
+offset_left = -64.0
+offset_top = 70.0
+offset_right = 436.0
+offset_bottom = 174.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "Enter your name to save your high score"
+horizontal_alignment = 1
+
+[node name="CheckBox" type="CheckBox" parent="NamePopup"]
+offset_left = 218.0
+offset_top = 286.0
+offset_right = 250.0
+offset_bottom = 310.0
+scale = Vector2(2, 2)
+mouse_default_cursor_shape = 2
+
+[node name="SaveNameButton" type="Button" parent="NamePopup"]
+anchors_preset = -1
+anchor_right = 0.02
+anchor_bottom = 0.012
+offset_left = 130.0
+offset_top = 350.0
+offset_right = 384.0
+offset_bottom = 484.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
+theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 50
+theme_override_styles/focus = SubResource("StyleBoxEmpty_ejjhu")
+theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_bmn5l")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_hmiuj")
+theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_ticir")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_5mrwl")
+theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_xm0xw")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_klegd")
+theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_bt8vf")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_x6e6y")
+theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_lpyoh")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_o4rcs")
+text = "Submit"
+icon = ExtResource("5_hmiuj")
+icon_alignment = 1
+
+[node name="CatName" type="Control" parent="NamePopup"]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 2.0
+offset_top = -10.0
+offset_right = 42.0
+offset_bottom = 30.0
+
+[node name="TextEdit" type="TextEdit" parent="NamePopup/CatName"]
+layout_mode = 0
+offset_left = 218.0
+offset_top = 238.0
+offset_right = 442.0
+offset_bottom = 286.0
+
+[node name="Label" type="Label" parent="NamePopup/CatName"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 246.0
+offset_right = 200.0
+offset_bottom = 274.0
+theme_override_font_sizes/font_size = 20
+text = "Your Favorite Cat(s)"
+horizontal_alignment = 2
+
+[node name="Label2" type="Label" parent="NamePopup"]
+offset_top = 286.0
+offset_right = 200.0
+offset_bottom = 318.0
+theme_override_font_sizes/font_size = 20
+text = "I don't like Cats"
+horizontal_alignment = 2
+
+[node name="HumanName" type="Control" parent="NamePopup"]
+layout_mode = 3
+anchors_preset = 0
+offset_top = -80.0
+offset_right = 40.0
+offset_bottom = -40.0
+
+[node name="TextEdit" type="TextEdit" parent="NamePopup/HumanName"]
+layout_mode = 0
+offset_left = 218.0
+offset_top = 238.0
+offset_right = 442.0
+offset_bottom = 286.0
+
+[node name="Label" type="Label" parent="NamePopup/HumanName"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 248.0
+offset_right = 192.0
+offset_bottom = 276.0
+theme_override_font_sizes/font_size = 20
+text = "Your Name"
+horizontal_alignment = 2
+
+[node name="GlareCat" type="AnimatedSprite2D" parent="NamePopup"]
+visible = false
+position = Vector2(234, 236)
+scale = Vector2(5, 5)
+sprite_frames = SubResource("SpriteFrames_koowy")
+frame_progress = 0.504699
+
+[node name="WinGameMeow" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("7_ticir")
+
 [connection signal="pressed" from="NewGameButton" to="." method="_on_button_pressed"]
+[connection signal="pressed" from="NewGameButton" to="." method="_on_new_game_button_pressed"]
+[connection signal="pressed" from="NamePopup/CheckBox" to="." method="_on_check_box_pressed"]
+[connection signal="pressed" from="NamePopup/SaveNameButton" to="." method="_on_save_name_button_pressed"]

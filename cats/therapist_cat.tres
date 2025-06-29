@@ -11,7 +11,7 @@ cost = 7
 popularity = 0
 cash = 0
 trouble = 0
-ability_description = "Silences all Causes [color=red]♫ Noise[/color] from all cats in the house."
+ability_description = "Silences all causes [color=red]Noise[/color] from all cats in the house."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false

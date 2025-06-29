@@ -1,29 +1,42 @@
 extends Node2D
 @export var cat_in_house: PackedScene
+var run_stats
 
 signal new_game
 
+
 func set_stats(stats: RunStats):
+	$WinGameMeow.play()
+	run_stats = stats
 	visible = true 
-	var str = "Days: %d\n" % stats.days
-	str += "Tower Size: %d\n" % stats.cat_tower_size
-	str += "Cats: %d\n" % stats.cats.size()
-	str += "Days Failed: %d\n" % stats.days_failed
-	str += "Total Popularity: %d\n" % stats.total_popularity
-	str += "Total Cash: %d\n" % stats.total_cash
-	str += "Time: %d\n" % stats.time_seconds
-	str += "Best Day (Pop): %d\n" % stats.best_pop_day
-	str += "Best Day (Cash): %d\n" % stats.best_cash_day
+	var str = "Days Left: %d\n" % (25- run_stats.days)
+	str += "Tower Size: %d\n" % run_stats.cat_tower_size
+	str += "Cats: %d\n" % run_stats.cats.size()
+	str += "Days Failed: %d\n" % run_stats.days_failed
+	str += "Total Popularity: %d\n" % run_stats.total_popularity
+	str += "Total Cash: %d\n" % run_stats.total_cash
+	str += "Time: %d\n" % run_stats.time_seconds
+	str += "Best Day (Pop): %d\n" % run_stats.best_pop_day
+	str += "Best Day (Cash): %d\n" % run_stats.best_cash_day
 	
 	$RunStatsText.text = str
 
-	stats.cats.sort_custom(_sort_cats_by_cost)
+	run_stats.cats.sort_custom(_sort_cats_by_cost)
 	
-	for cat in stats.cats:
+	for cat in run_stats.cats:
 		var cat_in_house = cat_in_house.instantiate()
 		cat_in_house.cat = cat
 			
 		$Cats.add_child(cat_in_house)
+		
+	var username = SaveManager.get_username()
+	if username:
+		SaveManager.upload_score(username, run_stats)
+	else:
+		$NamePopup.visible = true
+		$NamePopup/PartyCat.play()
+		$NamePopup/PartyCat2.play()
+
 
 func _sort_cats_by_cost(cat_a: Cat, cat_b: Cat):
 	if cat_a.cost == cat_b.cost:
@@ -31,5 +44,24 @@ func _sort_cats_by_cost(cat_a: Cat, cat_b: Cat):
 	else:
 		return cat_a.cost < cat_b.cost 
 
+
 func _on_new_game_button_pressed() -> void:
 	emit_signal("new_game")
+
+
+func _on_check_box_pressed() -> void:
+	$NamePopup/GlareCat.show()
+	$NamePopup/GlareCat.play()
+	await get_tree().create_timer(4.0).timeout
+	$NamePopup/CheckBox.button_pressed = false
+	$NamePopup/GlareCat.hide()
+
+
+func _on_save_name_button_pressed() -> void:
+	var username = $NamePopup/HumanName/TextEdit.text
+	var catname = $NamePopup/CatName/TextEdit.text
+	if username and catname:
+		SaveManager.save_username(username)
+		SaveManager.save_catname(catname)
+		$NamePopup.hide()
+		SaveManager.upload_score(username, run_stats)

@@ -14,12 +14,25 @@ var lost_last_day : bool
 
 var run_stats : RunStats
 var start_time : float
-@export var selected_scenario : int
 
 var current_scene = null
 
 func _ready():
 	run_stats = RunStats.new()
+	#
+	#SilentWolf.configure({
+		#"api_key": "erQ8FXnIYz9wGcl3GyKk21e0g0r9Nr6I7mQkd8dI",
+		#"game_id": "catgame1",
+		#"game_version": "1.0",
+		#"log_level": 1
+	#})
+	#
+	#var sw_result: Dictionary = await SilentWolf.Scores.save_score("al_test", 1234, "scenario_1").sw_save_score_complete
+	#print("Score persisted successfully: " + str(sw_result.score_id))
+	#
+	#var sw_result2: Dictionary = await SilentWolf.Scores.get_scores().sw_get_scores_complete
+	#print("Scores: " + str(sw_result2.scores))
+
  
 func load_house():
 	if current_scene:
@@ -56,7 +69,7 @@ func win_game():
 	run_stats.cat_tower_size = tree_size
 
 	$WinGame.set_stats(run_stats)
-	SaveManager.update_after_game(selected_scenario, true, day)
+	SaveManager.update_after_game(run_stats.scenario, true, day)
 	
 func _on_house_switch_scene(lost: bool):
 	if lost:
@@ -76,7 +89,7 @@ func _on_house_switch_scene(lost: bool):
 		current_scene.queue_free()
 		$IOUScene.show()
 		$IOUScene.get_node("UI").update_stats(popularity, cash, max(-1 * popularity, -10), -1 * cash, -1)
-		await get_tree().create_timer(10).timeout
+		await get_tree().create_timer(5).timeout
 		$IOUScene.hide()
 		popularity = max(popularity - 10, 0)
 		cash = 0
@@ -84,16 +97,16 @@ func _on_house_switch_scene(lost: bool):
 		current_scene.queue_free()
 		$IOUScene.show()
 		$IOUScene.get_node("UI").update_stats(popularity, cash, -1 * popularity, max(-1 * cash, -10), -1)
-		await get_tree().create_timer(10).timeout
+		await get_tree().create_timer(5).timeout
 		$IOUScene.hide()
 		cash = max(cash - 10, 0)
 		popularity = 0
 	
-	if day < max_days:
+	if day <= max_days:
 		load_shop()
 	else:
 		$GameOver.visible = true
-		SaveManager.update_after_game(selected_scenario, false, 0)
+		SaveManager.update_after_game(run_stats.scenario, false, 0)
 	
 func _on_shop_switch_scene():
 	cash = current_scene.cash
@@ -105,7 +118,7 @@ func _on_shop_switch_scene():
 
 func _on_start_game_start_game(cats: Variant) -> void:
 	available_cat_types = cats
-	selected_scenario = $StartGame.selected_scenario
+	run_stats.scenario = $StartGame.selected_scenario
 	$StartGame.queue_free()
 	start_time = Time.get_unix_time_from_system()
 	load_house()

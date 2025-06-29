@@ -11,7 +11,7 @@ cost = 7
 popularity = 0
 cash = -1
 trouble = 0
-ability_description = "Permanently adds +1 [color=yellow]popularity[/color] to any guest in the house (only usable on guests with [color=yellow]popularity[/color] less than 9)."
+ability_description = "Permanently adds +1 [color=yellow]popularity[/color] to any cat in the house."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false

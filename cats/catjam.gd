@@ -7,4 +7,4 @@ func get_popularity(cats : Array[Cat], tree_size : int):
 	for cat in cats:
 		if cat.name == 'CatJam':
 			catjams += 1
-	return catjams
+	return catjams + popularity
