@@ -6,6 +6,7 @@ extends Panel
 			$CatInHouse.cat = cat
 
 @export var num_available : int
+@export var num_owned : int
 
 signal buy_cat(cat_resource)
 
@@ -29,8 +30,8 @@ func _process(delta):
 	if num_available > 0:
 		$BuyButton.text = str(cat.cost)
 		if cat.star:
-			$BuyButton.get_node("CatRemaining").text = ""
-			$BuyButton.get_node("LeftLabel").visible = false
+			$BuyButton.get_node("CatRemaining").text = str(num_owned)
+			$BuyButton.get_node("LeftLabel").text = "Owned"
 		else:
 			$BuyButton.get_node("CatRemaining").text = str(num_available)
 	else:

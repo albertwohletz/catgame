@@ -10,3 +10,4 @@ extends Resource
 @export var time_seconds: int = 0
 @export var best_pop_day: int = 0
 @export var best_cash_day: int = 0
+@export var scenario: int = 0

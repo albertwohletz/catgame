@@ -11,7 +11,7 @@ cost = 0
 popularity = 2
 cash = 0
 trouble = 1
-ability_description = "You start the game with 4 of these.  Causes [color=red]♫ Noise[/color].  Three sources of [color=red]♫ Noise[/color] will wake the top cat!"
+ability_description = "You start the game with 4 of these.  Causes [color=red]Noise[/color].  Three sources of [color=red]Noise[/color] will wake the top cat!"
 animated_sprite = ExtResource("1_k7lmg")
 ability_used = false
 star = false

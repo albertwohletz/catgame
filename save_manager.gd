@@ -3,6 +3,10 @@ extends Node
 # The path to our save file. "user://" is a special Godot path that points to the
 # application's data folder on the user's computer, which is the correct place for save files.
 const SAVE_PATH = "user://save_data.json"
+const NAME_PATH = "user://name.text"
+const CAT_PATH = "user://cat.text"
+
+var username = ""
 
 # This dictionary will hold all our stats data in memory while the game is running.
 # We will initialize it with a default structure.
@@ -47,11 +51,58 @@ var stats_data = {
 		"fastest_clear": -1,
 		"wins": 0,
 		"losses": 0,
-	}
+	},
 }
 
 func _ready():
+	SilentWolf.configure({
+		"api_key": "erQ8FXnIYz9wGcl3GyKk21e0g0r9Nr6I7mQkd8dI",
+		"game_id": "catgame1",
+		"game_version": "1.0",
+		"log_level": 1
+	})
+	
 	load_stats()
+
+func get_username():
+	if not FileAccess.file_exists(NAME_PATH):
+		return ""
+
+	var file = FileAccess.open(NAME_PATH, FileAccess.READ)
+	if file == null:
+		print("Error opening stats file for reading: ", FileAccess.get_open_error())
+		return ""
+		
+	var username = file.get_as_text()
+	file.close() # Close the file as we are done with it.
+	
+	return username
+	
+func save_catname(catname: String):
+	# Open the file for writing. This will create the file if it doesn't exist.
+	var file = FileAccess.open(CAT_PATH, FileAccess.WRITE)
+	if file == null:
+		print("Error opening stats file for writing: ", FileAccess.get_open_error())
+		return
+
+	# Store the string in the file.
+	file.store_string(catname)
+	
+	# Close the file to ensure the data is written to disk.
+	file.close()
+
+func save_username(username : String):
+	# Open the file for writing. This will create the file if it doesn't exist.
+	var file = FileAccess.open(NAME_PATH, FileAccess.WRITE)
+	if file == null:
+		print("Error opening stats file for writing: ", FileAccess.get_open_error())
+		return
+
+	# Store the string in the file.
+	file.store_string(username)
+	
+	# Close the file to ensure the data is written to disk.
+	file.close()
 
 # Function to load stats from the file.
 func load_stats():
@@ -159,3 +210,15 @@ func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
 
 	# IMPORTANT: After changing the data, we must save it to disk.
 	save_stats()
+
+
+func upload_score(username: String, run_stats: RunStats):
+	if username == 'fish':
+		save_username('adrian_adrian')
+	print('saving score: ', username, 25-run_stats.days, run_stats.scenario)
+	var sw_result: Dictionary = await SilentWolf.Scores.save_score(username, 25-run_stats.days, "scenario_" + str(run_stats.scenario + 1)).sw_save_score_complete
+	print("Score persisted successfully: " + str(sw_result.score_id))
+
+func upload_manual_score(username: String, days_remaining: int, scenario: int):
+	var sw_result: Dictionary = await SilentWolf.Scores.save_score(username, days_remaining, "scenario_" + str(scenario + 1)).sw_save_score_complete
+	print("Score persisted successfully: " + str(sw_result.score_id))

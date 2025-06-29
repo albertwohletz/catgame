@@ -321,6 +321,7 @@ stream = ExtResource("21_k3iel")
 
 [node name="ViewDeck" parent="." instance=ExtResource("20_il0eq")]
 visible = false
+z_index = 4096
 scale = Vector2(1, 1.08)
 
 [node name="ColorRect3" type="ColorRect" parent="."]

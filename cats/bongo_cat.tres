@@ -11,7 +11,7 @@ cost = 3
 popularity = 5
 cash = 0
 trouble = 1
-ability_description = ""
+ability_description = "Causes [color=red]Noise[/color]."
 animated_sprite = ExtResource("1_uyefq")
 ability_used = false
 star = false

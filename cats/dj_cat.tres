@@ -11,7 +11,7 @@ cost = 11
 popularity = 0
 cash = 0
 trouble = 0
-ability_description = "+2 [color=green]cash[/color] per [color=red]Noise ♫[/color] (max 4)."
+ability_description = "+2 [color=green]cash[/color] per [color=red]Noise ♫[/color]."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false

@@ -210,6 +210,7 @@ func animate_cat():
 			return
 		cat_sprite_instance.position = $PlaceholderAnimatedSprite.position
 		cat_sprite_instance.name = "AnimatedSprite"
+		cat_sprite_instance.material = $PlaceholderAnimatedSprite.material
 		add_child(cat_sprite_instance)
 		if cat_sprite_instance  is AnimatedSprite2D:
 			var sprite_v2 = get_animated_sprite_original_frame_size(cat_sprite_instance)
@@ -219,10 +220,7 @@ func animate_cat():
 				
 		cat_sprite_instance.play()
 		remove_child($PlaceholderAnimatedSprite)
-		
-		var enter_sound = cat_sprite_instance.get_node("Enter")
-		if enter_sound:
-			enter_sound.play()
+
 	
 func _process(delta):
 	update_labels()

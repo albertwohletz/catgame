@@ -8,8 +8,8 @@ func _ready():
 	pass
 	
 func draw_cats(cats : Array[Cat], pick_cat: bool):
-	var x_pos = 0
-	var y_pos = 0
+	var x_pos = 20
+	var y_pos = 20
 	
 	var cat_num = 0
 	for cat in cats:
@@ -27,7 +27,7 @@ func draw_cats(cats : Array[Cat], pick_cat: bool):
 		cat_num += 1
 		x_pos += 220
 		if cat_num % 7 == 0:
-			x_pos = 0
+			x_pos = 20
 			y_pos += 150
 	
 		if cat.name == "Schrödinger's cat":
