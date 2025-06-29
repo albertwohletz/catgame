@@ -36,7 +36,10 @@ func set_stats(stats: RunStats):
 		$NamePopup.visible = true
 		$NamePopup/PartyCat.play()
 		$NamePopup/PartyCat2.play()
-
+	
+	if run_stats.scenario == 5:
+		$CodeLabel.show()
+		$CodeLabel/Label.text = run_stats.scenario_code
 
 func _sort_cats_by_cost(cat_a: Cat, cat_b: Cat):
 	if cat_a.cost == cat_b.cost:
@@ -65,3 +68,7 @@ func _on_save_name_button_pressed() -> void:
 		SaveManager.save_catname(catname)
 		$NamePopup.hide()
 		SaveManager.upload_score(username, run_stats)
+
+
+func _on_copy_button_pressed() -> void:
+	DisplayServer.clipboard_set(run_stats.scenario_code)

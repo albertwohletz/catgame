@@ -19,19 +19,6 @@ var current_scene = null
 
 func _ready():
 	run_stats = RunStats.new()
-	#
-	#SilentWolf.configure({
-		#"api_key": "erQ8FXnIYz9wGcl3GyKk21e0g0r9Nr6I7mQkd8dI",
-		#"game_id": "catgame1",
-		#"game_version": "1.0",
-		#"log_level": 1
-	#})
-	#
-	#var sw_result: Dictionary = await SilentWolf.Scores.save_score("al_test", 1234, "scenario_1").sw_save_score_complete
-	#print("Score persisted successfully: " + str(sw_result.score_id))
-	#
-	#var sw_result2: Dictionary = await SilentWolf.Scores.get_scores().sw_get_scores_complete
-	#print("Scores: " + str(sw_result2.scores))
 
  
 func load_house():
@@ -119,6 +106,7 @@ func _on_shop_switch_scene():
 func _on_start_game_start_game(cats: Variant) -> void:
 	available_cat_types = cats
 	run_stats.scenario = $StartGame.selected_scenario
+	run_stats.scenario_code = $StartGame.selected_scenario_code
 	$StartGame.queue_free()
 	start_time = Time.get_unix_time_from_system()
 	load_house()

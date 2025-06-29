@@ -234,7 +234,7 @@ func _on_click_cat(cat: Cat, cat_object):
 func calculate_trouble_chance():
 	var trouble_count = 0
 	for cat in cats_outside:
-		if cat.trouble and not cat.silenced:
+		if cat.trouble > 0 and not cat.silenced:
 			trouble_count += 1
 	return trouble_count
 	

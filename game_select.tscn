@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://bhs7fhexmv77n" path="res://game_select.gd" id="1_rsw2t"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="2_b5pv8"]
 [ext_resource type="PackedScene" uid="uid://dljl37nkyhy0y" path="res://meow_player.tscn" id="3_2beje"]
-[ext_resource type="Script" uid="uid://c47acpgeanc1b" path="res://meow_player.gd" id="4_pm0b0"]
+[ext_resource type="Script" path="res://meow_player.gd" id="4_pm0b0"]
 
 [sub_resource type="Theme" id="Theme_w616s"]
 
@@ -27,8 +27,6 @@ offset_right = 716.0
 offset_bottom = 944.0
 tooltip_text = "Beat scenarios to unlock more!"
 theme = SubResource("Theme_w616s")
-theme_override_font_sizes/font_size = 75
-item_count = 7
 theme_override_font_sizes/font_size = 50
 item_count = 6
 same_column_width = true
@@ -40,14 +38,13 @@ item_2/text = "Scenario 3"
 item_3/text = "Scenario 4"
 item_4/text = "Scenario 5"
 item_5/text = "Random Cats"
-item_6/text = "Custom Cats"
 
-[node name="TextEdit" type="TextEdit" parent="ScenarioList"]
+[node name="CatCode" type="TextEdit" parent="ScenarioList"]
 layout_mode = 0
-offset_left = 657.0
-offset_top = 342.0
-offset_right = 1338.0
-offset_bottom = 441.0
+offset_left = 350.0
+offset_top = 373.0
+offset_right = 704.0
+offset_bottom = 444.0
 theme_override_font_sizes/font_size = 50
 
 [node name="Button" type="Button" parent="."]
@@ -118,6 +115,6 @@ column_titles_visible = true
 script = ExtResource("4_pm0b0")
 
 [connection signal="item_selected" from="ScenarioList" to="." method="_on_scenario_list_item_selected"]
-[connection signal="text_changed" from="ScenarioList/TextEdit" to="." method="_on_text_edit_text_changed"]
-[connection signal="text_set" from="ScenarioList/TextEdit" to="." method="_on_text_edit_text_set"]
+[connection signal="text_changed" from="ScenarioList/CatCode" to="." method="_on_text_edit_text_changed"]
+[connection signal="text_set" from="ScenarioList/CatCode" to="." method="_on_text_edit_text_set"]
 [connection signal="pressed" from="Button" to="." method="_on_button_pressed"]

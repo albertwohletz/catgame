@@ -4,6 +4,7 @@ var CATS_DIRECTORY = "res://cats/"
 @export var cats_out : Array[Cat]
 @export var cat_in_house: PackedScene
 @export var selected_scenario: int
+@export var selected_scenario_code: String
 var meowable = true
 
 signal start_game(cats)
@@ -71,6 +72,7 @@ func _ready() -> void:
 	_on_scenario_list_item_selected(0)
 	
 	var max_unlocked_scenario : int= SaveManager.get_max_unlocked_scenario()
+	max_unlocked_scenario = 6
 	for i in range(6):
 		if i > max_unlocked_scenario:
 			$ScenarioList.set_item_disabled(i, true)
@@ -131,17 +133,15 @@ func load_scenario(scenario_id: int) :
 		var star = star_cats.duplicate()
 		star.shuffle()
 		cats_list.append_array(star.slice(0,2))
-	elif scenario_id == 6:
-		$ScenarioList/TextEdit.visible = true
-		return
 	else:
-		$ScenarioList/TextEdit.visible = false
+		$ScenarioList/CatCode.visible = false
 		cats_list = scenario_map[scenario_id]
 	var code = load_cat_list(cats_list)
 	selected_scenario = scenario_id
 	if scenario_id == 5:
-		$ScenarioList/TextEdit.visible = true
-		$ScenarioList/TextEdit.text = code
+		selected_scenario_code = code
+		$ScenarioList/CatCode.visible = true
+		$ScenarioList/CatCode.text = code
 
 func sort_cost(a : Cat, b : Cat):
 	if a.cost == b.cost:
@@ -221,7 +221,6 @@ func get_cat_hash(cat_selected : Array[Cat]) -> String:
 			
 				
 	var code = Marshalls.variant_to_base64(bitmask)
-	print('hash=', code, ' for ', cat_selected)
 	return code
 
 func get_cats_from_code(code): # -> Array[Cat]:
@@ -243,8 +242,8 @@ func _on_button_pressed() -> void:
 	emit_signal("start_game", cats_out)
 
 func _on_text_edit_text_changed() -> void:
-	get_cats_from_code($ScenarioList/TextEdit.text)
+	get_cats_from_code($ScenarioList/CatCode.text)
 
 
 func _on_text_edit_text_set() -> void:
-	get_cats_from_code($ScenarioList/TextEdit.text)
+	get_cats_from_code($ScenarioList/CatCode.text)

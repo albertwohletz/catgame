@@ -1,4 +1,4 @@
-[gd_scene load_steps=61 format=3 uid="uid://cjunag0b5v0kb"]
+[gd_scene load_steps=72 format=3 uid="uid://cjunag0b5v0kb"]
 
 [ext_resource type="Script" uid="uid://bjgyoi24li1es" path="res://win_game.gd" id="1_kf1ky"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="2_pslnv"]
@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://ckbwkf8h4bjnx" path="res://sprites/cats/meow_glare.png" id="5_bmn5l"]
 [ext_resource type="Texture2D" uid="uid://qc37bsil34g6" path="res://sprites/buttons/CGB02-green_M_btn.png" id="5_hmiuj"]
 [ext_resource type="AudioStream" uid="uid://oda14iuande2" path="res://sounds/meow_victory.mp3" id="7_ticir"]
+[ext_resource type="Texture2D" uid="uid://y4w4sgctp75b" path="res://sprites/icons/clipboard.svg" id="8_5mrwl"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_b4vyu"]
 
@@ -270,6 +271,26 @@ animations = [{
 "speed": 10.0
 }]
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_53pen"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_b33id"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ert8u"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_fjkc2"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_6usiv"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_2k12g"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_cr3oq"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_byo3f"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_7ll34"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_aj83h"]
+
 [node name="WinGame" type="Node2D"]
 script = ExtResource("1_kf1ky")
 cat_in_house = ExtResource("2_pslnv")
@@ -492,7 +513,46 @@ frame_progress = 0.504699
 [node name="WinGameMeow" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("7_ticir")
 
-[connection signal="pressed" from="NewGameButton" to="." method="_on_button_pressed"]
+[node name="CodeLabel" type="Label" parent="."]
+offset_left = 1373.0
+offset_top = 718.0
+offset_right = 1896.0
+offset_bottom = 796.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 50
+text = "Share This Level Code"
+
+[node name="Label" type="Label" parent="CodeLabel"]
+offset_left = 151.0
+offset_top = 94.0
+offset_right = 518.0
+offset_bottom = 144.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 30
+text = "ABCDEF"
+
+[node name="CopyButton" type="Button" parent="CodeLabel"]
+layout_mode = 0
+offset_left = -2.00003
+offset_top = 59.0
+offset_right = 806.0
+offset_bottom = 867.0
+scale = Vector2(0.15, 0.15)
+theme_override_styles/focus = SubResource("StyleBoxEmpty_53pen")
+theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_b33id")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_ert8u")
+theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_fjkc2")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_6usiv")
+theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_2k12g")
+theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_cr3oq")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_byo3f")
+theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_7ll34")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_aj83h")
+icon = ExtResource("8_5mrwl")
+icon_alignment = 1
+
 [connection signal="pressed" from="NewGameButton" to="." method="_on_new_game_button_pressed"]
+[connection signal="pressed" from="NewGameButton" to="." method="_on_button_pressed"]
 [connection signal="pressed" from="NamePopup/CheckBox" to="." method="_on_check_box_pressed"]
 [connection signal="pressed" from="NamePopup/SaveNameButton" to="." method="_on_save_name_button_pressed"]
+[connection signal="pressed" from="CodeLabel/CopyButton" to="." method="_on_copy_button_pressed"]
