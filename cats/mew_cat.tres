@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cats/mew_cat.tscn" id="1_sp"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_cat"]
+
+[resource]
+script = ExtResource("2_cat")
+name = "Mew Cat"
+cost = 0
+popularity = 2
+cash = 2
+trouble = 0
+ability_description = "Summoned by PokeMaster Cat! Have 4 star cats on your cat tree to win the game!"
+animated_sprite = ExtResource("1_sp")
+ability_used = false
+star = true
+silenced = false
+targeting_ability = false
+ability_type = 0
+metadata/_custom_type_script = "uid://dak7klr482ix0"

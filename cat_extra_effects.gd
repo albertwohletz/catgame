@@ -6,6 +6,7 @@ enum EffectKind {
 	BOOT_POLICE,
 	BOOT_KNIFE,
 	BOOT_HERO,
+	BOOT_WATERGUN,
 	BOOT_GENERIC,
 	KIRBY_INHALE,
 	TRAMPOLINE_SWAP,
@@ -13,9 +14,11 @@ enum EffectKind {
 	HUSH_RING,
 	FETCH_FISHER,
 	FETCH_LASER,
+	FETCH_VINE,
 	PEEK_SUS,
 	PEEK_SPY,
 	DOOR_KICK,
+	POKEBALL_SUMMON,
 }
 
 signal impact
@@ -28,6 +31,7 @@ var hold_duration: float = 0.55
 var ghost_texture: Texture2D = null
 var extra_targets: Array[Vector2] = []
 var swap_to_star: bool = false
+var accent_color: Color = Color("#EF4444")
 
 var _elapsed: float = 0.0
 var _impact_emitted: bool = false
@@ -51,6 +55,8 @@ static func boot_kind_for_cat(cat: Cat) -> int:
 		return EffectKind.BOOT_KNIFE
 	if lower.contains("hero"):
 		return EffectKind.BOOT_HERO
+	if lower.contains("squirtle"):
+		return EffectKind.BOOT_WATERGUN
 	return EffectKind.BOOT_GENERIC
 
 static func fetch_kind_for_cat(cat: Cat) -> int:
@@ -59,8 +65,11 @@ static func fetch_kind_for_cat(cat: Cat) -> int:
 	var check_name: String = cat.name
 	if cat.get("copied_from_name") != null and not str(cat.get("copied_from_name")).is_empty():
 		check_name = str(cat.get("copied_from_name"))
-	if check_name.to_lower().contains("laser"):
+	var lower = check_name.to_lower()
+	if lower.contains("laser"):
 		return EffectKind.FETCH_LASER
+	if lower.contains("bulbasaur"):
+		return EffectKind.FETCH_VINE
 	return EffectKind.FETCH_FISHER
 
 static func peek_kind_for_cat(cat: Cat) -> int:
@@ -166,9 +175,21 @@ static func create_door_kick(p_door_pos: Vector2, p_ghost_tex: Texture2D, p_dura
 	fx.add_to_group("cat_extra_effects")
 	return fx
 
+static func create_pokeball_summon(p_from: Vector2, p_to: Vector2, p_accent: Color = Color("#F5C542"), p_travel: float = 0.34, p_hold: float = 0.52) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.POKEBALL_SUMMON
+	fx.from_pos = p_from
+	fx.to_pos = p_to
+	fx.accent_color = p_accent
+	fx.travel_duration = maxf(0.04, p_travel)
+	fx.hold_duration = maxf(0.18, p_hold)
+	fx.z_index = 976
+	fx.add_to_group("cat_extra_effects")
+	return fx
+
 func _ready() -> void:
 	match kind:
-		EffectKind.BOOT_POLICE, EffectKind.BOOT_KNIFE, EffectKind.BOOT_HERO, EffectKind.BOOT_GENERIC:
+		EffectKind.BOOT_POLICE, EffectKind.BOOT_KNIFE, EffectKind.BOOT_HERO, EffectKind.BOOT_WATERGUN, EffectKind.BOOT_GENERIC:
 			_setup_boot()
 		EffectKind.KIRBY_INHALE:
 			_setup_kirby()
@@ -178,12 +199,14 @@ func _ready() -> void:
 			_setup_silence_wave()
 		EffectKind.HUSH_RING:
 			_setup_hush_ring()
-		EffectKind.FETCH_FISHER, EffectKind.FETCH_LASER:
+		EffectKind.FETCH_FISHER, EffectKind.FETCH_LASER, EffectKind.FETCH_VINE:
 			_setup_fetch()
 		EffectKind.PEEK_SUS, EffectKind.PEEK_SPY:
 			_setup_peek()
 		EffectKind.DOOR_KICK:
 			_setup_door_kick()
+		EffectKind.POKEBALL_SUMMON:
+			_setup_pokeball()
 	queue_redraw()
 
 func _setup_boot() -> void:
@@ -203,6 +226,10 @@ func _setup_boot() -> void:
 		_ghost_vel = Vector2(horiz * 660.0, -640.0)
 		_ghost_spin = horiz * 10.5
 		_spawn_burst(to_pos, [Color("#EF4444"), Color("#3B82F6"), Color("#FFFFFF"), Color("#FDE047")], 11, "star", 100.0, 220.0)
+	elif kind == EffectKind.BOOT_WATERGUN:
+		_ghost_vel = Vector2(horiz * 760.0, -560.0)
+		_ghost_spin = horiz * 11.5
+		_spawn_burst(to_pos, [Color("#38BDF8"), Color("#0EA5E9"), Color("#E0F2FE"), Color("#FFFFFF")], 13, "puff", 110.0, 240.0)
 	else:
 		_ghost_vel = Vector2(horiz * 640.0, -620.0)
 		_ghost_spin = horiz * 10.5
@@ -260,6 +287,14 @@ func _setup_door_kick() -> void:
 	_spawn_burst(from_pos, [Color("#FFF7E8"), Color("#E2C6A6"), Color("#FDBA74")], 9, "puff", 70.0, 165.0)
 	_impact_emitted = true
 
+func _setup_pokeball() -> void:
+	var mid = (from_pos + to_pos) * 0.5
+	var delta = to_pos - from_pos
+	var dist = delta.length()
+	var lift = clampf(dist * 0.42 + 85.0, 105.0, 210.0)
+	var side_x = clampf(dist * 0.65, 115.0, 175.0) if absf(delta.x) < 64.0 else 0.0
+	_ctrl_pos = mid + Vector2(side_x, -lift)
+
 func _spawn_burst(center: Vector2, colors: Array, count: int, shape: String, min_spd: float, max_spd: float) -> void:
 	for i in range(count):
 		var angle = (TAU * float(i) / float(max(1, count))) + randf_range(-0.22, 0.22)
@@ -308,6 +343,10 @@ func _process(delta: float) -> void:
 				_spawn_burst(to_pos, [Color("#38BDF8"), Color("#BAE6FD"), Color("#FFFFFF"), Color("#F5C542")], 10, "puff", 70.0, 165.0)
 			EffectKind.FETCH_LASER:
 				_spawn_burst(to_pos, [Color("#EF4444"), Color("#FCA5A5"), Color("#FFFFFF")], 9, "spark", 70.0, 160.0)
+			EffectKind.FETCH_VINE:
+				_spawn_burst(to_pos, [Color("#4ADE80"), Color("#16A34A"), Color("#BBF7D0"), Color("#FDE047")], 12, "star", 75.0, 175.0)
+			EffectKind.POKEBALL_SUMMON:
+				_spawn_burst(to_pos, [Color("#FFFFFF"), Color("#EF4444"), accent_color, Color("#FEF08A")], 14, "star", 95.0, 225.0)
 		emit_signal("impact")
 
 	# Update particles
@@ -419,6 +458,23 @@ func _draw_boot() -> void:
 				for i in range(-2, 3):
 					var lx = to_pos.x + float(i) * 24.0
 					draw_line(Vector2(lx, to_pos.y + 30.0 - ft * 60.0), Vector2(lx, to_pos.y - 45.0 - ft * 120.0), Color("#38BDF8", fa * 0.72), 3.0, true)
+			EffectKind.BOOT_WATERGUN:
+				# Pressurized Squirtle Water Gun hydro jet + foamy splash!
+				var dir = to_pos - from_pos
+				var dist = maxf(1.0, dir.length())
+				var n = dir / dist
+				var perp = Vector2(-n.y, n.x)
+				var pts = PackedVector2Array()
+				var segs = 16
+				for i in range(segs + 1):
+					var u = float(i) / float(segs)
+					var wave = sin(u * 14.0 - _elapsed * 32.0) * 6.5 * sin(u * PI)
+					pts.append(from_pos.lerp(to_pos, u) + perp * wave)
+				draw_polyline(pts, Color("#0284C7", fa * 0.78), 18.0 * fa + 4.0, true)
+				draw_polyline(pts, Color("#38BDF8", fa * 0.92), 11.0 * fa + 2.5, true)
+				draw_polyline(pts, Color("#E0F2FE", fa * 0.96), 4.5 * fa + 1.0, true)
+				draw_arc(to_pos, 26.0 + ft * 74.0, 0.0, TAU, 26, Color("#38BDF8", fa * 0.92), 6.0 * fa + 1.5, true)
+				draw_circle(to_pos, 22.0 * fa, Color("#E0F2FE", fa * 0.7))
 			_:
 				var r = 22.0 + ft * 65.0
 				draw_arc(to_pos, r, 0.0, TAU, 24, Color("#FFB84D", fa * 0.85), 5.0 * fa + 1.5, true)
@@ -698,9 +754,96 @@ func _draw_door_kick() -> void:
 	_draw_ghost_sprite(g_pos, g_rot, lerpf(0.95, 0.52, t), g_alpha)
 	_draw_particles()
 
+func _draw_fetch_vine() -> void:
+	var fade_a = 1.0 - maxf(0.0, (_elapsed - travel_duration) / maxf(0.05, hold_duration))
+	var cast_t = clampf(_elapsed / maxf(0.02, travel_duration), 0.0, 1.0)
+	var delta = to_pos - from_pos
+	var n = delta.normalized() if delta.length() > 1.0 else Vector2(0.0, -1.0)
+	var perp = Vector2(-n.y, n.x)
+
+	# Twin lush curving emerald vines whipping from Bulbasaur Cat to grab the fetched cat
+	for v in range(2):
+		var sign_v = -1.0 if v == 0 else 1.0
+		var pts = PackedVector2Array()
+		var segs = 22
+		for i in range(segs + 1):
+			var u = (float(i) / float(segs)) * cast_t
+			var base = _bezier(u)
+			var curl = sin(u * PI * 2.2 + float(v) * 1.4 - _elapsed * 8.0) * 14.0 * sin(u * PI)
+			pts.append(base + perp * (sign_v * 10.0 * sin(u * PI) + curl))
+		if pts.size() >= 2:
+			draw_polyline(pts, Color("#14532D", 0.92 * fade_a), 9.5, true)
+			draw_polyline(pts, Color("#22C55E", 0.96 * fade_a), 5.5, true)
+			draw_polyline(pts, Color("#86EFAC", 0.85 * fade_a), 2.0, true)
+			# Tiny cute leaves sprouting along the vine
+			for li in [6, 12, 18]:
+				if li < pts.size():
+					var lp = pts[li]
+					var leaf_dir = (perp * sign_v + n * 0.35).normalized()
+					var leaf_tip = lp + leaf_dir * 16.0
+					var side = Vector2(-leaf_dir.y, leaf_dir.x) * 6.0
+					draw_colored_polygon(PackedVector2Array([lp, lp + leaf_dir * 8.0 + side, leaf_tip, lp + leaf_dir * 8.0 - side]), Color("#16A34A", 0.95 * fade_a))
+
+	# Leafy grab wrap ring around fetched cat on arrival
+	if cast_t >= 0.88:
+		var ht = clampf((_elapsed - travel_duration * 0.88) / maxf(0.05, hold_duration), 0.0, 1.0)
+		var ring_a = (1.0 - ht) * 0.92
+		draw_arc(to_pos, 48.0 - ht * 8.0, 0.0, TAU, 26, Color("#15803D", ring_a), 7.5, true)
+		draw_arc(to_pos, 48.0 - ht * 8.0, 0.0, TAU, 26, Color("#4ADE80", ring_a), 3.8, true)
+	_draw_particles()
+
+func _draw_pokeball(center: Vector2, radius: float, rot: float, alpha: float) -> void:
+	draw_set_transform(center, rot, Vector2.ONE)
+	var rim = Color("#231815", alpha)
+	var red = Color("#EF4444", alpha)
+	var white = Color("#FFFBF2", alpha)
+	# Outer dark rim
+	draw_circle(Vector2.ZERO, radius + 3.0, rim)
+	# Bottom white hemisphere
+	draw_circle(Vector2.ZERO, radius, white)
+	# Top red hemisphere
+	var top_pts = PackedVector2Array()
+	for i in range(19):
+		var a = PI + PI * float(i) / 18.0
+		top_pts.append(Vector2(cos(a) * radius, sin(a) * radius))
+	draw_colored_polygon(top_pts, red)
+	# Gloss highlight on top red dome
+	draw_circle(Vector2(-radius * 0.34, -radius * 0.38), radius * 0.22, Color(1.0, 0.85, 0.85, alpha * 0.65))
+	# Center black band & white Pokeball button
+	draw_line(Vector2(-radius, 0.0), Vector2(radius, 0.0), rim, maxf(3.5, radius * 0.24), true)
+	draw_circle(Vector2.ZERO, radius * 0.34, rim)
+	draw_circle(Vector2.ZERO, radius * 0.20, white)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_pokeball_summon() -> void:
+	if _elapsed < travel_duration:
+		var p = clampf(_elapsed / maxf(0.01, travel_duration), 0.0, 1.0)
+		var ball_pos = _bezier(p)
+		# Trailing red-and-white energy streak behind thrown Pokeball
+		var trail_pts = PackedVector2Array()
+		for i in range(10):
+			var u = maxf(0.0, p - float(9 - i) * 0.032)
+			trail_pts.append(_bezier(u))
+		if trail_pts.size() >= 2:
+			draw_polyline(trail_pts, Color("#EF4444", 0.45), 11.0, true)
+			draw_polyline(trail_pts, Color("#FFFFFF", 0.80), 4.5, true)
+		var bounce_r = 18.0 * (1.0 + 0.14 * sin(p * PI))
+		_draw_pokeball(ball_pos, bounce_r, p * TAU * 2.2, 1.0)
+	else:
+		# Classic bright red-white Pokeball summon burst + Pokemon-tinted aura ring!
+		var ht = clampf((_elapsed - travel_duration) / maxf(0.05, hold_duration), 0.0, 1.0)
+		var a = 1.0 - ht
+		if ht < 0.42:
+			var flash_a = 1.0 - (ht / 0.42)
+			draw_circle(to_pos, 58.0 * (0.65 + 0.65 * (ht / 0.42)), Color(1.0, 0.92, 0.92, flash_a * 0.82))
+			draw_circle(to_pos, 38.0 * (0.8 + 0.4 * (ht / 0.42)), Color(1.0, 0.30, 0.30, flash_a * 0.55))
+		draw_arc(to_pos, 26.0 + ht * 86.0, 0.0, TAU, 30, Color(accent_color.r, accent_color.g, accent_color.b, a * 0.95), 7.0 * a + 1.5, true)
+		draw_arc(to_pos, 18.0 + ht * 58.0, 0.0, TAU, 26, Color(1.0, 1.0, 1.0, a * 0.88), 4.0 * a + 1.0, true)
+	_draw_particles()
+
 func _draw() -> void:
 	match kind:
-		EffectKind.BOOT_POLICE, EffectKind.BOOT_KNIFE, EffectKind.BOOT_HERO, EffectKind.BOOT_GENERIC:
+		EffectKind.BOOT_POLICE, EffectKind.BOOT_KNIFE, EffectKind.BOOT_HERO, EffectKind.BOOT_WATERGUN, EffectKind.BOOT_GENERIC:
 			_draw_boot()
 		EffectKind.KIRBY_INHALE:
 			_draw_kirby_inhale()
@@ -714,7 +857,11 @@ func _draw() -> void:
 			_draw_fetch_fisher()
 		EffectKind.FETCH_LASER:
 			_draw_fetch_laser()
+		EffectKind.FETCH_VINE:
+			_draw_fetch_vine()
 		EffectKind.PEEK_SUS, EffectKind.PEEK_SPY:
 			_draw_peek()
 		EffectKind.DOOR_KICK:
 			_draw_door_kick()
+		EffectKind.POKEBALL_SUMMON:
+			_draw_pokeball_summon()

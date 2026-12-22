@@ -13,7 +13,7 @@ class_name Cat
 @export var silenced : bool
 @export var targeting_ability : bool
 
-enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT}
+enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON}
 @export var ability_type : AbilityType
 
 func is_quantum() -> bool:
@@ -60,7 +60,8 @@ func has_active_ability():
 		AbilityType.REFRESH_CATS, 
 		AbilityType.SILENCE_CATS, 
 		AbilityType.COPY_CAT, 
-		AbilityType.BUFF_CAT]
+		AbilityType.BUFF_CAT,
+		AbilityType.SUMMON_POKEMON]
 
 func reset_ability():
 	ability_used = false

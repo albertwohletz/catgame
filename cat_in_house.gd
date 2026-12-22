@@ -29,6 +29,7 @@ var _pop_scale_tween: Tween
 var _jitter_tween: Tween
 var _flash_tween: Tween
 var _ability_badge: Panel
+static var _pokeball_icon_cache: ImageTexture = null
 var delta_x = 0
 var delta_y = 0
 
@@ -463,17 +464,48 @@ func _ready():
 	update_ability_icon()
 	refresh_display()
 
+static func _get_pokeball_icon_texture() -> ImageTexture:
+	if _pokeball_icon_cache != null:
+		return _pokeball_icon_cache
+	var sz = 64
+	var img = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c = Vector2(31.5, 31.5)
+	for y in range(sz):
+		for x in range(sz):
+			var d = Vector2(float(x), float(y)) - c
+			var r = d.length()
+			if r > 29.5:
+				continue
+			if r > 25.5:
+				img.set_pixel(x, y, Color("#231815"))
+			elif r <= 6.2:
+				img.set_pixel(x, y, Color("#FFFFFF"))
+			elif r <= 10.2:
+				img.set_pixel(x, y, Color("#231815"))
+			elif absf(d.y) <= 3.2:
+				img.set_pixel(x, y, Color("#231815"))
+			elif d.y < 0.0:
+				img.set_pixel(x, y, Color("#EF4444"))
+			else:
+				img.set_pixel(x, y, Color("#FFFBF2"))
+	_pokeball_icon_cache = ImageTexture.create_from_image(img)
+	return _pokeball_icon_cache
+
 func update_ability_icon() -> void:
 	$AbilityIcon.modulate = Color(1.0, 0.98, 0.92, 1.0)
 	$AbilityIcon.scale = Vector2(0.065, 0.065)
+	var lower_name = cat.name.to_lower() if cat != null else ""
 	match cat.ability_type:
 		Cat.AbilityType.PEEK: 
 			$AbilityIcon.texture = load("res://sprites/icons/peek.png")
 		Cat.AbilityType.BOOT: 
 			$AbilityIcon.texture = load("res://sprites/icons/kick.png")
-			$AbilityIcon.modulate = Color("#FFB84D")
+			$AbilityIcon.modulate = Color("#38BDF8") if lower_name.contains("squirtle") else Color("#FFB84D")
 		Cat.AbilityType.FETCH: 
 			$AbilityIcon.texture = load("res://sprites/icons/fishing-pole.png")
+			if lower_name.contains("bulbasaur"):
+				$AbilityIcon.modulate = Color("#4ADE80")
 		Cat.AbilityType.EXTRA: 
 			$AbilityIcon.texture = load("res://sprites/icons/cat.png")
 		Cat.AbilityType.EXTRA_2: 
@@ -498,6 +530,10 @@ func update_ability_icon() -> void:
 		Cat.AbilityType.COPY_CAT:
 			$AbilityIcon.texture = load("res://sprites/icons/swap.png")
 			$AbilityIcon.modulate = Color.HOT_PINK
+		Cat.AbilityType.SUMMON_POKEMON:
+			$AbilityIcon.texture = _get_pokeball_icon_texture()
+			$AbilityIcon.scale = Vector2(0.42, 0.42)
+			$AbilityIcon.modulate = Color.WHITE
 		
 func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector2:
 	if not sprite:

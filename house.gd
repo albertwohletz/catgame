@@ -8,6 +8,15 @@ const CatExtraEffects = preload("res://cat_extra_effects.gd")
 const CatPassiveEffects = preload("res://cat_passive_effects.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
 
+const POKEMON_POOL: Array[String] = [
+	"mew_cat",
+	"pikachu_cat",
+	"bulbasaur_cat",
+	"squirtle_cat",
+	"eevee_cat",
+	"charmander_cat",
+]
+
 @export var cat_resources : Array[Cat]
 @export var cat_tower_size: int = 5
 @export var total_pop: int = 0
@@ -339,7 +348,13 @@ func _play_boot_animation(caster_cat: Cat, caster_pos: Vector2, target_pos: Vect
 	add_child(fx)
 	var new_caster_sp = _find_sprite_for_cat(caster_cat)
 	if is_instance_valid(new_caster_sp) and new_caster_sp.has_method("play_link_pop"):
-		var col = Color("#F5C542") if boot_kind == CatExtraEffects.EffectKind.BOOT_HERO else (Color("#EF4444") if boot_kind == CatExtraEffects.EffectKind.BOOT_KNIFE else Color("#3B82F6"))
+		var col = Color("#3B82F6")
+		if boot_kind == CatExtraEffects.EffectKind.BOOT_HERO:
+			col = Color("#F5C542")
+		elif boot_kind == CatExtraEffects.EffectKind.BOOT_KNIFE:
+			col = Color("#EF4444")
+		elif boot_kind == CatExtraEffects.EffectKind.BOOT_WATERGUN:
+			col = Color("#38BDF8")
 		new_caster_sp.play_link_pop(col, 0.35)
 
 func _play_kirby_copy_animation(kirby_sprite: Node, target_sprite: Node) -> void:
@@ -405,11 +420,96 @@ func _play_fetch_animation(source_cat: Cat, source_node: Node, admitted_node: No
 	var hold = maxf(0.18, 0.42 * _anim_speed_scale())
 	var fx = CatExtraEffects.create_fetch(fetch_kind, from_pt, to_pt, travel, hold)
 	add_child(fx)
-	var col = Color("#EF4444") if fetch_kind == CatExtraEffects.EffectKind.FETCH_LASER else Color("#38BDF8")
+	var col = Color("#38BDF8")
+	if fetch_kind == CatExtraEffects.EffectKind.FETCH_LASER:
+		col = Color("#EF4444")
+	elif fetch_kind == CatExtraEffects.EffectKind.FETCH_VINE:
+		col = Color("#4ADE80")
 	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
 		source_node.play_link_pop(col, 0.38)
 	if admitted_node.has_method("play_link_pop"):
 		admitted_node.play_link_pop(col, 0.45)
+
+static func _pokemon_accent_color(pokemon_id: String) -> Color:
+	match pokemon_id:
+		"mew_cat":
+			return Color("#F472B6")
+		"pikachu_cat":
+			return Color("#FACC15")
+		"bulbasaur_cat":
+			return Color("#4ADE80")
+		"squirtle_cat":
+			return Color("#38BDF8")
+		"eevee_cat":
+			return Color("#FDE68A")
+		"charmander_cat":
+			return Color("#FB923C")
+		_:
+			return Color("#EF4444")
+
+func summon_pokemon_cat(source_node: Node = null, forced_pokemon_id: String = "") -> Node:
+	if day_over or ending_day or len(cats_inside) >= cat_tower_size:
+		return null
+	var chosen_id: String = forced_pokemon_id if not forced_pokemon_id.is_empty() else POKEMON_POOL.pick_random()
+	var res = load("res://cats/" + chosen_id + ".tres")
+	if not (res is Cat):
+		printerr("Failed to load Pokemon cat resource: " + chosen_id)
+		return null
+	var pokemon: Cat = res.duplicate(true)
+	pokemon.ability_used = false
+	pokemon.targeting_ability = false
+	pokemon.silenced = false
+
+	var starting_trouble = trouble
+	pokemon.on_enter()
+	cats_inside.append(pokemon)
+	var pokemon_node = display_cat_new(pokemon, len(cats_inside) - 1)
+	var poke_sp = pokemon_node.get_node_or_null("AnimatedSprite")
+	var to_pt = to_local(pokemon_node.get_sprite_center_global())
+	var from_pt = to_local(source_node.get_sprite_center_global()) if is_instance_valid(source_node) else (to_pt + Vector2(-140, 60))
+	var accent = _pokemon_accent_color(chosen_id)
+	var travel = maxf(0.06, 0.34 * _anim_speed_scale())
+	var hold = maxf(0.18, 0.52 * _anim_speed_scale())
+	if poke_sp != null:
+		poke_sp.visible = false
+
+	if starting_trouble == 1 and pokemon.trouble == 1:
+		$Sounds/Alert.play()
+		$CatTower.show_trouble_exclamation()
+	else:
+		$Sounds/StarSwap.play()
+
+	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(Color("#EF4444"), 0.40)
+	var ball_fx = CatExtraEffects.create_pokeball_summon(from_pt, to_pt, accent, travel, hold)
+	add_child(ball_fx)
+	var poke_ref = weakref(pokemon_node)
+	var reveal_pokemon = func():
+		if not is_inside_tree():
+			return
+		var node = poke_ref.get_ref()
+		if node != null and is_instance_valid(node):
+			var sp = node.get_node_or_null("AnimatedSprite")
+			if sp != null and not sp.visible:
+				sp.visible = true
+				node.play_enter_animation()
+				if node.has_method("play_link_pop"):
+					node.play_link_pop(accent, 0.48)
+		if is_instance_valid(_link_chime_player):
+			_link_chime_player.pitch_scale = 1.32
+			_link_chime_player.play()
+	ball_fx.impact.connect(reveal_pokemon)
+	ball_fx.tree_exiting.connect(func():
+		var node = poke_ref.get_ref()
+		if node != null and is_instance_valid(node):
+			var sp = node.get_node_or_null("AnimatedSprite")
+			if sp != null:
+				sp.visible = true
+	)
+
+	_play_entry_passive_animations(pokemon, pokemon_node, starting_trouble > 0)
+	refresh_ui()
+	return pokemon_node
 
 func _play_peek_animation(source_node: Node) -> void:
 	if not is_instance_valid(source_node):
@@ -613,6 +713,12 @@ func _on_click_cat(cat: Cat, cat_object):
 			_play_silence_animation(cat_object, silenced_sprites)
 		Cat.AbilityType.SCORE_NEXT_CAT:
 			score_next_cat(cat_object)
+		Cat.AbilityType.SUMMON_POKEMON:
+			if len(cats_inside) >= cat_tower_size:
+				if is_instance_valid(cat_object) and cat_object.has_method("play_link_pop"):
+					cat_object.play_link_pop(Color("#EF4444"), 0.30)
+				return
+			summon_pokemon_cat(cat_object)
 		_:
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	cat.ability_used = true

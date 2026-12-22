@@ -19,6 +19,7 @@ func get_tests() -> Array[String]:
 		"test_active_and_passive_ability_classification",
 		"test_polymorphic_cat_hooks",
 		"test_targeted_abilities_classification",
+		"test_pokemaster_and_pokemon_cat_stats",
 	]
 
 func test_all_cat_resources_load_cleanly() -> void:
@@ -215,3 +216,50 @@ func test_targeted_abilities_classification() -> void:
 	assert_false(load_cat_copy("amogus_cat").targeted_ability(), "PEEK is not targeted")
 	assert_false(load_cat_copy("coffee_cat").targeted_ability(), "REFRESH_CATS is not targeted")
 	assert_false(load_cat_copy("therapist_cat").targeted_ability(), "SILENCE_CATS is not targeted")
+
+func test_pokemaster_and_pokemon_cat_stats() -> void:
+	var pm = load_cat_copy("pokemaster_cat")
+	assert_eq(pm.name, "PokeMaster Cat")
+	assert_eq(pm.cost, 8)
+	assert_eq(pm.popularity, 0)
+	assert_eq(pm.cash, 0)
+	assert_eq(pm.trouble, 0)
+	assert_eq(pm.ability_type, Cat.AbilityType.SUMMON_POKEMON)
+	assert_true(pm.has_active_ability(), "PokeMaster Cat has active summon ability")
+	assert_false(pm.targeted_ability(), "SUMMON_POKEMON is a direct click ability")
+	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.SUMMON_POKEMON), "Kirby Cat can copy SUMMON_POKEMON")
+
+	var mew = load_cat_copy("mew_cat")
+	assert_true(mew.star, "Mew Cat is a Star Cat")
+	assert_eq(mew.popularity, 2)
+	assert_eq(mew.cash, 2)
+	assert_eq(mew.trouble, 0)
+
+	var pika = load_cat_copy("pikachu_cat")
+	assert_false(pika.star)
+	assert_eq(pika.popularity, 0)
+	assert_eq(pika.cash, 3)
+	assert_eq(pika.trouble, 0)
+
+	var bulba = load_cat_copy("bulbasaur_cat")
+	assert_eq(bulba.popularity, 2)
+	assert_eq(bulba.cash, 0)
+	assert_eq(bulba.ability_type, Cat.AbilityType.FETCH)
+	assert_true(bulba.has_active_ability())
+
+	var squirtle = load_cat_copy("squirtle_cat")
+	assert_eq(squirtle.popularity, 2)
+	assert_eq(squirtle.cash, 0)
+	assert_eq(squirtle.ability_type, Cat.AbilityType.BOOT)
+	assert_true(squirtle.has_active_ability())
+	assert_true(squirtle.targeted_ability())
+
+	var eevee = load_cat_copy("eevee_cat")
+	assert_eq(eevee.popularity, 3)
+	assert_eq(eevee.cash, 0)
+	assert_eq(eevee.trouble, -1)
+
+	var charmander = load_cat_copy("charmander_cat")
+	assert_eq(charmander.popularity, 6)
+	assert_eq(charmander.cash, 0)
+	assert_eq(charmander.trouble, 1)

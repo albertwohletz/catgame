@@ -42,10 +42,10 @@ var basic_cats : Array[String] = ["chef_cat", "fortune_cat", "thief_cat", "clown
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", 
 	"maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "photographer_cat", 
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", 
-	"trampoline_cat", "bug_catcher", "shrodinger_cat", "kirby_cat", "stonk_cat"]
+	"trampoline_cat", "bug_catcher", "shrodinger_cat", "kirby_cat", "stonk_cat", "pokemaster_cat"]
 
 # Append newly enabled cats at the end so existing share-code bitmasks remain backwards-compatible.
-var all_cats = _legacy_basic_cats + star_cats + ["kirby_cat", "stonk_cat"]
+var all_cats = _legacy_basic_cats + star_cats + ["kirby_cat", "stonk_cat", "pokemaster_cat"]
 
 var cat_resources = {
 }

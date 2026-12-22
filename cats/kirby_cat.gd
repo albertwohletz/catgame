@@ -18,6 +18,7 @@ static func is_copyable_ability(ab_type: int) -> bool:
 		AbilityType.REFRESH_CATS,
 		AbilityType.SILENCE_CATS,
 		AbilityType.BUFF_CAT,
+		AbilityType.SUMMON_POKEMON,
 	]
 
 func copy_from(target: Cat) -> bool:

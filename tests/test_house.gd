@@ -40,6 +40,7 @@ func get_tests() -> Array[String]:
 		"test_witch_photographer_and_coffee_custom_animations",
 		"test_extra_active_cat_animations",
 		"test_passive_entry_and_end_day_synergy_animations",
+		"test_pokemaster_summon_all_pokemon_and_edge_cases",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -1044,4 +1045,116 @@ func test_passive_entry_and_end_day_synergy_animations() -> void:
 		idle_kinds.append(fx.kind)
 	assert_eq(idle_kinds.size(), 1, "Only Stretch Cat (with empty slots) should emit a synergy accent here")
 	assert_eq(idle_kinds[0], CatPassiveEffects.PassiveKind.SYNERGY_STRETCH)
+	await free_node(h3)
+
+func test_pokemaster_summon_all_pokemon_and_edge_cases() -> void:
+	# 1. Full tower protects ability (does NOT summon and does NOT waste ability_used)
+	var pm_full = load_cat_copy("pokemaster_cat")
+	var h_full = _spawn_house([pm_full], 1)
+	await wait_frames(1)
+	var pm_full_sp = _admit_specific_cat(h_full, pm_full)
+	h_full._on_click_cat(pm_full, pm_full_sp)
+	assert_eq(h_full.cats_inside.size(), 1, "PokeMaster must not overflow full tower")
+	assert_false(pm_full.ability_used, "Full tower must not consume PokeMaster ability")
+	await free_node(h_full)
+
+	# 2. Clicking PokeMaster with open slot summons 1 of 6 Pokemon, leaves cats_outside untouched, emits POKEBALL_SUMMON
+	var pm = load_cat_copy("pokemaster_cat")
+	var spare = load_cat_copy("chill_cat")
+	var barista = load_cat_copy("coffee_cat")
+	var kirby = load_cat_copy("kirby_cat")
+	var h1 = _spawn_house([pm, barista, kirby, spare], 6)
+	await wait_frames(1)
+	var pm_sp = _admit_specific_cat(h1, pm)
+	var bar_sp = _admit_specific_cat(h1, barista)
+	var kirby_sp = _admit_specific_cat(h1, kirby)
+	var outside_before = h1.cats_outside.size()
+
+	h1._on_click_cat(pm, pm_sp)
+	assert_true(pm.ability_used, "PokeMaster consumes ability on summon")
+	assert_eq(h1.cats_inside.size(), 4, "PokeMaster summons a Pokemon into an additional tower slot")
+	assert_eq(h1.cats_outside.size(), outside_before, "Summoned Pokemon does not pull from cats_outside")
+	var fx_list = tree.get_nodes_in_group("cat_extra_effects")
+	var has_pokeball = false
+	for fx in fx_list:
+		if fx.kind == CatExtraEffects.EffectKind.POKEBALL_SUMMON:
+			has_pokeball = true
+	assert_true(has_pokeball, "PokeMaster spawns POKEBALL_SUMMON animation")
+
+	# Barista Cat refreshes PokeMaster Cat so it can summon again!
+	h1._on_click_cat(barista, bar_sp)
+	assert_false(pm.ability_used, "Barista Cat refreshes PokeMaster Cat")
+	# Kirby Cat can copy PokeMaster Cat's SUMMON_POKEMON and summon a Pokemon too!
+	h1._on_click_cat(kirby, kirby_sp)
+	h1._on_click_cat(pm, pm_sp)
+	assert_eq(kirby.ability_type, Cat.AbilityType.SUMMON_POKEMON, "Kirby copies SUMMON_POKEMON")
+	h1._on_click_cat(kirby, kirby_sp)
+	assert_eq(h1.cats_inside.size(), 5, "Kirby copying PokeMaster summons a Pokemon too")
+	await free_node(h1)
+
+	# 3. Deterministic check of Bulbasaur Vine Whip Fetch, Squirtle Water Gun Boot, Eevee Hush, Charmander Noise
+	var pm2 = load_cat_copy("pokemaster_cat")
+	var outside_chef = load_cat_copy("chef_cat")
+	var victim = load_cat_copy("fat_cat")
+	var h2 = _spawn_house([pm2, victim, outside_chef], 8)
+	await wait_frames(1)
+	var pm2_sp = _admit_specific_cat(h2, pm2)
+	var vic_sp = _admit_specific_cat(h2, victim)
+
+	# Bulbasaur Vine Whip Fetch
+	var bulba_sp = h2.summon_pokemon_cat(pm2_sp, "bulbasaur_cat")
+	assert_not_null(bulba_sp)
+	var bulba = bulba_sp.cat
+	assert_eq(bulba.name, "Bulbasaur Cat")
+	h2._on_click_cat(bulba, bulba_sp)
+	h2._on_view_deck_picked_cat(outside_chef)
+	assert_true(outside_chef in h2.cats_inside, "Bulbasaur fetches cat from outside")
+	var found_vine = false
+	for fx in tree.get_nodes_in_group("cat_extra_effects"):
+		if fx.kind == CatExtraEffects.EffectKind.FETCH_VINE:
+			found_vine = true
+	assert_true(found_vine, "Bulbasaur uses FETCH_VINE animation")
+
+	# Squirtle Water Gun Boot
+	var sq_sp = h2.summon_pokemon_cat(pm2_sp, "squirtle_cat")
+	var sq = sq_sp.cat
+	assert_eq(sq.name, "Squirtle Cat")
+	h2._on_click_cat(sq, sq_sp)
+	h2._on_click_cat(victim, h2._find_sprite_for_cat(victim))
+	assert_false(victim in h2.cats_inside, "Squirtle boots target cat out")
+	var found_wg = false
+	for fx in tree.get_nodes_in_group("cat_extra_effects"):
+		if fx.kind == CatExtraEffects.EffectKind.BOOT_WATERGUN:
+			found_wg = true
+	assert_true(found_wg, "Squirtle uses BOOT_WATERGUN animation")
+
+	# Charmander (+6 Pop, +1 Noise) followed by Eevee (+3 Pop, -1 Noise -> cancels noise & emits HUSH_RING)
+	var charm_sp = h2.summon_pokemon_cat(pm2_sp, "charmander_cat")
+	assert_eq(h2.trouble, 1, "Charmander adds +1 Noise")
+	assert_eq(charm_sp.cat.popularity, 6)
+	var eevee_sp = h2.summon_pokemon_cat(pm2_sp, "eevee_cat")
+	assert_eq(h2.trouble, 0, "Eevee cancels 1 Noise")
+	assert_eq(eevee_sp.cat.popularity, 3)
+	var found_hush = false
+	for fx in tree.get_nodes_in_group("cat_extra_effects"):
+		if fx.kind == CatExtraEffects.EffectKind.HUSH_RING:
+			found_hush = true
+	assert_true(found_hush, "Eevee emits HUSH_RING when cancelling active noise")
+	await free_node(h2)
+
+	# 4. Summoning Mew Cat as 4th Star Cat wins the game on End Day!
+	var s1 = load_cat_copy("party_cat")
+	var s2 = load_cat_copy("box_cat")
+	var s3 = load_cat_copy("hero_cat")
+	var pm3 = load_cat_copy("pokemaster_cat")
+	var h3 = _spawn_house([s1, s2, s3, pm3], 6)
+	await wait_frames(1)
+	for c in [s1, s2, s3, pm3]:
+		_admit_specific_cat(h3, c)
+	var won := [false]
+	h3.win_game.connect(func(): won[0] = true)
+	h3.summon_pokemon_cat(h3._find_sprite_for_cat(pm3), "mew_cat")
+	assert_eq(h3.get_node("EndDayButton").text, "★ Win Game! ★", "Mew Cat counts as 4th Star Cat")
+	h3.end_day()
+	assert_true(won[0], "Ending day with 3 stars + summoned Mew Cat wins the game")
 	await free_node(h3)

@@ -132,10 +132,10 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	for s_id in range(5):
 		gs.load_scenario(s_id)
 		assert_eq(gs.cats_out.size(), 13, "Scenario %d should contain 13 cats" % s_id)
-	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "party_cat"])
+	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "pokemaster_cat", "party_cat"])
 	gs.load_scenario(0)
 	gs.get_cats_from_code(custom_code)
-	assert_eq(gs.cats_out.size(), 3, "Kirby and Stonk cats should round-trip via share codes")
+	assert_eq(gs.cats_out.size(), 4, "Kirby, Stonk, and PokeMaster cats should round-trip via share codes")
 	var sl: ItemList = gs.get_node("ScenarioList")
 	assert_eq(sl.get_theme_stylebox("hovered_selected"), sl.get_theme_stylebox("selected"), "Hovered selected scenario keeps yellow pill style")
 	assert_eq(sl.get_theme_stylebox("hovered_selected_focus"), sl.get_theme_stylebox("selected"), "Hovered focused selected scenario keeps yellow pill style")
