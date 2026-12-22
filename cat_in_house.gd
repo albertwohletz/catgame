@@ -220,7 +220,9 @@ func animate_cat():
 				printerr("Adjusting scale of " + cat.name + " to ", cat_sprite_instance.scale)
 				
 		cat_sprite_instance.play()
-		remove_child($PlaceholderAnimatedSprite)
+		var placeholder = $PlaceholderAnimatedSprite
+		remove_child(placeholder)
+		placeholder.queue_free()
 
 	
 func _process(delta):

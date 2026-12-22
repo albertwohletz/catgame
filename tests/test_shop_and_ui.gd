@@ -19,6 +19,7 @@ func get_tests() -> Array[String]:
 		"test_view_deck_emits_single_pick_or_cancel_signal",
 		"test_ui_stats_formatting",
 		"test_cat_in_house_dbz_cat_zero_and_positive_popularity",
+		"test_cat_in_house_frees_placeholder_sprite",
 		"test_tooltip_positive_delay_shows_and_hides",
 	]
 
@@ -200,6 +201,18 @@ func test_cat_in_house_dbz_cat_zero_and_positive_popularity() -> void:
 	await wait_frames(2)
 	assert_not_null(node2.get_node_or_null("AnimatedSprite"), "Powered DBZ Cat should instantiate and animate")
 	await free_node(node2)
+
+func test_cat_in_house_frees_placeholder_sprite() -> void:
+	var node = CatInHouseScene.instantiate()
+	var placeholder = node.get_node("PlaceholderAnimatedSprite")
+	assert_not_null(placeholder)
+	node.cat = load_cat_copy("chill_cat")
+	tree.root.add_child(node)
+	await wait_frames(2)
+
+	assert_null(node.get_node_or_null("PlaceholderAnimatedSprite"), "Placeholder should be removed from children")
+	assert_false(is_instance_valid(placeholder), "PlaceholderAnimatedSprite must be freed rather than leaked")
+	await free_node(node)
 
 func test_tooltip_positive_delay_shows_and_hides() -> void:
 	var tt = TooltipScene.instantiate()
