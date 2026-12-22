@@ -1,6 +1,7 @@
 extends "res://tests/test_suite.gd"
 
 const HouseScene = preload("res://house.tscn")
+const CatLinkEffect = preload("res://cat_link_effect.gd")
 
 func get_suite_name() -> String:
 	return "HouseComponentTests"
@@ -32,6 +33,7 @@ func get_tests() -> Array[String]:
 		"test_settings_fast_animations_and_audio_mute_controls",
 		"test_overflow_collapse_when_extra_exceeds_tower",
 		"test_next_cat_button_disabled_and_greyed_out_when_no_more_cats",
+		"test_love_cat_and_themed_link_effects",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -675,3 +677,55 @@ func test_next_cat_button_disabled_and_greyed_out_when_no_more_cats() -> void:
 	assert_false(btn4.disabled, "NextCatButton re-enables after teleport returns cats outside")
 	assert_eq(btn4.text, "Next Cat (1)")
 	await free_node(house4)
+
+func test_love_cat_and_themed_link_effects() -> void:
+	# Theme mapping for all 4 extra/score-next cats
+	var love = load_cat_copy("love_cat")
+	var alien = load_cat_copy("alien_cat")
+	var king = load_cat_copy("king_cat")
+	var bug = load_cat_copy("bug_catcher")
+	assert_eq(CatLinkEffect.style_for_cat(love), CatLinkEffect.LinkStyle.LOVE)
+	assert_eq(CatLinkEffect.style_for_cat(alien), CatLinkEffect.LinkStyle.ALIEN)
+	assert_eq(CatLinkEffect.style_for_cat(king), CatLinkEffect.LinkStyle.KING)
+	assert_eq(CatLinkEffect.style_for_cat(bug), CatLinkEffect.LinkStyle.BUG_CATCHER)
+
+	# Love Cat admits next cat, spawns red heart ribbon, plays arrival chime, scores cat, and cleans up
+	var chill = load_cat_copy("chill_cat") # +1 pop
+	var house = _spawn_house([love, chill], 5)
+	await wait_frames(1)
+
+	var orig_extra_delay = house._extra_cat_delay
+	var orig_link_travel = house._link_travel_duration
+	house.set_fast_animations(true)
+	assert_true(house._extra_cat_delay < orig_extra_delay, "Fast mode speeds up extra_cat pause")
+	assert_true(house._link_travel_duration < orig_link_travel, "Fast mode speeds up link travel")
+	house.set_fast_animations(false)
+
+	_admit_specific_cat(house, love)
+	# Wait for extra_cat delay (0.05s in test) so chill enters and link spawns
+	await tree.create_timer(0.08).timeout
+	assert_true(chill in house.cats_inside, "Love Cat should pull Chill Cat into the house")
+	var active_fx = tree.get_nodes_in_group("cat_link_effects")
+	assert_eq(active_fx.size(), 1, "Love Cat should spawn a CatLinkEffect connecting the two cats")
+	assert_eq(active_fx[0].style, CatLinkEffect.LinkStyle.LOVE, "Love Cat link should use LOVE heart style")
+
+	# Wait for ribbon arrival + score_lead + scoring
+	await tree.create_timer(0.14).timeout
+	assert_eq(house.total_pop, 1, "Love Cat should score the pulled Chill Cat")
+	assert_true(active_fx[0]._arrived_emitted, "Link effect should emit arrived on reaching target cat")
+
+	# Wait for ribbon fade + burst particles to finish and auto-free
+	await tree.create_timer(0.85).timeout
+	assert_eq(tree.get_nodes_in_group("cat_link_effects").size(), 0, "Link effect should queue_free after finishing")
+	await free_node(house)
+
+	# 0-stat cat (Party Cat) still spawns the Love Cat link effect and bursts cleanly
+	var love2 = load_cat_copy("love_cat")
+	var party = load_cat_copy("party_cat") # 0 pop, 0 cash
+	var house2 = _spawn_house([love2, party], 5)
+	await wait_frames(1)
+	_admit_specific_cat(house2, love2)
+	await tree.create_timer(0.08).timeout
+	assert_true(party in house2.cats_inside, "Love Cat pulls 0-stat Party Cat inside")
+	assert_eq(tree.get_nodes_in_group("cat_link_effects").size(), 1, "Link effect still plays for 0-stat pulled cats")
+	await free_node(house2)

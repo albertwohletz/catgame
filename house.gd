@@ -2,6 +2,8 @@ extends Node2D
 
 const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
+const CatLinkEffect = preload("res://cat_link_effect.gd")
+const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
 
 @export var cat_resources : Array[Cat]
 @export var cat_tower_size: int = 5
@@ -39,6 +41,12 @@ var score_animation_delay = 1.3
 var teleport_duration = 3.0
 var _base_score_delay = 1.3
 var _base_teleport_duration = 3.0
+var _extra_cat_delay: float = 0.45
+var _base_extra_cat_delay: float = 0.45
+var _link_travel_duration: float = 0.35
+var _base_link_travel_duration: float = 0.35
+var _active_extra_chains: int = 0
+var _link_chime_player: AudioStreamPlayer = null
 
 var scored_pop = 0 # How much pop was scored today (used for stats)
 var scored_cash = 0 # How much cash was scored today (used for stats)
@@ -57,7 +65,14 @@ func get_next_cat() -> Cat:
 	cats_outside.erase(cat)
 	return cat
 
-func extra_cat(num_cat : int):
+func _get_effective_extra_delay() -> float:
+	return minf(_extra_cat_delay, maxf(0.03, score_animation_delay))
+
+func _get_effective_link_travel() -> float:
+	return minf(_link_travel_duration, maxf(0.03, score_animation_delay))
+
+func extra_cat(num_cat : int, source_cat_node: Node = null):
+	_active_extra_chains += 1
 	door_can_be_opened = false
 	timer_cancelled = true
 	var available_outside = len(cats_outside) + (1 if next_cat != null else 0)
@@ -67,13 +82,17 @@ func extra_cat(num_cat : int):
 		refresh_ui()
 	else:
 		for i in range(num_cat):
-			await get_tree().create_timer(1).timeout
-			if not is_inside_tree():
-				return
-			score_next_cat()
+			var wait_time = _get_effective_extra_delay()
+			await get_tree().create_timer(wait_time).timeout
+			if not is_inside_tree() or day_over or ending_day:
+				break
+			var curve_bias = 1.0 + float(i) * 0.42
+			score_next_cat(source_cat_node, curve_bias)
 
-	door_can_be_opened = true
-	timer_cancelled = false
+	_active_extra_chains = max(0, _active_extra_chains - 1)
+	if _active_extra_chains == 0:
+		door_can_be_opened = true
+		timer_cancelled = false
 	refresh_ui()
 		
 func open_door():
@@ -107,10 +126,10 @@ func open_door():
 		$MeowPlayer.play_random_meow()
 	
 	if cat.ability_type == Cat.AbilityType.EXTRA:
-		extra_cat(1)
+		extra_cat(1, cat_in_house)
 		cat.ability_used = true
 	elif cat.ability_type == Cat.AbilityType.EXTRA_2:
-		extra_cat(2)
+		extra_cat(2, cat_in_house)
 		cat.ability_used = true
 	
 	refresh_ui()
@@ -160,10 +179,50 @@ func pick_cat():
 	if not cats_outside.is_empty():
 		view_deck(true)
 
-func score_next_cat():
+func _spawn_cat_link_effect(source_node: Node, target_node: Node, curve_bias: float = 1.0) -> Node2D:
+	if not is_instance_valid(source_node) or not is_instance_valid(target_node):
+		return null
+	var link_style = CatLinkEffect.style_for_cat(source_node.cat)
+	var cfg = CatLinkEffect.get_style_config(link_style)
+	var flash_col: Color = cfg["cat_flash"]
+	var travel = _get_effective_link_travel()
+	var hold = maxf(0.28 if fast_animations_enabled else 0.55, score_animation_delay * 0.72)
+	if score_animation_delay < 0.2:
+		hold = maxf(0.08, score_animation_delay * 1.6)
+	var fade = minf(0.35, maxf(0.05, score_animation_delay * 0.4))
+
+	if source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(flash_col, maxf(0.45, travel + 0.25))
+
+	var from_pt = to_local(source_node.get_sprite_center_global())
+	var to_pt = to_local(target_node.get_sprite_center_global())
+	var fx = CatLinkEffect.new()
+	fx.add_to_group("cat_link_effects")
+	fx.setup(from_pt, to_pt, link_style, travel, hold, fade, curve_bias)
+	add_child(fx)
+
+	fx.arrived.connect(func():
+		if not is_inside_tree():
+			return
+		if is_instance_valid(_link_chime_player):
+			_link_chime_player.pitch_scale = cfg["chime_pitch"]
+			_link_chime_player.play()
+		if is_instance_valid(target_node) and target_node.has_method("play_link_pop"):
+			target_node.play_link_pop(flash_col, maxf(0.45, score_animation_delay * 0.45))
+		var score_lead = minf(0.18, travel * 0.52)
+		await get_tree().create_timer(score_lead).timeout
+		if is_inside_tree() and is_instance_valid(target_node) and not day_over:
+			score_cat(target_node, score_animation_delay)
+	)
+	return fx
+
+func score_next_cat(source_cat_node: Node = null, curve_bias: float = 1.0):
 	var cat_in_house = open_door()
 	if cat_in_house:
-		score_cat(cat_in_house, score_animation_delay)
+		if is_instance_valid(source_cat_node):
+			_spawn_cat_link_effect(source_cat_node, cat_in_house, curve_bias)
+		else:
+			score_cat(cat_in_house, score_animation_delay)
 
 func star_swap(cat: Cat) -> bool:
 	# Get a random cat outside with the opposite star status.
@@ -308,7 +367,7 @@ func _on_click_cat(cat: Cat, cat_object):
 					c.silenced = true
 					sprite.flash_highlight(Color(0.4, 0.9, 0.5, 0.7))
 		Cat.AbilityType.SCORE_NEXT_CAT:
-			score_next_cat()
+			score_next_cat(cat_object)
 		_:
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	cat.ability_used = true
@@ -394,6 +453,13 @@ func _ready():
 	$CatTower.create_tower(cat_tower_size)
 	_base_score_delay = score_animation_delay
 	_base_teleport_duration = teleport_duration
+	_base_extra_cat_delay = _extra_cat_delay
+	_base_link_travel_duration = _link_travel_duration
+	_link_chime_player = AudioStreamPlayer.new()
+	_link_chime_player.name = "LinkChime"
+	_link_chime_player.stream = LinkChimeSound
+	_link_chime_player.volume_db = -9.0
+	$Sounds.add_child(_link_chime_player)
 	_apply_animation_speed()
 	_style_house_controls()
 	_setup_peek_card()
@@ -476,9 +542,13 @@ func _apply_animation_speed() -> void:
 	if fast_animations_enabled:
 		score_animation_delay = _base_score_delay * 0.42
 		teleport_duration = _base_teleport_duration * 0.4
+		_extra_cat_delay = _base_extra_cat_delay * 0.42
+		_link_travel_duration = _base_link_travel_duration * 0.45
 	else:
 		score_animation_delay = _base_score_delay
 		teleport_duration = _base_teleport_duration
+		_extra_cat_delay = _base_extra_cat_delay
+		_link_travel_duration = _base_link_travel_duration
 
 func set_fast_animations(enabled: bool) -> void:
 	fast_animations_enabled = enabled

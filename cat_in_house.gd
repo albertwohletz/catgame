@@ -24,6 +24,7 @@ var _is_teleporting: bool = false
 var _is_flashing: bool = false
 var _hover_scale_tween: Tween
 var _enter_scale_tween: Tween
+var _pop_scale_tween: Tween
 var _flash_tween: Tween
 var _ability_badge: Panel
 var delta_x = 0
@@ -131,6 +132,8 @@ func _animate_hover_scale(hovered: bool) -> void:
 		return
 	if hovered and _enter_scale_tween and _enter_scale_tween.is_valid():
 		_enter_scale_tween.kill()
+	if hovered and _pop_scale_tween and _pop_scale_tween.is_valid():
+		_pop_scale_tween.kill()
 	if _hover_scale_tween and _hover_scale_tween.is_valid():
 		_hover_scale_tween.kill()
 	var target = _base_sprite_scale * (1.12 if hovered else 1.0)
@@ -154,6 +157,23 @@ func play_enter_animation() -> void:
 	_enter_scale_tween = create_tween()
 	_enter_scale_tween.tween_property(sprite_node, "scale", target_scale * 1.08, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_enter_scale_tween.tween_property(sprite_node, "scale", target_scale, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+func play_link_pop(color: Color, flash_duration: float = 0.55) -> void:
+	flash_highlight(color, flash_duration)
+	var sprite_node = get_node_or_null("AnimatedSprite")
+	if sprite_node == null:
+		return
+	var base = _base_sprite_scale
+	if _enter_scale_tween and _enter_scale_tween.is_valid():
+		_enter_scale_tween.kill()
+	if _pop_scale_tween and _pop_scale_tween.is_valid():
+		_pop_scale_tween.kill()
+	var squash = Vector2(base.x * 1.18, base.y * 0.86)
+	var stretch = Vector2(base.x * 0.90, base.y * 1.16)
+	_pop_scale_tween = create_tween()
+	_pop_scale_tween.tween_property(sprite_node, "scale", squash, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_pop_scale_tween.tween_property(sprite_node, "scale", stretch, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_pop_scale_tween.tween_property(sprite_node, "scale", base, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
 func set_glow(enabled: bool, color: Color = Color(0.2, 0.95, 1.0, 1.0)) -> void:
 	if enabled:
