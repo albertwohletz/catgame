@@ -18,6 +18,7 @@ signal hover_changed(cat_object, is_hovered)
 var _dissolve_material: ShaderMaterial
 var _outline_materials: Dictionary = {} # AnimatedSprite2D -> ShaderMaterial
 var _base_sprite_scale: Vector2 = Vector2.ONE
+var _base_sprite_pos: Vector2 = Vector2(104, 71)
 var _target_state: int = TargetState.NORMAL
 var _is_hovered: bool = false
 var _is_teleporting: bool = false
@@ -25,6 +26,7 @@ var _is_flashing: bool = false
 var _hover_scale_tween: Tween
 var _enter_scale_tween: Tween
 var _pop_scale_tween: Tween
+var _jitter_tween: Tween
 var _flash_tween: Tween
 var _ability_badge: Panel
 var delta_x = 0
@@ -180,6 +182,42 @@ func play_link_pop(color: Color, flash_duration: float = 0.55) -> void:
 	_pop_scale_tween.tween_property(sprite_node, "scale", squash, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_pop_scale_tween.tween_property(sprite_node, "scale", stretch, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_pop_scale_tween.tween_property(sprite_node, "scale", base, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+func play_caffeine_jitter(color: Color = Color("#F5C542"), flash_duration: float = 0.55) -> void:
+	play_link_pop(color, flash_duration)
+	var sprite_node = get_node_or_null("AnimatedSprite")
+	if sprite_node == null:
+		return
+	if _jitter_tween and _jitter_tween.is_valid():
+		_jitter_tween.kill()
+		sprite_node.position = _base_sprite_pos
+	var p = _base_sprite_pos
+	_jitter_tween = create_tween()
+	_jitter_tween.tween_property(sprite_node, "position", p + Vector2(7, -4), 0.035)
+	_jitter_tween.tween_property(sprite_node, "position", p + Vector2(-7, -2), 0.035)
+	_jitter_tween.tween_property(sprite_node, "position", p + Vector2(6, -5), 0.035)
+	_jitter_tween.tween_property(sprite_node, "position", p + Vector2(-5, -1), 0.035)
+	_jitter_tween.tween_property(sprite_node, "position", p + Vector2(3, -3), 0.035)
+	_jitter_tween.tween_property(sprite_node, "position", p, 0.045)
+
+func get_current_frame_texture() -> Texture2D:
+	var sprites = _get_animated_sprites()
+	for sp in sprites:
+		var sf: SpriteFrames = sp.sprite_frames
+		if sf == null:
+			continue
+		var anim_name: StringName = sp.animation
+		if anim_name == &"" or not sf.has_animation(anim_name):
+			var names = sf.get_animation_names()
+			if names.is_empty():
+				continue
+			anim_name = names[0]
+		if sf.has_animation(anim_name) and sf.get_frame_count(anim_name) > 0:
+			var idx = clampi(sp.frame, 0, sf.get_frame_count(anim_name) - 1)
+			var tex = sf.get_frame_texture(anim_name, idx)
+			if tex != null:
+				return tex
+	return null
 
 func set_glow(enabled: bool, color: Color = Color(0.2, 0.95, 1.0, 1.0)) -> void:
 	if enabled:
@@ -475,6 +513,7 @@ func animate_cat():
 			if sprite_v2.x > 0 and sprite_v2.y > 0 and (sprite_v2.x != 128 or sprite_v2.y != 128):
 				cat_sprite_instance.scale = Vector2(128.0 / sprite_v2.x, 128.0 / sprite_v2.y)
 		_base_sprite_scale = cat_sprite_instance.scale
+		_base_sprite_pos = cat_sprite_instance.position
 				
 		cat_sprite_instance.play()
 		remove_child(placeholder)

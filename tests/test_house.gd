@@ -2,6 +2,7 @@ extends "res://tests/test_suite.gd"
 
 const HouseScene = preload("res://house.tscn")
 const CatLinkEffect = preload("res://cat_link_effect.gd")
+const CatAbilityEffects = preload("res://cat_ability_effects.gd")
 
 func get_suite_name() -> String:
 	return "HouseComponentTests"
@@ -34,6 +35,7 @@ func get_tests() -> Array[String]:
 		"test_overflow_collapse_when_extra_exceeds_tower",
 		"test_next_cat_button_disabled_and_greyed_out_when_no_more_cats",
 		"test_love_cat_and_themed_link_effects",
+		"test_witch_photographer_and_coffee_custom_animations",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -736,3 +738,75 @@ func test_love_cat_and_themed_link_effects() -> void:
 	assert_true(party in house2.cats_inside, "Love Cat pulls 0-stat Party Cat inside")
 	assert_eq(tree.get_nodes_in_group("cat_link_effects").size(), 1, "Link effect still plays for 0-stat pulled cats")
 	await free_node(house2)
+
+func test_witch_photographer_and_coffee_custom_animations() -> void:
+	# 1. Witch Cat spell bolt on another cat + self-cast spiral
+	var witch = load_cat_copy("witch_cat")
+	var chill = load_cat_copy("chill_cat")
+	var h1 = _spawn_house([witch, chill], 5)
+	await wait_frames(1)
+	var witch_node = _admit_specific_cat(h1, witch)
+	var chill_node = _admit_specific_cat(h1, chill)
+	h1._on_click_cat(witch, witch_node)
+	h1._on_click_cat(chill, chill_node)
+	var witch_fx = tree.get_nodes_in_group("cat_ability_effects")
+	assert_eq(witch_fx.size(), 1, "Witch Cat spawns a WITCH_SPELL effect")
+	assert_eq(witch_fx[0].kind, CatAbilityEffects.EffectKind.WITCH_SPELL)
+	assert_false(witch_fx[0].is_self_cast)
+	await tree.create_timer(0.10).timeout
+	assert_true(witch_fx[0]._impact_emitted, "Witch spell impacts target cat")
+	assert_not_null(witch_fx[0]._float_label, "Witch spell spawns +1 Pop float label on impact")
+
+	# Self-cast test
+	witch.ability_used = false
+	h1._on_click_cat(witch, witch_node)
+	h1._on_click_cat(witch, witch_node)
+	var self_fx = tree.get_nodes_in_group("cat_ability_effects")
+	assert_true(self_fx[self_fx.size() - 1].is_self_cast, "Self-casting Witch Cat flags spiral self-cast")
+	await free_node(h1)
+
+	# 2. Photographer Cat viewfinder + flash + Polaroid snapshot capturing target texture
+	var photo = load_cat_copy("photographer_cat")
+	var chef = load_cat_copy("chef_cat")
+	var h2 = _spawn_house([photo, chef], 5, 10, 10)
+	await wait_frames(1)
+	var photo_node = _admit_specific_cat(h2, photo)
+	var chef_node = _admit_specific_cat(h2, chef)
+	h2._on_click_cat(photo, photo_node)
+	h2._on_click_cat(chef, chef_node)
+	var photo_fx = tree.get_nodes_in_group("cat_ability_effects")
+	assert_eq(photo_fx.size(), 1, "Photographer Cat spawns a PHOTO_FLASH effect")
+	assert_eq(photo_fx[0].kind, CatAbilityEffects.EffectKind.PHOTO_FLASH)
+	assert_not_null(photo_fx[0].polaroid_texture, "Polaroid effect captures target cat sprite frame")
+	await tree.create_timer(0.18).timeout
+	assert_eq(h2.total_pop, 14, "Photographer scores Chef Cat on flash impact")
+	assert_eq(h2.total_cash, 9)
+	await free_node(h2)
+
+	# 3. Coffee Cat tosses flying mugs ONLY to spent active cats + always puffs steam on Coffee Cat
+	var coffee = load_cat_copy("coffee_cat")
+	var spent_police = load_cat_copy("police_cat")
+	var ready_sus = load_cat_copy("amogus_cat")
+	var passive_chill = load_cat_copy("chill_cat")
+	var h3 = _spawn_house([coffee, spent_police, ready_sus, passive_chill], 5)
+	await wait_frames(1)
+	var coffee_node = _admit_specific_cat(h3, coffee)
+	_admit_specific_cat(h3, spent_police)
+	_admit_specific_cat(h3, ready_sus)
+	_admit_specific_cat(h3, passive_chill)
+	spent_police.ability_used = true
+	ready_sus.ability_used = false
+
+	h3._on_click_cat(coffee, coffee_node)
+	var coffee_fx = tree.get_nodes_in_group("cat_ability_effects")
+	var steam_count = 0
+	var cup_count = 0
+	for fx in coffee_fx:
+		if fx.kind == CatAbilityEffects.EffectKind.COFFEE_STEAM:
+			steam_count += 1
+		elif fx.kind == CatAbilityEffects.EffectKind.COFFEE_CUP:
+			cup_count += 1
+	assert_eq(steam_count, 1, "Coffee Cat always emits a warm steam puff")
+	assert_eq(cup_count, 1, "Coffee Cat tosses flying mug ONLY to spent active cat (not ready or passive cats)")
+	assert_false(spent_police.ability_used, "Spent Police Cat is refreshed")
+	await free_node(h3)

@@ -1,0 +1,509 @@
+extends Node2D
+
+const UIStyle = preload("res://ui_style.gd")
+
+enum EffectKind { WITCH_SPELL, PHOTO_FLASH, COFFEE_CUP, COFFEE_STEAM }
+
+signal impact
+
+var kind: int = EffectKind.WITCH_SPELL
+var from_pos: Vector2 = Vector2.ZERO
+var to_pos: Vector2 = Vector2.ZERO
+var travel_duration: float = 0.34
+var hold_duration: float = 0.85
+var start_delay: float = 0.0
+var is_self_cast: bool = false
+var polaroid_texture: Texture2D = null
+var polaroid_side: float = 1.0 # +1 right, -1 left
+
+var _elapsed: float = 0.0
+var _active_time: float = 0.0
+var _impact_emitted: bool = false
+var _ctrl_pos: Vector2 = Vector2.ZERO
+var _trail_points: Array[Vector2] = []
+var _particles: Array[Dictionary] = []
+var _float_label: Label = null
+
+static func create_witch_spell(p_from: Vector2, p_to: Vector2, p_travel: float = 0.34, p_hold: float = 0.85) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.WITCH_SPELL
+	fx.from_pos = p_from
+	fx.to_pos = p_to
+	fx.travel_duration = maxf(0.03, p_travel)
+	fx.hold_duration = maxf(0.12, p_hold)
+	fx.is_self_cast = p_from.distance_to(p_to) < 16.0
+	fx.z_index = 965
+	fx.add_to_group("cat_ability_effects")
+	return fx
+
+static func create_photo_flash(p_from: Vector2, p_to: Vector2, p_tex: Texture2D, p_snap_dur: float = 0.16, p_hold: float = 1.15) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.PHOTO_FLASH
+	fx.from_pos = p_from
+	fx.to_pos = p_to
+	fx.polaroid_texture = p_tex
+	fx.travel_duration = maxf(0.03, p_snap_dur)
+	fx.hold_duration = maxf(0.18, p_hold)
+	fx.polaroid_side = 1.0 if p_to.x < 1200.0 else -1.0
+	fx.z_index = 970
+	fx.add_to_group("cat_ability_effects")
+	return fx
+
+static func create_coffee_cup(p_from: Vector2, p_to: Vector2, p_travel: float = 0.38, p_hold: float = 0.65, p_delay: float = 0.0) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.COFFEE_CUP
+	fx.from_pos = p_from
+	fx.to_pos = p_to
+	fx.travel_duration = maxf(0.03, p_travel)
+	fx.hold_duration = maxf(0.12, p_hold)
+	fx.start_delay = maxf(0.0, p_delay)
+	fx.z_index = 965
+	fx.add_to_group("cat_ability_effects")
+	return fx
+
+static func create_coffee_steam(p_pos: Vector2, p_hold: float = 0.65) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.COFFEE_STEAM
+	fx.from_pos = p_pos
+	fx.to_pos = p_pos
+	fx.travel_duration = 0.01
+	fx.hold_duration = maxf(0.15, p_hold)
+	fx.z_index = 965
+	fx.add_to_group("cat_ability_effects")
+	return fx
+
+func _ready() -> void:
+	_compute_control_point()
+	if kind == EffectKind.COFFEE_STEAM:
+		_spawn_steam_puff(from_pos, 6)
+		_impact_emitted = true
+	queue_redraw()
+
+func _compute_control_point() -> void:
+	var mid = (from_pos + to_pos) * 0.5
+	var delta = to_pos - from_pos
+	var dist = delta.length()
+	if kind == EffectKind.COFFEE_CUP:
+		# High playful lob arc; if stacked vertically, swing right into open room too
+		var lift = clampf(dist * 0.42 + 75.0, 95.0, 210.0)
+		var side_x = clampf(dist * 0.55, 85.0, 150.0) if absf(delta.x) < 64.0 else 0.0
+		_ctrl_pos = mid + Vector2(side_x, -lift)
+	else:
+		if absf(delta.x) < 64.0:
+			_ctrl_pos = mid + Vector2(clampf(dist * 0.65, 92.0, 160.0), 0.0)
+		else:
+			_ctrl_pos = mid + Vector2(0.0, -clampf(dist * 0.30, 65.0, 130.0))
+
+func _bezier(t: float) -> Vector2:
+	var u = 1.0 - t
+	return u * u * from_pos + 2.0 * u * t * _ctrl_pos + t * t * to_pos
+
+func _spawn_witch_burst() -> void:
+	var colors = [Color("#C084FC"), Color("#A855F7"), Color("#F5C542"), Color("#FDE68A"), Color("#E879F9")]
+	var count = 10
+	for i in range(count):
+		var angle = (TAU * float(i) / float(count)) + randf_range(-0.2, 0.2)
+		var speed = randf_range(75.0, 155.0)
+		_particles.append({
+			"kind": "star",
+			"pos": to_pos + Vector2(cos(angle), sin(angle)) * randf_range(12.0, 26.0),
+			"vel": Vector2(cos(angle), sin(angle)) * speed + Vector2(0.0, -24.0),
+			"age": 0.0,
+			"life": randf_range(0.55, 0.85) * (0.65 if travel_duration < 0.2 else 1.0),
+			"size": randf_range(9.0, 16.0),
+			"rot": randf_range(0.0, TAU),
+			"spin": randf_range(-4.5, 4.5),
+			"color": colors[i % colors.size()],
+		})
+
+	# Floating "+1 Pop" badge rising cleanly off the buffed cat
+	_float_label = Label.new()
+	_float_label.text = "+1 Pop"
+	_float_label.z_index = 980
+	_float_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_float_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIStyle.style_pop_label(_float_label, 30, 5)
+	_float_label.position = to_pos + Vector2(-72.0, -56.0)
+	_float_label.size = Vector2(144.0, 40.0)
+	add_child(_float_label)
+
+	var float_dur = maxf(0.28, hold_duration)
+	var tw = create_tween().set_parallel(true)
+	tw.tween_property(_float_label, "position:y", to_pos.y - 118.0, float_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_float_label, "modulate:a", 0.0, float_dur * 0.45).set_delay(float_dur * 0.55)
+
+func _spawn_photo_sparkles() -> void:
+	var polaroid_center = _get_polaroid_center(1.0)
+	var colors = [Color("#FFFFFF"), Color("#FFF7E8"), Color("#F5C542"), Color("#BAE6FD")]
+	for i in range(8):
+		var angle = (TAU * float(i) / 8.0) + randf_range(-0.2, 0.2)
+		var origin = to_pos if i < 4 else polaroid_center
+		var speed = randf_range(55.0, 125.0)
+		_particles.append({
+			"kind": "star",
+			"pos": origin + Vector2(cos(angle), sin(angle)) * randf_range(24.0, 44.0),
+			"vel": Vector2(cos(angle), sin(angle)) * speed,
+			"age": 0.0,
+			"life": randf_range(0.45, 0.72) * (0.65 if travel_duration < 0.1 else 1.0),
+			"size": randf_range(8.0, 14.0),
+			"rot": randf_range(0.0, TAU),
+			"spin": randf_range(-3.0, 3.0),
+			"color": colors[i % colors.size()],
+		})
+
+func _spawn_steam_puff(origin: Vector2, count: int = 6) -> void:
+	for i in range(count):
+		var spread = randf_range(-34.0, 34.0)
+		_particles.append({
+			"kind": "steam",
+			"pos": origin + Vector2(spread, randf_range(-36.0, -10.0)),
+			"vel": Vector2(randf_range(-18.0, 18.0), randf_range(-78.0, -42.0)),
+			"age": 0.0,
+			"life": randf_range(0.50, 0.80) * (0.65 if hold_duration < 0.3 else 1.0),
+			"size": randf_range(12.0, 22.0),
+			"phase": randf_range(0.0, TAU),
+			"color": Color("#FFF7E8"),
+		})
+
+func _spawn_coffee_impact_burst() -> void:
+	_spawn_steam_puff(to_pos, 5)
+	var spark_colors = [Color("#F5C542"), Color("#FFE066"), Color("#38BDF8"), Color("#FFF7E8")]
+	for i in range(8):
+		var angle = (TAU * float(i) / 8.0) + randf_range(-0.2, 0.2)
+		var speed = randf_range(70.0, 145.0)
+		_particles.append({
+			"kind": "star",
+			"pos": to_pos + Vector2(cos(angle), sin(angle)) * randf_range(14.0, 28.0),
+			"vel": Vector2(cos(angle), sin(angle)) * speed + Vector2(0.0, -20.0),
+			"age": 0.0,
+			"life": randf_range(0.48, 0.74) * (0.65 if travel_duration < 0.2 else 1.0),
+			"size": randf_range(8.0, 13.0),
+			"rot": randf_range(0.0, TAU),
+			"spin": randf_range(-5.0, 5.0),
+			"color": spark_colors[i % spark_colors.size()],
+		})
+
+func _get_polaroid_center(pop_t: float) -> Vector2:
+	var end_offset = Vector2(polaroid_side * 108.0, -24.0)
+	var start_offset = Vector2(polaroid_side * 24.0, 8.0)
+	# Overshoot spring out
+	var eased = 1.0 + 1.4 * pow(pop_t - 1.0, 3.0) + 0.4 * pow(pop_t - 1.0, 2.0)
+	return to_pos + start_offset.lerp(end_offset, eased)
+
+func _process(delta: float) -> void:
+	_elapsed += delta
+	if _elapsed < start_delay:
+		return
+
+	_active_time += delta
+
+	# Travel-phase trail particle emission
+	if kind == EffectKind.WITCH_SPELL and _active_time < travel_duration:
+		var t = clampf(_active_time / travel_duration, 0.0, 1.0)
+		var orb_pos = _get_witch_orb_pos(t)
+		_trail_points.append(orb_pos)
+		if _trail_points.size() > 18:
+			_trail_points.pop_front()
+		if randf() < 0.65:
+			_particles.append({
+				"kind": "star",
+				"pos": orb_pos + Vector2(randf_range(-8.0, 8.0), randf_range(-8.0, 8.0)),
+				"vel": Vector2(randf_range(-24.0, 24.0), randf_range(-35.0, 10.0)),
+				"age": 0.0,
+				"life": randf_range(0.24, 0.42),
+				"size": randf_range(5.0, 9.0),
+				"rot": randf_range(0.0, TAU),
+				"spin": randf_range(-4.0, 4.0),
+				"color": Color("#E879F9") if randf() < 0.55 else Color("#FDE68A"),
+			})
+	elif kind == EffectKind.COFFEE_CUP and _active_time < travel_duration:
+		var t = clampf(_active_time / travel_duration, 0.0, 1.0)
+		var cup_pos = _bezier(t)
+		if randf() < 0.55:
+			_particles.append({
+				"kind": "steam",
+				"pos": cup_pos + Vector2(randf_range(-6.0, 6.0), -16.0),
+				"vel": Vector2(randf_range(-12.0, 12.0), randf_range(-42.0, -20.0)),
+				"age": 0.0,
+				"life": randf_range(0.28, 0.48),
+				"size": randf_range(7.0, 13.0),
+				"phase": randf_range(0.0, TAU),
+				"color": Color("#FFF7E8"),
+			})
+
+	# Impact trigger
+	if not _impact_emitted and _active_time >= travel_duration:
+		_impact_emitted = true
+		match kind:
+			EffectKind.WITCH_SPELL:
+				_spawn_witch_burst()
+			EffectKind.PHOTO_FLASH:
+				_spawn_photo_sparkles()
+			EffectKind.COFFEE_CUP:
+				_spawn_coffee_impact_burst()
+		impact.emit()
+
+	# Update particles
+	var alive: Array[Dictionary] = []
+	for p in _particles:
+		p["age"] += delta
+		if p["age"] < p["life"]:
+			if p["kind"] == "steam":
+				var sway = sin(p["age"] * 8.0 + p["phase"]) * 18.0
+				p["pos"] += (p["vel"] + Vector2(sway, 0.0)) * delta
+				p["size"] += 12.0 * delta
+			else:
+				p["pos"] += p["vel"] * delta
+				p["vel"] *= pow(0.28, delta)
+				p["rot"] += p["spin"] * delta
+			alive.append(p)
+	_particles = alive
+
+	queue_redraw()
+
+	if _active_time >= travel_duration + hold_duration and _particles.is_empty():
+		queue_free()
+
+func _get_witch_orb_pos(t: float) -> Vector2:
+	if is_self_cast:
+		var angle = t * TAU * 1.4 - PI * 0.5
+		var rad = lerpf(78.0, 8.0, t)
+		return to_pos + Vector2(cos(angle), sin(angle)) * rad
+	var eased = 1.0 - pow(1.0 - t, 2.5)
+	return _bezier(eased)
+
+func _draw_star(center: Vector2, outer_r: float, fill: Color, outline: Color, alpha: float, rot: float = 0.0) -> void:
+	if outer_r <= 1.0 or alpha <= 0.01:
+		return
+	var inner_r = outer_r * 0.42
+	var pts_out = PackedVector2Array()
+	var pts_in = PackedVector2Array()
+	for i in range(8):
+		var a = rot + (PI * 0.25) * float(i)
+		var r = outer_r if (i % 2 == 0) else inner_r
+		pts_out.append(center + Vector2(cos(a), sin(a)) * (r * 1.24))
+		pts_in.append(center + Vector2(cos(a), sin(a)) * r)
+	draw_colored_polygon(pts_out, Color(outline.r, outline.g, outline.b, outline.a * alpha))
+	draw_colored_polygon(pts_in, Color(fill.r, fill.g, fill.b, fill.a * alpha))
+
+func _draw_coffee_mug(center: Vector2, scale_f: float, rot: float, alpha: float) -> void:
+	var xform = Transform2D(rot, Vector2(scale_f, scale_f), 0.0, center)
+	draw_set_transform_matrix(xform)
+
+	var wood = Color(0.29, 0.17, 0.10, alpha)
+	var cream = Color(1.0, 0.97, 0.91, alpha)
+	var cream_shade = Color(0.92, 0.85, 0.74, alpha)
+	var coffee = Color(0.32, 0.17, 0.08, alpha)
+	var foam = Color(0.98, 0.92, 0.80, alpha)
+
+	# Handle (right side)
+	draw_arc(Vector2(17.0, 2.0), 10.0, -PI * 0.45, PI * 0.45, 14, wood, 6.5, true)
+	draw_arc(Vector2(17.0, 2.0), 10.0, -PI * 0.45, PI * 0.45, 14, cream, 3.2, true)
+
+	# Mug body with rounded cozy outline
+	var body_out = PackedVector2Array([
+		Vector2(-19, -14), Vector2(19, -14), Vector2(16, 17), Vector2(10, 21), Vector2(-10, 21), Vector2(-16, 17)
+	])
+	var body_in = PackedVector2Array([
+		Vector2(-16, -12), Vector2(16, -12), Vector2(13.5, 15), Vector2(8.5, 18.5), Vector2(-8.5, 18.5), Vector2(-13.5, 15)
+	])
+	var shade_strip = PackedVector2Array([
+		Vector2(4, -10), Vector2(15, -10), Vector2(13, 14.5), Vector2(8, 18), Vector2(3, 18)
+	])
+	draw_colored_polygon(body_out, wood)
+	draw_colored_polygon(body_in, cream)
+	draw_colored_polygon(shade_strip, cream_shade)
+
+	# Cute terracotta band stripe on mug
+	draw_line(Vector2(-14, 3), Vector2(14, 3), Color(0.84, 0.48, 0.24, alpha), 5.0, true)
+
+	# Dark espresso top rim + latte foam swirl
+	var rim_pts = PackedVector2Array()
+	for i in range(18):
+		var a = TAU * float(i) / 18.0
+		rim_pts.append(Vector2(cos(a) * 16.0, -12.0 + sin(a) * 5.0))
+	draw_colored_polygon(rim_pts, wood)
+	var coffee_pts = PackedVector2Array()
+	for i in range(18):
+		var a = TAU * float(i) / 18.0
+		coffee_pts.append(Vector2(cos(a) * 13.5, -12.0 + sin(a) * 3.8))
+	draw_colored_polygon(coffee_pts, coffee)
+	draw_circle(Vector2(-2.0, -12.0), 3.0, foam)
+	draw_circle(Vector2(3.0, -12.5), 2.0, foam)
+
+	# Tiny wavy steam wisp right above mug
+	var steam_pts = PackedVector2Array([
+		Vector2(-4, -19), Vector2(-7, -25), Vector2(-2, -31), Vector2(-5, -36)
+	])
+	draw_polyline(steam_pts, Color(1.0, 0.98, 0.94, 0.85 * alpha), 2.8, true)
+
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _draw_witch_spell() -> void:
+	if _active_time < travel_duration:
+		var t = clampf(_active_time / travel_duration, 0.0, 1.0)
+		var orb = _get_witch_orb_pos(t)
+		if _trail_points.size() >= 2:
+			var pts = PackedVector2Array(_trail_points)
+			draw_polyline(pts, Color(0.66, 0.33, 0.97, 0.36), 18.0, true)
+			draw_polyline(pts, Color(0.82, 0.52, 1.0, 0.92), 8.0, true)
+			draw_polyline(pts, Color(1.0, 0.93, 0.65, 0.85), 3.0, true)
+		# Glowing arcane orb + spinning star core
+		draw_circle(orb, 22.0, Color(0.66, 0.33, 0.97, 0.36))
+		draw_circle(orb, 13.0, Color(0.85, 0.58, 1.0, 0.95))
+		_draw_star(orb, 14.0, Color("#FDE68A"), Color("#581C87"), 1.0, _active_time * 9.0)
+	else:
+		# Spinning mystic magic rune circle around buffed cat
+		var after = _active_time - travel_duration
+		var rune_dur = minf(0.68, hold_duration)
+		if after < rune_dur:
+			var rt = clampf(after / rune_dur, 0.0, 1.0)
+			var alpha = (1.0 - pow(rt, 1.6)) * 0.92
+			var rad = lerpf(36.0, 76.0, 1.0 - pow(1.0 - rt, 2.5))
+			var rot = after * 2.8
+			draw_arc(to_pos, rad, 0.0, TAU, 32, Color(0.66, 0.33, 0.97, alpha * 0.45), 10.0, true)
+			draw_arc(to_pos, rad, 0.0, TAU, 32, Color(0.96, 0.77, 0.26, alpha), 3.2, true)
+			draw_arc(to_pos, rad * 0.74, 0.0, TAU, 28, Color(0.85, 0.58, 1.0, alpha * 0.85), 2.2, true)
+			# Rotating twin rune triangles (mystic 6-point hexagram)
+			for tri_idx in range(2):
+				var pts = PackedVector2Array()
+				var base_a = rot + float(tri_idx) * (PI / 3.0)
+				for k in range(4):
+					var a = base_a + float(k % 3) * (TAU / 3.0)
+					pts.append(to_pos + Vector2(cos(a), sin(a)) * (rad * 0.72))
+				draw_polyline(pts, Color(0.99, 0.90, 0.54, alpha * 0.80), 2.2, true)
+
+func _draw_photo_flash() -> void:
+	var after = _active_time - travel_duration
+
+	# 1. Camera viewfinder brackets snapping inward
+	var vf_life = travel_duration + minf(0.28, hold_duration * 0.35)
+	if _active_time < vf_life:
+		var snap_t = clampf(_active_time / travel_duration, 0.0, 1.0)
+		var eased_snap = 1.0 - pow(1.0 - snap_t, 3.0)
+		var half = lerpf(92.0, 62.0, eased_snap)
+		var vf_alpha = 1.0 if _active_time < travel_duration else clampf(1.0 - after / 0.28, 0.0, 1.0)
+		var arm = 22.0
+		var corners = [
+			[Vector2(-half, -half + arm), Vector2(-half, -half), Vector2(-half + arm, -half)],
+			[Vector2(half - arm, -half), Vector2(half, -half), Vector2(half, -half + arm)],
+			[Vector2(-half, half - arm), Vector2(-half, half), Vector2(-half + arm, half)],
+			[Vector2(half - arm, half), Vector2(half, half), Vector2(half, half - arm)],
+		]
+		for c in corners:
+			var pts = PackedVector2Array([to_pos + c[0], to_pos + c[1], to_pos + c[2]])
+			draw_polyline(pts, Color(0.18, 0.11, 0.07, 0.75 * vf_alpha), 7.5, true)
+			draw_polyline(pts, Color(1.0, 1.0, 1.0, vf_alpha), 3.8, true)
+		# Crisp center focus crosshair + red shutter dot
+		draw_circle(to_pos + Vector2(half - 12.0, -half + 12.0), 4.5, Color(0.95, 0.22, 0.22, vf_alpha))
+		draw_line(to_pos + Vector2(-9, 0), to_pos + Vector2(9, 0), Color(1, 1, 1, 0.7 * vf_alpha), 2.0, true)
+		draw_line(to_pos + Vector2(0, -9), to_pos + Vector2(0, 9), Color(1, 1, 1, 0.7 * vf_alpha), 2.0, true)
+
+	if after < 0.0:
+		return
+
+	# 2. Bright radial camera flash starburst right on impact
+	var flash_dur = minf(0.32, hold_duration * 0.45)
+	if after < flash_dur:
+		var ft = clampf(after / flash_dur, 0.0, 1.0)
+		var f_alpha = pow(1.0 - ft, 1.5)
+		var burst_r = lerpf(48.0, 118.0, ft)
+		draw_circle(to_pos, burst_r * 0.72, Color(1.0, 0.99, 0.92, f_alpha * 0.55))
+		draw_circle(to_pos, burst_r * 0.42, Color(1.0, 1.0, 1.0, f_alpha * 0.92))
+		# 8 crisp lens flare rays
+		for i in range(8):
+			var a = float(i) * (PI * 0.25) + 0.18
+			var ray_len = burst_r * (1.05 if i % 2 == 0 else 0.72)
+			draw_line(to_pos, to_pos + Vector2(cos(a), sin(a)) * ray_len, Color(1.0, 0.99, 0.88, f_alpha * 0.9), 4.5 if i % 2 == 0 else 2.5, true)
+		draw_arc(to_pos, burst_r * 0.92, 0.0, TAU, 28, Color(1.0, 1.0, 1.0, f_alpha * 0.75), 3.5, true)
+
+	# 3. Tilted Polaroid snapshot card popping out beside the photographed cat!
+	var p_pop = clampf(after / minf(0.24, hold_duration * 0.3), 0.0, 1.0)
+	var fade_start = hold_duration * 0.68
+	var p_alpha = 1.0 if after < fade_start else clampf(1.0 - (after - fade_start) / maxf(0.08, hold_duration - fade_start), 0.0, 1.0)
+	if p_alpha > 0.01:
+		var p_center = _get_polaroid_center(p_pop) + Vector2(0.0, -18.0 * clampf(after / hold_duration, 0.0, 1.0))
+		var tilt = polaroid_side * 0.17 * p_pop
+		var sc = lerpf(0.35, 1.0, minf(1.0, p_pop * 1.15))
+		var xform = Transform2D(tilt, Vector2(sc, sc), 0.0, p_center)
+		draw_set_transform_matrix(xform)
+
+		var card_rect = Rect2(-46, -54, 92, 108)
+		var shadow_rect = Rect2(-43, -50, 92, 108)
+		var photo_rect = Rect2(-38, -46, 76, 72)
+
+		draw_rect(shadow_rect, Color(0.18, 0.10, 0.04, 0.30 * p_alpha), true)
+		draw_rect(card_rect, Color(1.0, 0.97, 0.91, p_alpha), true)
+		draw_rect(card_rect, Color(0.48, 0.29, 0.16, 0.95 * p_alpha), false, 3.0)
+
+		# Warm cozy sky/room backdrop inside the Polaroid window
+		draw_rect(photo_rect, Color(0.99, 0.85, 0.56, p_alpha), true)
+		if polaroid_texture != null:
+			var tex_sz = polaroid_texture.get_size()
+			if tex_sz.x > 0.0 and tex_sz.y > 0.0:
+				var fit = minf(66.0 / tex_sz.x, 64.0 / tex_sz.y)
+				var draw_sz = tex_sz * fit
+				var dst = Rect2(-draw_sz.x * 0.5, -10.0 - draw_sz.y * 0.5, draw_sz.x, draw_sz.y)
+				draw_texture_rect(polaroid_texture, dst, false, Color(1, 1, 1, p_alpha))
+		draw_rect(photo_rect, Color(0.48, 0.29, 0.16, 0.55 * p_alpha), false, 2.0)
+
+		# Subtle white developing-flash glaze fading out over the photo
+		var glaze_alpha = clampf(1.0 - after / 0.35, 0.0, 1.0) * 0.75 * p_alpha
+		if glaze_alpha > 0.01:
+			draw_rect(photo_rect, Color(1.0, 1.0, 1.0, glaze_alpha), true)
+
+		# Cute little golden star sticker on the Polaroid bottom margin
+		_draw_star(Vector2(24, 40), 7.5, Color("#F5C542"), Color("#4A2C1A"), p_alpha, 0.2)
+
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _draw_coffee_cup() -> void:
+	if _active_time < travel_duration:
+		var t = clampf(_active_time / travel_duration, 0.0, 1.0)
+		var cup_pos = _bezier(t)
+		# Soft warm dotted espresso arc trail behind the flying mug
+		var steps = 12
+		for i in range(steps):
+			var st = t * (float(i) / float(steps))
+			var sp = _bezier(st)
+			var a = (float(i) / float(steps)) * 0.65
+			draw_circle(sp, 3.8, Color(0.96, 0.77, 0.26, a))
+		var rot = sin(t * PI * 2.0) * 0.28 + lerpf(-0.25, 0.22, t)
+		var bounce_s = 1.0 + 0.16 * sin(t * PI)
+		_draw_coffee_mug(cup_pos, bounce_s, rot, 1.0)
+	else:
+		# Golden-cyan recharge ripple ring around the woken-up cat
+		var after = _active_time - travel_duration
+		var ring_dur = minf(0.42, hold_duration)
+		if after < ring_dur:
+			var rt = clampf(after / ring_dur, 0.0, 1.0)
+			var rad = lerpf(22.0, 84.0, 1.0 - pow(1.0 - rt, 2.0))
+			var alpha = (1.0 - rt) * 0.85
+			draw_arc(to_pos, rad, 0.0, TAU, 28, Color(0.96, 0.77, 0.26, alpha), 5.0 * (1.0 - rt * 0.4), true)
+			draw_arc(to_pos, rad * 0.82, 0.0, TAU, 28, Color(0.22, 0.88, 1.0, alpha * 0.85), 2.8, true)
+
+func _draw() -> void:
+	if _elapsed < start_delay:
+		return
+
+	match kind:
+		EffectKind.WITCH_SPELL:
+			_draw_witch_spell()
+		EffectKind.PHOTO_FLASH:
+			_draw_photo_flash()
+		EffectKind.COFFEE_CUP:
+			_draw_coffee_cup()
+
+	# Draw shared particles (stars & steam wisps)
+	for p in _particles:
+		var lt = clampf(p["age"] / p["life"], 0.0, 1.0)
+		var alpha = 1.0 - pow(lt, 1.6)
+		if p["kind"] == "steam":
+			var c: Color = p["color"]
+			draw_circle(p["pos"], p["size"], Color(c.r, c.g, c.b, 0.45 * alpha))
+			draw_circle(p["pos"] + Vector2(-3.0, -2.0), p["size"] * 0.62, Color(1.0, 1.0, 1.0, 0.55 * alpha))
+		else:
+			var c: Color = p["color"]
+			var out_c = Color("#4A2C1A") if kind != EffectKind.WITCH_SPELL else Color("#4C1D95")
+			var sz = p["size"] * (1.0 - 0.25 * lt)
+			_draw_star(p["pos"], sz, c, out_c, alpha, p["rot"])

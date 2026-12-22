@@ -3,6 +3,7 @@ extends Node2D
 const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
 const CatLinkEffect = preload("res://cat_link_effect.gd")
+const CatAbilityEffects = preload("res://cat_ability_effects.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
 
 @export var cat_resources : Array[Cat]
@@ -18,6 +19,7 @@ var house_full : bool = false
 
 var targeting_ability = false
 var targeting_cat : Cat
+var _targeting_source_sprite : Node = null
 var targeted_from : Vector2
 var mouse_position = Vector2(0, 0)
 var cancel_targeting_button : Button
@@ -245,12 +247,77 @@ func star_swap(cat: Cat) -> bool:
 	display_cats(cats_inside)
 	return true
 	
+func _play_witch_buff_animation(source_node: Node, target_node: Node) -> void:
+	if not is_instance_valid(target_node):
+		return
+	var to_pt = to_local(target_node.get_sprite_center_global())
+	var from_pt = to_local(source_node.get_sprite_center_global()) if is_instance_valid(source_node) else to_pt
+	var travel = minf(0.34 * (0.45 if fast_animations_enabled else 1.0), maxf(0.03, score_animation_delay))
+	var hold = maxf(0.22, minf(0.90, score_animation_delay * 0.72))
+	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(Color("#A855F7"), maxf(0.40, travel + 0.2))
+	var fx = CatAbilityEffects.create_witch_spell(from_pt, to_pt, travel, hold)
+	add_child(fx)
+	fx.impact.connect(func():
+		if is_inside_tree() and is_instance_valid(target_node) and target_node.has_method("play_link_pop"):
+			target_node.play_link_pop(Color("#C084FC"), maxf(0.50, hold * 0.65))
+	)
+
+func _play_photographer_animation(source_node: Node, target_node: Node) -> void:
+	$Sounds/Camera.play()
+	if not is_instance_valid(target_node):
+		return
+	var to_pt = to_local(target_node.get_sprite_center_global())
+	var from_pt = to_local(source_node.get_sprite_center_global()) if is_instance_valid(source_node) else to_pt
+	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(Color("#FFF7E8"), 0.35)
+	var snap_tex: Texture2D = target_node.get_current_frame_texture() if target_node.has_method("get_current_frame_texture") else null
+	var snap_dur = minf(0.16 * (0.45 if fast_animations_enabled else 1.0), maxf(0.03, score_animation_delay))
+	var hold_dur = maxf(0.20, minf(1.25, score_animation_delay * 0.95))
+	var fx = CatAbilityEffects.create_photo_flash(from_pt, to_pt, snap_tex, snap_dur, hold_dur)
+	add_child(fx)
+	fx.impact.connect(func():
+		if not is_inside_tree() or not is_instance_valid(target_node):
+			return
+		if target_node.has_method("play_link_pop"):
+			target_node.play_link_pop(Color("#FFFFFF"), 0.38)
+		score_cat(target_node, score_animation_delay)
+	)
+
+func _play_coffee_refresh_animation(source_node: Node, refreshed_sprites: Array[Node]) -> void:
+	var from_pt = to_local(source_node.get_sprite_center_global()) if is_instance_valid(source_node) else Vector2(200, 500)
+	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(Color("#F5C542"), 0.45)
+	var hold = maxf(0.22, minf(0.68, score_animation_delay * 0.55))
+	var steam_fx = CatAbilityEffects.create_coffee_steam(from_pt, hold)
+	add_child(steam_fx)
+
+	var travel = minf(0.38 * (0.45 if fast_animations_enabled else 1.0), maxf(0.03, score_animation_delay))
+	var stagger = 0.06 * (0.5 if fast_animations_enabled else 1.0)
+	for i in range(refreshed_sprites.size()):
+		var target_sp = refreshed_sprites[i]
+		if not is_instance_valid(target_sp):
+			continue
+		var to_pt = to_local(target_sp.get_sprite_center_global())
+		var cup_fx = CatAbilityEffects.create_coffee_cup(from_pt, to_pt, travel, hold, float(i) * stagger)
+		add_child(cup_fx)
+		cup_fx.impact.connect(func():
+			if not is_inside_tree():
+				return
+			if is_instance_valid(_link_chime_player):
+				_link_chime_player.pitch_scale = 1.50
+				_link_chime_player.play()
+			if is_instance_valid(target_sp) and target_sp.has_method("play_caffeine_jitter"):
+				target_sp.play_caffeine_jitter(Color("#F5C542"), 0.55)
+		)
+
 func _on_click_cat(cat: Cat, cat_object):
 	if teleporting or ending_day or day_over:
 		return
 	# We are actively targeting an ability, use on clicked cat.
 	if targeting_ability:
 		print(targeting_cat.name + ' is using ' + str(targeting_cat.ability_type) + ' on ' + cat.name)
+		var caster_sprite = _targeting_source_sprite
 		
 		match targeting_cat.ability_type:
 			Cat.AbilityType.BOOT:
@@ -258,15 +325,13 @@ func _on_click_cat(cat: Cat, cat_object):
 				$Sounds/Kick.play()
 				targeting_cat.ability_used = true
 			Cat.AbilityType.SCORE_CAT:
-				$Sounds/Camera.play()
-				score_cat(cat_object, score_animation_delay)
 				targeting_cat.ability_used = true
+				_play_photographer_animation(caster_sprite, cat_object)
 			Cat.AbilityType.BUFF_CAT:
 				targeting_cat.ability_used = true
 				cat.popularity += 1
-				if is_instance_valid(cat_object) and cat_object.has_method("flash_highlight"):
-					cat_object.flash_highlight(Color(0.35, 0.85, 1.0, 0.75))
 				$Sounds/BuffCat.play()
+				_play_witch_buff_animation(caster_sprite, cat_object)
 			Cat.AbilityType.STAR_SWAP:
 				if star_swap(cat):
 					targeting_cat.ability_used = true
@@ -285,6 +350,7 @@ func _on_click_cat(cat: Cat, cat_object):
 
 		targeting_cat.targeting_ability = false
 		targeting_cat = null
+		_targeting_source_sprite = null
 		targeting_ability = false
 		_hovered_target_sprite = null
 		_clear_target_highlights()
@@ -304,6 +370,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		print(cat.name + ' is targeting an ability')
 		targeting_ability = true
 		_hovered_target_sprite = null
+		_targeting_source_sprite = cat_object
 		if is_instance_valid(cat_object) and cat_object.has_method("get_sprite_center_global"):
 			targeted_from = to_local(cat_object.get_sprite_center_global())
 		else:
@@ -352,13 +419,16 @@ func _on_click_cat(cat: Cat, cat_object):
 			refresh_ui()
 		Cat.AbilityType.REFRESH_CATS:
 			$Sounds/Coffee.play()
+			var refreshed_sprites: Array[Node] = []
 			for sprite in cat_sprites:
 				var c: Cat = sprite.cat
 				# Can't refresh themselves.
 				if c.ability_type != Cat.AbilityType.REFRESH_CATS:
+					var was_used = c.ability_used
 					c.ability_used = false
-					if c.has_active_ability():
-						sprite.flash_highlight(Color(1.0, 0.85, 0.2, 0.7))
+					if was_used and c.has_active_ability():
+						refreshed_sprites.append(sprite)
+			_play_coffee_refresh_animation(cat_object, refreshed_sprites)
 		Cat.AbilityType.SILENCE_CATS:
 			$Sounds/Shh.play()
 			for sprite in cat_sprites:
@@ -727,6 +797,7 @@ func cancel_targeting() -> void:
 	if targeting_cat != null:
 		targeting_cat.targeting_ability = false
 	targeting_cat = null
+	_targeting_source_sprite = null
 	targeting_ability = false
 	_hovered_target_sprite = null
 	_clear_target_highlights()
