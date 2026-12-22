@@ -552,7 +552,6 @@ icon = ExtResource("8_5mrwl")
 icon_alignment = 1
 
 [connection signal="pressed" from="NewGameButton" to="." method="_on_new_game_button_pressed"]
-[connection signal="pressed" from="NewGameButton" to="." method="_on_button_pressed"]
 [connection signal="pressed" from="NamePopup/CheckBox" to="." method="_on_check_box_pressed"]
 [connection signal="pressed" from="NamePopup/SaveNameButton" to="." method="_on_save_name_button_pressed"]
 [connection signal="pressed" from="CodeLabel/CopyButton" to="." method="_on_copy_button_pressed"]

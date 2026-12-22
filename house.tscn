@@ -1640,6 +1640,5 @@ text = "Exit"
 [connection signal="pressed" from="NextCatButton" to="." method="_on_next_cat_button_pressed"]
 [connection signal="pressed" from="Door/DoorButton" to="." method="_on_door_button_pressed"]
 [connection signal="picked_cat" from="ViewDeck" to="." method="_on_view_deck_picked_cat"]
-[connection signal="end_day" from="UI" to="." method="_on_ui_end_day"]
 [connection signal="value_changed" from="Settings/MeowFreq" to="." method="_on_meow_freq_value_changed"]
 [connection signal="pressed" from="Settings/ExitSettings" to="." method="_on_exit_settings_pressed"]

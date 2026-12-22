@@ -108,6 +108,4 @@ offset_right = 213.643
 offset_bottom = 25.1212
 text = "SOLD OUT"
 
-[connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
-[connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]
 [connection signal="pressed" from="BuyButton" to="." method="_on_buy_button_pressed"]

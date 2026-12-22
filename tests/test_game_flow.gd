@@ -9,6 +9,7 @@ func get_suite_name() -> String:
 
 func get_tests() -> Array[String]:
 	return [
+		"test_all_scenes_have_valid_signal_connections",
 		"test_starting_deck_cats_are_independent_instances",
 		"test_game_select_sorts_cats_by_cost_and_roundtrips_share_code",
 		"test_day_progression_and_game_over_after_max_days",
@@ -17,6 +18,36 @@ func get_tests() -> Array[String]:
 		"test_iou_penalty_on_negative_cash",
 		"test_iou_penalty_on_negative_popularity",
 	]
+
+func test_all_scenes_have_valid_signal_connections() -> void:
+	var scene_dirs: Array[String] = ["res://", "res://cats/"]
+	var checked_connections = 0
+	for dir_path in scene_dirs:
+		var dir = DirAccess.open(dir_path)
+		assert_not_null(dir, "Should open %s" % dir_path)
+		dir.list_dir_begin()
+		var fname = dir.get_next()
+		while fname != "":
+			if not dir.current_is_dir() and fname.ends_with(".tscn"):
+				var full_path = dir_path.path_join(fname)
+				var packed: PackedScene = ResourceLoader.load(full_path)
+				assert_not_null(packed, "Should load scene %s" % full_path)
+				var state = packed.get_state()
+				if state.get_connection_count() > 0:
+					var inst = packed.instantiate()
+					for i in range(state.get_connection_count()):
+						var target_path = state.get_connection_target(i)
+						var method = state.get_connection_method(i)
+						var target = inst.get_node_or_null(target_path)
+						assert_not_null(target, "%s connection %d target %s missing" % [full_path, i, str(target_path)])
+						if target != null:
+							assert_true(target.has_method(method),
+								"%s connection %d target %s is missing method %s" % [full_path, i, str(target_path), str(method)])
+						checked_connections += 1
+					inst.free()
+			fname = dir.get_next()
+		dir.list_dir_end()
+	assert_true(checked_connections > 20, "Should verify all scene signal connections (checked %d)" % checked_connections)
 
 func test_starting_deck_cats_are_independent_instances() -> void:
 	var main = MainScene.instantiate()
