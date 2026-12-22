@@ -97,6 +97,8 @@ func test_rave_cat_scoring() -> void:
 	var noisy2 = load_cat_copy("cookie_cat")
 	var quiet = load_cat_copy("quiet_cat")
 	assert_eq(rave.get_popularity(_cats([rave, noisy1, noisy2, quiet]), 5), 5, "Base 1 + 2*2 for two noise cats")
+	noisy1.silenced = true
+	assert_eq(rave.get_popularity(_cats([rave, noisy1, noisy2, quiet]), 5), 3, "Rave Cat ignores silenced noise cats")
 
 func test_stretch_cat_scoring() -> void:
 	var stretch = load_cat_copy("stretch_cat")
