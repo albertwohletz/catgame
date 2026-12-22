@@ -532,6 +532,7 @@ theme_override_font_sizes/font_size = 50
 text = "Share This Level Code"
 
 [node name="Label" type="Label" parent="CodeLabel"]
+layout_mode = 0
 offset_left = 151.0
 offset_top = 94.0
 offset_right = 518.0
