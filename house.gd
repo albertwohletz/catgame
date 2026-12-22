@@ -373,7 +373,6 @@ func _ready():
 	_apply_animation_speed()
 	_setup_cancel_targeting_button()
 	_setup_settings_controls()
-	_setup_hotkey_hint()
 	refresh_ui()
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 
@@ -461,17 +460,6 @@ func _setup_settings_controls() -> void:
 	controls_label.add_theme_color_override("font_color", Color(0.15, 0.15, 0.15, 1))
 	controls_label.add_theme_font_size_override("font_size", 24)
 	settings_panel.add_child(controls_label)
-
-func _setup_hotkey_hint() -> void:
-	var hint = Label.new()
-	hint.name = "HotkeyHint"
-	hint.text = "Space: Next Cat  ·  Enter: End Day  ·  Esc: Cancel"
-	hint.position = Vector2(1310, 1042)
-	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
-	hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	hint.add_theme_constant_override("outline_size", 4)
-	hint.add_theme_font_size_override("font_size", 24)
-	add_child(hint)
 
 func _setup_cancel_targeting_button() -> void:
 	cancel_targeting_button = Button.new()
