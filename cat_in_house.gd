@@ -2,6 +2,7 @@ extends Button
 
 const OutlineShader = preload("res://cat_outline.gdshader")
 const PopularityBingSound = preload("res://sounds/popularity_bing.mp3")
+const UIStyle = preload("res://ui_style.gd")
 
 enum TargetState { INVALID = -1, NORMAL = 0, VALID = 1, CASTING = 2 }
 
@@ -319,6 +320,12 @@ func score_cash_animation(cash, animation_duration):
 func _ready():
 	$PopularityLabel.text = str(cat.get_popularity([], 0))
 	$CashLabel.text = str(cat.get_cash([]))
+	UIStyle.style_pop_label($PopularityLabel, 44, 6)
+	UIStyle.style_cash_label($CashLabel, 44, 6)
+	UIStyle.style_pop_label($ScorePopLabel, 48, 6)
+	UIStyle.style_cash_label($ScoreCashLabel, 48, 6)
+	$CatLabel.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	$CatTooltip.tooltip_delay = 0.35 if interactive_in_house else 0.15
 	$ScoreCat.visible = false
 	$AbilityInUseRect.visible = false
 		
@@ -450,13 +457,45 @@ func _on_pressed() -> void:
 	$CatTooltip.hide_tooltip()
 	emit_signal("click_cat", cat, self)
 	
+func _build_tooltip_text() -> String:
+	var header = "[b]%s[/b]" % cat.name
+	if cat.star:
+		header += "  [color=%s]★ Star[/color]" % UIStyle.POP_HEX_ON_CREAM
+
+	var chips: Array[String] = []
+	var pop_val = cat.popularity
+	var cash_val = cat.cash
+	if pop_val != 0 or cat.ability_type == Cat.AbilityType.SCORE_POP:
+		var pop_txt = ("+%d" % pop_val) if pop_val > 0 else str(pop_val)
+		if cat.ability_type == Cat.AbilityType.SCORE_POP:
+			pop_txt += "+"
+		chips.append("[color=%s]%s Pop[/color]" % [UIStyle.POP_HEX_ON_CREAM, pop_txt])
+	if cash_val != 0 or cat.ability_type == Cat.AbilityType.SCORE_CASH:
+		var cash_txt = ("+$%d" % cash_val) if cash_val > 0 else ("-$%d" % abs(cash_val) if cash_val < 0 else "$0")
+		if cat.ability_type == Cat.AbilityType.SCORE_CASH:
+			cash_txt += "+"
+		chips.append("[color=%s]%s[/color]" % [UIStyle.CASH_HEX_ON_CREAM, cash_txt])
+	if cat.trouble > 0:
+		var noise_txt = "♫ Noise (Silenced)" if cat.silenced else "♫ Noise"
+		chips.append("[color=%s]%s[/color]" % [UIStyle.NOISE_HEX, noise_txt])
+	elif cat.trouble < 0:
+		chips.append("[color=%s]Quiet (-1 ♫)[/color]" % UIStyle.CASH_HEX_ON_CREAM)
+
+	var lines: Array[String] = [header]
+	if not chips.is_empty():
+		lines.append("[font_size=19]%s[/font_size]" % "  ·  ".join(chips))
+	var desc = cat.ability_description.strip_edges()
+	if not desc.is_empty():
+		lines.append(desc)
+	return "\n".join(lines)
+
 func _on_mouse_entered():
 	_is_hovered = true
 	if _target_state == TargetState.VALID:
 		_animate_hover_scale(true)
 		_update_visual_highlight()
 	emit_signal("hover_changed", self, true)
-	$CatTooltip.show_tooltip('[b]' + cat.name + '[/b]' + '\n' + cat.ability_description)
+	$CatTooltip.show_tooltip(_build_tooltip_text())
 
 func _on_mouse_exited():
 	_is_hovered = false
