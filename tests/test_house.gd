@@ -7,6 +7,7 @@ func get_suite_name() -> String:
 
 func get_tests() -> Array[String]:
 	return [
+		"test_house_ready_does_not_upload_manual_scores",
 		"test_tower_creation_and_slot_capacity",
 		"test_open_door_moves_cat_inside",
 		"test_trouble_bust_at_three_and_cancellation",
@@ -37,6 +38,16 @@ func _admit_specific_cat(house: Node2D, cat: Cat) -> Node:
 	house.next_cat = cat
 	house.cats_outside.erase(cat)
 	return house.open_door()
+
+func test_house_ready_does_not_upload_manual_scores() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	sm.reset()
+	var deck: Array[Cat] = [load_cat_copy("chill_cat")]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	assert_eq(sm.manual_uploads.size(), 0, "Entering house must not trigger manual score uploads")
+	await free_node(house)
 
 func test_tower_creation_and_slot_capacity() -> void:
 	var deck: Array[Cat] = [load_cat_copy("chill_cat"), load_cat_copy("fat_cat")]

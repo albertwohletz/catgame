@@ -298,9 +298,6 @@ func _ready():
 	$CatTower.create_tower(cat_tower_size)
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 	
-	SaveManager.upload_manual_score('adrian_adrian', 1, 1)
-	SaveManager.upload_manual_score('shuorany', 2, 1)
-	
 func _process(delta):
 	if cat_tower_size == len(cats_inside):
 		$NextCatButton.disabled = true
