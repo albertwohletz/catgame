@@ -134,6 +134,11 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	gs.load_scenario(0)
 	gs.get_cats_from_code(custom_code)
 	assert_eq(gs.cats_out.size(), 3, "Kirby and Stonk cats should round-trip via share codes")
+	var sl: ItemList = gs.get_node("ScenarioList")
+	assert_eq(sl.get_theme_stylebox("hovered_selected"), sl.get_theme_stylebox("selected"), "Hovered selected scenario keeps yellow pill style")
+	assert_eq(sl.get_theme_stylebox("hovered_selected_focus"), sl.get_theme_stylebox("selected"), "Hovered focused selected scenario keeps yellow pill style")
+	assert_eq(sl.get_theme_color("font_hovered_selected_color"), sl.get_theme_color("font_selected_color"), "Hovered selected scenario keeps dark text")
+
 	await free_node(gs)
 
 func test_day_progression_and_game_over_after_max_days() -> void:

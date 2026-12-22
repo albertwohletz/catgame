@@ -105,13 +105,22 @@ func _apply_theme() -> void:
 	selected_sb.content_margin_bottom = 6
 	sl.add_theme_stylebox_override("selected", selected_sb)
 	sl.add_theme_stylebox_override("selected_focus", selected_sb)
+	sl.add_theme_stylebox_override("hovered_selected", selected_sb)
+	sl.add_theme_stylebox_override("hovered_selected_focus", selected_sb)
+	sl.add_theme_stylebox_override("cursor", StyleBoxEmpty.new())
+	sl.add_theme_stylebox_override("cursor_unfocused", StyleBoxEmpty.new())
 	var hover_sb = StyleBoxFlat.new()
 	hover_sb.bg_color = UIStyle.CREAM_BG_ALT
 	hover_sb.set_corner_radius_all(12)
+	hover_sb.content_margin_left = 14
+	hover_sb.content_margin_right = 14
+	hover_sb.content_margin_top = 6
+	hover_sb.content_margin_bottom = 6
 	sl.add_theme_stylebox_override("hovered", hover_sb)
 	sl.add_theme_color_override("font_color", UIStyle.INK_DARK)
 	sl.add_theme_color_override("font_hovered_color", UIStyle.WOOD_DARK)
 	sl.add_theme_color_override("font_selected_color", UIStyle.WOOD_DARK)
+	sl.add_theme_color_override("font_hovered_selected_color", UIStyle.WOOD_DARK)
 	sl.add_theme_color_override("guide_color", Color(0.48, 0.29, 0.16, 0.15))
 	sl.add_theme_constant_override("v_separation", 10)
 	sl.add_theme_font_size_override("font_size", 32)
@@ -148,10 +157,19 @@ func _apply_theme() -> void:
 	var row_sel = StyleBoxFlat.new()
 	row_sel.bg_color = Color(0.96, 0.77, 0.26, 0.35)
 	row_sel.set_corner_radius_all(6)
+	var row_hover = StyleBoxFlat.new()
+	row_hover.bg_color = Color(0.96, 0.77, 0.26, 0.16)
+	row_hover.set_corner_radius_all(6)
 	lb.add_theme_stylebox_override("selected", row_sel)
 	lb.add_theme_stylebox_override("selected_focus", row_sel)
+	lb.add_theme_stylebox_override("hovered", row_hover)
+	lb.add_theme_stylebox_override("hovered_dimmed", row_hover)
+	lb.add_theme_stylebox_override("cursor", StyleBoxEmpty.new())
+	lb.add_theme_stylebox_override("cursor_unfocused", StyleBoxEmpty.new())
 	lb.add_theme_color_override("title_button_color", UIStyle.CREAM_BG)
 	lb.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	lb.add_theme_color_override("font_hovered_color", UIStyle.WOOD_DARK)
+	lb.add_theme_color_override("font_hovered_dimmed_color", UIStyle.WOOD_DARK)
 	lb.add_theme_color_override("font_selected_color", UIStyle.WOOD_DARK)
 	lb.add_theme_color_override("guide_color", Color(0.48, 0.29, 0.16, 0.14))
 	lb.add_theme_font_size_override("font_size", 22)
