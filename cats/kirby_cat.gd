@@ -1,33 +1,39 @@
-# Doesn't work
 extends Cat
 class_name KirbyCat
 
-var kirby_copy_used = false
-var copied_cat : Cat
-var original : Cat
+const BASE_NAME := "Kirby Cat"
+const BASE_DESC := "[color=purple]Copy[/color] another cat's active ability for the day."
 
-func copy_cat(cat):
-	# name, cost, popularity, cash, trouble, ability_description
-	name = 'Kirby Cat (' + cat.name + ')'
+var copied_from_name: String = ""
 
-func use_ability(target = null):
-	if kirby_copy_used:
-		return
-	kirby_copy_used = true
+static func is_copyable_ability(ab_type: int) -> bool:
+	return ab_type in [
+		AbilityType.STAR_SWAP,
+		AbilityType.SCORE_NEXT_CAT,
+		AbilityType.PEEK,
+		AbilityType.BOOT,
+		AbilityType.FETCH,
+		AbilityType.TELEPORT,
+		AbilityType.SCORE_CAT,
+		AbilityType.REFRESH_CATS,
+		AbilityType.SILENCE_CATS,
+		AbilityType.BUFF_CAT,
+	]
+
+func copy_from(target: Cat) -> bool:
+	if target == null or target == self:
+		return false
+	if not is_copyable_ability(target.ability_type):
+		return false
+	copied_from_name = target.name
 	ability_type = target.ability_type
-	name = 'Kirby Cat (' + target.name + ')'
+	name = "Kirby (" + target.name + ")"
+	ability_description = target.ability_description
+	ability_used = false
+	return true
 
 func clean_up():
+	copied_from_name = ""
 	ability_type = Cat.AbilityType.COPY_CAT
-
-func get_popularity(cats : Array[Cat], tree_size : int):
-	if copied_cat:
-		return copied_cat.get_popularity(cats, tree_size)
-	else:
-		return popularity
-
-func get_cash(cats : Array[Cat]):
-	if copied_cat:
-		return copied_cat.get_cash(cats)
-	else:
-		return cash
+	name = BASE_NAME
+	ability_description = BASE_DESC

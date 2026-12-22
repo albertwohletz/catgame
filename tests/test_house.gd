@@ -24,6 +24,7 @@ func get_tests() -> Array[String]:
 		"test_bug_catcher_scores_next_cat",
 		"test_photographer_cat_scores_target_and_plays_sound",
 		"test_star_swap_preserves_deck_and_handles_no_match",
+		"test_kirby_cat_copies_active_ability_and_resets_on_cleanup",
 		"test_teleport_locks_input_and_moves_all_cats_outside",
 		"test_scoring_caps_popularity_and_cash",
 		"test_win_game_triggers_with_four_star_cats",
@@ -385,6 +386,43 @@ func test_star_swap_preserves_deck_and_handles_no_match() -> void:
 	assert_false(tramp.ability_used, "Failed star swap must not consume ability")
 	assert_false(tramp.targeting_ability, "Failed star swap must still clear targeting highlight")
 	assert_false(house.targeting_ability)
+	await free_node(house)
+
+func test_kirby_cat_copies_active_ability_and_resets_on_cleanup() -> void:
+	var kirby = load_cat_copy("kirby_cat")
+	var witch = load_cat_copy("witch_cat")
+	var chill = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [kirby, witch, chill]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var kirby_node = _admit_specific_cat(house, kirby)
+	var witch_node = _admit_specific_cat(house, witch)
+	var chill_node = _admit_specific_cat(house, chill)
+
+	# Clicking Kirby on Chill Cat (passive) should not copy or consume ability
+	house._on_click_cat(kirby, kirby_node)
+	assert_true(house.targeting_ability)
+	house._on_click_cat(chill, chill_node)
+	assert_eq(kirby.ability_type, Cat.AbilityType.COPY_CAT, "Kirby cannot copy passive cat")
+	assert_false(kirby.ability_used)
+
+	# Clicking Kirby on Witch Cat copies BUFF_CAT and leaves Kirby ready to use it
+	house._on_click_cat(kirby, kirby_node)
+	house._on_click_cat(witch, witch_node)
+	assert_eq(kirby.ability_type, Cat.AbilityType.BUFF_CAT, "Kirby should adopt Witch Cat's BUFF_CAT ability")
+	assert_false(kirby.ability_used, "Kirby should be ready to trigger the copied ability")
+
+	# Use Kirby's copied BUFF_CAT on Chill Cat
+	house._on_click_cat(kirby, kirby_node)
+	house._on_click_cat(chill, chill_node)
+	assert_eq(chill.popularity, 2, "Kirby's copied BUFF_CAT should buff Chill Cat")
+	assert_true(kirby.ability_used)
+
+	# Cleanup restores Kirby back to COPY_CAT
+	kirby.clean_up()
+	assert_eq(kirby.ability_type, Cat.AbilityType.COPY_CAT)
+	assert_eq(kirby.name, "Kirby Cat")
 	await free_node(house)
 
 func test_teleport_locks_input_and_moves_all_cats_outside() -> void:

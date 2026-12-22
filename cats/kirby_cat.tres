@@ -11,11 +11,11 @@ cost = 5
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "[color=purple]Copies[/color] another cat's ability."
+ability_description = "[color=purple]Copy[/color] another cat's active ability for the day."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false
 silenced = false
 targeting_ability = false
-ability_type = 4
+ability_type = 16
 metadata/_custom_type_script = "uid://dak7klr482ix0"

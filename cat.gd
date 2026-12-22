@@ -80,7 +80,8 @@ func targeted_ability():
 		AbilityType.BOOT, 
 		AbilityType.SCORE_CAT, 
 		AbilityType.BUFF_CAT,
-		AbilityType.STAR_SWAP]
+		AbilityType.STAR_SWAP,
+		AbilityType.COPY_CAT]
 		
 # Called at end of day
 func clean_up():

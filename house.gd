@@ -195,6 +195,15 @@ func _on_click_cat(cat: Cat, cat_object):
 					$Sounds/StarSwap.play()
 				else:
 					targeting_cat.ability_used = false
+			Cat.AbilityType.COPY_CAT:
+				if targeting_cat.has_method("copy_from") and targeting_cat.copy_from(cat):
+					$Sounds/BuffCat.play()
+					for sp in cat_sprites:
+						if sp.cat == targeting_cat:
+							sp.update_ability_icon()
+							sp.flash_highlight(Color(1.0, 0.45, 0.75, 0.75))
+				else:
+					targeting_cat.ability_used = false
 
 		targeting_cat.targeting_ability = false
 		targeting_cat = null
@@ -467,6 +476,8 @@ func _is_valid_ability_target(source_cat: Cat, candidate: Cat) -> bool:
 			if outside_cat.star != candidate.star:
 				return true
 		return false
+	if source_cat.ability_type == Cat.AbilityType.COPY_CAT:
+		return candidate != source_cat and KirbyCat.is_copyable_ability(candidate.ability_type)
 	return true
 
 func _update_target_highlights(source_cat: Cat) -> void:

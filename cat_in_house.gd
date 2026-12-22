@@ -199,6 +199,11 @@ func _ready():
 		tween.tween_property($AnimatedSprite, "position:y", start_pos.y+mag, freq)
 		tween.tween_property($AnimatedSprite, "position:y", start_pos.y, freq)
 	
+	update_ability_icon()
+
+func update_ability_icon() -> void:
+	$AbilityIcon.modulate = Color(0.960784, 0.960784, 0.862745, 1)
+	$AbilityIcon.scale = Vector2(0.08, 0.08)
 	match cat.ability_type:
 		Cat.AbilityType.PEEK: 
 			$AbilityIcon.texture = load("res://sprites/icons/peek.png")
@@ -228,6 +233,9 @@ func _ready():
 			$AbilityIcon.modulate = Color.SKY_BLUE
 		Cat.AbilityType.REFRESH_CATS:
 			$AbilityIcon.texture = load("res://sprites/icons/coffee-cup.png")
+		Cat.AbilityType.COPY_CAT:
+			$AbilityIcon.texture = load("res://sprites/icons/swap.png")
+			$AbilityIcon.modulate = Color.HOT_PINK
 		
 func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector2:
 	if not sprite:
