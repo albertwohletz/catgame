@@ -121,10 +121,11 @@ func test_schrodinger_timers_stop_when_shop_or_view_deck_closes() -> void:
 	await wait_frames(2)
 
 	var item = shop.cats_in_shop[0]
-	assert_not_null(item._toggle_timer, "Shop should create child Timer for Schrödinger's cat")
-	assert_false(item._toggle_timer.is_stopped())
+	var timer = item._toggle_timer
+	assert_not_null(timer, "Shop should create child Timer for Schrödinger's cat")
+	assert_false(timer.is_stopped())
 	await free_node(shop)
-	assert_false(is_instance_valid(item._toggle_timer), "Child timer frees automatically with Shop")
+	assert_false(is_instance_valid(timer), "Child timer frees automatically with Shop")
 
 	var vd = ViewDeckScene.instantiate()
 	tree.root.add_child(vd)

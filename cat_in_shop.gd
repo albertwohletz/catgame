@@ -2,8 +2,9 @@ extends Panel
 @export var cat: Cat:
 	set(value):
 		cat = value
-		if $CatInHouse != null:
-			$CatInHouse.cat = cat
+		var cat_node = get_node_or_null("CatInHouse")
+		if cat_node != null:
+			cat_node.cat = cat
 
 @export var num_available : int
 @export var num_owned : int
@@ -18,6 +19,8 @@ func cat_toggle():
 	
 func _ready():
 	print('cat_in_shop_ready' + cat.name)
+	if $CatInHouse != null:
+		$CatInHouse.cat = cat
 	
 	if cat.name == "Schrödinger's cat":
 		_toggle_timer = Timer.new()
