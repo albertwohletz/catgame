@@ -15,12 +15,12 @@ offset_bottom = 1080.0
 texture = ExtResource("3_t6kkm")
 
 [node name="Exit" type="Button" parent="."]
-offset_left = 1384.0
-offset_top = 880.0
-offset_right = 1820.0
-offset_bottom = 1025.0
-theme_override_font_sizes/font_size = 100
-text = "Back -->"
+offset_left = 1440.0
+offset_top = 928.0
+offset_right = 1860.0
+offset_bottom = 1024.0
+theme_override_font_sizes/font_size = 42
+text = "← Back"
 
 [node name="CartoonHouse" type="Sprite2D" parent="."]
 position = Vector2(1584, 616)

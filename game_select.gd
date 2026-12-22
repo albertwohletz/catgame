@@ -1,5 +1,7 @@
 extends Node2D
 
+const UIStyle = preload("res://ui_style.gd")
+
 var CATS_DIRECTORY = "res://cats/"
 @export var cats_out : Array[Cat]
 @export var cat_in_house: PackedScene
@@ -73,7 +75,93 @@ func _process(delta: float) -> void:
 			meowable = true
 		)
 
-func _ready() -> void:	
+func _apply_theme() -> void:
+	# Top header
+	if has_node("HeaderTitle"):
+		$HeaderTitle.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+		$HeaderTitle.add_theme_color_override("font_outline_color", Color(1, 0.97, 0.90, 0.85))
+		$HeaderTitle.add_theme_constant_override("outline_size", 4)
+	if has_node("HeaderSubtitle"):
+		$HeaderSubtitle.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+
+	# Cozy cream wooden-framed cards
+	for card_name in ["CatsCard", "ScenarioCard", "YourStats", "Leaderboard"]:
+		var card = get_node_or_null(card_name)
+		if card is Panel:
+			card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 20, 4, 8, 16, 12))
+
+	# ScenarioList styling
+	var sl: ItemList = $ScenarioList
+	sl.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	sl.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var selected_sb = StyleBoxFlat.new()
+	selected_sb.bg_color = UIStyle.POP_COLOR
+	selected_sb.border_color = UIStyle.WOOD_BORDER
+	selected_sb.set_border_width_all(2)
+	selected_sb.set_corner_radius_all(12)
+	selected_sb.content_margin_left = 14
+	selected_sb.content_margin_right = 14
+	selected_sb.content_margin_top = 6
+	selected_sb.content_margin_bottom = 6
+	sl.add_theme_stylebox_override("selected", selected_sb)
+	sl.add_theme_stylebox_override("selected_focus", selected_sb)
+	var hover_sb = StyleBoxFlat.new()
+	hover_sb.bg_color = UIStyle.CREAM_BG_ALT
+	hover_sb.set_corner_radius_all(12)
+	sl.add_theme_stylebox_override("hovered", hover_sb)
+	sl.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	sl.add_theme_color_override("font_hovered_color", UIStyle.WOOD_DARK)
+	sl.add_theme_color_override("font_selected_color", UIStyle.WOOD_DARK)
+	sl.add_theme_color_override("guide_color", Color(0.48, 0.29, 0.16, 0.15))
+	sl.add_theme_constant_override("v_separation", 10)
+	sl.add_theme_font_size_override("font_size", 32)
+	var font = UIStyle.get_font()
+	if font:
+		sl.add_theme_font_override("font", font)
+
+	# Share code box inside ScenarioList
+	var code_edit: TextEdit = $ScenarioList/CatCode
+	var code_sb = UIStyle.make_panel_style(Color.WHITE, UIStyle.WOOD_BORDER, 10, 2, 0, 10, 4)
+	code_edit.add_theme_stylebox_override("normal", code_sb)
+	code_edit.add_theme_stylebox_override("focus", UIStyle.make_panel_style(Color.WHITE, UIStyle.POP_TEXT_ON_CREAM, 10, 3, 0, 10, 4))
+	code_edit.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	code_edit.add_theme_color_override("font_placeholder_color", UIStyle.INK_MUTED)
+	code_edit.add_theme_color_override("caret_color", UIStyle.WOOD_DARK)
+
+	# Primary Start Scenario button
+	UIStyle.style_button($Button, "green", 44, 22)
+
+	# Leaderboard Tree styling
+	var lb: Tree = $Leaderboard/Tree
+	lb.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, Color(0.48, 0.29, 0.16, 0.35), 12, 2, 0, 6, 6))
+	lb.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var title_sb = StyleBoxFlat.new()
+	title_sb.bg_color = UIStyle.WOOD_BORDER
+	title_sb.set_corner_radius_all(8)
+	title_sb.content_margin_left = 10
+	title_sb.content_margin_right = 10
+	title_sb.content_margin_top = 6
+	title_sb.content_margin_bottom = 6
+	lb.add_theme_stylebox_override("title_button_normal", title_sb)
+	lb.add_theme_stylebox_override("title_button_hover", title_sb)
+	lb.add_theme_stylebox_override("title_button_pressed", title_sb)
+	var row_sel = StyleBoxFlat.new()
+	row_sel.bg_color = Color(0.96, 0.77, 0.26, 0.35)
+	row_sel.set_corner_radius_all(6)
+	lb.add_theme_stylebox_override("selected", row_sel)
+	lb.add_theme_stylebox_override("selected_focus", row_sel)
+	lb.add_theme_color_override("title_button_color", UIStyle.CREAM_BG)
+	lb.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	lb.add_theme_color_override("font_selected_color", UIStyle.WOOD_DARK)
+	lb.add_theme_color_override("guide_color", Color(0.48, 0.29, 0.16, 0.14))
+	lb.add_theme_font_size_override("font_size", 22)
+	lb.add_theme_font_size_override("title_button_font_size", 22)
+	if font:
+		lb.add_theme_font_override("font", font)
+		lb.add_theme_font_override("title_button_font", font)
+
+func _ready() -> void:
+	_apply_theme()
 	SilentWolf.configure({
 		"api_key": "erQ8FXnIYz9wGcl3GyKk21e0g0r9Nr6I7mQkd8dI",
 		"game_id": "catgame1",
@@ -111,6 +199,10 @@ func add_cat(cat : Cat):
 	cat_in_house_instance.cat = cat
 	cat_in_house_instance.show_name = true
 	$CatsAvailable.add_child(cat_in_house_instance)
+	var name_lbl = cat_in_house_instance.get_node_or_null("CatLabel")
+	if name_lbl is Label:
+		name_lbl.add_theme_color_override("font_color", UIStyle.INK_DARK)
+		name_lbl.add_theme_font_size_override("font_size", 20)
 
 func set_cats_available(cats : Array[Cat]):
 	clear_node_children($CatsAvailable)
@@ -176,13 +268,17 @@ func set_stats(current_stats):
 		return
 		
 	var stats_label = $YourStats/Stats
-	stats_label.text = "Wins: %d\n" % current_stats["wins"]
-	stats_label.text += "Losses: %d\n" % current_stats["losses"]
+	var lines: Array[String] = []
+	lines.append("[color=#6E5442]Wins:[/color]  [color=%s]%d[/color]" % [UIStyle.CASH_HEX_ON_CREAM, current_stats["wins"]])
+	lines.append("[color=#6E5442]Losses:[/color]  [color=%s]%d[/color]" % [UIStyle.NOISE_HEX, current_stats["losses"]])
 	
 	if current_stats["wins"] > 0:
-		stats_label.text += "Current Streak: %d\n" % current_stats["current_streak"]
-		stats_label.text += "Best Streak: %d\n" % current_stats["best_streak"]
-		stats_label.text += "Fastest Clear: %d days\n" % current_stats["fastest_clear"]
+		lines.append("[color=#6E5442]Current Streak:[/color]  [color=%s]%d[/color]" % [UIStyle.POP_HEX_ON_CREAM, current_stats["current_streak"]])
+		lines.append("[color=#6E5442]Best Streak:[/color]  [color=%s]%d[/color]" % [UIStyle.POP_HEX_ON_CREAM, current_stats["best_streak"]])
+		lines.append("[color=#6E5442]Fastest Clear:[/color]  [color=%s]%d days[/color]" % [UIStyle.POP_HEX_ON_CREAM, current_stats["fastest_clear"]])
+	else:
+		lines.append("\n[font_size=24][color=#8C7360]Beat this scenario to track streaks & fastest clear![/color][/font_size]")
+	stats_label.text = "\n".join(lines)
 
 func get_scores(scenario_id):
 	if scenario_id in scores:

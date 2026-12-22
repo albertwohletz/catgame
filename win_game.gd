@@ -1,12 +1,44 @@
 extends Node2D
 
 const GameConstants = preload("res://game_constants.gd")
+const UIStyle = preload("res://ui_style.gd")
 
 @export var cat_in_house: PackedScene
 var run_stats
 
 signal new_game
 
+func _ready() -> void:
+	_apply_theme()
+
+func _apply_theme() -> void:
+	for card_name in ["CatsCard", "StatsCard"]:
+		var card = get_node_or_null(card_name)
+		if card is Panel:
+			card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 20, 4, 8, 16, 12))
+
+	UIStyle.style_pop_label($Text, 76, 8)
+	$RunStatsText.add_theme_color_override("default_color", UIStyle.INK_DARK)
+	$RunStatsText.add_theme_font_size_override("normal_font_size", 28)
+	UIStyle.style_button($NewGameButton, "green", 44, 22)
+
+	if $NamePopup is Panel:
+		$NamePopup.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 14, 16, 16))
+	UIStyle.style_pop_label($NamePopup/WinLabel, 64, 7)
+	for lbl_path in ["NamePopup/WinLabel2", "NamePopup/Label2", "NamePopup/HumanName/Label", "NamePopup/CatName/Label"]:
+		var lbl = get_node_or_null(lbl_path)
+		if lbl is Label:
+			lbl.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	for edit_path in ["NamePopup/HumanName/TextEdit", "NamePopup/CatName/TextEdit"]:
+		var ed = get_node_or_null(edit_path)
+		if ed is LineEdit:
+			ed.add_theme_stylebox_override("normal", UIStyle.make_panel_style(Color.WHITE, UIStyle.WOOD_BORDER, 10, 2, 0, 10, 4))
+			ed.add_theme_stylebox_override("focus", UIStyle.make_panel_style(Color.WHITE, UIStyle.POP_TEXT_ON_CREAM, 10, 3, 0, 10, 4))
+			ed.add_theme_color_override("font_color", UIStyle.INK_DARK)
+			ed.add_theme_color_override("font_placeholder_color", UIStyle.INK_MUTED)
+			ed.add_theme_color_override("caret_color", UIStyle.WOOD_DARK)
+	UIStyle.style_button($NamePopup/SaveNameButton, "green", 38, 18)
+	UIStyle.style_button($NamePopup/SkipButton, "cream", 24, 14)
 
 func format_duration(seconds: int) -> String:
 	var clamped = max(0, seconds)
@@ -20,11 +52,11 @@ func set_stats(stats: RunStats):
 	str += "Tower Size: %d\n" % run_stats.cat_tower_size
 	str += "Cats: %d\n" % run_stats.cats.size()
 	str += "Days Failed: %d\n" % run_stats.days_failed
-	str += "Total Popularity: %d\n" % run_stats.total_popularity
-	str += "Total Cash: %d\n" % run_stats.total_cash
+	str += "[color=%s]Total Popularity: %d[/color]\n" % [UIStyle.POP_HEX_ON_CREAM, run_stats.total_popularity]
+	str += "[color=%s]Total Cash: %d[/color]\n" % [UIStyle.CASH_HEX_ON_CREAM, run_stats.total_cash]
 	str += "Time: %s\n" % format_duration(run_stats.time_seconds)
-	str += "Best Day (Pop): %d\n" % run_stats.best_pop_day
-	str += "Best Day (Cash): %d\n" % run_stats.best_cash_day
+	str += "[color=%s]Best Day (Pop): %d[/color]\n" % [UIStyle.POP_HEX_ON_CREAM, run_stats.best_pop_day]
+	str += "[color=%s]Best Day (Cash): %d[/color]\n" % [UIStyle.CASH_HEX_ON_CREAM, run_stats.best_cash_day]
 	
 	$RunStatsText.text = str
 

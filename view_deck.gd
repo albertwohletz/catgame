@@ -1,17 +1,19 @@
 extends Node2D
 
+const UIStyle = preload("res://ui_style.gd")
+
 @export var cat_in_house: PackedScene
 var sprites : Array[Node]
 var _toggle_timers : Array[Timer] = []
 signal picked_cat(cat)
 
 func _ready():
-	pass
+	UIStyle.style_button($Exit, "cream", 42, 22)
 	
 func draw_cats(cats : Array[Cat], pick_cat: bool):
 	_clear_entries()
-	var x_pos = 20
-	var y_pos = 20
+	var x_pos = 58
+	var y_pos = 32
 	
 	var cat_num = 0
 	for cat in cats:
@@ -27,10 +29,10 @@ func draw_cats(cats : Array[Cat], pick_cat: bool):
 		cat_in_house_instance.position.x = x_pos
 		cat_in_house_instance.position.y = y_pos
 		cat_num += 1
-		x_pos += 220
+		x_pos += 225
 		if cat_num % 7 == 0:
-			x_pos = 20
-			y_pos += 150
+			x_pos = 58
+			y_pos += 160
 	
 		if cat.is_quantum():
 			var toggle_timer = Timer.new()

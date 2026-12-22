@@ -11,26 +11,84 @@
 script = ExtResource("1_rsw2t")
 cat_in_house = ExtResource("2_b5pv8")
 
+[node name="Backdrop" type="ColorRect" parent="."]
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.870588, 0.780392, 0.654902, 1)
+
+[node name="HeaderTitle" type="Label" parent="."]
+offset_left = 34.0
+offset_top = 12.0
+offset_right = 340.0
+offset_bottom = 78.0
+theme_override_colors/font_color = Color(0.290196, 0.172549, 0.101961, 1)
+theme_override_font_sizes/font_size = 50
+text = "CatGame"
+vertical_alignment = 1
+
+[node name="HeaderSubtitle" type="Label" parent="."]
+offset_left = 304.0
+offset_top = 30.0
+offset_right = 980.0
+offset_bottom = 72.0
+theme_override_colors/font_color = Color(0.431373, 0.329412, 0.258824, 1)
+theme_override_font_sizes/font_size = 24
+text = "Choose a scenario to preview its cats"
+vertical_alignment = 1
+
+[node name="StatLegend" type="RichTextLabel" parent="."]
+offset_left = 1020.0
+offset_top = 24.0
+offset_right = 1888.0
+offset_bottom = 70.0
+theme_override_font_sizes/normal_font_size = 22
+bbcode_enabled = true
+text = "[right][outline_size=4][outline_color=#3B2314][color=#F5C542]Popularity[/color][/outline_color][/outline_size]  •  [outline_size=4][outline_color=#123B22][color=#2ECC71]Cash[/color][/outline_color][/outline_size]  •  [color=#6E5442]Hover any cat for abilities[/color][/right]"
+vertical_alignment = 1
+
+[node name="CatsCard" type="Panel" parent="."]
+offset_left = 28.0
+offset_top = 84.0
+offset_right = 1892.0
+offset_bottom = 496.0
+
 [node name="CatsAvailable" type="GridContainer" parent="."]
-offset_left = 136.0
-offset_top = 64.0
-offset_right = 1848.0
-offset_bottom = 488.0
-theme_override_constants/h_separation = 250
-theme_override_constants/v_separation = 240
+offset_left = 124.0
+offset_top = 102.0
+offset_right = 1860.0
+offset_bottom = 486.0
+theme_override_constants/h_separation = 252
+theme_override_constants/v_separation = 194
 columns = 7
 
-[node name="ScenarioList" type="ItemList" parent="."]
-offset_left = 8.0
-offset_top = 488.0
+[node name="ScenarioCard" type="Panel" parent="."]
+offset_left = 28.0
+offset_top = 516.0
 offset_right = 716.0
 offset_bottom = 944.0
+
+[node name="ScenarioHeader" type="Label" parent="ScenarioCard"]
+layout_mode = 0
+offset_left = 22.0
+offset_top = 12.0
+offset_right = 666.0
+offset_bottom = 54.0
+theme_override_colors/font_color = Color(0.290196, 0.172549, 0.101961, 1)
+theme_override_font_sizes/font_size = 32
+text = "Scenarios"
+vertical_alignment = 1
+
+[node name="ScenarioList" type="ItemList" parent="."]
+offset_left = 40.0
+offset_top = 570.0
+offset_right = 704.0
+offset_bottom = 934.0
 tooltip_text = "Beat scenarios to unlock more!"
 theme = SubResource("Theme_w616s")
-theme_override_font_sizes/font_size = 50
+theme_override_font_sizes/font_size = 32
 item_count = 6
 same_column_width = true
-fixed_column_width = 650
+fixed_column_width = 640
 icon_scale = 2.0
 item_0/text = "1. Classic Cat House"
 item_1/text = "2. Sci-Fi Chaos"
@@ -40,34 +98,45 @@ item_4/text = "5. Cat-astrophe"
 item_5/text = "Random Cats"
 
 [node name="CatCode" type="TextEdit" parent="ScenarioList"]
+visible = false
 layout_mode = 0
-offset_left = 350.0
-offset_top = 373.0
-offset_right = 704.0
-offset_bottom = 444.0
-theme_override_font_sizes/font_size = 50
+offset_left = 296.0
+offset_top = 298.0
+offset_right = 648.0
+offset_bottom = 352.0
+theme_override_font_sizes/font_size = 24
+placeholder_text = "Share code..."
 
 [node name="Button" type="Button" parent="."]
-offset_left = 8.0
-offset_top = 932.0
-offset_right = 720.0
-offset_bottom = 1077.0
-theme_override_font_sizes/font_size = 100
+offset_left = 28.0
+offset_top = 960.0
+offset_right = 716.0
+offset_bottom = 1052.0
+theme_override_font_sizes/font_size = 44
 text = "Start Scenario"
 
-[node name="YourStats" type="ColorRect" parent="."]
-offset_left = 716.0
-offset_top = 488.0
-offset_right = 1288.0
-offset_bottom = 1088.0
+[node name="YourStats" type="Panel" parent="."]
+offset_left = 738.0
+offset_top = 516.0
+offset_right = 1262.0
+offset_bottom = 1052.0
+
+[node name="Divider" type="ColorRect" parent="YourStats"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 68.0
+offset_right = 500.0
+offset_bottom = 71.0
+color = Color(0.478431, 0.294118, 0.164706, 0.28)
 
 [node name="Stats" type="RichTextLabel" parent="YourStats"]
-layout_mode = 2
+layout_mode = 0
+offset_left = 24.0
 offset_top = 88.0
-offset_right = 544.0
-offset_bottom = 436.0
-theme_override_colors/default_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/normal_font_size = 50
+offset_right = 500.0
+offset_bottom = 516.0
+theme_override_colors/default_color = Color(0.180392, 0.113725, 0.0705882, 1)
+theme_override_font_sizes/normal_font_size = 30
 bbcode_enabled = true
 text = "Wins: 7
 Losses: 2
@@ -77,37 +146,40 @@ Fastest Clear: 15 days
 "
 
 [node name="StatsLabel" type="RichTextLabel" parent="YourStats"]
-layout_mode = 2
-offset_top = -4.0
-offset_right = 516.0
-offset_bottom = 80.0
-theme_override_colors/default_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/normal_font_size = 50
+layout_mode = 0
+offset_left = 24.0
+offset_top = 16.0
+offset_right = 500.0
+offset_bottom = 64.0
+theme_override_colors/default_color = Color(0.290196, 0.172549, 0.101961, 1)
+theme_override_font_sizes/normal_font_size = 32
 bbcode_enabled = true
-text = "Your Stats:"
+text = "Your Stats"
 
-[node name="Leaderboard" type="ColorRect" parent="."]
-offset_left = 1288.0
-offset_top = 488.0
-offset_right = 1920.0
-offset_bottom = 1088.0
+[node name="Leaderboard" type="Panel" parent="."]
+offset_left = 1284.0
+offset_top = 516.0
+offset_right = 1892.0
+offset_bottom = 1052.0
 
 [node name="StatsLabel" type="RichTextLabel" parent="Leaderboard"]
-layout_mode = 2
-offset_left = 8.0
-offset_right = 560.0
-offset_bottom = 84.0
-theme_override_colors/default_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/normal_font_size = 50
+layout_mode = 0
+offset_left = 24.0
+offset_top = 16.0
+offset_right = 584.0
+offset_bottom = 64.0
+theme_override_colors/default_color = Color(0.290196, 0.172549, 0.101961, 1)
+theme_override_font_sizes/normal_font_size = 32
 bbcode_enabled = true
 text = "Scenario Leaderboard"
 
 [node name="Tree" type="Tree" parent="Leaderboard"]
 layout_mode = 0
-offset_top = 64.0
-offset_right = 624.0
-offset_bottom = 589.0
-theme_override_font_sizes/font_size = 30
+offset_left = 18.0
+offset_top = 72.0
+offset_right = 590.0
+offset_bottom = 516.0
+theme_override_font_sizes/font_size = 24
 columns = 3
 column_titles_visible = true
 

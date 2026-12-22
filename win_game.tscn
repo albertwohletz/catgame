@@ -296,30 +296,43 @@ script = ExtResource("1_kf1ky")
 cat_in_house = ExtResource("2_pslnv")
 
 [node name="ColorRect" type="ColorRect" parent="."]
-offset_top = 8.0
-offset_right = 1944.0
-offset_bottom = 1104.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.870588, 0.780392, 0.654902, 1)
 metadata/_edit_lock_ = true
 
-[node name="CatsScroll" type="ScrollContainer" parent="."]
+[node name="CatsCard" type="Panel" parent="."]
 offset_left = 24.0
-offset_top = 17.0
-offset_right = 1360.0
-offset_bottom = 1060.0
+offset_top = 24.0
+offset_right = 1368.0
+offset_bottom = 1056.0
+
+[node name="StatsCard" type="Panel" parent="."]
+offset_left = 1392.0
+offset_top = 24.0
+offset_right = 1896.0
+offset_bottom = 924.0
+
+[node name="CatsScroll" type="ScrollContainer" parent="."]
+offset_left = 56.0
+offset_top = 40.0
+offset_right = 1352.0
+offset_bottom = 1040.0
 
 [node name="Cats" type="GridContainer" parent="CatsScroll"]
 layout_mode = 2
-theme_override_constants/h_separation = 200
-theme_override_constants/v_separation = 150
+theme_override_constants/h_separation = 210
+theme_override_constants/v_separation = 160
 columns = 6
 
 [node name="RunStatsText" type="RichTextLabel" parent="."]
-offset_left = 1408.0
-offset_top = 168.0
-offset_right = 1920.0
-offset_bottom = 936.0
-theme_override_colors/default_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/normal_font_size = 30
+offset_left = 1424.0
+offset_top = 160.0
+offset_right = 1872.0
+offset_bottom = 704.0
+theme_override_colors/default_color = Color(0.180392, 0.113725, 0.0705882, 1)
+theme_override_font_sizes/normal_font_size = 28
+bbcode_enabled = true
 text = "Stats:
 Days: 
 Days Failed: 4
@@ -331,43 +344,27 @@ Most cash in a day:"
 metadata/_edit_lock_ = true
 
 [node name="Text" type="Label" parent="."]
-offset_left = 1400.0
-offset_top = 32.0
-offset_right = 1912.0
-offset_bottom = 272.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 100
+offset_left = 1404.0
+offset_top = 44.0
+offset_right = 1884.0
+offset_bottom = 144.0
+theme_override_colors/font_color = Color(0.960784, 0.772549, 0.258824, 1)
+theme_override_font_sizes/font_size = 76
 text = "VICTORY!"
 horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Node2D" type="Container" parent="."]
 offset_left = 392.0
 offset_right = 392.0
 
 [node name="NewGameButton" type="Button" parent="."]
-offset_left = 1400.0
+offset_left = 1392.0
 offset_top = 944.0
-offset_right = 1920.0
-offset_bottom = 1092.0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
-theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 50
-theme_override_styles/focus = SubResource("StyleBoxEmpty_b4vyu")
-theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_t054u")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_rkvnv")
-theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_hm7kt")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_vuf8y")
-theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_8npfh")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_ema6g")
-theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_aficb")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_8gx86")
-theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_51qk6")
-theme_override_styles/normal = SubResource("StyleBoxEmpty_qpgqk")
+offset_right = 1896.0
+offset_bottom = 1052.0
+theme_override_font_sizes/font_size = 44
 text = "Play Again"
-icon = ExtResource("3_pslnv")
-icon_alignment = 1
 
 [node name="NamePopup" type="Panel" parent="."]
 visible = false
@@ -523,13 +520,14 @@ stream = ExtResource("7_ticir")
 
 [node name="CodeLabel" type="Label" parent="."]
 visible = false
-offset_left = 1373.0
-offset_top = 718.0
-offset_right = 1896.0
-offset_bottom = 796.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 50
+offset_left = 1416.0
+offset_top = 720.0
+offset_right = 1872.0
+offset_bottom = 772.0
+theme_override_colors/font_color = Color(0.290196, 0.172549, 0.101961, 1)
+theme_override_font_sizes/font_size = 32
 text = "Share This Level Code"
+horizontal_alignment = 1
 
 [node name="Label" type="Label" parent="CodeLabel"]
 layout_mode = 0
