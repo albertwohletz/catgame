@@ -22,6 +22,7 @@ var _is_hovered: bool = false
 var _is_teleporting: bool = false
 var _is_flashing: bool = false
 var _hover_scale_tween: Tween
+var _enter_scale_tween: Tween
 var _flash_tween: Tween
 var delta_x = 0
 var delta_y = 0
@@ -126,6 +127,8 @@ func _animate_hover_scale(hovered: bool) -> void:
 	var root_sp = get_node_or_null("AnimatedSprite")
 	if root_sp == null:
 		return
+	if hovered and _enter_scale_tween and _enter_scale_tween.is_valid():
+		_enter_scale_tween.kill()
 	if _hover_scale_tween and _hover_scale_tween.is_valid():
 		_hover_scale_tween.kill()
 	var target = _base_sprite_scale * (1.12 if hovered else 1.0)
@@ -144,9 +147,11 @@ func play_enter_animation() -> void:
 		return
 	var target_scale: Vector2 = _base_sprite_scale
 	sprite_node.scale = target_scale * 0.35
-	var tween = create_tween()
-	tween.tween_property(sprite_node, "scale", target_scale * 1.08, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(sprite_node, "scale", target_scale, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	if _enter_scale_tween and _enter_scale_tween.is_valid():
+		_enter_scale_tween.kill()
+	_enter_scale_tween = create_tween()
+	_enter_scale_tween.tween_property(sprite_node, "scale", target_scale * 1.08, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_enter_scale_tween.tween_property(sprite_node, "scale", target_scale, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
 func set_glow(enabled: bool, color: Color = Color(0.2, 0.95, 1.0, 1.0)) -> void:
 	if enabled:
