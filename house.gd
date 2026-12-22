@@ -137,16 +137,25 @@ func score_next_cat():
 		score_cat(cat_in_house, score_animation_delay)
 
 func star_swap(cat: Cat) -> bool:
-	# Get the opposite of what we had.
+	# Get a random cat outside with the opposite star status.
+	var candidates: Array[Cat] = []
 	for outside_cat in cats_outside:
 		if outside_cat.star != cat.star:
-			targeting_cat.ability_used = true
-			var index = cats_inside.find(cat)
-			cats_inside[index] = outside_cat
-			outside_cat.on_enter()
-			display_cats(cats_inside)
-			return true
-	return false
+			candidates.append(outside_cat)
+	if candidates.is_empty():
+		return false
+
+	var index = cats_inside.find(cat)
+	if index == -1:
+		return false
+
+	var outside_cat: Cat = candidates.pick_random()
+	cats_outside.erase(outside_cat)
+	cats_outside.append(cat)
+	cats_inside[index] = outside_cat
+	outside_cat.on_enter()
+	display_cats(cats_inside)
+	return true
 	
 func _on_click_cat(cat: Cat, cat_object):
 	# We are actively targeting an ability, use on clicked cat.
@@ -173,6 +182,7 @@ func _on_click_cat(cat: Cat, cat_object):
 				else:
 					targeting_cat.ability_used = false
 
+		targeting_cat.targeting_ability = false
 		targeting_cat = null
 		targeting_ability = false
 		return

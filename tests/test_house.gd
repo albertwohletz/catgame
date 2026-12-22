@@ -20,6 +20,7 @@ func get_tests() -> Array[String]:
 		"test_silence_cats_neutralizes_noise",
 		"test_refresh_cats_resets_other_abilities_only",
 		"test_bug_catcher_scores_next_cat",
+		"test_star_swap_preserves_deck_and_handles_no_match",
 		"test_scoring_caps_popularity_and_cash",
 		"test_win_game_triggers_with_four_star_cats",
 		"test_overflow_collapse_when_extra_exceeds_tower",
@@ -284,6 +285,41 @@ func test_bug_catcher_scores_next_cat() -> void:
 	assert_true(bug_catcher.ability_used, "Bug Catcher should consume its ability")
 	assert_true(fortune in house.cats_inside, "Bug Catcher should admit the next cat")
 	assert_eq(house.total_cash, 3, "Bug Catcher should immediately score the admitted cat")
+	await free_node(house)
+
+func test_star_swap_preserves_deck_and_handles_no_match() -> void:
+	var tramp = load_cat_copy("trampoline_cat")
+	var chill = load_cat_copy("chill_cat")
+	var star = load_cat_copy("party_cat")
+	var fat = load_cat_copy("fat_cat")
+	var deck: Array[Cat] = [tramp, chill, star, fat]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var tramp_node = _admit_specific_cat(house, tramp)
+	var chill_node = _admit_specific_cat(house, chill)
+	# Outside: [star, fat]; Inside: [tramp, chill]
+
+	house._on_click_cat(tramp, tramp_node)
+	assert_true(tramp.targeting_ability)
+	house._on_click_cat(chill, chill_node)
+
+	assert_true(tramp.ability_used, "Successful star swap consumes ability")
+	assert_false(tramp.targeting_ability, "Targeting flag resets after swap")
+	assert_true(star in house.cats_inside, "Star cat should be swapped inside")
+	assert_false(star in house.cats_outside, "Swapped-in star cat must be removed from outside")
+	assert_true(chill in house.cats_outside, "Swapped-out cat must be returned outside")
+	assert_false(chill in house.cats_inside, "Swapped-out cat must leave house")
+	assert_eq(house.cats_inside.size() + house.cats_outside.size(), 4, "Total deck count must be conserved")
+
+	# Reset ability and try swapping a non-star when no star cats remain outside
+	tramp.ability_used = false
+	var tramp_sprite = house.cat_sprites[0]
+	house._on_click_cat(tramp, tramp_sprite)
+	house._on_click_cat(tramp, tramp_sprite)
+	assert_false(tramp.ability_used, "Failed star swap must not consume ability")
+	assert_false(tramp.targeting_ability, "Failed star swap must still clear targeting highlight")
+	assert_false(house.targeting_ability)
 	await free_node(house)
 
 func test_scoring_caps_popularity_and_cash() -> void:
