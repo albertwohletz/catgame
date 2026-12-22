@@ -9,6 +9,7 @@ func get_suite_name() -> String:
 
 func get_tests() -> Array[String]:
 	return [
+		"test_display_and_web_export_mobile_config",
 		"test_all_scenes_have_valid_signal_connections",
 		"test_starting_deck_cats_are_independent_instances",
 		"test_game_select_sorts_cats_by_cost_and_roundtrips_share_code",
@@ -18,6 +19,20 @@ func get_tests() -> Array[String]:
 		"test_iou_penalty_on_negative_cash",
 		"test_iou_penalty_on_negative_popularity",
 	]
+
+func test_display_and_web_export_mobile_config() -> void:
+	assert_true(ProjectSettings.get_setting("display/window/size/resizable"), "Window should be resizable for desktop and mobile web rotation")
+	assert_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "canvas_items")
+	assert_eq(ProjectSettings.get_setting("display/window/stretch/aspect"), "keep")
+
+	var cfg = ConfigFile.new()
+	assert_eq(cfg.load("res://export_presets.cfg"), OK)
+	assert_eq(cfg.get_value("preset.0", "exclude_filter", ""), "tests/*")
+	assert_eq(cfg.get_value("preset.0.options", "html/canvas_resize_policy", 0), 2)
+	assert_true(cfg.get_value("preset.0.options", "html/experimental_virtual_keyboard", false))
+	var head: String = cfg.get_value("preset.0.options", "html/head_include", "")
+	assert_contains(head, "100dvh", "Web head_include should use 100dvh for iOS Safari")
+	assert_contains(head, "orientationchange", "Web head_include should nudge resize on iOS orientationchange")
 
 func test_all_scenes_have_valid_signal_connections() -> void:
 	var scene_dirs: Array[String] = ["res://", "res://cats/"]
