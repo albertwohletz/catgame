@@ -21,6 +21,7 @@ func get_tests() -> Array[String]:
 		"test_cat_in_house_dbz_cat_zero_and_positive_popularity",
 		"test_cat_in_house_frees_placeholder_sprite",
 		"test_tooltip_positive_delay_shows_and_hides",
+		"test_tooltip_zero_delay_shows_immediately",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -227,4 +228,18 @@ func test_tooltip_positive_delay_shows_and_hides() -> void:
 	assert_true(tt.visible, "Tooltip should appear after delay")
 	tt.hide_tooltip()
 	assert_false(tt.visible, "Tooltip should hide on hide_tooltip")
+	await free_node(tt)
+
+func test_tooltip_zero_delay_shows_immediately() -> void:
+	var tt = TooltipScene.instantiate()
+	tt.tooltip_delay = 0
+	tree.root.add_child(tt)
+	await wait_frames(1)
+
+	assert_false(tt.visible)
+	tt.show_tooltip("Instant tooltip")
+	assert_true(tt.visible, "Zero-delay tooltip should appear immediately without timer error")
+	assert_eq(tt.get_node("RichTextLabel").text, "Instant tooltip")
+	tt.hide_tooltip()
+	assert_false(tt.visible)
 	await free_node(tt)
