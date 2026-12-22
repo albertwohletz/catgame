@@ -5,12 +5,12 @@
 
 [resource]
 script = ExtResource("2_poul4")
-name = "Coffee Cat"
+name = "Barista Cat"
 cost = 5
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "Refreshes all cat's abilities.  Does not refresh other coffee cats."
+ability_description = "Refreshes all cats' abilities. Does not refresh other Barista Cats."
 animated_sprite = ExtResource("1_cdds4")
 ability_used = false
 star = false

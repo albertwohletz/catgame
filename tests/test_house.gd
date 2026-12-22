@@ -358,9 +358,10 @@ func test_refresh_cats_resets_other_abilities_only() -> void:
 	police.ability_used = true
 
 	house._on_click_cat(coffee1, house.cat_sprites[0])
-	assert_false(police.ability_used, "Coffee Cat refreshes non-coffee cat abilities")
-	assert_true(coffee2.ability_used, "Coffee Cat does not refresh other Coffee Cats")
-	assert_true(coffee1.ability_used, "Coffee Cat consumes its own ability")
+	assert_eq(coffee1.name, "Barista Cat", "Barista Cat resource uses updated display name")
+	assert_false(police.ability_used, "Barista Cat refreshes non-Barista cat abilities")
+	assert_true(coffee2.ability_used, "Barista Cat does not refresh other Barista Cats")
+	assert_true(coffee1.ability_used, "Barista Cat consumes its own ability")
 	await free_node(house)
 
 func test_bug_catcher_scores_next_cat() -> void:
@@ -783,7 +784,7 @@ func test_witch_photographer_and_coffee_custom_animations() -> void:
 	assert_eq(h2.total_cash, 9)
 	await free_node(h2)
 
-	# 3. Coffee Cat tosses flying mugs ONLY to spent active cats + always puffs steam on Coffee Cat
+	# 3. Barista Cat tosses flying mugs ONLY to spent active cats + always puffs steam on Barista Cat
 	var coffee = load_cat_copy("coffee_cat")
 	var spent_police = load_cat_copy("police_cat")
 	var ready_sus = load_cat_copy("amogus_cat")
@@ -806,7 +807,7 @@ func test_witch_photographer_and_coffee_custom_animations() -> void:
 			steam_count += 1
 		elif fx.kind == CatAbilityEffects.EffectKind.COFFEE_CUP:
 			cup_count += 1
-	assert_eq(steam_count, 1, "Coffee Cat always emits a warm steam puff")
-	assert_eq(cup_count, 1, "Coffee Cat tosses flying mug ONLY to spent active cat (not ready or passive cats)")
+	assert_eq(steam_count, 1, "Barista Cat always emits a warm steam puff")
+	assert_eq(cup_count, 1, "Barista Cat tosses flying mug ONLY to spent active cat (not ready or passive cats)")
 	assert_false(spent_police.ability_used, "Spent Police Cat is refreshed")
 	await free_node(h3)
