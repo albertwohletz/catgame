@@ -1,5 +1,7 @@
 extends Node2D
 
+const GameConstants = preload("res://game_constants.gd")
+
 @export var house_scene: PackedScene
 @export var shop_scene: PackedScene
 @export var cats : Array[Cat] # Starting deck
@@ -8,7 +10,7 @@ extends Node2D
 @export var popularity : int = 0
 @export var cash : int = 0
 @export var day : int = 1
-@export var max_days : int = 25
+@export var max_days : int = GameConstants.MAX_DAYS
 @export var cat_resource_folder: String = "res://cats/"
 var lost_last_day : bool
 
@@ -81,22 +83,22 @@ func _on_house_switch_scene(lost: bool):
 	if cash < 0:
 		current_scene.queue_free()
 		$IOUScene.show()
-		$IOUScene.get_node("UI").update_stats(popularity, cash, max(-1 * popularity, -10), -1 * cash, -1)
+		$IOUScene.get_node("UI").update_stats(popularity, cash, max(-1 * popularity, -GameConstants.IOU_PENALTY), -1 * cash, -1)
 		await _wait_for_iou_or_timeout(5.0)
 		if not is_inside_tree():
 			return
 		$IOUScene.hide()
-		popularity = max(popularity - 10, 0)
+		popularity = max(popularity - GameConstants.IOU_PENALTY, 0)
 		cash = 0
 	elif popularity < 0:
 		current_scene.queue_free()
 		$IOUScene.show()
-		$IOUScene.get_node("UI").update_stats(popularity, cash, -1 * popularity, max(-1 * cash, -10), -1)
+		$IOUScene.get_node("UI").update_stats(popularity, cash, -1 * popularity, max(-1 * cash, -GameConstants.IOU_PENALTY), -1)
 		await _wait_for_iou_or_timeout(5.0)
 		if not is_inside_tree():
 			return
 		$IOUScene.hide()
-		cash = max(cash - 10, 0)
+		cash = max(cash - GameConstants.IOU_PENALTY, 0)
 		popularity = 0
 	
 	if day < max_days:

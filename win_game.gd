@@ -1,4 +1,7 @@
 extends Node2D
+
+const GameConstants = preload("res://game_constants.gd")
+
 @export var cat_in_house: PackedScene
 var run_stats
 
@@ -13,7 +16,7 @@ func set_stats(stats: RunStats):
 	$WinGameMeow.play()
 	run_stats = stats
 	visible = true 
-	var str = "Days Left: %d\n" % (25 - run_stats.days)
+	var str = "Days Left: %d\n" % (GameConstants.MAX_DAYS - run_stats.days)
 	str += "Tower Size: %d\n" % run_stats.cat_tower_size
 	str += "Cats: %d\n" % run_stats.cats.size()
 	str += "Days Failed: %d\n" % run_stats.days_failed
@@ -43,7 +46,7 @@ func set_stats(stats: RunStats):
 		$NamePopup/PartyCat.play()
 		$NamePopup/PartyCat2.play()
 	
-	if run_stats.scenario == 5:
+	if run_stats.scenario == GameConstants.RANDOM_SCENARIO_ID:
 		$CodeLabel.show()
 		$CodeLabel/Label.text = run_stats.scenario_code
 	else:

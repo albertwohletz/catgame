@@ -1,5 +1,7 @@
 extends Node
 
+const GameConstants = preload("res://game_constants.gd")
+
 # The path to our save file. "user://" is a special Godot path that points to the
 # application's data folder on the user's computer, which is the correct place for save files.
 const SAVE_PATH = "user://save_data.json"
@@ -215,8 +217,9 @@ func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
 func upload_score(username: String, run_stats: RunStats):
 	if username == 'fish':
 		save_username('adrian_adrian')
-	print('saving score: ', username, 25 - run_stats.days, run_stats.scenario)
-	var sw_result: Dictionary = await SilentWolf.Scores.save_score(username, 25 - run_stats.days, "scenario_" + str(run_stats.scenario + 1)).sw_save_score_complete
+	var days_left = GameConstants.MAX_DAYS - run_stats.days
+	print('saving score: ', username, days_left, run_stats.scenario)
+	var sw_result: Dictionary = await SilentWolf.Scores.save_score(username, days_left, "scenario_" + str(run_stats.scenario + 1)).sw_save_score_complete
 	print("Score persisted successfully: " + str(sw_result.score_id))
 
 func upload_manual_score(username: String, days_remaining: int, scenario: int):

@@ -1,17 +1,20 @@
 extends Node2D
+
+const GameConstants = preload("res://game_constants.gd")
+
 signal end_day
 
 func set_popularity(pop):
 	if pop >= 0:
-		$Popularity.text = "[color=#695f15]Popularity: " + str(pop) + " / 65 [/color]"
+		$Popularity.text = "[color=#695f15]Popularity: %d / %d [/color]" % [pop, GameConstants.MAX_POPULARITY]
 	else:
-		$Popularity.text = "[color=red]Popularity: " + str(pop) + " / 65 [/color]"
+		$Popularity.text = "[color=red]Popularity: %d / %d [/color]" % [pop, GameConstants.MAX_POPULARITY]
 	
 func set_cash(cash):
 	if cash >= 0:
-		$Cash.text = "[color=#067d20]Cash: " + str(cash) + " / 30[/color]"
+		$Cash.text = "[color=#067d20]Cash: %d / %d[/color]" % [cash, GameConstants.MAX_CASH]
 	else:
-		$Cash.text = "[color=red]Cash: " + str(cash) + " / 30[/color]"
+		$Cash.text = "[color=red]Cash: %d / %d[/color]" % [cash, GameConstants.MAX_CASH]
 	
 func update_trouble_chance(num_trouble, num_cats):
 	var ratio = float(num_trouble) / float(num_cats) if num_cats > 0 else 0.0
@@ -30,14 +33,9 @@ func update_stats(start_popularity, start_cash, earned_pop, earned_cash, days):
 		$Popularity.text = $Popularity.text + "[color=#695f15] +" + str(earned_pop) + "[/color]"
 	elif earned_pop < 0:
 		$Popularity.text = $Popularity.text + " [color=red]" + str(earned_pop) + "[/color]"
-	
-	if start_cash >= 0:
-		$Cash.text = "[color=#067d20]Cash: " + str(start_cash) + " / 30[/color]"
-	else:
-		$Cash.text = "[color=red]Cash: " + str(start_cash) + " / 30[/color]"
 		
 	if days >= 0:
-		$Days.text = "Days: " + str(days) + " / 25"
+		$Days.text = "Days: %d / %d" % [days, GameConstants.MAX_DAYS]
 	if earned_cash > 0:
 		$Cash.text = $Cash.text + "[color=#067d20] +" + str(earned_cash) + "[/color]"
 	elif earned_cash < 0:

@@ -1,5 +1,7 @@
 extends Node2D
 
+const GameConstants = preload("res://game_constants.gd")
+
 @export var available_cat_types : Array[Cat]
 @export var current_cats: Array[Cat]
 @export var max_each_cat : int = 4
@@ -20,14 +22,14 @@ func cat_sorter(a, b):
 	return false
 	
 func get_cat_tower_upgrade_cost(cat_tower_size):
-	return min(cat_tower_size-3, 12)
+	return min(cat_tower_size - 3, GameConstants.MAX_TOWER_UPGRADE_COST)
 
 func update_labels():
-	$PopularityLabel.text = str(popularity) + '/65'
-	$CashLabel.text = str(cash) + ' / 30'
+	$PopularityLabel.text = "%d/%d" % [popularity, GameConstants.MAX_POPULARITY]
+	$CashLabel.text = "%d / %d" % [cash, GameConstants.MAX_CASH]
 	$UpgradeTree.get_node("TreeUpgradeCostLabel").text = '$' + str(get_cat_tower_upgrade_cost(cat_tower_size))
 	$UpgradeTree.get_node("TreeLevelLabel").text = str(cat_tower_size)
-	$DayLabel.text = str(25-day)
+	$DayLabel.text = str(GameConstants.MAX_DAYS - day)
 	
 	for cat_in_shop in cats_in_shop:
 		if cat_in_shop.cat.cost > popularity:

@@ -1,5 +1,7 @@
 extends Node2D
 
+const GameConstants = preload("res://game_constants.gd")
+
 @export var cat_resources : Array[Cat]
 @export var cat_tower_size: int = 5
 @export var total_pop: int = 0
@@ -66,7 +68,7 @@ func extra_cat(num_cat : int):
 		
 func open_door():
 	var starting_trouble = trouble
-	if trouble >= 3 or house_full or day_over or ending_day or teleporting:
+	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting:
 		return
 	if next_cat == null and cats_outside.is_empty():
 		print("There are no cats outside!")
@@ -315,7 +317,7 @@ func update_stats():
 	$CatTower.set_trouble(trouble)
 	$UI.update_trouble_chance(calculate_trouble_chance(), len(cats_outside))
 	
-	if trouble >= 3:
+	if trouble >= GameConstants.MAX_NOISE:
 		lose_day(true)
 	elif house_full:
 		lose_day(false)
@@ -582,7 +584,7 @@ func score_cats():
 	for cat_in_house in cat_sprites:
 		var pop = cat_in_house.cat.get_popularity(cats_inside, cat_tower_size)
 		if pop != 0:
-			total_pop = min(65, total_pop + pop)
+			total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
 			scored_pop += pop
 			_highlight_synergies_for(cat_in_house.cat)
 			cat_in_house.score_popularity_animation(pop, score_animation_delay)
@@ -593,7 +595,7 @@ func score_cats():
 	
 	for cat_in_house in cat_sprites:
 		var cash = cat_in_house.cat.get_cash(cats_inside)
-		total_cash = min(30, total_cash + cash)
+		total_cash = min(GameConstants.MAX_CASH, total_cash + cash)
 		scored_cash += cash
 		if cash != 0:
 			_highlight_synergies_for(cat_in_house.cat)
@@ -606,13 +608,13 @@ func score_cat(cat_in_house: Node, animation_duration):
 	var cash = cat.get_cash(cats_inside)
 		
 	if pop != 0:
-		total_pop = min(65, total_pop + pop)
+		total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
 		cat_in_house.score_popularity_animation(pop, animation_duration)
 		scored_pop += pop
 		await get_tree().create_timer(animation_duration).timeout
 		
 	if cash != 0:
-		total_cash = min(30, total_cash + cash)
+		total_cash = min(GameConstants.MAX_CASH, total_cash + cash)
 		cat_in_house.score_cash_animation(cash, animation_duration)
 		scored_cash += cash
 		await get_tree().create_timer(animation_duration).timeout
@@ -632,8 +634,8 @@ func end_day() -> void:
 		if cat.star:
 			star_count += 1
 			
-	if trouble < 3 and not house_full and not day_over:
-		if star_count >= 4:
+	if trouble < GameConstants.MAX_NOISE and not house_full and not day_over:
+		if star_count >= GameConstants.STARS_TO_WIN:
 			emit_signal("win_game")
 			return
 			
@@ -646,7 +648,7 @@ func end_day() -> void:
 	for cat in cats_inside:
 		cat.clean_up()
 		
-	emit_signal("scene_ended", trouble >= 3 or house_full)
+	emit_signal("scene_ended", trouble >= GameConstants.MAX_NOISE or house_full)
 	
 func view_deck(pick_cat : bool):
 	$ViewDeck.visible = true
