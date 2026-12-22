@@ -1,74 +1,198 @@
 extends Button
 
+const OutlineShader = preload("res://cat_outline.gdshader")
+const PopularityBingSound = preload("res://sounds/popularity_bing.mp3")
+
+enum TargetState { INVALID = -1, NORMAL = 0, VALID = 1, CASTING = 2 }
+
 @export var cat: Cat
-			
-signal click_cat(cat_resource, object)
 @export var show_name: bool = false
+@export var interactive_in_house: bool = false
+
+signal click_cat(cat_resource, object)
+signal hover_changed(cat_object, is_hovered)
+
 @onready var particles: CPUParticles2D = $CPUParticles2D
 
 var _dissolve_material: ShaderMaterial
-var _glow_tween: Tween
-var _highlight_tween: Tween
+var _outline_materials: Dictionary = {} # AnimatedSprite2D -> ShaderMaterial
+var _base_sprite_scale: Vector2 = Vector2.ONE
+var _target_state: int = TargetState.NORMAL
+var _is_hovered: bool = false
+var _is_teleporting: bool = false
+var _is_flashing: bool = false
+var _hover_scale_tween: Tween
+var _flash_tween: Tween
 var delta_x = 0
 var delta_y = 0
+
+func _get_animated_sprites() -> Array[AnimatedSprite2D]:
+	var result: Array[AnimatedSprite2D] = []
+	var root_sp = get_node_or_null("AnimatedSprite")
+	if root_sp == null:
+		return result
+	if root_sp is AnimatedSprite2D:
+		result.append(root_sp)
+	for child in root_sp.get_children():
+		if child is AnimatedSprite2D:
+			result.append(child)
+	return result
+
+func _get_or_create_outline_material(sp: AnimatedSprite2D) -> ShaderMaterial:
+	if _outline_materials.has(sp) and is_instance_valid(_outline_materials[sp]):
+		return _outline_materials[sp]
+	var mat = ShaderMaterial.new()
+	mat.shader = OutlineShader
+	_outline_materials[sp] = mat
+	if not sp.frame_changed.is_connected(_on_sprite_frame_changed.bind(sp)):
+		sp.frame_changed.connect(_on_sprite_frame_changed.bind(sp))
+	_sync_sprite_outline_region(sp, mat)
+	return mat
+
+func _on_sprite_frame_changed(sp: AnimatedSprite2D) -> void:
+	if _is_teleporting or not is_instance_valid(sp):
+		return
+	if _outline_materials.has(sp) and sp.material == _outline_materials[sp]:
+		_sync_sprite_outline_region(sp, _outline_materials[sp])
+
+func _sync_sprite_outline_region(sp: AnimatedSprite2D, mat: ShaderMaterial) -> void:
+	var sf: SpriteFrames = sp.sprite_frames
+	var uv_min = Vector2.ZERO
+	var uv_max = Vector2.ONE
+	if sf != null:
+		var anim_name: StringName = sp.animation
+		if anim_name == &"" or not sf.has_animation(anim_name):
+			var names = sf.get_animation_names()
+			if not names.is_empty():
+				anim_name = names[0]
+		if sf.has_animation(anim_name) and sf.get_frame_count(anim_name) > 0:
+			var frame_idx = clampi(sp.frame, 0, sf.get_frame_count(anim_name) - 1)
+			var tex = sf.get_frame_texture(anim_name, frame_idx)
+			if tex is AtlasTexture and tex.atlas != null:
+				var atlas_sz = tex.atlas.get_size()
+				if atlas_sz.x > 0.0 and atlas_sz.y > 0.0:
+					uv_min = tex.region.position / atlas_sz
+					uv_max = tex.region.end / atlas_sz
+	mat.set_shader_parameter("region_uv_min", uv_min)
+	mat.set_shader_parameter("region_uv_max", uv_max)
+	var eff_scale = sp.scale.abs()
+	var root_sp = get_node_or_null("AnimatedSprite")
+	if root_sp != null and root_sp != sp and root_sp is Node2D:
+		eff_scale *= root_sp.scale.abs()
+	mat.set_shader_parameter("pixel_scale", eff_scale)
+
+func _apply_outline(color: Color, width: float, pulse_speed: float = 0.0, pulse_min: float = 0.45, tint: Color = Color(1, 1, 1, 0)) -> void:
+	if _is_teleporting:
+		return
+	for sp in _get_animated_sprites():
+		var mat = _get_or_create_outline_material(sp)
+		_sync_sprite_outline_region(sp, mat)
+		mat.set_shader_parameter("outline_color", color)
+		mat.set_shader_parameter("outline_width", width)
+		mat.set_shader_parameter("pulse_speed", pulse_speed)
+		mat.set_shader_parameter("pulse_min", pulse_min)
+		mat.set_shader_parameter("tint_color", tint)
+		sp.material = mat
+
+func _clear_outline() -> void:
+	if _is_teleporting:
+		return
+	for sp in _get_animated_sprites():
+		sp.material = null
+
+func _update_visual_highlight() -> void:
+	if _is_teleporting or _is_flashing:
+		return
+	if _target_state == TargetState.CASTING:
+		modulate = Color(1, 1, 1, 1)
+		_apply_outline(Color(1.0, 0.88, 0.15, 1.0), 8.0, 5.0, 0.6, Color(1.0, 0.98, 0.82, 0.22))
+	elif _target_state == TargetState.VALID:
+		modulate = Color(1, 1, 1, 1)
+		if _is_hovered:
+			_apply_outline(Color(0.25, 1.0, 0.35, 1.0), 9.0, 0.0, 1.0, Color(0.8, 1.0, 0.82, 0.22))
+		else:
+			_apply_outline(Color(0.05, 0.95, 1.0, 1.0), 7.0, 4.5, 0.45)
+	elif _target_state == TargetState.INVALID:
+		modulate = Color(0.58, 0.58, 0.58, 0.82)
+		_clear_outline()
+	else:
+		modulate = Color(1, 1, 1, 1)
+		if interactive_in_house and cat != null and cat.has_active_ability():
+			_apply_outline(Color(0.15, 0.92, 1.0, 0.85), 4.5, 2.4, 0.3)
+		else:
+			_clear_outline()
+
+func _animate_hover_scale(hovered: bool) -> void:
+	var root_sp = get_node_or_null("AnimatedSprite")
+	if root_sp == null:
+		return
+	if _hover_scale_tween and _hover_scale_tween.is_valid():
+		_hover_scale_tween.kill()
+	var target = _base_sprite_scale * (1.12 if hovered else 1.0)
+	_hover_scale_tween = create_tween()
+	_hover_scale_tween.tween_property(root_sp, "scale", target, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func get_sprite_center_global() -> Vector2:
+	var root_sp = get_node_or_null("AnimatedSprite")
+	if root_sp is Node2D:
+		return root_sp.global_position
+	return global_position + Vector2(104, 71)
 
 func play_enter_animation() -> void:
 	var sprite_node = get_node_or_null("AnimatedSprite")
 	if sprite_node == null:
 		return
-	var target_scale: Vector2 = sprite_node.scale
+	var target_scale: Vector2 = _base_sprite_scale
 	sprite_node.scale = target_scale * 0.35
 	var tween = create_tween()
 	tween.tween_property(sprite_node, "scale", target_scale * 1.08, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(sprite_node, "scale", target_scale, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
-func set_glow(enabled: bool, color: Color = Color(0.2, 0.95, 1.0, 0.45)) -> void:
-	var rect: ColorRect = get_node_or_null("AbilityInUseRect")
-	if rect == null:
-		return
-	if _glow_tween and _glow_tween.is_valid():
-		_glow_tween.kill()
-	if not enabled:
-		rect.visible = false
-		return
-	rect.visible = true
-	rect.color = Color(color.r, color.g, color.b, color.a * 0.4)
-	_glow_tween = create_tween().set_loops()
-	_glow_tween.tween_property(rect, "color:a", color.a, 0.55).set_ease(Tween.EASE_IN_OUT)
-	_glow_tween.tween_property(rect, "color:a", color.a * 0.3, 0.55).set_ease(Tween.EASE_IN_OUT)
+func set_glow(enabled: bool, color: Color = Color(0.2, 0.95, 1.0, 1.0)) -> void:
+	if enabled:
+		_apply_outline(color, 4.5, 4.0, 0.45)
+	else:
+		_update_visual_highlight()
 
-func flash_highlight(color: Color = Color(0.4, 0.95, 1.0, 0.75), duration: float = 0.55) -> void:
-	var rect: ColorRect = get_node_or_null("AbilityInUseRect")
-	if rect == null:
+func flash_highlight(color: Color = Color(0.4, 0.95, 1.0, 1.0), duration: float = 0.55) -> void:
+	if _is_teleporting:
 		return
-	if _highlight_tween and _highlight_tween.is_valid():
-		_highlight_tween.kill()
-	rect.visible = true
-	rect.color = color
-	_highlight_tween = create_tween()
-	_highlight_tween.tween_property(rect, "color:a", 0.0, duration).set_ease(Tween.EASE_OUT)
-	_highlight_tween.tween_callback(func():
-		if is_instance_valid(rect) and not (_glow_tween and _glow_tween.is_valid()):
-			rect.visible = false
+	var sprites = _get_animated_sprites()
+	if sprites.is_empty():
+		return
+	if _flash_tween and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_is_flashing = true
+	var start_outline = Color(color.r, color.g, color.b, 1.0)
+	var start_tint = Color(color.r, color.g, color.b, 0.28)
+	_apply_outline(start_outline, 5.5, 0.0, 1.0, start_tint)
+	_flash_tween = create_tween().set_parallel(true)
+	for sp in sprites:
+		var mat = _get_or_create_outline_material(sp)
+		_flash_tween.tween_property(mat, "shader_parameter/outline_color:a", 0.0, duration).set_ease(Tween.EASE_OUT)
+		_flash_tween.tween_property(mat, "shader_parameter/tint_color:a", 0.0, duration).set_ease(Tween.EASE_OUT)
+	_flash_tween.chain().tween_callback(func():
+		_is_flashing = false
+		if is_inside_tree():
+			_update_visual_highlight()
 	)
 
 func set_target_state(state: int) -> void:
-	# state: 1 = valid target, -1 = dimmed invalid target, 0 = normal
-	if state == 1:
-		modulate = Color(1, 1, 1, 1)
-		set_glow(true, Color(0.2, 1.0, 0.85, 0.45))
-	elif state == -1:
-		modulate = Color(0.65, 0.65, 0.65, 0.85)
-		set_glow(false)
-	else:
-		modulate = Color(1, 1, 1, 1)
-		set_glow(false)
-	
+	# state: CASTING (2), VALID (1), NORMAL (0), INVALID (-1)
+	_target_state = state
+	if state != TargetState.VALID:
+		_animate_hover_scale(false)
+	elif _is_hovered:
+		_animate_hover_scale(true)
+	_update_visual_highlight()
+
+func is_valid_target() -> bool:
+	return _target_state == TargetState.VALID
+
 func bounce(node, bounce_height, bounce_duration):
 	var original_position = node.position
 
-	# Bounce NoiseIcon
-	var tween = create_tween().set_loops() # Loop the animation
+	var tween = create_tween().set_loops()
 	tween.tween_property(node, "position:y", original_position.y - bounce_height / 2, bounce_duration).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(node, "position:y", original_position.y + bounce_height / 2, bounce_duration).set_ease(Tween.EASE_IN_OUT)
 
@@ -88,6 +212,7 @@ func transporter_animation(animation_duration: float = 3.0) -> void:
 		return
 		
 	print("transporter_animation...")
+	_is_teleporting = true
 	_dissolve_material.set_shader_parameter("dissolve_amount", 0.0)
 	_apply_material_to_sprite(sprite_node, _dissolve_material)
 
@@ -103,14 +228,15 @@ func transporter_animation(animation_duration: float = 3.0) -> void:
 	particles.emitting = false
 	_dissolve_material.set_shader_parameter("dissolve_amount", 0.0)
 	_apply_material_to_sprite(sprite_node, null)
+	_is_teleporting = false
+	_update_visual_highlight()
 
 func remove_button_styling():
-	var style = StyleBoxEmpty.new() # An empty style box
+	var style = StyleBoxEmpty.new()
 
-	# Clear or override the styles
 	self.add_theme_stylebox_override("hover", style)
 	self.add_theme_stylebox_override("pressed", style)
-	self.add_theme_stylebox_override("focus", style) #Optional, removes focus outline.
+	self.add_theme_stylebox_override("focus", style)
 
 func update_labels():
 	$AbilityLabel.text = ""
@@ -144,21 +270,25 @@ func update_labels():
 			$CashLabel.text = str(cat.get_cash([]))
 			$PopularityLabel.text = str(cat.get_popularity([], 0))
 
-
 func score_popularity_animation(popularity, animation_duration):
 	if popularity == 0:
 		return
 	
 	if popularity > 0:
 		$ScorePopLabel.text = "+" + str(popularity)
-		$AnimationPlayer.play("score_popularity_flash")
+		$ScorePopLabel.modulate = Color.WHITE
+		flash_highlight(Color(1.0, 0.88, 0.2, 1.0), animation_duration)
 	elif popularity < 0:
 		$ScorePopLabel.text = str(popularity)
 		$ScorePopLabel.modulate = Color.RED
-		$AnimationPlayer.play("score_popularity_negative_flash")
+		flash_highlight(Color(1.0, 0.2, 0.2, 1.0), animation_duration)
+	$AudioStreamPlayer2D.stream = PopularityBingSound
+	$AudioStreamPlayer2D.play()
 		
 	$ScorePopLabel.visible = true
-	await get_tree().create_timer(animation_duration).timeout	
+	await get_tree().create_timer(animation_duration).timeout
+	if not is_inside_tree():
+		return
 	$ScorePopLabel.visible = false
 
 func score_cash_animation(cash, animation_duration):
@@ -169,18 +299,23 @@ func score_cash_animation(cash, animation_duration):
 	
 	if cash > 0:
 		$ScoreCashLabel.text = "+" + str(cash)
-		$AnimationPlayer.play("score_cash_flash")
+		$ScoreCashLabel.modulate = Color.WHITE
+		flash_highlight(Color(0.15, 0.95, 0.35, 1.0), animation_duration)
 	else:
 		$ScoreCashLabel.text = str(cash)
 		$ScoreCashLabel.modulate = Color.RED
-		$AnimationPlayer.play("score_cash_negative_flash")
+		flash_highlight(Color(1.0, 0.2, 0.2, 1.0), animation_duration)
 		
 	await get_tree().create_timer(animation_duration).timeout
+	if not is_inside_tree():
+		return
 	$ScoreCashLabel.visible = false
 	
 func _ready():
 	$PopularityLabel.text = str(cat.get_popularity([], 0))
 	$CashLabel.text = str(cat.get_cash([]))
+	$ScoreCat.visible = false
+	$AbilityInUseRect.visible = false
 		
 	if cat != null:
 		animate_cat()
@@ -195,8 +330,8 @@ func _ready():
 		var start_pos = $AnimatedSprite.position
 		var freq = 10.0 / float(cat.popularity * cat.popularity)
 		var mag = cat.popularity * 2
-		var tween = create_tween().set_loops() # Loop the animation
-		tween.tween_property($AnimatedSprite, "position:y", start_pos.y+mag, freq)
+		var tween = create_tween().set_loops()
+		tween.tween_property($AnimatedSprite, "position:y", start_pos.y + mag, freq)
 		tween.tween_property($AnimatedSprite, "position:y", start_pos.y, freq)
 	
 	update_ability_icon()
@@ -248,16 +383,13 @@ func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector
 		print_rich("[color=orange]Warning:[/color] AnimatedSprite2D '", sprite.name, "' does not have a SpriteFrames resource assigned.")
 		return Vector2.ZERO
 
-	var animation_name: StringName = sprite.animation # Get current animation
+	var animation_name: StringName = sprite.animation
 	if animation_name == "" or not sprite_frames.has_animation(animation_name):
-		# If no animation is set or the set animation doesn't exist,
-		# try to get the first animation in the list.
 		var anim_names = sprite_frames.get_animation_names()
 		if anim_names.is_empty():
 			print_rich("[color=orange]Warning:[/color] SpriteFrames in '", sprite.name, "' has no animations defined.")
 			return Vector2.ZERO
 		animation_name = anim_names[0]
-		print_rich("[color=gray_light]Info:[/color] AnimatedSprite2D '", sprite.name, "' has no active animation or it's invalid. Using first available animation '", animation_name, "' for size check.")
 
 	if sprite_frames.get_frame_count(animation_name) == 0:
 		print_rich("[color=orange]Warning:[/color] Animation '", animation_name, "' in '", sprite.name, "' has no frames.")
@@ -284,26 +416,20 @@ func animate_cat():
 		add_child(cat_sprite_instance)
 		if cat_sprite_instance is AnimatedSprite2D:
 			var sprite_v2 = get_animated_sprite_original_frame_size(cat_sprite_instance)
-			if (sprite_v2.x != 128 or sprite_v2.y != 128):
-				cat_sprite_instance.scale = Vector2(128.0/sprite_v2.x, 128.0/sprite_v2.y)
+			if sprite_v2.x > 0 and sprite_v2.y > 0 and (sprite_v2.x != 128 or sprite_v2.y != 128):
+				cat_sprite_instance.scale = Vector2(128.0 / sprite_v2.x, 128.0 / sprite_v2.y)
+		_base_sprite_scale = cat_sprite_instance.scale
 				
 		cat_sprite_instance.play()
 		remove_child(placeholder)
 		placeholder.queue_free()
 
-	
 func refresh_display() -> void:
 	if cat == null:
 		return
 	update_labels()
 	if cat.ability_used:
 		cat.targeting_ability = false
-		
-	if cat.targeting_ability:
-		if $AnimationPlayer.current_animation != "ability_active":
-			$AnimationPlayer.play("ability_active")
-	elif $AnimationPlayer.current_animation == "ability_active":
-		$AnimationPlayer.stop()
 	
 	$AbilityIcon.visible = cat.has_active_ability()
 	
@@ -313,12 +439,24 @@ func refresh_display() -> void:
 		if sp and sp.animation != anim_state:
 			sp.play(anim_state)
 
+	_update_visual_highlight()
+
 func _on_pressed() -> void:
 	$CatTooltip.hide_tooltip()
 	emit_signal("click_cat", cat, self)
 	
 func _on_mouse_entered():
+	_is_hovered = true
+	if _target_state == TargetState.VALID:
+		_animate_hover_scale(true)
+		_update_visual_highlight()
+	emit_signal("hover_changed", self, true)
 	$CatTooltip.show_tooltip('[b]' + cat.name + '[/b]' + '\n' + cat.ability_description)
 
 func _on_mouse_exited():
+	_is_hovered = false
+	if _target_state == TargetState.VALID:
+		_animate_hover_scale(false)
+		_update_visual_highlight()
+	emit_signal("hover_changed", self, false)
 	$CatTooltip.hide_tooltip()

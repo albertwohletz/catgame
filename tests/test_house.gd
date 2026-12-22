@@ -205,30 +205,68 @@ func test_boot_removes_cat_from_house() -> void:
 	await free_node(house)
 
 func test_targeting_uses_cat_center_and_touch_cancel_button() -> void:
-	var police = load_cat_copy("police_cat")
+	var hero = load_cat_copy("hero_cat") # BOOT
 	var chill = load_cat_copy("chill_cat")
-	var deck: Array[Cat] = [police, chill]
+	var stretch = load_cat_copy("stretch_cat")
+	var deck: Array[Cat] = [hero, chill, stretch]
 	var house = _spawn_house(deck, 5)
 	await wait_frames(1)
 
-	var police_node = _admit_specific_cat(house, police)
-	_admit_specific_cat(house, chill)
-	await wait_frames(1)
+	var hero_node = _admit_specific_cat(house, hero)
+	var chill_node = _admit_specific_cat(house, chill)
+	var stretch_node = _admit_specific_cat(house, stretch)
+	await wait_frames(2)
 
-	house._on_click_cat(police, police_node)
+	# Idle ready active ability shows subtle silhouette glow only on interactive house cats
+	assert_true(hero_node.get_node("AnimatedSprite").material is ShaderMaterial, "Unused active cat in House should have subtle idle outline")
+	assert_null(chill_node.get_node("AnimatedSprite").material, "Passive cat should have no idle outline")
+	assert_false(chill_node.get_node("AbilityInUseRect").visible, "Legacy misaligned box must remain hidden")
+	assert_false(hero_node.get_node("ScoreCat").visible, "Legacy ScoreCat box must remain hidden")
+
+	# Start targeting with Hero Cat
+	house._on_click_cat(hero, hero_node)
 	assert_true(house.targeting_ability)
 	assert_true(house.cancel_targeting_button.visible, "Touch Cancel button should appear while targeting")
-	assert_true(house.cat_sprites[1].get_node("AbilityInUseRect").visible, "Valid target cat should glow while targeting")
-	var expected_origin = house.to_local(police_node.global_position + police_node.size * 0.5)
-	assert_eq(house.targeted_from, expected_origin, "Targeting arrow origin should anchor at cat center in house space")
+	var expected_origin = house.to_local(hero_node.get_sprite_center_global())
+	assert_eq(house.targeted_from, expected_origin, "Targeting arrow origin should anchor at cat sprite center")
+
+	# Casting cat gets gold aura, valid targets (including multi-part Stretch Cat) get cyan outline
+	var hero_mat: ShaderMaterial = hero_node.get_node("AnimatedSprite").material
+	var chill_mat: ShaderMaterial = chill_node.get_node("AnimatedSprite").material
+	assert_not_null(hero_mat, "Casting cat should have silhouette outline material")
+	assert_not_null(chill_mat, "Valid target cat should have silhouette outline material")
+	assert_true(hero_mat.get_shader_parameter("outline_color").r > 0.9, "Casting aura should be warm gold")
+	assert_true(chill_mat.get_shader_parameter("outline_color").b > 0.9, "Valid target outline should be cyan")
+	for part in ["Top", "Mid", "Bot"]:
+		assert_true(stretch_node.get_node("AnimatedSprite/" + part).material is ShaderMaterial,
+			"Stretch Cat %s segment should receive silhouette outline" % part)
+
+	# Hovering a valid target turns outline green/gold, pops scale up, and snaps arrow tip to target center
+	var base_scale: Vector2 = chill_node._base_sprite_scale
+	chill_node._on_mouse_entered()
+	await tree.create_timer(0.14).timeout
+	assert_true(chill_mat.get_shader_parameter("outline_color").g > 0.9, "Hovered valid target turns bright green/gold")
+	assert_true(chill_node.get_node("AnimatedSprite").scale.x > base_scale.x * 1.05, "Hovered valid target scales up ~10%")
+	assert_eq(house.get_targeting_arrow_endpoint(), house.to_local(chill_node.get_sprite_center_global()),
+		"Desktop targeting arrow should snap to hovered valid target center")
+
+	# Touch input hides targeting arrow cleanly; mouse motion restores it
+	var touch_ev = InputEventScreenTouch.new()
+	touch_ev.pressed = true
+	house._input(touch_ev)
+	assert_false(house.should_draw_targeting_arrow(), "Touch input should hide desktop targeting arrow")
+	var mouse_ev = InputEventMouseMotion.new()
+	house._input(mouse_ev)
+	assert_true(house.should_draw_targeting_arrow(), "Mouse input should restore desktop targeting arrow")
 
 	# Pressing the touch cancel button cleanly cancels without consuming ability
+	chill_node._on_mouse_exited()
 	house.cancel_targeting_button.emit_signal("pressed")
 	assert_false(house.targeting_ability, "Cancel button should exit targeting mode")
-	assert_false(police.targeting_ability, "Cancel button should clear cat targeting highlight")
-	assert_false(house.cat_sprites[1].get_node("AbilityInUseRect").visible, "Target glow clears on cancel")
-	assert_false(police.ability_used, "Canceling must not consume the ability")
+	assert_false(hero.targeting_ability, "Cancel button should clear cat targeting highlight")
+	assert_false(hero.ability_used, "Canceling must not consume the ability")
 	assert_false(house.cancel_targeting_button.visible, "Cancel button should hide after cancel")
+	assert_null(chill_node.get_node("AnimatedSprite").material, "Target outline clears on cancel")
 	await free_node(house)
 
 func test_fetch_pulls_specific_cat_inside() -> void:

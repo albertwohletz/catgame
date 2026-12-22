@@ -18,6 +18,9 @@ var targeting_cat : Cat
 var targeted_from : Vector2
 var mouse_position = Vector2(0, 0)
 var cancel_targeting_button : Button
+var _hovered_target_sprite : Node = null
+var _last_input_was_touch : bool = false
+var _targeting_overlay : Node2D = null
 
 var cats_inside : Array[Cat]
 var cats_outside : Array[Cat]
@@ -121,7 +124,9 @@ func display_cats(cat_resources : Array[Cat]):
 
 func display_cat_new(cat : Cat, cat_index : int):
 	var cat_in_house_instance = cat_in_house.instantiate()
-	cat_in_house_instance.connect("click_cat", _on_click_cat) # Connect
+	cat_in_house_instance.interactive_in_house = true
+	cat_in_house_instance.connect("click_cat", _on_click_cat)
+	cat_in_house_instance.connect("hover_changed", _on_cat_hover_changed)
 	cat_in_house_instance.cat = cat
 	cat_in_house_instance.position = Vector2(-85, -220)
 	var tower_sprite = $CatTower.get_tower_node(cat_index)
@@ -217,12 +222,13 @@ func _on_click_cat(cat: Cat, cat_object):
 		targeting_cat.targeting_ability = false
 		targeting_cat = null
 		targeting_ability = false
+		_hovered_target_sprite = null
 		_clear_target_highlights()
 		if cancel_targeting_button:
 			cancel_targeting_button.visible = false
 		$ToolTip.hide_tooltip()
 		refresh_ui()
-		queue_redraw()
+		_redraw_targeting_overlay()
 		return
 	
 	if not cat.has_active_ability():
@@ -233,19 +239,20 @@ func _on_click_cat(cat: Cat, cat_object):
 	if cat.targeted_ability():
 		print(cat.name + ' is targeting an ability')
 		targeting_ability = true
-		if is_instance_valid(cat_object) and cat_object is Control:
-			targeted_from = to_local(cat_object.global_position + cat_object.size * 0.5)
+		_hovered_target_sprite = null
+		if is_instance_valid(cat_object) and cat_object.has_method("get_sprite_center_global"):
+			targeted_from = to_local(cat_object.get_sprite_center_global())
 		else:
 			targeted_from = get_local_mouse_position()
 		mouse_position = get_local_mouse_position()
 		targeting_cat = cat
 		cat_object.cat.targeting_ability = true
 		_update_target_highlights(cat)
-		$ToolTip.show_tooltip("[b]%s[/b]: %s\nClick a target cat, or tap Cancel / Right-click to cancel." % [cat.name, cat.ability_description])
+		$ToolTip.show_tooltip("[b]%s[/b]: %s" % [cat.name, cat.ability_description])
 		if cancel_targeting_button:
 			cancel_targeting_button.visible = true
 		refresh_ui()
-		queue_redraw()
+		_redraw_targeting_overlay()
 		return
 	
 	match cat.ability_type:
@@ -337,6 +344,12 @@ func lose_day(trouble: bool):
 	if day_over:
 		return
 	day_over = true
+	if targeting_ability:
+		cancel_targeting()
+	for sp in cat_sprites:
+		if is_instance_valid(sp):
+			sp.interactive_in_house = false
+			sp.refresh_display()
 	$UI.visible = false
 	if trouble:
 		$TroublePanel.show()
@@ -371,6 +384,7 @@ func _ready():
 	_base_score_delay = score_animation_delay
 	_base_teleport_duration = teleport_duration
 	_apply_animation_speed()
+	_setup_targeting_overlay()
 	_setup_cancel_targeting_button()
 	_setup_settings_controls()
 	refresh_ui()
@@ -461,15 +475,41 @@ func _setup_settings_controls() -> void:
 	controls_label.add_theme_font_size_override("font_size", 24)
 	settings_panel.add_child(controls_label)
 
+func _setup_targeting_overlay() -> void:
+	_targeting_overlay = Node2D.new()
+	_targeting_overlay.name = "TargetingOverlay"
+	_targeting_overlay.z_index = 950
+	_targeting_overlay.draw.connect(_draw_targeting_overlay)
+	add_child(_targeting_overlay)
+
+func _redraw_targeting_overlay() -> void:
+	if is_instance_valid(_targeting_overlay):
+		_targeting_overlay.queue_redraw()
+
 func _setup_cancel_targeting_button() -> void:
+	$ToolTip.tooltip_delay = 0.0
+	$ToolTip.position = Vector2(240, 20)
+	$ToolTip.size = Vector2(680, 90)
+	$ToolTip._base_position = $ToolTip.position
+
 	cancel_targeting_button = Button.new()
 	cancel_targeting_button.name = "CancelTargetingButton"
-	cancel_targeting_button.text = "Cancel Ability"
+	cancel_targeting_button.text = "Cancel"
 	cancel_targeting_button.visible = false
 	cancel_targeting_button.z_index = 1001
-	cancel_targeting_button.position = Vector2(1200, 56)
-	cancel_targeting_button.size = Vector2(280, 72)
-	cancel_targeting_button.add_theme_font_size_override("font_size", 32)
+	cancel_targeting_button.position = Vector2(960, 24)
+	cancel_targeting_button.size = Vector2(210, 68)
+	cancel_targeting_button.add_theme_font_size_override("font_size", 34)
+	var btn_style = StyleBoxFlat.new()
+	btn_style.bg_color = Color(0.75, 0.18, 0.22, 0.92)
+	btn_style.set_corner_radius_all(12)
+	btn_style.border_color = Color(1, 1, 1, 0.85)
+	btn_style.set_border_width_all(3)
+	cancel_targeting_button.add_theme_stylebox_override("normal", btn_style)
+	var hover_style = btn_style.duplicate()
+	hover_style.bg_color = Color(0.88, 0.22, 0.26, 0.98)
+	cancel_targeting_button.add_theme_stylebox_override("hover", hover_style)
+	cancel_targeting_button.add_theme_color_override("font_color", Color.WHITE)
 	cancel_targeting_button.pressed.connect(cancel_targeting)
 	add_child(cancel_targeting_button)
 
@@ -487,27 +527,51 @@ func _update_target_highlights(source_cat: Cat) -> void:
 	for sprite in cat_sprites:
 		if not is_instance_valid(sprite):
 			continue
-		if _is_valid_ability_target(source_cat, sprite.cat):
-			sprite.set_target_state(1)
+		if sprite.cat == source_cat:
+			sprite.set_target_state(2) # CASTING
+		elif _is_valid_ability_target(source_cat, sprite.cat):
+			sprite.set_target_state(1) # VALID
 		else:
-			sprite.set_target_state(-1)
+			sprite.set_target_state(-1) # INVALID
 
 func _clear_target_highlights() -> void:
 	for sprite in cat_sprites:
 		if is_instance_valid(sprite):
 			sprite.set_target_state(0)
 
+func _on_cat_hover_changed(cat_object: Node, is_hovered: bool) -> void:
+	if is_hovered:
+		if targeting_ability and is_instance_valid(cat_object) and cat_object.is_valid_target():
+			_hovered_target_sprite = cat_object
+			_redraw_targeting_overlay()
+	elif _hovered_target_sprite == cat_object:
+		_hovered_target_sprite = null
+		_redraw_targeting_overlay()
+
 func cancel_targeting() -> void:
 	if targeting_cat != null:
 		targeting_cat.targeting_ability = false
 	targeting_cat = null
 	targeting_ability = false
+	_hovered_target_sprite = null
 	_clear_target_highlights()
 	if cancel_targeting_button:
 		cancel_targeting_button.visible = false
 	$ToolTip.hide_tooltip()
 	refresh_ui()
-	queue_redraw()
+	_redraw_targeting_overlay()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		if not _last_input_was_touch:
+			_last_input_was_touch = true
+			if targeting_ability:
+				_redraw_targeting_overlay()
+	elif event is InputEventMouseMotion:
+		if _last_input_was_touch:
+			_last_input_was_touch = false
+			if targeting_ability:
+				_redraw_targeting_overlay()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if targeting_ability and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -549,22 +613,47 @@ func _process(_delta):
 		var new_mouse = get_local_mouse_position()
 		if new_mouse != mouse_position:
 			mouse_position = new_mouse
-			queue_redraw()
-func _draw():
-	if targeting_ability:
-		var line_color = Color(0.95, 0.2, 0.2, 0.9)
-		draw_circle(targeted_from, 10.0, line_color)
-		draw_line(targeted_from, mouse_position, line_color, 6.0, true)
-		var dir = (mouse_position - targeted_from)
-		if dir.length() > 20.0:
-			var n = dir.normalized()
-			var perp = Vector2(-n.y, n.x)
-			var head_len = 22.0
-			var head_half_w = 12.0
-			var p1 = mouse_position
-			var p2 = mouse_position - n * head_len + perp * head_half_w
-			var p3 = mouse_position - n * head_len - perp * head_half_w
-			draw_colored_polygon(PackedVector2Array([p1, p2, p3]), line_color)
+			_redraw_targeting_overlay()
+
+func get_targeting_arrow_endpoint() -> Vector2:
+	if is_instance_valid(_hovered_target_sprite) and _hovered_target_sprite.is_valid_target():
+		return to_local(_hovered_target_sprite.get_sprite_center_global())
+	return mouse_position
+
+func should_draw_targeting_arrow() -> bool:
+	return targeting_ability and not _last_input_was_touch
+
+func _draw_targeting_overlay() -> void:
+	if not should_draw_targeting_arrow() or not is_instance_valid(_targeting_overlay):
+		return
+	var target_pos = get_targeting_arrow_endpoint()
+	var snapped = is_instance_valid(_hovered_target_sprite) and _hovered_target_sprite.is_valid_target()
+	var glow_color = Color(0.25, 1.0, 0.45, 0.42) if snapped else Color(0.1, 0.92, 1.0, 0.38)
+	var core_color = Color(0.45, 1.0, 0.55, 0.96) if snapped else Color(0.85, 0.98, 1.0, 0.95)
+	var origin_color = Color(1.0, 0.9, 0.2, 0.98)
+
+	var dir = target_pos - targeted_from
+	var dist = dir.length()
+	_targeting_overlay.draw_circle(targeted_from, 13.0, glow_color)
+	_targeting_overlay.draw_circle(targeted_from, 7.0, origin_color)
+	if dist <= 16.0:
+		return
+
+	var n = dir / dist
+	var perp = Vector2(-n.y, n.x)
+	var tip = target_pos - n * (32.0 if snapped else 4.0)
+	var shaft_end = tip - n * 18.0
+	if (shaft_end - targeted_from).dot(n) > 0.0:
+		_targeting_overlay.draw_line(targeted_from, shaft_end, glow_color, 14.0, true)
+		_targeting_overlay.draw_line(targeted_from, shaft_end, core_color, 5.5, true)
+
+	var head_len = 26.0
+	var head_half_w = 14.0
+	var p1 = tip
+	var p2 = tip - n * head_len + perp * head_half_w
+	var p3 = tip - n * head_len - perp * head_half_w
+	_targeting_overlay.draw_colored_polygon(PackedVector2Array([p1 + n * 3.0, p2 - n * 2.0 + perp * 3.0, p3 - n * 2.0 - perp * 3.0]), glow_color)
+	_targeting_overlay.draw_colored_polygon(PackedVector2Array([p1, p2, p3]), core_color)
 
 func _highlight_synergies_for(source_cat: Cat) -> void:
 	for sprite in cat_sprites:
@@ -617,9 +706,15 @@ func score_cat(cat_in_house: Node, animation_duration):
 func end_day() -> void:
 	if ending_day or teleporting:
 		return
+	if targeting_ability:
+		cancel_targeting()
 	ending_day = true
 	$EndDayButton.disabled = true
 	door_can_be_opened = false
+	for sp in cat_sprites:
+		if is_instance_valid(sp):
+			sp.interactive_in_house = false
+			sp.refresh_display()
 
 	# Check Win
 	var star_count = 0
