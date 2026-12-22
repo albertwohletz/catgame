@@ -79,6 +79,7 @@ func open_door():
 	cats_inside.append(cat)
 	
 	var cat_in_house = display_cat_new(cat, len(cats_inside) - 1)
+	cat_in_house.play_enter_animation()
 	var animated_sprite = cat_in_house.get_node_or_null("AnimatedSprite")
 	var enter_sound = animated_sprite.get_node_or_null("Enter") if animated_sprite else null
 	if enter_sound:
@@ -181,6 +182,8 @@ func _on_click_cat(cat: Cat, cat_object):
 			Cat.AbilityType.BUFF_CAT:
 				targeting_cat.ability_used = true
 				cat.popularity += 1
+				if is_instance_valid(cat_object) and cat_object.has_method("flash_highlight"):
+					cat_object.flash_highlight(Color(0.35, 0.85, 1.0, 0.75))
 				$Sounds/BuffCat.play()
 			Cat.AbilityType.STAR_SWAP:
 				if star_swap(cat):
@@ -192,6 +195,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		targeting_cat.targeting_ability = false
 		targeting_cat = null
 		targeting_ability = false
+		_clear_target_highlights()
 		if cancel_targeting_button:
 			cancel_targeting_button.visible = false
 		$ToolTip.hide_tooltip()
@@ -213,6 +217,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		mouse_position = get_local_mouse_position()
 		targeting_cat = cat
 		cat_object.cat.targeting_ability = true
+		_update_target_highlights(cat)
 		$ToolTip.show_tooltip("[b]%s[/b]: %s\nClick a target cat, or tap Cancel / Right-click to cancel." % [cat.name, cat.ability_description])
 		if cancel_targeting_button:
 			cancel_targeting_button.visible = true
@@ -250,15 +255,20 @@ func _on_click_cat(cat: Cat, cat_object):
 			timer_cancelled = false
 		Cat.AbilityType.REFRESH_CATS:
 			$Sounds/Coffee.play()
-			for c in cats_inside:
+			for sprite in cat_sprites:
+				var c: Cat = sprite.cat
 				# Can't refresh themselves.
 				if c.ability_type != Cat.AbilityType.REFRESH_CATS:
 					c.ability_used = false
+					if c.has_active_ability():
+						sprite.flash_highlight(Color(1.0, 0.85, 0.2, 0.7))
 		Cat.AbilityType.SILENCE_CATS:
 			$Sounds/Shh.play()
-			for c in cats_inside:
+			for sprite in cat_sprites:
+				var c: Cat = sprite.cat
 				if c.trouble > 0:
 					c.silenced = true
+					sprite.flash_highlight(Color(0.4, 0.9, 0.5, 0.7))
 		Cat.AbilityType.SCORE_NEXT_CAT:
 			score_next_cat()
 		_:
@@ -346,11 +356,34 @@ func _setup_cancel_targeting_button() -> void:
 	cancel_targeting_button.pressed.connect(cancel_targeting)
 	add_child(cancel_targeting_button)
 
+func _is_valid_ability_target(source_cat: Cat, candidate: Cat) -> bool:
+	if source_cat.ability_type == Cat.AbilityType.STAR_SWAP:
+		for outside_cat in cats_outside:
+			if outside_cat.star != candidate.star:
+				return true
+		return false
+	return true
+
+func _update_target_highlights(source_cat: Cat) -> void:
+	for sprite in cat_sprites:
+		if not is_instance_valid(sprite):
+			continue
+		if _is_valid_ability_target(source_cat, sprite.cat):
+			sprite.set_target_state(1)
+		else:
+			sprite.set_target_state(-1)
+
+func _clear_target_highlights() -> void:
+	for sprite in cat_sprites:
+		if is_instance_valid(sprite):
+			sprite.set_target_state(0)
+
 func cancel_targeting() -> void:
 	if targeting_cat != null:
 		targeting_cat.targeting_ability = false
 	targeting_cat = null
 	targeting_ability = false
+	_clear_target_highlights()
 	if cancel_targeting_button:
 		cancel_targeting_button.visible = false
 	$ToolTip.hide_tooltip()
@@ -418,20 +451,36 @@ func _draw():
 			var p3 = mouse_position - n * head_len - perp * head_half_w
 			draw_colored_polygon(PackedVector2Array([p1, p2, p3]), line_color)
 
+func _highlight_synergies_for(source_cat: Cat) -> void:
+	for sprite in cat_sprites:
+		if not is_instance_valid(sprite) or sprite.cat == source_cat:
+			continue
+		if source_cat.name == "Popcorn Cat" and sprite.cat.name == "Chill Cat":
+			sprite.flash_highlight(Color(1.0, 0.85, 0.2, 0.65), score_animation_delay)
+		elif source_cat.name == "CatJam" and sprite.cat.name == "CatJam":
+			sprite.flash_highlight(Color(0.3, 0.95, 1.0, 0.65), score_animation_delay)
+		elif (source_cat.name == "Rave Cat" or source_cat.name == "DJ Cat") and sprite.cat.trouble > 0 and not sprite.cat.silenced:
+			sprite.flash_highlight(Color(1.0, 0.3, 0.7, 0.65), score_animation_delay)
+
 func score_cats():
 	for cat_in_house in cat_sprites:
 		var pop = cat_in_house.cat.get_popularity(cats_inside, cat_tower_size)
 		if pop != 0:
 			total_pop = min(65, total_pop + pop)
 			scored_pop += pop
+			_highlight_synergies_for(cat_in_house.cat)
 			cat_in_house.score_popularity_animation(pop, score_animation_delay)
 	await get_tree().create_timer(score_animation_delay).timeout
+	if not is_inside_tree():
+		return
 	$UI.set_popularity(total_pop)
 	
 	for cat_in_house in cat_sprites:
 		var cash = cat_in_house.cat.get_cash(cats_inside)
 		total_cash = min(30, total_cash + cash)
 		scored_cash += cash
+		if cash != 0:
+			_highlight_synergies_for(cat_in_house.cat)
 		cat_in_house.score_cash_animation(cash, score_animation_delay)
 	$UI.set_cash(total_cash)
 		

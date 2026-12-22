@@ -216,6 +216,7 @@ func test_targeting_uses_cat_center_and_touch_cancel_button() -> void:
 	house._on_click_cat(police, police_node)
 	assert_true(house.targeting_ability)
 	assert_true(house.cancel_targeting_button.visible, "Touch Cancel button should appear while targeting")
+	assert_true(house.cat_sprites[1].get_node("AbilityInUseRect").visible, "Valid target cat should glow while targeting")
 	var expected_origin = house.to_local(police_node.global_position + police_node.size * 0.5)
 	assert_eq(house.targeted_from, expected_origin, "Targeting arrow origin should anchor at cat center in house space")
 
@@ -223,6 +224,7 @@ func test_targeting_uses_cat_center_and_touch_cancel_button() -> void:
 	house.cancel_targeting_button.emit_signal("pressed")
 	assert_false(house.targeting_ability, "Cancel button should exit targeting mode")
 	assert_false(police.targeting_ability, "Cancel button should clear cat targeting highlight")
+	assert_false(house.cat_sprites[1].get_node("AbilityInUseRect").visible, "Target glow clears on cancel")
 	assert_false(police.ability_used, "Canceling must not consume the ability")
 	assert_false(house.cancel_targeting_button.visible, "Cancel button should hide after cancel")
 	await free_node(house)

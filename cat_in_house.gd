@@ -7,8 +7,62 @@ signal click_cat(cat_resource, object)
 @onready var particles: CPUParticles2D = $CPUParticles2D
 
 var _dissolve_material: ShaderMaterial
+var _glow_tween: Tween
+var _highlight_tween: Tween
 var delta_x = 0
 var delta_y = 0
+
+func play_enter_animation() -> void:
+	var sprite_node = get_node_or_null("AnimatedSprite")
+	if sprite_node == null:
+		return
+	var target_scale: Vector2 = sprite_node.scale
+	sprite_node.scale = target_scale * 0.35
+	var tween = create_tween()
+	tween.tween_property(sprite_node, "scale", target_scale * 1.08, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(sprite_node, "scale", target_scale, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+func set_glow(enabled: bool, color: Color = Color(0.2, 0.95, 1.0, 0.45)) -> void:
+	var rect: ColorRect = get_node_or_null("AbilityInUseRect")
+	if rect == null:
+		return
+	if _glow_tween and _glow_tween.is_valid():
+		_glow_tween.kill()
+	if not enabled:
+		rect.visible = false
+		return
+	rect.visible = true
+	rect.color = Color(color.r, color.g, color.b, color.a * 0.4)
+	_glow_tween = create_tween().set_loops()
+	_glow_tween.tween_property(rect, "color:a", color.a, 0.55).set_ease(Tween.EASE_IN_OUT)
+	_glow_tween.tween_property(rect, "color:a", color.a * 0.3, 0.55).set_ease(Tween.EASE_IN_OUT)
+
+func flash_highlight(color: Color = Color(0.4, 0.95, 1.0, 0.75), duration: float = 0.55) -> void:
+	var rect: ColorRect = get_node_or_null("AbilityInUseRect")
+	if rect == null:
+		return
+	if _highlight_tween and _highlight_tween.is_valid():
+		_highlight_tween.kill()
+	rect.visible = true
+	rect.color = color
+	_highlight_tween = create_tween()
+	_highlight_tween.tween_property(rect, "color:a", 0.0, duration).set_ease(Tween.EASE_OUT)
+	_highlight_tween.tween_callback(func():
+		if is_instance_valid(rect) and not (_glow_tween and _glow_tween.is_valid()):
+			rect.visible = false
+	)
+
+func set_target_state(state: int) -> void:
+	# state: 1 = valid target, -1 = dimmed invalid target, 0 = normal
+	if state == 1:
+		modulate = Color(1, 1, 1, 1)
+		set_glow(true, Color(0.2, 1.0, 0.85, 0.45))
+	elif state == -1:
+		modulate = Color(0.65, 0.65, 0.65, 0.85)
+		set_glow(false)
+	else:
+		modulate = Color(1, 1, 1, 1)
+		set_glow(false)
 	
 func bounce(node, bounce_height, bounce_duration):
 	var original_position = node.position
