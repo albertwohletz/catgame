@@ -222,6 +222,13 @@ func test_targeting_uses_cat_center_and_touch_cancel_button() -> void:
 
 	# Idle ready active ability shows subtle silhouette glow only on interactive house cats
 	assert_true(hero_node.get_node("AnimatedSprite").material is ShaderMaterial, "Unused active cat in House should have subtle idle outline")
+	var idle_mat: ShaderMaterial = hero_node.get_node("AnimatedSprite").material
+	var idle_width: float = idle_mat.get_shader_parameter("outline_width")
+	hero_node._on_mouse_entered()
+	assert_true(idle_mat.get_shader_parameter("outline_width") > idle_width + 2.0, "Hovering active cat boosts blue outline glow width")
+	assert_true(idle_mat.get_shader_parameter("outline_color").a >= 0.99, "Hovering active cat sets full-strength blue glow")
+	hero_node._on_mouse_exited()
+	assert_eq(idle_mat.get_shader_parameter("outline_width"), idle_width, "Unhovering active cat restores subtle idle glow")
 	assert_null(chill_node.get_node("AnimatedSprite").material, "Passive cat should have no idle outline")
 	assert_false(chill_node.get_node("AbilityInUseRect").visible, "Legacy misaligned box must remain hidden")
 	assert_false(hero_node.get_node("ScoreCat").visible, "Legacy ScoreCat box must remain hidden")

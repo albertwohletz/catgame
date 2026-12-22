@@ -122,9 +122,15 @@ func _update_visual_highlight() -> void:
 	else:
 		modulate = Color(1, 1, 1, 1)
 		if interactive_in_house and cat != null and cat.has_active_ability():
-			_apply_outline(Color(0.15, 0.92, 1.0, 0.85), 4.5, 2.4, 0.3)
+			if _is_hovered:
+				_apply_outline(Color(0.18, 0.78, 1.0, 1.0), 8.5, 0.0, 1.0, Color(0.55, 0.88, 1.0, 0.24))
+			else:
+				_apply_outline(Color(0.15, 0.92, 1.0, 0.85), 4.5, 2.4, 0.3)
 		else:
 			_clear_outline()
+
+	var clickable = _target_state == TargetState.VALID or (interactive_in_house and cat != null and cat.has_active_ability() and _target_state == TargetState.NORMAL)
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if clickable else Control.CURSOR_ARROW
 
 func _animate_hover_scale(hovered: bool) -> void:
 	var root_sp = get_node_or_null("AnimatedSprite")
@@ -534,6 +540,8 @@ func _on_mouse_entered():
 	if _target_state == TargetState.VALID:
 		_animate_hover_scale(true)
 		_update_visual_highlight()
+	elif interactive_in_house and cat != null and cat.has_active_ability():
+		_update_visual_highlight()
 	emit_signal("hover_changed", self, true)
 	$CatTooltip.show_tooltip(_build_tooltip_text())
 
@@ -541,6 +549,8 @@ func _on_mouse_exited():
 	_is_hovered = false
 	if _target_state == TargetState.VALID:
 		_animate_hover_scale(false)
+		_update_visual_highlight()
+	elif interactive_in_house and cat != null and cat.has_active_ability():
 		_update_visual_highlight()
 	emit_signal("hover_changed", self, false)
 	$CatTooltip.hide_tooltip()
