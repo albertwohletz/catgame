@@ -5,6 +5,7 @@ const UIScene = preload("res://ui.tscn")
 const TooltipScene = preload("res://cat_tooltip.tscn")
 const ViewDeckScene = preload("res://view_deck.tscn")
 const CatInHouseScene = preload("res://cat_in_house.tscn")
+const UIStyle = preload("res://ui_style.gd")
 
 func get_suite_name() -> String:
 	return "ShopAndUITests"
@@ -25,6 +26,7 @@ func get_tests() -> Array[String]:
 		"test_tooltip_positive_delay_shows_and_hides",
 		"test_tooltip_zero_delay_shows_immediately",
 		"test_tooltip_clamps_all_edges_and_resets_position",
+		"test_bundled_ui_font_covers_all_web_symbols",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -321,3 +323,26 @@ func test_tooltip_clamps_all_edges_and_resets_position() -> void:
 	tt.show_tooltip("OK")
 	assert_eq(tt.position, Vector2(200, 100), "Tooltip resets to base offset when in bounds")
 	await free_node(parent)
+
+func test_bundled_ui_font_covers_all_web_symbols() -> void:
+	var font = UIStyle.get_font()
+	assert_true(font is FontVariation, "UI font should be a FontVariation with bundled symbol fallback")
+	var fv: FontVariation = font
+	var fonts_to_check: Array[Font] = []
+	if fv.base_font != null:
+		fonts_to_check.append(fv.base_font)
+	for fb in fv.fallbacks:
+		if fb != null:
+			fonts_to_check.append(fb)
+	assert_true(fonts_to_check.size() >= 2, "UI font must bundle base font + symbol fallback for Web")
+
+	# Every non-ASCII symbol rendered across HUD, buttons, tooltips, and picker must exist without OS fallbacks
+	var required_symbols = ["★", "☆", "♫", "♪", "✓", "←", "•", "·", "–", "—", "é", "ö"]
+	for sym in required_symbols:
+		var cp = sym.unicode_at(0)
+		var covered = false
+		for f in fonts_to_check:
+			if f.has_char(cp):
+				covered = true
+				break
+		assert_true(covered, "Bundled Web fonts must include glyph '%s' (U+%04X)" % [sym, cp])

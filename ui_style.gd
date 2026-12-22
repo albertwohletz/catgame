@@ -1,6 +1,6 @@
 extends Object
 
-const FONT_PATH := "res://addons/silent_wolf/assets/fonts/Comfortaa-Bold.ttf"
+const FONT_PATH := "res://fonts/ui_font.tres"
 
 # Unified semantic palette used across every screen (House, Shop, Scenario Select, Tooltips, Victory)
 const POP_COLOR := Color("#F5C542")
