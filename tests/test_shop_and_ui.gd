@@ -1,0 +1,121 @@
+extends "res://tests/test_suite.gd"
+
+const ShopScene = preload("res://shop.tscn")
+const UIScene = preload("res://ui.tscn")
+const TooltipScene = preload("res://cat_tooltip.tscn")
+
+func get_suite_name() -> String:
+	return "ShopAndUITests"
+
+func get_tests() -> Array[String]:
+	return [
+		"test_shop_sorts_cats_and_initializes_stock",
+		"test_shop_buy_regular_cat_and_sold_out",
+		"test_shop_tower_upgrade_cost_and_purchase",
+		"test_ui_stats_formatting",
+		"test_tooltip_positive_delay_shows_and_hides",
+	]
+
+func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
+	var shop = ShopScene.instantiate()
+	shop.available_cat_types = available
+	shop.current_cats = owned
+	shop.popularity = pop
+	shop.cash = cash
+	shop.cat_tower_size = tower_size
+	shop.day = day
+	tree.root.add_child(shop)
+	return shop
+
+func test_shop_sorts_cats_and_initializes_stock() -> void:
+	var cheap = load_cat_copy("bongo_cat") # cost 3
+	var mid = load_cat_copy("chef_cat") # cost 5
+	var star = load_cat_copy("party_cat") # cost 40
+	var owned: Array[Cat] = [load_cat_copy("chef_cat"), load_cat_copy("party_cat")]
+
+	var avail: Array[Cat] = [star, mid, cheap]
+	var shop = _spawn_shop(avail, owned, 50, 10, 5, 3)
+	await wait_frames(2)
+
+	assert_eq(shop.cats_in_shop.size(), 3)
+	assert_eq(shop.cats_in_shop[0].cat.name, "Bongo Cat", "Cheapest cat should be first")
+	assert_eq(shop.cats_in_shop[1].cat.name, "Chef Cat")
+	assert_eq(shop.cats_in_shop[2].cat.name, "Party Cat", "Most expensive cat should be last")
+	assert_eq(shop.cats_in_shop[1].num_available, 3, "Owning 1 Chef Cat leaves 3 available")
+	assert_eq(shop.cats_in_shop[2].num_owned, 1, "Star cat shows 1 owned")
+	assert_eq(shop.cats_in_shop[2].num_available, 999, "Star cat has unlimited stock")
+	await free_node(shop)
+
+func test_shop_buy_regular_cat_and_sold_out() -> void:
+	var bongo = load_cat_copy("bongo_cat") # cost 3
+	var owned: Array[Cat] = [
+		load_cat_copy("bongo_cat"),
+		load_cat_copy("bongo_cat"),
+		load_cat_copy("bongo_cat"),
+	]
+	var avail: Array[Cat] = [bongo]
+	var shop = _spawn_shop(avail, owned, 10, 0, 5, 1)
+	await wait_frames(2)
+
+	var item = shop.cats_in_shop[0]
+	assert_eq(item.num_available, 1)
+	item._on_buy_button_pressed()
+	await wait_frames(2)
+
+	assert_eq(shop.popularity, 7, "Buying cost-3 cat deducts 3 popularity")
+	assert_eq(shop.current_cats.size(), 4, "Purchased cat added to deck")
+	assert_ne(shop.current_cats[3], bongo, "Purchased cat should be duplicated, not shared template")
+	assert_eq(item.num_available, 0)
+	assert_true(item.get_node("SoldOut").visible, "SoldOut banner should appear at 0 remaining")
+	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when sold out")
+	await free_node(shop)
+
+func test_shop_tower_upgrade_cost_and_purchase() -> void:
+	var avail: Array[Cat] = [load_cat_copy("bongo_cat")]
+	var owned: Array[Cat] = []
+	var shop = _spawn_shop(avail, owned, 0, 20, 5, 1)
+	await wait_frames(1)
+
+	assert_eq(shop.get_cat_tower_upgrade_cost(5), 2)
+	assert_eq(shop.get_cat_tower_upgrade_cost(10), 7)
+	assert_eq(shop.get_cat_tower_upgrade_cost(20), 12, "Upgrade cost caps at 12")
+
+	shop._on_upgrade_tree_button_pressed()
+	assert_eq(shop.cat_tower_size, 6, "Tower size increments on upgrade")
+	assert_eq(shop.cash, 18, "Upgrade deducts $2 at level 5")
+	await free_node(shop)
+
+func test_ui_stats_formatting() -> void:
+	var ui = UIScene.instantiate()
+	tree.root.add_child(ui)
+	await wait_frames(1)
+
+	ui.update_stats(12, 5, 4, -2, 7)
+	assert_contains(ui.get_node("Popularity").text, "12 / 65")
+	assert_contains(ui.get_node("Popularity").text, "+4")
+	assert_contains(ui.get_node("Cash").text, "5 / 30")
+	assert_contains(ui.get_node("Cash").text, "-2")
+	assert_eq(ui.get_node("Days").text, "Days: 7 / 25")
+
+	ui.update_trouble_chance(3, 4)
+	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=red]")
+	ui.update_trouble_chance(1, 3)
+	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=yellow]")
+	ui.update_trouble_chance(1, 5)
+	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=green]")
+	await free_node(ui)
+
+func test_tooltip_positive_delay_shows_and_hides() -> void:
+	var tt = TooltipScene.instantiate()
+	tt.tooltip_delay = 0.05
+	tree.root.add_child(tt)
+	await wait_frames(1)
+
+	assert_false(tt.visible)
+	tt.show_tooltip("Hello cat")
+	assert_eq(tt.get_node("RichTextLabel").text, "Hello cat")
+	await tree.create_timer(0.1).timeout
+	assert_true(tt.visible, "Tooltip should appear after delay")
+	tt.hide_tooltip()
+	assert_false(tt.visible, "Tooltip should hide on hide_tooltip")
+	await free_node(tt)

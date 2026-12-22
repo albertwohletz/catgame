@@ -1,0 +1,268 @@
+extends "res://tests/test_suite.gd"
+
+const HouseScene = preload("res://house.tscn")
+
+func get_suite_name() -> String:
+	return "HouseComponentTests"
+
+func get_tests() -> Array[String]:
+	return [
+		"test_tower_creation_and_slot_capacity",
+		"test_open_door_moves_cat_inside",
+		"test_trouble_bust_at_three_and_cancellation",
+		"test_peek_and_kick_next_cat",
+		"test_boot_removes_cat_from_house",
+		"test_fetch_pulls_specific_cat_inside",
+		"test_buff_cat_increases_popularity",
+		"test_silence_cats_neutralizes_noise",
+		"test_refresh_cats_resets_other_abilities_only",
+		"test_scoring_caps_popularity_and_cash",
+		"test_win_game_triggers_with_four_star_cats",
+		"test_overflow_collapse_when_extra_exceeds_tower",
+	]
+
+func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
+	var house = HouseScene.instantiate()
+	house.cat_resources = deck.duplicate()
+	house.cat_tower_size = tower_size
+	house.total_pop = start_pop
+	house.total_cash = start_cash
+	house.day = day
+	house.run_stats = RunStats.new()
+	house.score_animation_delay = 0.05
+	tree.root.add_child(house)
+	return house
+
+func _admit_specific_cat(house: Node2D, cat: Cat) -> Node:
+	house.next_cat = cat
+	house.cats_outside.erase(cat)
+	return house.open_door()
+
+func test_tower_creation_and_slot_capacity() -> void:
+	var deck: Array[Cat] = [load_cat_copy("chill_cat"), load_cat_copy("fat_cat")]
+	var house = _spawn_house(deck, 7)
+	await wait_frames(2)
+
+	assert_eq(house.get_node("CatTower").sprites.size(), 7, "CatTower should build requested number of segments")
+	assert_eq(house.cats_outside.size(), 2)
+	assert_eq(house.cats_inside.size(), 0)
+	await free_node(house)
+
+func test_open_door_moves_cat_inside() -> void:
+	var deck: Array[Cat] = [load_cat_copy("chill_cat"), load_cat_copy("fat_cat")]
+	var house = _spawn_house(deck, 1)
+	await wait_frames(2)
+
+	var first = house.open_door()
+	assert_not_null(first, "First cat should enter")
+	assert_eq(house.cats_inside.size(), 1)
+	assert_eq(house.cats_outside.size(), 1)
+
+	var second = house.open_door()
+	assert_null(second, "Tower full should prevent admitting another cat")
+	assert_eq(house.cats_inside.size(), 1)
+	await free_node(house)
+
+func test_trouble_bust_at_three_and_cancellation() -> void:
+	var n1 = load_cat_copy("troublemaker_cat")
+	var n2 = load_cat_copy("troublemaker_cat")
+	var q1 = load_cat_copy("quiet_cat")
+	var n3 = load_cat_copy("troublemaker_cat")
+	var n4 = load_cat_copy("troublemaker_cat")
+	var spare = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [n1, n2, q1, n3, n4, spare]
+	var house = _spawn_house(deck, 6)
+	await wait_frames(1)
+
+	# Admit two noisy cats + one quiet cat -> trouble = 1 (safe)
+	for cat in [n1, n2, q1]:
+		_admit_specific_cat(house, cat)
+	house.update_stats()
+	assert_eq(house.trouble, 1, "Quiet cat should cancel 1 noise")
+	assert_false(house.day_over, "Day should continue below 3 noise")
+
+	# Admit two more noisy cats -> trouble = 3 (bust!)
+	for cat in [n3, n4]:
+		_admit_specific_cat(house, cat)
+	house.update_stats()
+	assert_eq(house.trouble, 3)
+	assert_true(house.day_over, "3 noise should trigger lose_day")
+	assert_true(house.get_node("TroublePanel").visible, "TroublePanel should be shown on noise bust")
+	await free_node(house)
+
+func test_peek_and_kick_next_cat() -> void:
+	var peek_cat = load_cat_copy("amogus_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var deck: Array[Cat] = [peek_cat, roomba]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	house.next_cat = peek_cat
+	house.cats_outside.erase(peek_cat)
+	var sprite = house.open_door()
+	house._on_click_cat(peek_cat, sprite)
+
+	assert_eq(house.next_cat, roomba, "Peek should reveal next cat at door")
+	assert_true(house.get_node("Door/DoorButton").visible, "Door Kick button should be visible")
+	assert_true(peek_cat.ability_used, "Peek should consume ability")
+
+	house._on_door_button_pressed()
+	assert_null(house.next_cat, "Kick button should dismiss peeked cat")
+	assert_false(house.get_node("Door/DoorButton").visible, "Door Kick button should hide after kick")
+	await free_node(house)
+
+func test_boot_removes_cat_from_house() -> void:
+	var police = load_cat_copy("police_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var spare = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [police, roomba, spare]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var police_node = _admit_specific_cat(house, police)
+	var roomba_node = _admit_specific_cat(house, roomba)
+
+	house._on_click_cat(police, police_node)
+	assert_true(house.targeting_ability, "Clicking Police Cat enters targeting mode")
+	house._on_click_cat(roomba, roomba_node)
+
+	assert_false(house.targeting_ability, "Targeting ends after booting")
+	assert_true(police.ability_used, "Boot consumes ability")
+	assert_eq(house.cats_inside.size(), 1, "Booted cat removed from house")
+	assert_eq(house.cats_inside[0], police)
+	await free_node(house)
+
+func test_fetch_pulls_specific_cat_inside() -> void:
+	var fisher = load_cat_copy("fisher_cat")
+	var star = load_cat_copy("party_cat")
+	var chill = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [fisher, star, chill]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	house.next_cat = fisher
+	house.cats_outside.erase(fisher)
+	var fisher_node = house.open_door()
+
+	house._on_click_cat(fisher, fisher_node)
+	assert_true(house.get_node("ViewDeck").visible, "Fetch opens ViewDeck")
+	house._on_view_deck_picked_cat(star)
+
+	assert_true(fisher.ability_used, "Fetch consumes ability")
+	assert_true(star in house.cats_inside, "Picked cat enters house")
+	assert_false(star in house.cats_outside, "Picked cat removed from outside")
+	await free_node(house)
+
+func test_buff_cat_increases_popularity() -> void:
+	var witch = load_cat_copy("witch_cat")
+	var chill = load_cat_copy("chill_cat")
+	var spare = load_cat_copy("fat_cat")
+	var deck: Array[Cat] = [witch, chill, spare]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var witch_node = _admit_specific_cat(house, witch)
+	var chill_node = _admit_specific_cat(house, chill)
+
+	house._on_click_cat(witch, witch_node)
+	house._on_click_cat(chill, chill_node)
+
+	assert_eq(chill.popularity, 2, "Witch Cat permanently adds +1 popularity")
+	assert_true(witch.ability_used)
+	await free_node(house)
+
+func test_silence_cats_neutralizes_noise() -> void:
+	var librarian = load_cat_copy("therapist_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var bongo = load_cat_copy("bongo_cat")
+	var spare = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [librarian, roomba, bongo, spare]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	for c in [librarian, roomba, bongo]:
+		_admit_specific_cat(house, c)
+	var lib_node = house.cat_sprites[0]
+
+	house.update_stats()
+	assert_eq(house.trouble, 2)
+
+	house._on_click_cat(librarian, lib_node)
+	house.update_stats()
+	assert_eq(house.trouble, 0, "Librarian Cat silences all noise cats inside")
+	assert_true(roomba.silenced)
+	assert_true(bongo.silenced)
+	await free_node(house)
+
+func test_refresh_cats_resets_other_abilities_only() -> void:
+	var coffee1 = load_cat_copy("coffee_cat")
+	var coffee2 = load_cat_copy("coffee_cat")
+	var police = load_cat_copy("police_cat")
+	var spare = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [coffee1, coffee2, police, spare]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	for c in [coffee1, coffee2, police]:
+		_admit_specific_cat(house, c)
+	coffee2.ability_used = true
+	police.ability_used = true
+
+	house._on_click_cat(coffee1, house.cat_sprites[0])
+	assert_false(police.ability_used, "Coffee Cat refreshes non-coffee cat abilities")
+	assert_true(coffee2.ability_used, "Coffee Cat does not refresh other Coffee Cats")
+	assert_true(coffee1.ability_used, "Coffee Cat consumes its own ability")
+	await free_node(house)
+
+func test_scoring_caps_popularity_and_cash() -> void:
+	var fortune = load_cat_copy("fortune_cat") # +3 cash
+	var box = load_cat_copy("box_cat") # +3 pop
+	var spare = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [fortune, box, spare]
+	var house = _spawn_house(deck, 5, 64, 29)
+	await wait_frames(1)
+
+	for c in [fortune, box]:
+		_admit_specific_cat(house, c)
+
+	await house.score_cats()
+	assert_eq(house.total_pop, 65, "Popularity should cap at 65")
+	assert_eq(house.total_cash, 30, "Cash should cap at 30")
+	await free_node(house)
+
+func test_win_game_triggers_with_four_star_cats() -> void:
+	var s1 = load_cat_copy("party_cat")
+	var s2 = load_cat_copy("box_cat")
+	var s3 = load_cat_copy("ghostbuster_cat")
+	var s4 = load_cat_copy("astronaut_cat")
+	var spare = load_cat_copy("chill_cat")
+	var stars: Array[Cat] = [s1, s2, s3, s4, spare]
+	var house = _spawn_house(stars, 5)
+	await wait_frames(1)
+
+	for c in [s1, s2, s3, s4]:
+		_admit_specific_cat(house, c)
+
+	var won := [false]
+	house.win_game.connect(func(): won[0] = true)
+	await house.end_day()
+	assert_true(won[0], "4 star cats inside should emit win_game")
+	await free_node(house)
+
+func test_overflow_collapse_when_extra_exceeds_tower() -> void:
+	var king = load_cat_copy("king_cat") # EXTRA_2
+	var c1 = load_cat_copy("chill_cat")
+	var c2 = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [king, c1, c2]
+	var house = _spawn_house(deck, 2)
+	await wait_frames(1)
+
+	house.next_cat = king
+	house.cats_outside.erase(king)
+	house.open_door()
+	house.update_stats()
+
+	assert_true(house.house_full, "King Cat with 2 outside cats and 1 free slot should overflow tower")
+	assert_true(house.day_over, "Overflow should end the day as a loss")
+	assert_true(house.get_node("OverflowLabel").visible, "OverflowLabel should show on collapse")
+	await free_node(house)
