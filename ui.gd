@@ -14,7 +14,7 @@ func set_cash(cash):
 		$Cash.text = "[color=red]Cash: " + str(cash) + " / 30[/color]"
 	
 func update_trouble_chance(num_trouble, num_cats):
-	var ratio = float(num_trouble) / float(num_cats)
+	var ratio = float(num_trouble) / float(num_cats) if num_cats > 0 else 0.0
 	if ratio > 0.5:
 		$TroubleChanceLabel.bbcode_text = "[color=red]Trouble Chance: %s / %s[/color]" % [num_trouble, num_cats]
 	elif ratio > 0.25:

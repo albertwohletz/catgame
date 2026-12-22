@@ -174,6 +174,9 @@ func test_ui_stats_formatting() -> void:
 	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=yellow]")
 	ui.update_trouble_chance(1, 5)
 	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=green]")
+	ui.update_trouble_chance(0, 0)
+	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=green]")
+	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "0 / 0")
 	await free_node(ui)
 
 func test_tooltip_positive_delay_shows_and_hides() -> void:
