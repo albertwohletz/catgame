@@ -3,6 +3,7 @@ extends "res://tests/test_suite.gd"
 const MainScene = preload("res://main.tscn")
 const GameSelectScene = preload("res://game_select.tscn")
 const SaveManagerScript = preload("res://save_manager.gd")
+const GameConstants = preload("res://game_constants.gd")
 
 func get_suite_name() -> String:
 	return "GameFlowTests"
@@ -18,6 +19,7 @@ func get_tests() -> Array[String]:
 		"test_save_manager_streaks_and_fastest_clear",
 		"test_iou_penalty_on_negative_cash",
 		"test_iou_penalty_on_negative_popularity",
+		"test_custom_scenario_picker_validation_and_share_codes",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -278,4 +280,90 @@ func test_iou_penalty_on_negative_popularity() -> void:
 	assert_eq(main.cash, 5, "Negative popularity deducts 10 cash")
 	assert_eq(main.popularity, 0, "Negative popularity resets to 0 after IOU")
 	assert_eq(main.current_scene.name, "Shop")
+	await free_node(main)
+
+func test_custom_scenario_picker_validation_and_share_codes() -> void:
+	var gs = GameSelectScene.instantiate()
+	tree.root.add_child(gs)
+	await wait_frames(3)
+
+	var sl: ItemList = gs.get_node("ScenarioList")
+	assert_eq(sl.item_count, 7, "ScenarioList should include Custom Scenario as 7th item")
+	assert_eq(sl.get_item_text(GameConstants.CUSTOM_SCENARIO_ID), "Custom Scenario")
+
+	# Select Custom Scenario -> empty state disables Start Scenario and hides Leaderboard Tree
+	sl.select(GameConstants.CUSTOM_SCENARIO_ID)
+	gs._on_scenario_list_item_selected(GameConstants.CUSTOM_SCENARIO_ID)
+	await wait_frames(1)
+
+	assert_false(gs.get_node("Leaderboard/Tree").visible, "Custom Scenario hides public leaderboard")
+	assert_true(gs.get_node("Leaderboard/CustomSummary").visible, "Custom Scenario shows Custom Builder summary")
+	assert_true(gs.get_node("Button").disabled, "Start Scenario must disable while custom selection is empty")
+	var started_payloads: Array = []
+	gs.start_game.connect(func(c): started_payloads.append(c))
+	gs._on_button_pressed()
+	assert_eq(started_payloads.size(), 0, "Invalid custom selection must not start game")
+
+	# Pick 12 normal cats -> 13th normal blocked, still invalid without a star cat
+	var picker = gs.custom_picker
+	for i in range(12):
+		assert_true(picker.toggle_cat(gs.basic_cats[i]), "Normal cat #%d should toggle on" % (i + 1))
+	assert_false(picker.toggle_cat(gs.basic_cats[12]), "13th normal cat must be blocked by cap of 12")
+	assert_eq(picker.get_counts()["normal"], 12)
+	assert_false(picker.is_selection_valid(), "12 normal + 0 star is still invalid")
+	assert_true(gs.get_node("Button").disabled)
+
+	# Pick 1 star cat -> valid (13 cats)! Pick 2nd star cat -> valid (14 cats)! 3rd star blocked!
+	assert_true(picker.toggle_cat(gs.star_cats[0]), "1st star cat should toggle on")
+	assert_true(picker.is_selection_valid(), "12 normal + 1 star should be valid")
+	assert_false(gs.get_node("Button").disabled, "Start Scenario enables at 12 normal + 1 star")
+	assert_eq(gs.cats_out.size(), 13)
+
+	assert_true(picker.toggle_cat(gs.star_cats[1]), "2nd star cat should toggle on")
+	assert_true(picker.is_selection_valid(), "12 normal + 2 star should be valid")
+	assert_eq(gs.cats_out.size(), 14)
+	assert_false(picker.toggle_cat(gs.star_cats[2]), "3rd star cat must be blocked by cap of 2")
+
+	# Share code round-trip inside Custom Scenario
+	var saved_code: String = gs.selected_scenario_code
+	assert_false(saved_code.is_empty(), "Valid custom selection generates a shareable level code")
+	picker.clear_selection()
+	assert_eq(gs.cats_out.size(), 0)
+	assert_true(gs.get_node("Button").disabled)
+
+	gs.get_cats_from_code(saved_code)
+	assert_eq(gs.cats_out.size(), 14, "Pasting share code in Custom Scenario restores all 14 cats")
+	assert_true(gs.is_custom_selection_valid(), "Restored share code restores valid custom state")
+	assert_false(gs.get_node("Button").disabled)
+
+	# Fill Random produces a valid 12 + 2 build and Start emits start_game
+	picker.clear_selection()
+	picker.fill_random()
+	assert_eq(picker.get_counts()["normal"], 12)
+	assert_eq(picker.get_counts()["star"], 2)
+	assert_true(gs.is_custom_selection_valid())
+	gs._on_button_pressed()
+	assert_eq(started_payloads.size(), 1, "Valid custom scenario emits start_game")
+	assert_eq(started_payloads[0].size(), 14)
+	await free_node(gs)
+
+	# Winning Custom Scenario updates local stats, shows CodeLabel, and skips public SilentWolf upload
+	var sm = tree.root.get_node("SaveManager")
+	sm.reset()
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+	main.get_node("StartGame").selected_scenario = GameConstants.CUSTOM_SCENARIO_ID
+	main.get_node("StartGame").selected_scenario_code = saved_code
+	main._on_start_game_start_game(started_payloads[0])
+	await wait_frames(2)
+	main.day = 18
+	main.win_game()
+	await wait_frames(2)
+
+	assert_true(main.get_node("WinGame/CodeLabel").visible, "WinGame shows Level Code for Custom Scenario")
+	assert_eq(main.get_node("WinGame/CodeLabel/Label").text, saved_code)
+	assert_false(main.get_node("WinGame/NamePopup").visible, "Custom Scenario skips public leaderboard NamePopup")
+	assert_eq(sm.uploaded_scores.size(), 0, "Custom Scenario must not upload public leaderboard scores")
+	assert_eq(sm.get_stats_for_scenario(GameConstants.CUSTOM_SCENARIO_ID)["wins"], 1, "Custom Scenario tracks local wins")
 	await free_node(main)

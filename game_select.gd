@@ -1,12 +1,20 @@
 extends Node2D
 
+const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
+const CustomScenarioPicker = preload("res://custom_scenario_picker.gd")
 
 var CATS_DIRECTORY = "res://cats/"
 @export var cats_out : Array[Cat]
 @export var cat_in_house: PackedScene
 @export var selected_scenario: int
 @export var selected_scenario_code: String
+var custom_cat_keys: Array[String] = []
+var custom_picker: Control = null
+var _custom_summary: Control = null
+var _custom_normal_lbl: Label = null
+var _custom_star_lbl: Label = null
+var _custom_empty_prompt: Control = null
 var meowable = true
 var _user_interacted = false
 
@@ -122,8 +130,8 @@ func _apply_theme() -> void:
 	sl.add_theme_color_override("font_selected_color", UIStyle.WOOD_DARK)
 	sl.add_theme_color_override("font_hovered_selected_color", UIStyle.WOOD_DARK)
 	sl.add_theme_color_override("guide_color", Color(0.48, 0.29, 0.16, 0.15))
-	sl.add_theme_constant_override("v_separation", 10)
-	sl.add_theme_font_size_override("font_size", 32)
+	sl.add_theme_constant_override("v_separation", 6)
+	sl.add_theme_font_size_override("font_size", 27)
 	var font = UIStyle.get_font()
 	if font:
 		sl.add_theme_font_override("font", font)
@@ -178,8 +186,203 @@ func _apply_theme() -> void:
 		lb.add_theme_font_override("font", font)
 		lb.add_theme_font_override("title_button_font", font)
 
+func _setup_custom_scenario_ui() -> void:
+	# Build the full-screen Custom Cat Picker overlay
+	custom_picker = CustomScenarioPicker.new()
+	custom_picker.name = "CustomScenarioPicker"
+	add_child(custom_picker)
+
+	var normal_entries: Array = []
+	for key in basic_cats:
+		var c: Cat = load_cat(key)
+		if c != null:
+			normal_entries.append({"key": key, "cat": c})
+	normal_entries.sort_custom(func(a, b): return sort_cost(a["cat"], b["cat"]))
+
+	var star_entries: Array = []
+	for key in star_cats:
+		var c: Cat = load_cat(key)
+		if c != null:
+			star_entries.append({"key": key, "cat": c})
+	star_entries.sort_custom(func(a, b): return sort_cost(a["cat"], b["cat"]))
+
+	custom_picker.setup(normal_entries, star_entries)
+	custom_picker.selection_changed.connect(_on_custom_selection_changed)
+	custom_picker.start_requested.connect(_on_button_pressed)
+
+	# Empty-state prompt centered inside CatsCard when Custom Scenario has 0 cats picked
+	_custom_empty_prompt = Control.new()
+	_custom_empty_prompt.name = "CustomEmptyPrompt"
+	_custom_empty_prompt.visible = false
+	_custom_empty_prompt.position = Vector2(28, 84)
+	_custom_empty_prompt.size = Vector2(1864, 412)
+	add_child(_custom_empty_prompt)
+
+	var empty_title = Label.new()
+	empty_title.text = "Build Your Own Cat House!"
+	empty_title.position = Vector2(0, 108)
+	empty_title.size = Vector2(1864, 48)
+	empty_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	empty_title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	empty_title.add_theme_font_size_override("font_size", 38)
+	_custom_empty_prompt.add_child(empty_title)
+
+	var empty_sub = Label.new()
+	empty_sub.text = "Pick any 12 Normal Cats and 1–2 ★ Star Cats, or paste a Level Code below."
+	empty_sub.position = Vector2(0, 164)
+	empty_sub.size = Vector2(1864, 38)
+	empty_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	empty_sub.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	empty_sub.add_theme_font_size_override("font_size", 24)
+	_custom_empty_prompt.add_child(empty_sub)
+
+	var empty_pick_btn = Button.new()
+	empty_pick_btn.name = "EmptyPickCatsButton"
+	empty_pick_btn.text = "Pick Custom Cats"
+	empty_pick_btn.position = Vector2(762, 232)
+	empty_pick_btn.size = Vector2(340, 74)
+	empty_pick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(empty_pick_btn, "amber", 32, 18)
+	empty_pick_btn.pressed.connect(open_custom_picker)
+	_custom_empty_prompt.add_child(empty_pick_btn)
+
+	# Custom Builder summary panel inside the Leaderboard card (shown when Custom Scenario is selected)
+	_custom_summary = Control.new()
+	_custom_summary.name = "CustomSummary"
+	_custom_summary.visible = false
+	_custom_summary.position = Vector2(20, 72)
+	_custom_summary.size = Vector2(568, 444)
+	$Leaderboard.add_child(_custom_summary)
+
+	var summary_div = ColorRect.new()
+	summary_div.position = Vector2(4, -4)
+	summary_div.size = Vector2(560, 3)
+	summary_div.color = Color(0.48, 0.29, 0.16, 0.28)
+	_custom_summary.add_child(summary_div)
+
+	_custom_normal_lbl = Label.new()
+	_custom_normal_lbl.position = Vector2(10, 18)
+	_custom_normal_lbl.size = Vector2(548, 44)
+	_custom_normal_lbl.add_theme_font_size_override("font_size", 28)
+	_custom_summary.add_child(_custom_normal_lbl)
+
+	_custom_star_lbl = Label.new()
+	_custom_star_lbl.position = Vector2(10, 68)
+	_custom_star_lbl.size = Vector2(548, 44)
+	_custom_star_lbl.add_theme_font_size_override("font_size", 28)
+	_custom_summary.add_child(_custom_star_lbl)
+
+	var pick_btn = Button.new()
+	pick_btn.name = "PickCatsButton"
+	pick_btn.text = "Pick / Edit Cats"
+	pick_btn.position = Vector2(10, 140)
+	pick_btn.size = Vector2(548, 76)
+	pick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(pick_btn, "amber", 32, 18)
+	pick_btn.pressed.connect(open_custom_picker)
+	_custom_summary.add_child(pick_btn)
+
+	var fill_btn = Button.new()
+	fill_btn.name = "SummaryFillRandomButton"
+	fill_btn.text = "Fill Random"
+	fill_btn.position = Vector2(10, 232)
+	fill_btn.size = Vector2(320, 62)
+	fill_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(fill_btn, "cream", 26, 16)
+	fill_btn.pressed.connect(func(): custom_picker.fill_random())
+	_custom_summary.add_child(fill_btn)
+
+	var clear_btn = Button.new()
+	clear_btn.name = "SummaryClearButton"
+	clear_btn.text = "Clear"
+	clear_btn.position = Vector2(346, 232)
+	clear_btn.size = Vector2(212, 62)
+	clear_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(clear_btn, "coral", 26, 16)
+	clear_btn.pressed.connect(func(): custom_picker.clear_selection())
+	_custom_summary.add_child(clear_btn)
+
+	var note = RichTextLabel.new()
+	note.bbcode_enabled = false
+	note.scroll_active = false
+	note.fit_content = true
+	note.text = "Custom scenarios track your personal stats and generate a shareable Level Code (no public leaderboard)."
+	note.position = Vector2(10, 320)
+	note.size = Vector2(548, 112)
+	note.add_theme_color_override("default_color", UIStyle.INK_MUTED)
+	note.add_theme_font_size_override("normal_font_size", 21)
+	_custom_summary.add_child(note)
+
+func open_custom_picker() -> void:
+	if is_instance_valid(custom_picker):
+		custom_picker.set_selected_keys(custom_cat_keys)
+		custom_picker.open_picker()
+
+func is_custom_selection_valid() -> bool:
+	if is_instance_valid(custom_picker):
+		return custom_picker.is_selection_valid()
+	var n = 0
+	var s = 0
+	for k in custom_cat_keys:
+		if k in star_cats:
+			s += 1
+		elif k in basic_cats:
+			n += 1
+	return n == GameConstants.CUSTOM_NORMAL_COUNT \
+		and s >= GameConstants.CUSTOM_MIN_STAR_COUNT \
+		and s <= GameConstants.CUSTOM_MAX_STAR_COUNT
+
+func _on_custom_selection_changed(keys: Array[String]) -> void:
+	custom_cat_keys = keys.duplicate()
+	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
+		_refresh_custom_preview()
+
+func _refresh_custom_preview() -> void:
+	var code = load_cat_list(custom_cat_keys) if not custom_cat_keys.is_empty() else ""
+	if custom_cat_keys.is_empty():
+		set_cats_available([])
+	selected_scenario_code = code
+	if $ScenarioList/CatCode.text != code:
+		$ScenarioList/CatCode.text = code
+	_update_custom_controls_state()
+
+func _update_custom_controls_state() -> void:
+	var is_custom = selected_scenario == GameConstants.CUSTOM_SCENARIO_ID
+	if is_instance_valid(_custom_summary):
+		_custom_summary.visible = is_custom
+	$Leaderboard/Tree.visible = not is_custom
+	$Leaderboard/StatsLabel.text = "Custom Builder" if is_custom else "Scenario Leaderboard"
+
+	if is_instance_valid(_custom_empty_prompt):
+		_custom_empty_prompt.visible = is_custom and custom_cat_keys.is_empty()
+
+	if is_custom:
+		var counts = custom_picker.get_counts() if is_instance_valid(custom_picker) else {"normal": 0, "star": 0}
+		var n: int = counts["normal"]
+		var s: int = counts["star"]
+		var n_ok = n == GameConstants.CUSTOM_NORMAL_COUNT
+		var s_ok = s >= GameConstants.CUSTOM_MIN_STAR_COUNT and s <= GameConstants.CUSTOM_MAX_STAR_COUNT
+		if is_instance_valid(_custom_normal_lbl):
+			_custom_normal_lbl.text = "%sNormal Cats: %d / %d" % ["✓ " if n_ok else "• ", n, GameConstants.CUSTOM_NORMAL_COUNT]
+			_custom_normal_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM if n_ok else UIStyle.INK_DARK)
+		if is_instance_valid(_custom_star_lbl):
+			_custom_star_lbl.text = "%s★ Star Cats: %d / %d–%d" % ["✓ " if s_ok else "• ", s, GameConstants.CUSTOM_MIN_STAR_COUNT, GameConstants.CUSTOM_MAX_STAR_COUNT]
+			_custom_star_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM if s_ok else UIStyle.POP_TEXT_ON_CREAM)
+
+		var valid = is_custom_selection_valid()
+		$Button.disabled = not valid
+		$Button.text = "Start Scenario" if valid else "Pick 12 Normal & 1–2 ★"
+		$Button.add_theme_font_size_override("font_size", 44 if valid else 34)
+		$Button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if valid else Control.CURSOR_ARROW
+	else:
+		$Button.disabled = false
+		$Button.text = "Start Scenario"
+		$Button.add_theme_font_size_override("font_size", 44)
+		$Button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
 func _ready() -> void:
 	_apply_theme()
+	_setup_custom_scenario_ui()
 	SilentWolf.configure({
 		"api_key": "erQ8FXnIYz9wGcl3GyKk21e0g0r9Nr6I7mQkd8dI",
 		"game_id": "catgame1",
@@ -248,8 +451,18 @@ func load_cats(cats_list) -> Array[Cat]:
 	return cats
 	
 func load_scenario(scenario_id: int) :
+	selected_scenario = scenario_id
+	if scenario_id == GameConstants.CUSTOM_SCENARIO_ID:
+		$ScenarioList/CatCode.visible = true
+		if has_node("ScenarioList/CatCodeLabel"):
+			$ScenarioList/CatCodeLabel.visible = true
+		if is_instance_valid(custom_picker):
+			custom_picker.set_selected_keys(custom_cat_keys)
+		_refresh_custom_preview()
+		return
+
 	var cats_list = []
-	if scenario_id == 5:
+	if scenario_id == GameConstants.RANDOM_SCENARIO_ID:
 		var cats = basic_cats.duplicate()
 		cats.shuffle()
 		cats_list.append_array(cats.slice(0,11))
@@ -262,13 +475,13 @@ func load_scenario(scenario_id: int) :
 			$ScenarioList/CatCodeLabel.visible = false
 		cats_list = scenario_map[scenario_id]
 	var code = load_cat_list(cats_list)
-	selected_scenario = scenario_id
-	if scenario_id == 5:
+	if scenario_id == GameConstants.RANDOM_SCENARIO_ID:
 		selected_scenario_code = code
 		$ScenarioList/CatCode.visible = true
 		if has_node("ScenarioList/CatCodeLabel"):
 			$ScenarioList/CatCodeLabel.visible = true
 		$ScenarioList/CatCode.text = code
+	_update_custom_controls_state()
 
 func sort_cost(a : Cat, b : Cat):
 	if a.cost == b.cost:
@@ -369,15 +582,25 @@ func get_cats_from_code(code): # -> Array[Cat]:
 	if selected_cats.is_empty():
 		return
 	selected_scenario_code = trimmed
+	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
+		custom_cat_keys = selected_cats.duplicate()
+		if is_instance_valid(custom_picker):
+			custom_picker.set_selected_keys(custom_cat_keys)
+		load_cat_list(selected_cats)
+		_update_custom_controls_state()
+		return
 	load_cat_list(selected_cats)
 
 
 func _on_scenario_list_item_selected(index: int) -> void:
 	load_scenario(index)
 	set_stats(SaveManager.get_stats_for_scenario(index))
-	set_leaderboard(index)
+	if index != GameConstants.CUSTOM_SCENARIO_ID:
+		set_leaderboard(index)
 
 func _on_button_pressed() -> void:
+	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and not is_custom_selection_valid():
+		return
 	emit_signal("start_game", cats_out)
 
 func _on_text_edit_text_changed() -> void:

@@ -15,6 +15,7 @@ func get_tests() -> Array[String]:
 		"test_shop_buy_regular_cat_and_sold_out",
 		"test_shop_buy_star_cat_increments_owned_counter",
 		"test_shop_tower_upgrade_cost_and_purchase",
+		"test_shop_handles_fourteen_custom_cats_cleanly",
 		"test_schrodinger_timers_stop_when_shop_or_view_deck_closes",
 		"test_view_deck_emits_single_pick_or_cancel_signal",
 		"test_ui_stats_formatting",
@@ -113,6 +114,20 @@ func test_shop_tower_upgrade_cost_and_purchase() -> void:
 	shop._on_upgrade_tree_button_pressed()
 	assert_eq(shop.cat_tower_size, 6, "Tower size increments on upgrade")
 	assert_eq(shop.cash, 18, "Upgrade deducts $2 at level 5")
+	await free_node(shop)
+
+func test_shop_handles_fourteen_custom_cats_cleanly() -> void:
+	var keys = ["bongo_cat", "fisher_cat", "police_cat", "amogus_cat", "quiet_cat", "chef_cat", "cookie_cat", "clown_cat", "catjam", "love_cat", "stonk_cat", "fortune_cat", "party_cat", "hero_cat"]
+	var avail: Array[Cat] = []
+	for k in keys:
+		avail.append(load_cat_copy(k))
+	var shop = _spawn_shop(avail, [], 20, 10, 5, 1)
+	await wait_frames(2)
+
+	assert_eq(shop.cats_in_shop.size(), 14, "Shop should instantiate all 14 custom scenario cats")
+	var upgrade_rect: Rect2 = shop.get_node("UpgradeTree").get_global_rect()
+	for tile in shop.cats_in_shop:
+		assert_false(tile.get_global_rect().intersects(upgrade_rect), "14th custom cat must not overlap UpgradeTree in slot 15")
 	await free_node(shop)
 
 func test_schrodinger_timers_stop_when_shop_or_view_deck_closes() -> void:

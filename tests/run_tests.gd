@@ -40,7 +40,7 @@ class TestSaveManager extends Node:
 		manual_uploads.clear()
 		uploaded_scores.clear()
 		stats_data = {}
-		for i in range(6):
+		for i in range(7):
 			stats_data[str(i)] = {
 				"current_streak": 0,
 				"best_streak": 0,
@@ -63,9 +63,10 @@ class TestSaveManager extends Node:
 		return stats_data.get(key, null)
 
 	func get_max_unlocked_scenario() -> int:
-		for i in stats_data:
-			if stats_data[i]["wins"] == 0:
-				return int(i)
+		for i in range(6):
+			var key = str(i)
+			if not stats_data.has(key) or stats_data[key]["wins"] == 0:
+				return i
 		return 5
 
 	func update_after_game(scenario_id: int, player_won: bool, clear_time: int) -> void:

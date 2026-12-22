@@ -54,7 +54,29 @@ var stats_data = {
 		"wins": 0,
 		"losses": 0,
 	},
+	"6": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
 }
+
+func _default_scenario_stats() -> Dictionary:
+	return {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	}
+
+func _ensure_all_scenario_keys() -> void:
+	for i in range(7):
+		var key = str(i)
+		if not stats_data.has(key):
+			stats_data[key] = _default_scenario_stats()
 
 func _ready():
 	SilentWolf.configure({
@@ -134,6 +156,7 @@ func load_stats():
 
 	# If successful, overwrite our in-memory dictionary with the loaded data.
 	stats_data = parse_result
+	_ensure_all_scenario_keys()
 	print("Stats loaded successfully.", stats_data)
 
 
@@ -169,14 +192,17 @@ func save_stats():
 # Example: var data = StatsManager.get_stats_for_scenario("scenario_1")
 func get_stats_for_scenario(scenario_id: int):
 	var scenario_key = str(scenario_id)
+	if not stats_data.has(scenario_key) and scenario_id >= 0 and scenario_id <= GameConstants.CUSTOM_SCENARIO_ID:
+		stats_data[scenario_key] = _default_scenario_stats()
 	if stats_data.has(scenario_key):
 		return stats_data[scenario_key]
 	return null
 
 func get_max_unlocked_scenario() -> int:
-	for i in stats_data:
-		if stats_data[i]["wins"] == 0:
-			return int(i)
+	for i in range(6):
+		var key = str(i)
+		if not stats_data.has(key) or stats_data[key]["wins"] == 0:
+			return i
 	return 5
 
 # A generic function to update the stats for a scenario after a game ends.
@@ -185,6 +211,8 @@ func get_max_unlocked_scenario() -> int:
 func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
 	print("updating ", scenario_id, player_won, clear_time)
 	var scenario_key = str(scenario_id)
+	if not stats_data.has(scenario_key) and scenario_id >= 0 and scenario_id <= GameConstants.CUSTOM_SCENARIO_ID:
+		stats_data[scenario_key] = _default_scenario_stats()
 	if not stats_data.has(scenario_key):
 		print("Error: Tried to update non-existent scenario: ", scenario_key)
 		return
@@ -215,6 +243,8 @@ func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
 
 
 func upload_score(username: String, run_stats: RunStats):
+	if run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID:
+		return
 	if username == 'fish':
 		save_username('adrian_adrian')
 	var days_left = GameConstants.MAX_DAYS - run_stats.days

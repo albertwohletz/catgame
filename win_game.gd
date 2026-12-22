@@ -70,15 +70,16 @@ func set_stats(stats: RunStats):
 		cat_node.cat = cat
 		cats_grid.add_child(cat_node)
 		
-	var username = SaveManager.get_username()
-	if username:
-		SaveManager.upload_score(username, run_stats)
-	else:
-		$NamePopup.visible = true
-		$NamePopup/PartyCat.play()
-		$NamePopup/PartyCat2.play()
+	if run_stats.scenario != GameConstants.CUSTOM_SCENARIO_ID:
+		var username = SaveManager.get_username()
+		if username:
+			SaveManager.upload_score(username, run_stats)
+		else:
+			$NamePopup.visible = true
+			$NamePopup/PartyCat.play()
+			$NamePopup/PartyCat2.play()
 	
-	if run_stats.scenario == GameConstants.RANDOM_SCENARIO_ID:
+	if run_stats.scenario == GameConstants.RANDOM_SCENARIO_ID or run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID:
 		$CodeLabel.show()
 		$CodeLabel/Label.text = run_stats.scenario_code
 	else:

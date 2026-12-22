@@ -535,6 +535,9 @@ func _build_tooltip_text() -> String:
 		lines.append(desc)
 	return "\n".join(lines)
 
+func get_cat_tooltip_text() -> String:
+	return _build_tooltip_text()
+
 func _on_mouse_entered():
 	_is_hovered = true
 	if _target_state == TargetState.VALID:
