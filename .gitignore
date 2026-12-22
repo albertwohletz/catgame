@@ -1,3 +1,10 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# OS, editor, and build artifacts
+.DS_Store
+*.swp
+*.swo
+*.zip
+*.pdf

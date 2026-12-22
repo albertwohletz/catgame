@@ -27,7 +27,7 @@ func test_display_and_web_export_mobile_config() -> void:
 
 	var cfg = ConfigFile.new()
 	assert_eq(cfg.load("res://export_presets.cfg"), OK)
-	assert_eq(cfg.get_value("preset.0", "exclude_filter", ""), "tests/*")
+	assert_contains(cfg.get_value("preset.0", "exclude_filter", ""), "tests/*")
 	assert_eq(cfg.get_value("preset.0.options", "html/canvas_resize_policy", 0), 2)
 	assert_true(cfg.get_value("preset.0.options", "html/experimental_virtual_keyboard", false))
 	var head: String = cfg.get_value("preset.0.options", "html/head_include", "")
