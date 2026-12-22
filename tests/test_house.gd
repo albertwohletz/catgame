@@ -16,6 +16,7 @@ func get_tests() -> Array[String]:
 		"test_peek_and_admit_very_last_cat_outside",
 		"test_fetch_very_last_cat_outside",
 		"test_boot_removes_cat_from_house",
+		"test_targeting_uses_cat_center_and_touch_cancel_button",
 		"test_fetch_pulls_specific_cat_inside",
 		"test_buff_cat_increases_popularity",
 		"test_silence_cats_neutralizes_noise",
@@ -199,6 +200,31 @@ func test_boot_removes_cat_from_house() -> void:
 	assert_true(police.ability_used, "Boot consumes ability")
 	assert_eq(house.cats_inside.size(), 1, "Booted cat removed from house")
 	assert_eq(house.cats_inside[0], police)
+	await free_node(house)
+
+func test_targeting_uses_cat_center_and_touch_cancel_button() -> void:
+	var police = load_cat_copy("police_cat")
+	var chill = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [police, chill]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var police_node = _admit_specific_cat(house, police)
+	_admit_specific_cat(house, chill)
+	await wait_frames(1)
+
+	house._on_click_cat(police, police_node)
+	assert_true(house.targeting_ability)
+	assert_true(house.cancel_targeting_button.visible, "Touch Cancel button should appear while targeting")
+	var expected_origin = house.to_local(police_node.global_position + police_node.size * 0.5)
+	assert_eq(house.targeted_from, expected_origin, "Targeting arrow origin should anchor at cat center in house space")
+
+	# Pressing the touch cancel button cleanly cancels without consuming ability
+	house.cancel_targeting_button.emit_signal("pressed")
+	assert_false(house.targeting_ability, "Cancel button should exit targeting mode")
+	assert_false(police.targeting_ability, "Cancel button should clear cat targeting highlight")
+	assert_false(police.ability_used, "Canceling must not consume the ability")
+	assert_false(house.cancel_targeting_button.visible, "Cancel button should hide after cancel")
 	await free_node(house)
 
 func test_fetch_pulls_specific_cat_inside() -> void:

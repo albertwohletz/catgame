@@ -15,6 +15,7 @@ var targeting_ability = false
 var targeting_cat : Cat
 var targeted_from : Vector2
 var mouse_position = Vector2(0, 0)
+var cancel_targeting_button : Button
 
 var cats_inside : Array[Cat]
 var cats_outside : Array[Cat]
@@ -191,6 +192,10 @@ func _on_click_cat(cat: Cat, cat_object):
 		targeting_cat.targeting_ability = false
 		targeting_cat = null
 		targeting_ability = false
+		if cancel_targeting_button:
+			cancel_targeting_button.visible = false
+		$ToolTip.hide_tooltip()
+		queue_redraw()
 		return
 	
 	if not cat.has_active_ability():
@@ -201,10 +206,17 @@ func _on_click_cat(cat: Cat, cat_object):
 	if cat.targeted_ability():
 		print(cat.name + ' is targeting an ability')
 		targeting_ability = true
-		targeted_from = get_viewport().get_mouse_position()
-		targeting_cat = cat 
+		if is_instance_valid(cat_object) and cat_object is Control:
+			targeted_from = to_local(cat_object.global_position + cat_object.size * 0.5)
+		else:
+			targeted_from = get_local_mouse_position()
+		mouse_position = get_local_mouse_position()
+		targeting_cat = cat
 		cat_object.cat.targeting_ability = true
-		$ToolTip.show_tooltip(cat.ability_description)
+		$ToolTip.show_tooltip("[b]%s[/b]: %s\nClick a target cat, or tap Cancel / Right-click to cancel." % [cat.name, cat.ability_description])
+		if cancel_targeting_button:
+			cancel_targeting_button.visible = true
+		queue_redraw()
 		return
 	
 	match cat.ability_type:
@@ -319,7 +331,34 @@ func _ready():
 		cat.silenced = false
 	
 	$CatTower.create_tower(cat_tower_size)
+	_setup_cancel_targeting_button()
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
+
+func _setup_cancel_targeting_button() -> void:
+	cancel_targeting_button = Button.new()
+	cancel_targeting_button.name = "CancelTargetingButton"
+	cancel_targeting_button.text = "Cancel Ability"
+	cancel_targeting_button.visible = false
+	cancel_targeting_button.z_index = 1001
+	cancel_targeting_button.position = Vector2(1200, 56)
+	cancel_targeting_button.size = Vector2(280, 72)
+	cancel_targeting_button.add_theme_font_size_override("font_size", 32)
+	cancel_targeting_button.pressed.connect(cancel_targeting)
+	add_child(cancel_targeting_button)
+
+func cancel_targeting() -> void:
+	if targeting_cat != null:
+		targeting_cat.targeting_ability = false
+	targeting_cat = null
+	targeting_ability = false
+	if cancel_targeting_button:
+		cancel_targeting_button.visible = false
+	$ToolTip.hide_tooltip()
+	queue_redraw()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if targeting_ability and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		cancel_targeting()
 	
 func _process(delta):
 	if cat_tower_size == len(cats_inside) or day_over or ending_day or teleporting:
@@ -343,10 +382,8 @@ func _process(delta):
 	
 	# Cancel Active Ability
 	if Input.is_action_just_pressed("cancel"):
-		if targeting_cat:
-			targeting_cat.targeting_ability = false
-			targeting_cat = null
-			targeting_ability = false
+		if targeting_ability or targeting_cat != null:
+			cancel_targeting()
 		
 	if Input.is_action_just_pressed("end_day"):
 		end_day()
@@ -354,7 +391,7 @@ func _process(delta):
 	queue_redraw() # Request a redraw
 	
 	if targeting_ability:
-		mouse_position = get_global_mouse_position()
+		mouse_position = get_local_mouse_position()
 		queue_redraw() # Request a redraw
 		
 	for cat_sprite in cat_sprites:
@@ -367,7 +404,19 @@ func _process(delta):
 		$ToolTip.hide()
 func _draw():
 	if targeting_ability:
-		draw_line(targeted_from, mouse_position, Color.RED, 2)
+		var line_color = Color(0.95, 0.2, 0.2, 0.9)
+		draw_circle(targeted_from, 10.0, line_color)
+		draw_line(targeted_from, mouse_position, line_color, 6.0, true)
+		var dir = (mouse_position - targeted_from)
+		if dir.length() > 20.0:
+			var n = dir.normalized()
+			var perp = Vector2(-n.y, n.x)
+			var head_len = 22.0
+			var head_half_w = 12.0
+			var p1 = mouse_position
+			var p2 = mouse_position - n * head_len + perp * head_half_w
+			var p3 = mouse_position - n * head_len - perp * head_half_w
+			draw_colored_polygon(PackedVector2Array([p1, p2, p3]), line_color)
 
 func score_cats():
 	for cat_in_house in cat_sprites:
