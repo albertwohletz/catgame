@@ -200,6 +200,7 @@ func _ready():
 		tween.tween_property($AnimatedSprite, "position:y", start_pos.y, freq)
 	
 	update_ability_icon()
+	refresh_display()
 
 func update_ability_icon() -> void:
 	$AbilityIcon.modulate = Color(0.960784, 0.960784, 0.862745, 1)
@@ -291,21 +292,20 @@ func animate_cat():
 		placeholder.queue_free()
 
 	
-func _process(delta):
+func refresh_display() -> void:
+	if cat == null:
+		return
 	update_labels()
 	if cat.ability_used:
 		cat.targeting_ability = false
 		
 	if cat.targeting_ability:
-		$AnimationPlayer.play("ability_active")
+		if $AnimationPlayer.current_animation != "ability_active":
+			$AnimationPlayer.play("ability_active")
 	elif $AnimationPlayer.current_animation == "ability_active":
 		$AnimationPlayer.stop()
 	
-	if cat.has_active_ability():
-		$AbilityIcon.visible = true
-	else:
-		$AbilityIcon.visible = false
-		
+	$AbilityIcon.visible = cat.has_active_ability()
 	
 	var anim_state = cat.get_animation_state()
 	if not anim_state.is_empty():

@@ -35,7 +35,11 @@ func draw_cats(cats : Array[Cat], pick_cat: bool):
 		if cat.is_quantum():
 			var toggle_timer = Timer.new()
 			toggle_timer.wait_time = 1.0
-			toggle_timer.timeout.connect(cat.shop_toggle_alive)
+			toggle_timer.timeout.connect(func():
+				cat.shop_toggle_alive()
+				if is_instance_valid(cat_in_house_instance):
+					cat_in_house_instance.refresh_display()
+			)
 			add_child(toggle_timer)
 			toggle_timer.start()
 			_toggle_timers.append(toggle_timer)

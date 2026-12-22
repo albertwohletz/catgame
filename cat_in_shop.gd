@@ -6,8 +6,16 @@ extends Panel
 		if cat_node != null:
 			cat_node.cat = cat
 
-@export var num_available : int
-@export var num_owned : int
+@export var num_available : int:
+	set(value):
+		num_available = value
+		if is_node_ready():
+			refresh_display()
+@export var num_owned : int:
+	set(value):
+		num_owned = value
+		if is_node_ready():
+			refresh_display()
 
 signal buy_cat(cat_resource)
 
@@ -16,11 +24,15 @@ var _toggle_timer: Timer
 func cat_toggle():
 	if cat != null and cat.has_method("shop_toggle_alive"):
 		cat.shop_toggle_alive()
+		if $CatInHouse != null:
+			$CatInHouse.refresh_display()
 	
 func _ready():
 	print('cat_in_shop_ready' + cat.name)
 	if $CatInHouse != null:
 		$CatInHouse.cat = cat
+		$CatInHouse.refresh_display()
+	refresh_display()
 	
 	if cat != null and cat.is_quantum():
 		_toggle_timer = Timer.new()
@@ -28,10 +40,9 @@ func _ready():
 		_toggle_timer.timeout.connect(cat_toggle)
 		add_child(_toggle_timer)
 		_toggle_timer.start()
-			
-func _process(delta):
+
+func refresh_display() -> void:
 	if cat == null:
-		print('cat is unexpectedly null in cat_in_shop._ready')
 		return
 
 	if num_available > 0:
@@ -58,6 +69,7 @@ func _on_buy_button_pressed() -> void:
 	num_owned += 1
 	if not cat.star:
 		num_available -= 1
+	refresh_display()
 
 func disable():
 	$BuyButton.disabled = true

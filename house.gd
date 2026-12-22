@@ -58,13 +58,17 @@ func extra_cat(num_cat : int):
 	num_cat = min(num_cat, available_outside)
 	if len(cats_inside) + num_cat > cat_tower_size:
 		house_full = true
+		refresh_ui()
 	else:
 		for i in range(num_cat):
 			await get_tree().create_timer(1).timeout
+			if not is_inside_tree():
+				return
 			score_next_cat()
 
 	door_can_be_opened = true
 	timer_cancelled = false
+	refresh_ui()
 		
 func open_door():
 	var starting_trouble = trouble
@@ -102,7 +106,8 @@ func open_door():
 	elif cat.ability_type == Cat.AbilityType.EXTRA_2:
 		extra_cat(2)
 		cat.ability_used = true
-		
+	
+	refresh_ui()
 	return cat_in_house
 
 func display_cats(cat_resources : Array[Cat]):
@@ -128,6 +133,7 @@ func display_cat_new(cat : Cat, cat_index : int):
 func boot_cat(cat: Cat):
 	cats_inside.erase(cat)
 	display_cats(cats_inside)
+	refresh_ui()
 	
 func show_next_cat():
 	if next_cat == null and not cats_outside.is_empty():
@@ -137,6 +143,7 @@ func show_next_cat():
 		door_cat = cat_in_house_instance
 		$Door.get_node("DoorCat").add_child(door_cat)
 		$Door.get_node("DoorButton").visible = true
+		refresh_ui()
 	
 # Used to pick a cat from outside
 func pick_cat():
@@ -214,6 +221,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		if cancel_targeting_button:
 			cancel_targeting_button.visible = false
 		$ToolTip.hide_tooltip()
+		refresh_ui()
 		queue_redraw()
 		return
 	
@@ -236,6 +244,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		$ToolTip.show_tooltip("[b]%s[/b]: %s\nClick a target cat, or tap Cancel / Right-click to cancel." % [cat.name, cat.ability_description])
 		if cancel_targeting_button:
 			cancel_targeting_button.visible = true
+		refresh_ui()
 		queue_redraw()
 		return
 	
@@ -268,6 +277,7 @@ func _on_click_cat(cat: Cat, cat_object):
 			teleporting = false
 			door_can_be_opened = true
 			timer_cancelled = false
+			refresh_ui()
 		Cat.AbilityType.REFRESH_CATS:
 			$Sounds/Coffee.play()
 			for sprite in cat_sprites:
@@ -289,6 +299,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		_:
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	cat.ability_used = true
+	refresh_ui()
 	
 func calculate_trouble_chance():
 	var trouble_count = 0
@@ -347,6 +358,7 @@ func clear_next_cat():
 	next_cat = null
 	door_cat = null
 	$Door.get_node("DoorButton").visible = false
+	refresh_ui()
 	
 func _ready():
 	cats_outside = cat_resources.duplicate()
@@ -362,6 +374,7 @@ func _ready():
 	_setup_cancel_targeting_button()
 	_setup_settings_controls()
 	_setup_hotkey_hint()
+	refresh_ui()
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 
 func _apply_animation_speed() -> void:
@@ -505,21 +518,28 @@ func cancel_targeting() -> void:
 	if cancel_targeting_button:
 		cancel_targeting_button.visible = false
 	$ToolTip.hide_tooltip()
+	refresh_ui()
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if targeting_ability and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		cancel_targeting()
 	
-func _process(delta):
-	if cat_tower_size == len(cats_inside) or day_over or ending_day or teleporting:
-		$NextCatButton.disabled = true
-	else:
-		$NextCatButton.disabled = false
-		
+func refresh_ui() -> void:
+	$NextCatButton.disabled = cat_tower_size == len(cats_inside) or day_over or ending_day or teleporting
+	for cat_sprite in cat_sprites:
+		if not is_instance_valid(cat_sprite):
+			continue
+		cat_sprite.get_node("PopularityLabel").text = str(cat_sprite.cat.get_popularity(cats_inside, cat_tower_size))
+		cat_sprite.get_node("CashLabel").text = str(cat_sprite.cat.get_cash(cats_inside))
+		cat_sprite.refresh_display()
+	update_stats()
+	if not targeting_ability:
+		$ToolTip.hide()
+
+func _process(_delta):
 	if Input.is_action_just_pressed("open_door"):
 		if door_can_be_opened:
-			printerr("Opening door")
 			open_door()
 			door_can_be_opened = false
 			var tempTimer = get_tree().create_timer(0.25)
@@ -528,8 +548,6 @@ func _process(delta):
 					door_can_be_opened = true
 					timer_cancelled = false
 			)
-		else:
-			printerr("Cannot open door")
 	
 	# Cancel Active Ability
 	if Input.is_action_just_pressed("cancel"):
@@ -538,21 +556,12 @@ func _process(delta):
 		
 	if Input.is_action_just_pressed("end_day"):
 		end_day()
-		
-	queue_redraw() # Request a redraw
 	
 	if targeting_ability:
-		mouse_position = get_local_mouse_position()
-		queue_redraw() # Request a redraw
-		
-	for cat_sprite in cat_sprites:
-		cat_sprite.get_node("PopularityLabel").text = str(cat_sprite.cat.get_popularity(cats_inside, cat_tower_size))
-		cat_sprite.get_node("CashLabel").text = str(cat_sprite.cat.get_cash(cats_inside))
-		
-	update_stats()
-	
-	if not targeting_ability:
-		$ToolTip.hide()
+		var new_mouse = get_local_mouse_position()
+		if new_mouse != mouse_position:
+			mouse_position = new_mouse
+			queue_redraw()
 func _draw():
 	if targeting_ability:
 		var line_color = Color(0.95, 0.2, 0.2, 0.9)
@@ -667,6 +676,7 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 		if targeting_cat:
 			targeting_cat.ability_used = false
 			targeting_cat = null
+			refresh_ui()
 	else:
 		targeting_cat.ability_used = true
 		targeting_cat = null
@@ -674,6 +684,7 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 		cats_outside.erase(cat)
 		open_door()
 		$Sounds/Fish.play()
+		refresh_ui()
 
 func _on_end_day_button_pressed() -> void:
 	print("_on_end_day_button_pressed")
