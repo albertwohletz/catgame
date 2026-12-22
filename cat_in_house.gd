@@ -250,6 +250,7 @@ func _process(delta):
 			$AnimatedSprite.play("dead")
 
 func _on_pressed() -> void:
+	$CatTooltip.hide_tooltip()
 	emit_signal("click_cat", cat, self)
 	
 func _on_mouse_entered():

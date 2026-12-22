@@ -4,14 +4,13 @@
 
 [node name="CatTooltip" type="PanelContainer"]
 z_index = 1000
-anchors_preset = -1
-anchor_right = 0.018
-offset_right = -33.56
-offset_bottom = 1.0
+offset_right = 400.0
+offset_bottom = 120.0
 mouse_filter = 2
 script = ExtResource("1_yu58n")
 
 [node name="RichTextLabel" type="RichTextLabel" parent="."]
+custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
 theme_override_font_sizes/bold_italics_font_size = 50
 theme_override_font_sizes/italics_font_size = 50

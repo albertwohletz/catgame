@@ -22,6 +22,7 @@ func get_tests() -> Array[String]:
 		"test_cat_in_house_frees_placeholder_sprite",
 		"test_tooltip_positive_delay_shows_and_hides",
 		"test_tooltip_zero_delay_shows_immediately",
+		"test_tooltip_clamps_all_edges_and_resets_position",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -246,3 +247,32 @@ func test_tooltip_zero_delay_shows_immediately() -> void:
 	tt.hide_tooltip()
 	assert_false(tt.visible)
 	await free_node(tt)
+
+func test_tooltip_clamps_all_edges_and_resets_position() -> void:
+	var parent = Control.new()
+	parent.position = Vector2(1800, 1000)
+	var tt = TooltipScene.instantiate()
+	tt.tooltip_delay = 0
+	tt.anchor_right = 0.0
+	tt.position = Vector2(200, 100)
+	tt.custom_minimum_size = Vector2(300, 100)
+	tt.size = Vector2(300, 100)
+	parent.add_child(tt)
+	tree.root.add_child(parent)
+	await wait_frames(1)
+
+	tt.show_tooltip("Edge test")
+	var vp_size = tt.get_viewport_rect().size
+	assert_true(tt.global_position.x + tt.size.x <= vp_size.x + 0.01, "Tooltip right edge clamped inside viewport")
+	assert_true(tt.global_position.y + tt.size.y <= vp_size.y + 0.01, "Tooltip bottom edge clamped inside viewport")
+
+	# Move parent to negative coords -> clamp left/top, then move to center -> restore base offset
+	parent.position = Vector2(-500, -500)
+	tt.show_tooltip("Neg")
+	assert_true(tt.global_position.x >= 0.0, "Tooltip left edge clamped >= 0")
+	assert_true(tt.global_position.y >= 0.0, "Tooltip top edge clamped >= 0")
+
+	parent.position = Vector2(100, 100)
+	tt.show_tooltip("OK")
+	assert_eq(tt.position, Vector2(200, 100), "Tooltip resets to base offset when in bounds")
+	await free_node(parent)
