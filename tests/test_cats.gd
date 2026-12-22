@@ -15,6 +15,7 @@ func get_tests() -> Array[String]:
 		"test_stretch_cat_scoring",
 		"test_super_saiyan_cat_power_up",
 		"test_schrodinger_cat_quantum_states",
+		"test_active_and_passive_ability_classification",
 		"test_targeted_abilities_classification",
 	]
 
@@ -123,6 +124,17 @@ func test_schrodinger_cat_quantum_states() -> void:
 	assert_eq(sch.trouble, 1, "Dead Schrödinger causes 1 noise")
 	assert_eq(sch.get_popularity(_cats([sch]), 5), 0, "Dead Schrödinger gives 0 popularity")
 	assert_eq(sch.get_cash(_cats([sch])), 4, "Dead Schrödinger gives 4 cash")
+
+func test_active_and_passive_ability_classification() -> void:
+	var bug_catcher = load_cat_copy("bug_catcher")
+	assert_true(bug_catcher.has_active_ability(), "Bug Catcher (SCORE_NEXT_CAT) must have an active clickable ability")
+
+	var love = load_cat_copy("love_cat")
+	var alien = load_cat_copy("alien_cat")
+	var king = load_cat_copy("king_cat")
+	assert_false(love.has_active_ability(), "EXTRA is a passive on-enter trigger, not a clickable active ability")
+	assert_false(alien.has_active_ability(), "Alien Cat EXTRA is not a clickable active ability")
+	assert_false(king.has_active_ability(), "King Cat EXTRA_2 is not a clickable active ability")
 
 func test_targeted_abilities_classification() -> void:
 	assert_true(load_cat_copy("police_cat").targeted_ability(), "BOOT is targeted")

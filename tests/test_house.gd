@@ -17,6 +17,7 @@ func get_tests() -> Array[String]:
 		"test_buff_cat_increases_popularity",
 		"test_silence_cats_neutralizes_noise",
 		"test_refresh_cats_resets_other_abilities_only",
+		"test_bug_catcher_scores_next_cat",
 		"test_scoring_caps_popularity_and_cash",
 		"test_win_game_triggers_with_four_star_cats",
 		"test_overflow_collapse_when_extra_exceeds_tower",
@@ -223,6 +224,26 @@ func test_refresh_cats_resets_other_abilities_only() -> void:
 	assert_false(police.ability_used, "Coffee Cat refreshes non-coffee cat abilities")
 	assert_true(coffee2.ability_used, "Coffee Cat does not refresh other Coffee Cats")
 	assert_true(coffee1.ability_used, "Coffee Cat consumes its own ability")
+	await free_node(house)
+
+func test_bug_catcher_scores_next_cat() -> void:
+	var bug_catcher = load_cat_copy("bug_catcher")
+	var fortune = load_cat_copy("fortune_cat") # +3 cash
+	var spare = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [bug_catcher, fortune, spare]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var bc_node = _admit_specific_cat(house, bug_catcher)
+	house.next_cat = fortune
+	house.cats_outside.erase(fortune)
+
+	house._on_click_cat(bug_catcher, bc_node)
+	await tree.create_timer(0.15).timeout
+
+	assert_true(bug_catcher.ability_used, "Bug Catcher should consume its ability")
+	assert_true(fortune in house.cats_inside, "Bug Catcher should admit the next cat")
+	assert_eq(house.total_cash, 3, "Bug Catcher should immediately score the admitted cat")
 	await free_node(house)
 
 func test_scoring_caps_popularity_and_cash() -> void:

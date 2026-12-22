@@ -51,14 +51,13 @@ func has_active_ability():
 		return false
 	return ability_type in [
 		AbilityType.STAR_SWAP,
+		AbilityType.SCORE_NEXT_CAT,
 		AbilityType.PEEK, 
 		AbilityType.BOOT, 
 		AbilityType.FETCH, 
 		AbilityType.TELEPORT, 
 		AbilityType.SCORE_CAT, 
 		AbilityType.REFRESH_CATS, 
-		AbilityType.EXTRA, 
-		AbilityType.EXTRA_2, 
 		AbilityType.SILENCE_CATS, 
 		AbilityType.COPY_CAT, 
 		AbilityType.BUFF_CAT]
