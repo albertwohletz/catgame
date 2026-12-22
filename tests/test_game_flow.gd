@@ -125,6 +125,15 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	gs.get_cats_from_code("")
 	gs.get_cats_from_code("not-valid-base64!!!")
 	assert_eq(gs.cats_out.size(), orig_names.size(), "Invalid code should leave selection intact")
+
+	# All 5 preset scenarios should have 13 cats and Kirby/Stonk cats should round-trip in share codes
+	for s_id in range(5):
+		gs.load_scenario(s_id)
+		assert_eq(gs.cats_out.size(), 13, "Scenario %d should contain 13 cats" % s_id)
+	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "party_cat"])
+	gs.load_scenario(0)
+	gs.get_cats_from_code(custom_code)
+	assert_eq(gs.cats_out.size(), 3, "Kirby and Stonk cats should round-trip via share codes")
 	await free_node(gs)
 
 func test_day_progression_and_game_over_after_max_days() -> void:

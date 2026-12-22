@@ -1,18 +1,20 @@
 [gd_resource type="Resource" script_class="Cat" load_steps=3 format=3 uid="uid://dbctivd30urgj"]
 
-[ext_resource type="PackedScene" uid="uid://cw50htm0ug51q" path="res://cats/chef_cat.tscn" id="1_xre8v"]
+[ext_resource type="PackedScene" uid="uid://2vj7sv264364" path="res://cats/stonk_cat.tscn" id="1_stonk"]
 [ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_poul4"]
 
 [resource]
 script = ExtResource("2_poul4")
 name = "Stonk Cat"
-cost = 0
+cost = 8
 popularity = -1
 cash = 4
 trouble = 0
-ability_description = "No ability."
-animated_sprite = ExtResource("1_xre8v")
-targeted_ability = false
+ability_description = "Big returns, questionable popularity."
+animated_sprite = ExtResource("1_stonk")
 ability_used = false
+star = false
+silenced = false
+targeting_ability = false
 ability_type = 0
 metadata/_custom_type_script = "uid://dak7klr482ix0"

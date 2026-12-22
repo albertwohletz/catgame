@@ -32,11 +32,11 @@ item_count = 6
 same_column_width = true
 fixed_column_width = 650
 icon_scale = 2.0
-item_0/text = "Scenario 1"
-item_1/text = "Scenario 2"
-item_2/text = "Scenario 3"
-item_3/text = "Scenario 4"
-item_4/text = "Scenario 5"
+item_0/text = "1. Classic Cat House"
+item_1/text = "2. Sci-Fi Chaos"
+item_2/text = "3. Magic & Quantum"
+item_3/text = "4. Cat Heist"
+item_4/text = "5. Cat-astrophe"
 item_5/text = "Random Cats"
 
 [node name="CatCode" type="TextEdit" parent="ScenarioList"]
