@@ -334,7 +334,8 @@ func update_stats():
 			if cat.star:
 				stars += 1
 			
-	$UI.update_stats(total_pop,total_cash, earned_pop, earned_cash, day)
+	$UI.update_stats(total_pop, total_cash, earned_pop, earned_cash, day)
+	$UI.set_house_indicators(trouble, stars)
 	$CatTower.set_trouble(trouble)
 	$UI.update_trouble_chance(calculate_trouble_chance(), len(cats_outside))
 	

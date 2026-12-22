@@ -5,39 +5,149 @@
 [node name="Ui" type="Node2D"]
 script = ExtResource("1_fyqef")
 
-[node name="ColorRect" type="ColorRect" parent="."]
-offset_right = 680.0
-offset_bottom = 184.0
-color = Color(1, 1, 0, 0)
+[node name="CardBg" type="Panel" parent="."]
+offset_top = 8.0
+offset_right = 568.0
+offset_bottom = 308.0
 
-[node name="Popularity" type="RichTextLabel" parent="."]
-offset_right = 760.0
-offset_bottom = 80.0
-theme_override_font_sizes/normal_font_size = 50
-bbcode_enabled = true
-text = "[color=#695f15]Popularity: 0 / 65 [/color][color=#695f15] +4[/color]"
-
-[node name="Cash" type="RichTextLabel" parent="."]
-offset_top = 56.0
-offset_right = 624.0
-offset_bottom = 152.0
-theme_override_font_sizes/normal_font_size = 50
-bbcode_enabled = true
-text = "Cash: 0/30"
+[node name="DaysPill" type="Panel" parent="."]
+offset_left = 18.0
+offset_top = 22.0
+offset_right = 266.0
+offset_bottom = 64.0
 
 [node name="Days" type="Label" parent="."]
-offset_top = 112.0
-offset_right = 235.0
-offset_bottom = 189.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 50
-text = "Day 2/25"
+offset_left = 28.0
+offset_top = 24.0
+offset_right = 258.0
+offset_bottom = 62.0
+theme_override_colors/font_color = Color(0.180392, 0.113725, 0.0705882, 1)
+theme_override_font_sizes/font_size = 26
+text = "Days: 1 / 25"
+vertical_alignment = 1
+
+[node name="StarsPill" type="Panel" parent="."]
+offset_left = 358.0
+offset_top = 22.0
+offset_right = 548.0
+offset_bottom = 64.0
+
+[node name="StarsLabel" type="Label" parent="."]
+offset_left = 366.0
+offset_top = 24.0
+offset_right = 540.0
+offset_bottom = 62.0
+theme_override_font_sizes/font_size = 26
+text = "★ 0 / 4"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Popularity" type="RichTextLabel" parent="."]
+offset_left = 20.0
+offset_top = 72.0
+offset_right = 550.0
+offset_bottom = 112.0
+theme_override_font_sizes/normal_font_size = 28
+bbcode_enabled = true
+text = "Popularity: 0 / 65"
+scroll_active = false
+
+[node name="PopBarBg" type="Panel" parent="."]
+offset_left = 20.0
+offset_top = 114.0
+offset_right = 548.0
+offset_bottom = 134.0
+
+[node name="PopBarPending" type="ColorRect" parent="PopBarBg"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 3.0
+offset_bottom = 17.0
+color = Color(0.960784, 0.772549, 0.258824, 0.45)
+
+[node name="PopBarFill" type="ColorRect" parent="PopBarBg"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 3.0
+offset_bottom = 17.0
+color = Color(0.960784, 0.772549, 0.258824, 1)
+
+[node name="Cash" type="RichTextLabel" parent="."]
+offset_left = 20.0
+offset_top = 146.0
+offset_right = 550.0
+offset_bottom = 186.0
+theme_override_font_sizes/normal_font_size = 28
+bbcode_enabled = true
+text = "Cash: 0 / 30"
+scroll_active = false
+
+[node name="CashBarBg" type="Panel" parent="."]
+offset_left = 20.0
+offset_top = 188.0
+offset_right = 548.0
+offset_bottom = 208.0
+
+[node name="CashBarPending" type="ColorRect" parent="CashBarBg"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 3.0
+offset_bottom = 17.0
+color = Color(0.180392, 0.8, 0.443137, 0.45)
+
+[node name="CashBarFill" type="ColorRect" parent="CashBarBg"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 3.0
+offset_bottom = 17.0
+color = Color(0.180392, 0.8, 0.443137, 1)
+
+[node name="NoiseRowLabel" type="Label" parent="."]
+offset_left = 20.0
+offset_top = 234.0
+offset_right = 112.0
+offset_bottom = 276.0
+theme_override_colors/font_color = Color(0.180392, 0.113725, 0.0705882, 1)
+theme_override_font_sizes/font_size = 24
+text = "Noise:"
+vertical_alignment = 1
+
+[node name="NoisePips" type="HBoxContainer" parent="."]
+offset_left = 110.0
+offset_top = 238.0
+offset_right = 230.0
+offset_bottom = 274.0
+theme_override_constants/separation = 8
+
+[node name="Pip1" type="Panel" parent="NoisePips"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+
+[node name="Pip2" type="Panel" parent="NoisePips"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+
+[node name="Pip3" type="Panel" parent="NoisePips"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+
+[node name="RiskPill" type="Panel" parent="."]
+offset_left = 244.0
+offset_top = 230.0
+offset_right = 548.0
+offset_bottom = 282.0
 
 [node name="TroubleChanceLabel" type="RichTextLabel" parent="."]
-offset_top = 176.0
-offset_right = 656.0
-offset_bottom = 264.0
-theme_override_font_sizes/normal_font_size = 50
+offset_left = 254.0
+offset_top = 238.0
+offset_right = 540.0
+offset_bottom = 276.0
+theme_override_font_sizes/normal_font_size = 23
 bbcode_enabled = true
-text = "Noise Chance: 4/10"
-fit_content = true
+text = "[color=green]Noise Chance: 0 / 0[/color]"
+horizontal_alignment = 1
+scroll_active = false

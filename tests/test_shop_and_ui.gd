@@ -174,6 +174,11 @@ func test_ui_stats_formatting() -> void:
 	assert_contains(ui.get_node("Cash").text, "5 / 30")
 	assert_contains(ui.get_node("Cash").text, "-2")
 	assert_eq(ui.get_node("Days").text, "Days: 7 / 25")
+	assert_true(ui.get_node("PopBarBg/PopBarFill").size.x > 0.0, "Pop progress bar should fill proportionally")
+	assert_true(ui.get_node("PopBarBg/PopBarPending").visible, "Pending pop bar should show when earned_pop > 0")
+
+	ui.set_house_indicators(2, 4)
+	assert_eq(ui.get_node("StarsLabel").text, "★ 4 / 4")
 
 	ui.update_trouble_chance(3, 4)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=red]")
