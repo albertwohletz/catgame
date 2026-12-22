@@ -420,8 +420,8 @@ func score_cash_animation(cash, animation_duration):
 func _ready():
 	$PopularityLabel.text = str(cat.get_popularity([], 0))
 	$CashLabel.text = str(cat.get_cash([]))
-	UIStyle.style_pop_label($PopularityLabel, 44, 6)
-	UIStyle.style_cash_label($CashLabel, 44, 6)
+	UIStyle.style_pop_label($PopularityLabel, 40, 5)
+	UIStyle.style_cash_label($CashLabel, 40, 5)
 	UIStyle.style_pop_label($ScorePopLabel, 48, 6)
 	UIStyle.style_cash_label($ScoreCashLabel, 48, 6)
 	$CatLabel.add_theme_color_override("font_color", UIStyle.INK_DARK)

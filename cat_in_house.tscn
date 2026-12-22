@@ -260,14 +260,15 @@ color = Color(0.988235, 0.360784, 0.686275, 0.411765)
 [node name="PopularityLabel" type="Label" parent="."]
 z_index = 999
 layout_mode = 0
-offset_left = -57.0
-offset_top = 24.0
-offset_right = 20.0
-offset_bottom = 92.0
+offset_left = -28.0
+offset_top = 40.0
+offset_right = 40.0
+offset_bottom = 96.0
 theme_override_colors/font_color = Color(0.623514, 0.565389, 9.62615e-07, 1)
-theme_override_font_sizes/font_size = 50
+theme_override_font_sizes/font_size = 42
 text = "2"
-horizontal_alignment = 2
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="CatLabel" type="Label" parent="."]
 layout_mode = 0
@@ -298,14 +299,15 @@ horizontal_alignment = 2
 [node name="CashLabel" type="Label" parent="."]
 z_index = 999
 layout_mode = 0
-offset_left = -48.0
-offset_top = 68.0
-offset_right = 20.0
-offset_bottom = 136.0
+offset_left = -28.0
+offset_top = 82.0
+offset_right = 40.0
+offset_bottom = 138.0
 theme_override_colors/font_color = Color(1.44392e-06, 0.429092, 0.00167899, 1)
-theme_override_font_sizes/font_size = 50
+theme_override_font_sizes/font_size = 42
 text = "2"
-horizontal_alignment = 2
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="CatTooltip" parent="." instance=ExtResource("7_lor5x")]
 layout_mode = 0
@@ -366,15 +368,15 @@ color_ramp = SubResource("Gradient_lor5x")
 visible = false
 modulate = Color(1, 0.99, 0.94, 1)
 z_index = 999
-position = Vector2(8, 8)
+position = Vector2(6, 22)
 scale = Vector2(0.08, 0.08)
 texture = ExtResource("6_u1vw3")
 
 [node name="NoiseIcon" type="Sprite2D" parent="."]
 modulate = Color(0.931066, 0, 0.116562, 1)
 z_index = 999
-position = Vector2(8, 7)
-scale = Vector2(0.115, 0.115)
+position = Vector2(6, 22)
+scale = Vector2(0.095, 0.095)
 texture = ExtResource("7_5y870")
 
 [node name="StarIcon" type="Sprite2D" parent="."]
@@ -386,8 +388,8 @@ texture = ExtResource("8_u1vw3")
 [node name="NoiseIcon2" type="Sprite2D" parent="."]
 modulate = Color(2.40654e-07, 0.60422, 0.129286, 1)
 z_index = 999
-position = Vector2(8, 7)
-scale = Vector2(0.115, 0.115)
+position = Vector2(6, 22)
+scale = Vector2(0.095, 0.095)
 texture = ExtResource("8_5y870")
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
