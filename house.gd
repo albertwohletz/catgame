@@ -380,7 +380,7 @@ func score_cat(cat_in_house: Node, animation_duration):
 		cat_in_house.score_cash_animation(cash, animation_duration)
 		scored_cash += cash
 		await get_tree().create_timer(animation_duration).timeout
-	$UI.update_stats(total_pop,total_cash, 0, 0, 0)
+	$UI.update_stats(total_pop, total_cash, 0, 0, day)
 	
 func end_day() -> void:
 	# Check Win

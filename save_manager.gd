@@ -215,8 +215,8 @@ func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
 func upload_score(username: String, run_stats: RunStats):
 	if username == 'fish':
 		save_username('adrian_adrian')
-	print('saving score: ', username, 25-run_stats.days, run_stats.scenario)
-	var sw_result: Dictionary = await SilentWolf.Scores.save_score(username, 25-run_stats.days+1, "scenario_" + str(run_stats.scenario + 1)).sw_save_score_complete
+	print('saving score: ', username, 25 - run_stats.days, run_stats.scenario)
+	var sw_result: Dictionary = await SilentWolf.Scores.save_score(username, 25 - run_stats.days, "scenario_" + str(run_stats.scenario + 1)).sw_save_score_complete
 	print("Score persisted successfully: " + str(sw_result.score_id))
 
 func upload_manual_score(username: String, days_remaining: int, scenario: int):

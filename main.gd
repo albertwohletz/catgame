@@ -93,7 +93,7 @@ func _on_house_switch_scene(lost: bool):
 		cash = max(cash - 10, 0)
 		popularity = 0
 	
-	if day <= max_days:
+	if day < max_days:
 		load_shop()
 	else:
 		$GameOver.visible = true
@@ -103,8 +103,8 @@ func _on_shop_switch_scene():
 	cash = current_scene.cash
 	popularity = current_scene.popularity
 	tree_size = current_scene.cat_tower_size
-	load_house()
 	day += 1
+	load_house()
 
 
 func _on_start_game_start_game(cats: Variant) -> void:

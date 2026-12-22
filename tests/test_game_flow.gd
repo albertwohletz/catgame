@@ -9,6 +9,8 @@ func get_suite_name() -> String:
 func get_tests() -> Array[String]:
 	return [
 		"test_starting_deck_cats_are_independent_instances",
+		"test_day_progression_and_game_over_after_max_days",
+		"test_win_game_days_left_matches_leaderboard_score",
 		"test_save_manager_streaks_and_fastest_clear",
 		"test_iou_penalty_on_negative_cash",
 		"test_iou_penalty_on_negative_popularity",
@@ -43,6 +45,67 @@ func test_starting_deck_cats_are_independent_instances() -> void:
 
 	var chill_asset: Cat = ResourceLoader.load("res://cats/chill_cat.tres")
 	assert_eq(chill_asset.popularity, 1, "Buffing starting Chill Cat must not mutate cached .tres")
+	await free_node(main)
+
+func test_day_progression_and_game_over_after_max_days() -> void:
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+
+	var avail: Array[Cat] = [load_cat_copy("bongo_cat")]
+	main._on_start_game_start_game(avail)
+	await wait_frames(2)
+
+	# Day 1 House
+	assert_eq(main.day, 1, "Game should start on Day 1")
+	assert_eq(main.current_scene.day, 1, "First House scene should be Day 1")
+
+	# End Day 1 -> Shop (24 days left)
+	main._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_eq(main.current_scene.day, 1, "Shop after Day 1 should have day=1")
+	assert_eq(main.current_scene.get_node("DayLabel").text, "24", "Shop after Day 1 shows 24 days remaining")
+
+	# End Shop -> Day 2 House (must NOT repeat Day 1)
+	main._on_shop_switch_scene()
+	await wait_frames(2)
+	assert_eq(main.day, 2, "Day increments before loading next house")
+	assert_eq(main.current_scene.day, 2, "Second House scene should be Day 2")
+
+	# On Day 25, failing to win triggers GameOver instead of Shop
+	main.day = 25
+	main.current_scene.day = 25
+	main._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_true(main.get_node("GameOver").visible, "Ending Day 25 without winning triggers GameOver")
+	await free_node(main)
+
+func test_win_game_days_left_matches_leaderboard_score() -> void:
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+
+	var avail: Array[Cat] = [load_cat_copy("bongo_cat")]
+	main._on_start_game_start_game(avail)
+	await wait_frames(2)
+	main.day = 16
+	main.win_game()
+	await wait_frames(2)
+
+	assert_true(main.get_node("WinGame").visible)
+	assert_contains(main.get_node("WinGame/RunStatsText").text, "Days Left: 9", "Day 16 clear leaves 9 days")
+
+	# Verify real SaveManager.upload_score sends 25 - run_stats.days (9) to SilentWolf
+	var real_sm = SaveManagerScript.new()
+	var sw = tree.root.get_node("SilentWolf")
+	sw.Scores.saved_scores.clear()
+	var stats = RunStats.new()
+	stats.days = 16
+	stats.scenario = 0
+	await real_sm.upload_score("tester", stats)
+	assert_eq(sw.Scores.saved_scores.size(), 1)
+	assert_eq(sw.Scores.saved_scores[0]["score"], 9, "Leaderboard Days Left should match WinGame (25 - 16 = 9)")
+	real_sm.free()
 	await free_node(main)
 
 func test_save_manager_streaks_and_fastest_clear() -> void:
