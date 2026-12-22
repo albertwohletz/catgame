@@ -30,6 +30,7 @@ var teleport_duration = 3.0
 var scored_pop = 0 # How much pop was scored today (used for stats)
 var scored_cash = 0 # How much cash was scored today (used for stats)
 var day_over : bool = false
+var ending_day : bool = false
 
 signal scene_ended(day_failed)
 signal click_cat(cat_resource, object)
@@ -60,7 +61,7 @@ func extra_cat(num_cat : int):
 		
 func open_door():
 	var starting_trouble = trouble
-	if trouble >= 3 or teleporting:
+	if trouble >= 3 or house_full or day_over or ending_day or teleporting:
 		return
 	if next_cat == null and cats_outside.is_empty():
 		print("There are no cats outside!")
@@ -161,7 +162,7 @@ func star_swap(cat: Cat) -> bool:
 	return true
 	
 func _on_click_cat(cat: Cat, cat_object):
-	if teleporting:
+	if teleporting or ending_day or day_over:
 		return
 	# We are actively targeting an ability, use on clicked cat.
 	if targeting_ability:
@@ -321,7 +322,7 @@ func _ready():
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 	
 func _process(delta):
-	if cat_tower_size == len(cats_inside) or teleporting:
+	if cat_tower_size == len(cats_inside) or day_over or ending_day or teleporting:
 		$NextCatButton.disabled = true
 	else:
 		$NextCatButton.disabled = false
@@ -404,6 +405,12 @@ func score_cat(cat_in_house: Node, animation_duration):
 	$UI.update_stats(total_pop, total_cash, 0, 0, day)
 	
 func end_day() -> void:
+	if ending_day or teleporting:
+		return
+	ending_day = true
+	$EndDayButton.disabled = true
+	door_can_be_opened = false
+
 	# Check Win
 	var star_count = 0
 	for cat in cats_inside:
@@ -419,6 +426,8 @@ func end_day() -> void:
 		day_over = true
 		score_cats()
 		await get_tree().create_timer(score_animation_delay * 2).timeout
+		if not is_inside_tree():
+			return
 		
 	for cat in cats_inside:
 		cat.clean_up()

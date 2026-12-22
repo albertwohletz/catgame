@@ -26,6 +26,7 @@ func get_tests() -> Array[String]:
 		"test_teleport_locks_input_and_moves_all_cats_outside",
 		"test_scoring_caps_popularity_and_cash",
 		"test_win_game_triggers_with_four_star_cats",
+		"test_end_day_ignores_duplicate_calls_and_blocks_door",
 		"test_overflow_collapse_when_extra_exceeds_tower",
 	]
 
@@ -417,6 +418,32 @@ func test_win_game_triggers_with_four_star_cats() -> void:
 	house.win_game.connect(func(): won[0] = true)
 	await house.end_day()
 	assert_true(won[0], "4 star cats inside should emit win_game")
+	await free_node(house)
+
+func test_end_day_ignores_duplicate_calls_and_blocks_door() -> void:
+	var chill = load_cat_copy("chill_cat")
+	var fat = load_cat_copy("fat_cat")
+	var deck: Array[Cat] = [chill, fat]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	_admit_specific_cat(house, chill)
+	var ended_count := [0]
+	var failed_flags: Array[bool] = []
+	house.scene_ended.connect(func(failed: bool):
+		ended_count[0] += 1
+		failed_flags.append(failed)
+	)
+
+	# Fire end_day twice rapidly (simulating pressing Enter + clicking End Day while scoring)
+	house.end_day()
+	house.end_day()
+	assert_null(house.open_door(), "Door must not open while end_day scoring is in progress")
+	assert_true(house.get_node("EndDayButton").disabled, "EndDayButton disables on end_day")
+
+	await tree.create_timer(0.2).timeout
+	assert_eq(ended_count[0], 1, "scene_ended must fire exactly once despite duplicate end_day calls")
+	assert_eq(failed_flags, [false])
 	await free_node(house)
 
 func test_overflow_collapse_when_extra_exceeds_tower() -> void:
