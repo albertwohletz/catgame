@@ -11,6 +11,7 @@ func get_tests() -> Array[String]:
 	return [
 		"test_shop_sorts_cats_and_initializes_stock",
 		"test_shop_buy_regular_cat_and_sold_out",
+		"test_shop_buy_star_cat_increments_owned_counter",
 		"test_shop_tower_upgrade_cost_and_purchase",
 		"test_ui_stats_formatting",
 		"test_tooltip_positive_delay_shows_and_hides",
@@ -68,6 +69,26 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 	assert_eq(item.num_available, 0)
 	assert_true(item.get_node("SoldOut").visible, "SoldOut banner should appear at 0 remaining")
 	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when sold out")
+	await free_node(shop)
+
+func test_shop_buy_star_cat_increments_owned_counter() -> void:
+	var party = load_cat_copy("party_cat") # cost 40, star
+	var owned: Array[Cat] = [load_cat_copy("party_cat")]
+	var avail: Array[Cat] = [party]
+	var shop = _spawn_shop(avail, owned, 65, 0, 5, 1)
+	await wait_frames(2)
+
+	var item = shop.cats_in_shop[0]
+	assert_eq(item.num_owned, 1)
+	assert_eq(item.get_node("BuyButton/CatRemaining").text, "1")
+
+	item._on_buy_button_pressed()
+	await wait_frames(2)
+
+	assert_eq(shop.popularity, 25, "Buying 40-cost Star Cat leaves 25 popularity")
+	assert_eq(item.num_owned, 2, "Star Cat num_owned should increment immediately on purchase")
+	assert_eq(item.get_node("BuyButton/CatRemaining").text, "2", "Owned label should update to 2")
+	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when remaining pop < 40")
 	await free_node(shop)
 
 func test_shop_tower_upgrade_cost_and_purchase() -> void:

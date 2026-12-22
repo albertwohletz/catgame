@@ -45,8 +45,12 @@ func _process(delta):
 
 
 func _on_buy_button_pressed() -> void:
+	if num_available <= 0:
+		return
 	emit_signal("buy_cat", cat) # Emit signal with cat resource
-	num_available -= 1
+	num_owned += 1
+	if not cat.star:
+		num_available -= 1
 
 func disable():
 	$BuyButton.disabled = true
