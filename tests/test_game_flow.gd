@@ -230,11 +230,17 @@ func test_iou_penalty_on_negative_cash() -> void:
 	main.current_scene.total_pop = 25
 	main.current_scene.total_cash = -3
 
-	# Trigger switch; IOU waits 5s so check immediate IOU visibility and skip full wait by freeing cleanly
-	# Actually test the real flow with a fast sanity check on pop/cash state
 	main._on_house_switch_scene(false)
 	await wait_frames(1)
 	assert_true(main.get_node("IOUScene").visible, "Negative cash should show IOU scene")
+
+	# Pressing Continue dismisses IOU immediately and applies -10 popularity penalty
+	main.get_node("IOUScene/Button").emit_signal("pressed")
+	await wait_frames(2)
+	assert_false(main.get_node("IOUScene").visible, "Continue button dismisses IOU scene")
+	assert_eq(main.popularity, 15, "Negative cash deducts 10 popularity")
+	assert_eq(main.cash, 0, "Negative cash resets to 0 after IOU")
+	assert_eq(main.current_scene.name, "Shop", "Advances to Shop after IOU")
 	await free_node(main)
 
 func test_iou_penalty_on_negative_popularity() -> void:
@@ -251,4 +257,11 @@ func test_iou_penalty_on_negative_popularity() -> void:
 	main._on_house_switch_scene(false)
 	await wait_frames(1)
 	assert_true(main.get_node("IOUScene").visible, "Negative popularity should show IOU scene")
+
+	main.get_node("IOUScene/Button").emit_signal("pressed")
+	await wait_frames(2)
+	assert_false(main.get_node("IOUScene").visible)
+	assert_eq(main.cash, 5, "Negative popularity deducts 10 cash")
+	assert_eq(main.popularity, 0, "Negative popularity resets to 0 after IOU")
+	assert_eq(main.current_scene.name, "Shop")
 	await free_node(main)

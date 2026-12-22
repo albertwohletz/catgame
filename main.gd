@@ -16,6 +16,8 @@ var run_stats : RunStats
 var start_time : float
 
 var current_scene = null
+var _waiting_for_iou : bool = false
+signal _iou_dismissed
 
 func _ready():
 	run_stats = RunStats.new()
@@ -80,7 +82,9 @@ func _on_house_switch_scene(lost: bool):
 		current_scene.queue_free()
 		$IOUScene.show()
 		$IOUScene.get_node("UI").update_stats(popularity, cash, max(-1 * popularity, -10), -1 * cash, -1)
-		await get_tree().create_timer(5).timeout
+		await _wait_for_iou_or_timeout(5.0)
+		if not is_inside_tree():
+			return
 		$IOUScene.hide()
 		popularity = max(popularity - 10, 0)
 		cash = 0
@@ -88,7 +92,9 @@ func _on_house_switch_scene(lost: bool):
 		current_scene.queue_free()
 		$IOUScene.show()
 		$IOUScene.get_node("UI").update_stats(popularity, cash, -1 * popularity, max(-1 * cash, -10), -1)
-		await get_tree().create_timer(5).timeout
+		await _wait_for_iou_or_timeout(5.0)
+		if not is_inside_tree():
+			return
 		$IOUScene.hide()
 		cash = max(cash - 10, 0)
 		popularity = 0
@@ -115,6 +121,25 @@ func _on_start_game_start_game(cats: Variant) -> void:
 	start_time = Time.get_unix_time_from_system()
 	load_house()
 
+
+func _dismiss_iou() -> void:
+	if _waiting_for_iou:
+		_waiting_for_iou = false
+		_iou_dismissed.emit()
+
+func _wait_for_iou_or_timeout(seconds: float = 5.0) -> void:
+	_waiting_for_iou = true
+	var btn: Button = $IOUScene.get_node_or_null("Button")
+	if btn and not btn.pressed.is_connected(_dismiss_iou):
+		btn.pressed.connect(_dismiss_iou, CONNECT_ONE_SHOT)
+	get_tree().create_timer(seconds).timeout.connect(_dismiss_iou)
+	await _iou_dismissed
+	if btn and btn.pressed.is_connected(_dismiss_iou):
+		btn.pressed.disconnect(_dismiss_iou)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _waiting_for_iou and (event.is_action_pressed("open_door") or event.is_action_pressed("end_day")):
+		_dismiss_iou()
 
 func _on_win_game_new_game() -> void:
 	get_tree().reload_current_scene()

@@ -40,3 +40,5 @@ offset_left = 1357.0
 offset_top = 318.0
 offset_right = 1642.0
 offset_bottom = 455.0
+theme_override_font_sizes/font_size = 48
+text = "Continue"
