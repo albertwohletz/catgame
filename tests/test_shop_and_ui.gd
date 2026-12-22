@@ -3,6 +3,7 @@ extends "res://tests/test_suite.gd"
 const ShopScene = preload("res://shop.tscn")
 const UIScene = preload("res://ui.tscn")
 const TooltipScene = preload("res://cat_tooltip.tscn")
+const ViewDeckScene = preload("res://view_deck.tscn")
 
 func get_suite_name() -> String:
 	return "ShopAndUITests"
@@ -13,6 +14,8 @@ func get_tests() -> Array[String]:
 		"test_shop_buy_regular_cat_and_sold_out",
 		"test_shop_buy_star_cat_increments_owned_counter",
 		"test_shop_tower_upgrade_cost_and_purchase",
+		"test_schrodinger_timers_stop_when_shop_or_view_deck_closes",
+		"test_view_deck_emits_single_pick_or_cancel_signal",
 		"test_ui_stats_formatting",
 		"test_tooltip_positive_delay_shows_and_hides",
 	]
@@ -105,6 +108,53 @@ func test_shop_tower_upgrade_cost_and_purchase() -> void:
 	assert_eq(shop.cat_tower_size, 6, "Tower size increments on upgrade")
 	assert_eq(shop.cash, 18, "Upgrade deducts $2 at level 5")
 	await free_node(shop)
+
+func test_schrodinger_timers_stop_when_shop_or_view_deck_closes() -> void:
+	var sch = load_cat_copy("shrodinger_cat")
+	var avail: Array[Cat] = [sch]
+	var owned: Array[Cat] = []
+	var shop = _spawn_shop(avail, owned, 10, 0, 5, 1)
+	await wait_frames(2)
+
+	var item = shop.cats_in_shop[0]
+	assert_not_null(item._toggle_timer, "Shop should create child Timer for Schrödinger's cat")
+	assert_false(item._toggle_timer.is_stopped())
+	await free_node(shop)
+	assert_false(is_instance_valid(item._toggle_timer), "Child timer frees automatically with Shop")
+
+	var vd = ViewDeckScene.instantiate()
+	tree.root.add_child(vd)
+	await wait_frames(1)
+
+	var deck: Array[Cat] = [sch]
+	vd.draw_cats(deck, false)
+	assert_eq(vd._toggle_timers.size(), 1, "ViewDeck creates a timer for Schrödinger's cat")
+	vd.clean_up()
+	await wait_frames(2)
+	assert_eq(vd._toggle_timers.size(), 0, "ViewDeck clean_up stops and clears toggle timers")
+	await free_node(vd)
+
+func test_view_deck_emits_single_pick_or_cancel_signal() -> void:
+	var vd = ViewDeckScene.instantiate()
+	tree.root.add_child(vd)
+	await wait_frames(1)
+
+	var chill = load_cat_copy("chill_cat")
+	var received: Array = []
+	vd.picked_cat.connect(func(c): received.append(c))
+
+	var deck: Array[Cat] = [chill]
+	vd.draw_cats(deck, true)
+	vd._on_click_cat(chill, vd.sprites[0])
+	assert_eq(received.size(), 1, "Picking a cat should emit picked_cat exactly once (no trailing null)")
+	assert_eq(received[0], chill)
+
+	received.clear()
+	vd.draw_cats(deck, true)
+	vd._on_exit_pressed()
+	assert_eq(received.size(), 1, "Closing ViewDeck should emit picked_cat(null) once")
+	assert_null(received[0])
+	await free_node(vd)
 
 func test_ui_stats_formatting() -> void:
 	var ui = UIScene.instantiate()

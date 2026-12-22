@@ -2,12 +2,14 @@ extends Node2D
 
 @export var cat_in_house: PackedScene
 var sprites : Array[Node]
+var _toggle_timers : Array[Timer] = []
 signal picked_cat(cat)
 
 func _ready():
 	pass
 	
 func draw_cats(cats : Array[Cat], pick_cat: bool):
+	_clear_entries()
 	var x_pos = 20
 	var y_pos = 20
 	
@@ -31,26 +33,32 @@ func draw_cats(cats : Array[Cat], pick_cat: bool):
 			y_pos += 150
 	
 		if cat.name == "Schrödinger's cat":
-			cat_toggle(cat)
-		
-func cat_toggle(cat):
-	print('cat_toggle')
-	cat.shop_toggle_alive()
-	var tempTimer = get_tree().create_timer(1)
-	tempTimer.timeout.connect(func(): 
-		cat_toggle(cat)
-	)
+			var toggle_timer = Timer.new()
+			toggle_timer.wait_time = 1.0
+			toggle_timer.timeout.connect(cat.shop_toggle_alive)
+			add_child(toggle_timer)
+			toggle_timer.start()
+			_toggle_timers.append(toggle_timer)
+
+func _clear_entries():
+	for timer in _toggle_timers:
+		if is_instance_valid(timer):
+			timer.stop()
+			timer.queue_free()
+	_toggle_timers.clear()
+	for sprite in sprites:
+		if is_instance_valid(sprite):
+			sprite.queue_free()
+	sprites = []
 
 func clean_up():
 	self.hide()
-	for sprite in sprites:
-		sprite.queue_free()
-	sprites = []
-	emit_signal("picked_cat", null)
+	_clear_entries()
 
 func _on_click_cat(cat: Cat, cat_object):
-	emit_signal("picked_cat", cat)
 	clean_up()
+	emit_signal("picked_cat", cat)
 
 func _on_exit_pressed() -> void:
 	clean_up()
+	emit_signal("picked_cat", null)

@@ -10,17 +10,21 @@ extends Panel
 
 signal buy_cat(cat_resource)
 
+var _toggle_timer: Timer
+
 func cat_toggle():
-	cat.shop_toggle_alive()
-	var tempTimer = get_tree().create_timer(1.0)
-	tempTimer.timeout.connect(cat_toggle)
+	if cat != null and cat.has_method("shop_toggle_alive"):
+		cat.shop_toggle_alive()
 	
 func _ready():
 	print('cat_in_shop_ready' + cat.name)
 	
 	if cat.name == "Schrödinger's cat":
-		var tempTimer = get_tree().create_timer(0.2)
-		tempTimer.timeout.connect(cat_toggle)
+		_toggle_timer = Timer.new()
+		_toggle_timer.wait_time = 1.0
+		_toggle_timer.timeout.connect(cat_toggle)
+		add_child(_toggle_timer)
+		_toggle_timer.start()
 			
 func _process(delta):
 	if cat == null:
