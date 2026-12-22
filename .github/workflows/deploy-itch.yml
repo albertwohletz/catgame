@@ -1,0 +1,155 @@
+name: Deploy Web Build to itch.io
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "itch.io channel name (e.g. html5 or html5-beta)"
+        required: true
+        default: "html5"
+        type: string
+      version:
+        description: "Optional version label (leave blank for YYYY.MM.DD-<sha>)"
+        required: false
+        default: ""
+        type: string
+      skip_tests:
+        description: "Skip headless test suite before deploying (not recommended)"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: deploy-itch-${{ inputs.channel }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.4.1"
+  GODOT_RELEASE: "4.4.1-stable"
+  GODOT_TEMPLATE_DIR: "4.4.1.stable"
+
+jobs:
+  deploy:
+    name: Test, Export Web & Push to itch.io
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate itch.io configuration
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_USER: ${{ vars.ITCH_USER }}
+          ITCH_GAME: ${{ vars.ITCH_GAME }}
+        run: |
+          missing=0
+          if [[ -z "${BUTLER_API_KEY}" ]]; then
+            echo "::error::Missing repository secret BUTLER_API_KEY. Add it in Settings -> Secrets and variables -> Actions -> Secrets."
+            missing=1
+          fi
+          if [[ -z "${ITCH_USER}" ]]; then
+            echo "::error::Missing repository variable ITCH_USER (your itch.io username). Add it in Settings -> Secrets and variables -> Actions -> Variables."
+            missing=1
+          fi
+          if [[ -z "${ITCH_GAME}" ]]; then
+            echo "::error::Missing repository variable ITCH_GAME (your itch.io project slug). Add it in Settings -> Secrets and variables -> Actions -> Variables."
+            missing=1
+          fi
+          exit $missing
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot ${{ env.GODOT_RELEASE }} and export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR }}
+          key: godot-${{ env.GODOT_RELEASE }}-linux-x86_64-v1
+
+      - name: Install Godot ${{ env.GODOT_RELEASE }} and export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.local/bin ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR }} /tmp/godot-setup
+
+          echo "Downloading Godot ${{ env.GODOT_RELEASE }} Linux binary..."
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_RELEASE }}/Godot_v${{ env.GODOT_RELEASE }}_linux.x86_64.zip" \
+            -o /tmp/godot-setup/godot.zip
+          unzip -q /tmp/godot-setup/godot.zip -d /tmp/godot-setup
+          mv "/tmp/godot-setup/Godot_v${{ env.GODOT_RELEASE }}_linux.x86_64" ~/.local/bin/godot
+          chmod +x ~/.local/bin/godot
+
+          echo "Downloading Godot ${{ env.GODOT_RELEASE }} export templates..."
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_RELEASE }}/Godot_v${{ env.GODOT_RELEASE }}_export_templates.tpz" \
+            -o /tmp/godot-setup/templates.tpz
+          unzip -q /tmp/godot-setup/templates.tpz -d /tmp/godot-setup/tpl
+          mv /tmp/godot-setup/tpl/templates/* ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR }}/
+          rm -rf /tmp/godot-setup
+
+      - name: Add local bin to PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Import project resources
+        run: |
+          godot --version
+          godot --headless --path . --import
+
+      - name: Run headless test suite
+        if: ${{ !inputs.skip_tests }}
+        env:
+          GODOT_BIN: godot
+        run: |
+          chmod +x tests/run_tests.sh
+          ./tests/run_tests.sh
+
+      - name: Export Web release build
+        run: |
+          mkdir -p build/web
+          godot --headless --path . --export-release "Web" build/web/index.html
+          test -s build/web/index.html
+          test -s build/web/index.pck
+          test -s build/web/index.wasm
+          ls -lh build/web
+
+      - name: Install itch.io butler
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.local/bin /tmp/butler-setup
+          curl -fsSL "https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default" -o /tmp/butler-setup/butler.zip
+          unzip -q /tmp/butler-setup/butler.zip -d ~/.local/bin
+          chmod +x ~/.local/bin/butler
+          rm -rf /tmp/butler-setup
+          butler -V
+
+      - name: Push Web build to itch.io
+        id: push-itch
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_USER: ${{ vars.ITCH_USER }}
+          ITCH_GAME: ${{ vars.ITCH_GAME }}
+          ITCH_CHANNEL: ${{ inputs.channel }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_VERSION="${INPUT_VERSION:-$(date -u +%Y.%m.%d)-${SHORT_SHA}}"
+          TARGET="${ITCH_USER}/${ITCH_GAME}:${ITCH_CHANNEL}"
+          echo "Deploying version ${BUILD_VERSION} to ${TARGET}..."
+          butler push build/web "${TARGET}" --userversion "${BUILD_VERSION}" --if-changed
+          echo "build_version=${BUILD_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "target=${TARGET}" >> "$GITHUB_OUTPUT"
+
+      - name: Write deployment summary
+        env:
+          ITCH_USER: ${{ vars.ITCH_USER }}
+          ITCH_GAME: ${{ vars.ITCH_GAME }}
+        run: |
+          {
+            echo "### Deployed CatGame Web Build to itch.io"
+            echo ""
+            echo "- **Target:** \`${{ steps.push-itch.outputs.target }}\`"
+            echo "- **Version:** \`${{ steps.push-itch.outputs.build_version }}\`"
+            echo "- **Commit:** \`${GITHUB_SHA::7}\`"
+            echo "- **Page:** https://${ITCH_USER}.itch.io/${ITCH_GAME}"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -3,6 +3,7 @@
 /android/
 
 # OS, editor, and build artifacts
+build/
 .DS_Store
 *.swp
 *.swo

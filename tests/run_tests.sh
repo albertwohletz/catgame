@@ -16,8 +16,13 @@ fi
 OUT_FILE="$(mktemp)"
 trap 'rm -f "$OUT_FILE"' EXIT
 
+EXTRA_ARGS=()
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  EXTRA_ARGS=(-- -ApplePersistenceIgnoreState YES)
+fi
+
 set +e
-"$GODOT_BIN" --headless --path "$PROJECT_DIR" --script res://tests/run_tests.gd -- -ApplePersistenceIgnoreState YES 2>&1 | tee "$OUT_FILE"
+"$GODOT_BIN" --headless --path "$PROJECT_DIR" --script res://tests/run_tests.gd "${EXTRA_ARGS[@]}" 2>&1 | tee "$OUT_FILE"
 RC=${PIPESTATUS[0]}
 set -e
 
