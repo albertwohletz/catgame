@@ -44,7 +44,8 @@ func get_next_cat() -> Cat:
 func extra_cat(num_cat : int):
 	door_can_be_opened = false
 	timer_cancelled = true
-	num_cat = min(num_cat, len(cats_outside))
+	var available_outside = len(cats_outside) + (1 if next_cat != null else 0)
+	num_cat = min(num_cat, available_outside)
 	if len(cats_inside) + num_cat > cat_tower_size:
 		house_full = true
 	else:
@@ -59,11 +60,7 @@ func open_door():
 	var starting_trouble = trouble
 	if trouble >= 3:
 		return
-		
-	if door_cat != null:
-		door_cat.queue_free()
-		door_cat = null
-	if cats_outside.is_empty():
+	if next_cat == null and cats_outside.is_empty():
 		print("There are no cats outside!")
 		return
 	if cat_tower_size <= len(cats_inside):

@@ -12,6 +12,8 @@ func get_tests() -> Array[String]:
 		"test_open_door_moves_cat_inside",
 		"test_trouble_bust_at_three_and_cancellation",
 		"test_peek_and_kick_next_cat",
+		"test_peek_and_admit_very_last_cat_outside",
+		"test_fetch_very_last_cat_outside",
 		"test_boot_removes_cat_from_house",
 		"test_fetch_pulls_specific_cat_inside",
 		"test_buff_cat_increases_popularity",
@@ -121,6 +123,44 @@ func test_peek_and_kick_next_cat() -> void:
 	house._on_door_button_pressed()
 	assert_null(house.next_cat, "Kick button should dismiss peeked cat")
 	assert_false(house.get_node("Door/DoorButton").visible, "Door Kick button should hide after kick")
+	await free_node(house)
+
+func test_peek_and_admit_very_last_cat_outside() -> void:
+	var peek_cat = load_cat_copy("amogus_cat")
+	var last_cat = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [peek_cat, last_cat]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var peek_node = _admit_specific_cat(house, peek_cat)
+	# Only last_cat remains outside
+	assert_eq(house.cats_outside.size(), 1)
+
+	house._on_click_cat(peek_cat, peek_node)
+	assert_eq(house.next_cat, last_cat)
+	assert_eq(house.cats_outside.size(), 0)
+
+	var entered = house.open_door()
+	assert_not_null(entered, "Must be able to admit the last cat after peeking at it")
+	assert_true(last_cat in house.cats_inside, "Peeked last cat should enter the house")
+	assert_null(house.next_cat)
+	await free_node(house)
+
+func test_fetch_very_last_cat_outside() -> void:
+	var fisher = load_cat_copy("fisher_cat")
+	var last_star = load_cat_copy("party_cat")
+	var deck: Array[Cat] = [fisher, last_star]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var fisher_node = _admit_specific_cat(house, fisher)
+	assert_eq(house.cats_outside.size(), 1)
+
+	house._on_click_cat(fisher, fisher_node)
+	house._on_view_deck_picked_cat(last_star)
+
+	assert_true(last_star in house.cats_inside, "Fetching the very last cat outside must admit it into the house")
+	assert_eq(house.cats_outside.size(), 0)
 	await free_node(house)
 
 func test_boot_removes_cat_from_house() -> void:
