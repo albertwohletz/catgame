@@ -4,6 +4,8 @@ const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
 const CatLinkEffect = preload("res://cat_link_effect.gd")
 const CatAbilityEffects = preload("res://cat_ability_effects.gd")
+const CatExtraEffects = preload("res://cat_extra_effects.gd")
+const CatPassiveEffects = preload("res://cat_passive_effects.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
 
 @export var cat_resources : Array[Cat]
@@ -20,6 +22,8 @@ var house_full : bool = false
 var targeting_ability = false
 var targeting_cat : Cat
 var _targeting_source_sprite : Node = null
+var _fetching_source_sprite : Node = null
+var _fetching_source_cat : Cat = null
 var targeted_from : Vector2
 var mouse_position = Vector2(0, 0)
 var cancel_targeting_button : Button
@@ -133,6 +137,8 @@ func open_door():
 	elif cat.ability_type == Cat.AbilityType.EXTRA_2:
 		extra_cat(2, cat_in_house)
 		cat.ability_used = true
+
+	_play_entry_passive_animations(cat, cat_in_house, starting_trouble > 0)
 	
 	refresh_ui()
 	return cat_in_house
@@ -164,7 +170,7 @@ func boot_cat(cat: Cat):
 	display_cats(cats_inside)
 	refresh_ui()
 	
-func show_next_cat():
+func show_next_cat(source_node: Node = null):
 	if next_cat == null and not cats_outside.is_empty():
 		next_cat = get_next_cat()
 		var cat_in_house_instance = cat_in_house.instantiate()
@@ -173,7 +179,13 @@ func show_next_cat():
 		$Door.get_node("DoorCat").add_child(door_cat)
 		if is_instance_valid(_peek_card):
 			_peek_card.visible = true
+			_peek_card.pivot_offset = _peek_card.size * 0.5
+			_peek_card.scale = Vector2(0.84, 0.84)
+			var tw = create_tween()
+			tw.tween_property(_peek_card, "scale", Vector2.ONE, 0.16 if not fast_animations_enabled else 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		$Door.get_node("DoorButton").visible = true
+		if is_instance_valid(source_node):
+			_play_peek_animation(source_node)
 		refresh_ui()
 	
 # Used to pick a cat from outside
@@ -311,6 +323,155 @@ func _play_coffee_refresh_animation(source_node: Node, refreshed_sprites: Array[
 				target_sp.play_caffeine_jitter(Color("#F5C542"), 0.55)
 		)
 
+func _anim_speed_scale() -> float:
+	return 0.48 if fast_animations_enabled else 1.0
+
+func _find_sprite_for_cat(target: Cat) -> Node:
+	for sp in cat_sprites:
+		if is_instance_valid(sp) and sp.cat == target:
+			return sp
+	return null
+
+func _play_boot_animation(caster_cat: Cat, caster_pos: Vector2, target_pos: Vector2, target_tex: Texture2D) -> void:
+	var boot_kind = CatExtraEffects.boot_kind_for_cat(caster_cat)
+	var dur = maxf(0.18, 0.62 * _anim_speed_scale())
+	var fx = CatExtraEffects.create_boot(boot_kind, caster_pos, target_pos, target_tex, dur)
+	add_child(fx)
+	var new_caster_sp = _find_sprite_for_cat(caster_cat)
+	if is_instance_valid(new_caster_sp) and new_caster_sp.has_method("play_link_pop"):
+		var col = Color("#F5C542") if boot_kind == CatExtraEffects.EffectKind.BOOT_HERO else (Color("#EF4444") if boot_kind == CatExtraEffects.EffectKind.BOOT_KNIFE else Color("#3B82F6"))
+		new_caster_sp.play_link_pop(col, 0.35)
+
+func _play_kirby_copy_animation(kirby_sprite: Node, target_sprite: Node) -> void:
+	if not is_instance_valid(kirby_sprite):
+		return
+	var k_pos = to_local(kirby_sprite.get_sprite_center_global())
+	var t_pos = to_local(target_sprite.get_sprite_center_global()) if is_instance_valid(target_sprite) else k_pos + Vector2(120, 0)
+	var inhale_dur = maxf(0.06, 0.46 * _anim_speed_scale())
+	var hold_dur = maxf(0.16, 0.42 * _anim_speed_scale())
+	var fx = CatExtraEffects.create_kirby_inhale(k_pos, t_pos, inhale_dur, hold_dur)
+	add_child(fx)
+	if kirby_sprite.has_method("play_kirby_inhale_squash"):
+		kirby_sprite.play_kirby_inhale_squash(inhale_dur)
+	if is_instance_valid(target_sprite) and target_sprite.has_method("play_link_pop"):
+		target_sprite.play_link_pop(Color("#F472B6"), inhale_dur)
+	fx.impact.connect(func():
+		if not is_inside_tree():
+			return
+		if is_instance_valid(_link_chime_player):
+			_link_chime_player.pitch_scale = 1.42
+			_link_chime_player.play()
+		if is_instance_valid(kirby_sprite) and kirby_sprite.has_method("play_link_pop"):
+			kirby_sprite.play_link_pop(Color("#FF85C0"), 0.45)
+	)
+
+func _play_trampoline_swap_animation(caster_cat: Cat, slot_idx: int, slot_pos: Vector2, old_tex: Texture2D) -> void:
+	if slot_idx < 0 or slot_idx >= cat_sprites.size():
+		return
+	var new_sp = cat_sprites[slot_idx]
+	var to_star = is_instance_valid(new_sp) and new_sp.cat != null and new_sp.cat.star
+	var dur = maxf(0.22, 0.68 * _anim_speed_scale())
+	var fx = CatExtraEffects.create_trampoline_swap(slot_pos, old_tex, to_star, dur)
+	add_child(fx)
+	if is_instance_valid(new_sp):
+		if new_sp.has_method("play_drop_in_animation"):
+			new_sp.play_drop_in_animation(175.0, maxf(0.10, 0.28 * _anim_speed_scale()))
+		new_sp.flash_highlight(Color("#F5C542") if to_star else Color("#FFF7E8"), 0.45)
+		_play_entry_passive_animations(new_sp.cat, new_sp, trouble > 0)
+	var caster_sp = _find_sprite_for_cat(caster_cat)
+	if is_instance_valid(caster_sp) and caster_sp.has_method("play_link_pop"):
+		caster_sp.play_link_pop(Color("#F59E0B"), 0.35)
+
+func _play_silence_animation(source_node: Node, silenced_sprites: Array[Node]) -> void:
+	var origin = to_local(source_node.get_sprite_center_global()) if is_instance_valid(source_node) else Vector2(200, 500)
+	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(Color("#5EEAD4"), 0.45)
+	var pts: Array[Vector2] = []
+	for sp in silenced_sprites:
+		if is_instance_valid(sp):
+			pts.append(to_local(sp.get_sprite_center_global()))
+			sp.flash_highlight(Color(0.37, 0.92, 0.83, 0.8), 0.55)
+	var dur = maxf(0.24, 0.82 * _anim_speed_scale())
+	var fx = CatExtraEffects.create_silence_wave(origin, pts, dur)
+	add_child(fx)
+
+func _play_fetch_animation(source_cat: Cat, source_node: Node, admitted_node: Node) -> void:
+	if not is_instance_valid(admitted_node):
+		return
+	var to_pt = to_local(admitted_node.get_sprite_center_global())
+	var from_pt = to_local(source_node.get_sprite_center_global()) if is_instance_valid(source_node) else (to_pt + Vector2(-180, -40))
+	var fetch_kind = CatExtraEffects.fetch_kind_for_cat(source_cat)
+	var travel = maxf(0.06, 0.32 * _anim_speed_scale())
+	var hold = maxf(0.18, 0.42 * _anim_speed_scale())
+	var fx = CatExtraEffects.create_fetch(fetch_kind, from_pt, to_pt, travel, hold)
+	add_child(fx)
+	var col = Color("#EF4444") if fetch_kind == CatExtraEffects.EffectKind.FETCH_LASER else Color("#38BDF8")
+	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(col, 0.38)
+	if admitted_node.has_method("play_link_pop"):
+		admitted_node.play_link_pop(col, 0.45)
+
+func _play_peek_animation(source_node: Node) -> void:
+	if not is_instance_valid(source_node):
+		return
+	var from_pt = to_local(source_node.get_sprite_center_global())
+	var door_pt = to_local($Door.get_node("DoorCat").global_position + Vector2(95, 70))
+	var peek_kind = CatExtraEffects.peek_kind_for_cat(source_node.cat)
+	var dur = maxf(0.18, 0.48 * _anim_speed_scale())
+	var fx = CatExtraEffects.create_peek(peek_kind, from_pt, door_pt, dur)
+	add_child(fx)
+	var col = Color("#34D399") if peek_kind == CatExtraEffects.EffectKind.PEEK_SPY else Color("#F59E0B")
+	if source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(col, 0.36)
+
+func _play_entry_passive_animations(cat: Cat, cat_node: Node, had_active_noise: bool) -> void:
+	if cat == null or not is_instance_valid(cat_node):
+		return
+	var pos = to_local(cat_node.get_sprite_center_global())
+	var sp_scale = _anim_speed_scale()
+	if cat.trouble < 0 and had_active_noise:
+		var hush = CatExtraEffects.create_hush_ring(pos, maxf(0.20, 0.58 * sp_scale))
+		add_child(hush)
+		cat_node.flash_highlight(Color("#5EEAD4"), 0.48)
+	if cat.is_quantum():
+		var is_alive = bool(cat.get("alive"))
+		var q_fx = CatPassiveEffects.create_quantum_reveal(pos, is_alive, maxf(0.22, 0.72 * sp_scale))
+		add_child(q_fx)
+		cat_node.flash_highlight(Color("#F5C542") if is_alive else Color("#2ECC71"), 0.50)
+	if cat.has_power_bounce():
+		var dbz_fx = CatPassiveEffects.create_dbz_aura(pos, cat.popularity, maxf(0.22, 0.68 * sp_scale))
+		add_child(dbz_fx)
+		if cat_node.has_method("play_link_pop"):
+			cat_node.play_link_pop(Color("#F5C542"), 0.45)
+
+func _play_synergy_accent_for(cat_node: Node, is_cash_phase: bool) -> void:
+	if not is_instance_valid(cat_node) or cat_node.cat == null:
+		return
+	var c: Cat = cat_node.cat
+	var lower = c.name.to_lower()
+	var syn_kind = -1
+	if not is_cash_phase:
+		var eff_pop = c.get_popularity(cats_inside, cat_tower_size)
+		if lower.contains("rave") and eff_pop > c.popularity:
+			syn_kind = CatPassiveEffects.PassiveKind.SYNERGY_RAVE
+		elif lower.contains("catjam") and eff_pop >= c.popularity + 2:
+			syn_kind = CatPassiveEffects.PassiveKind.SYNERGY_CATJAM
+		elif lower.contains("popcorn") and eff_pop > c.popularity:
+			syn_kind = CatPassiveEffects.PassiveKind.SYNERGY_POPCORN
+		elif lower.contains("clown") and eff_pop > c.popularity:
+			syn_kind = CatPassiveEffects.PassiveKind.SYNERGY_CLOWN
+		elif lower.contains("stretch") and eff_pop > c.popularity:
+			syn_kind = CatPassiveEffects.PassiveKind.SYNERGY_STRETCH
+	else:
+		var eff_cash = c.get_cash(cats_inside)
+		if lower.contains("dj") and eff_cash > c.cash:
+			syn_kind = CatPassiveEffects.PassiveKind.SYNERGY_DJ
+	if syn_kind != -1:
+		var pos = to_local(cat_node.get_sprite_center_global())
+		var dur = maxf(0.22, minf(0.82, score_animation_delay * 0.72))
+		var fx = CatPassiveEffects.create_synergy(syn_kind, pos, dur)
+		add_child(fx)
+
 func _on_click_cat(cat: Cat, cat_object):
 	if teleporting or ending_day or day_over:
 		return
@@ -321,9 +482,14 @@ func _on_click_cat(cat: Cat, cat_object):
 		
 		match targeting_cat.ability_type:
 			Cat.AbilityType.BOOT:
+				var boot_caster = targeting_cat
+				var boot_from = to_local(caster_sprite.get_sprite_center_global()) if is_instance_valid(caster_sprite) else Vector2(200, 500)
+				var boot_to = to_local(cat_object.get_sprite_center_global()) if is_instance_valid(cat_object) else boot_from + Vector2(100, 0)
+				var boot_tex: Texture2D = cat_object.get_current_frame_texture() if (is_instance_valid(cat_object) and cat_object.has_method("get_current_frame_texture")) else null
 				boot_cat(cat)
 				$Sounds/Kick.play()
 				targeting_cat.ability_used = true
+				_play_boot_animation(boot_caster, boot_from, boot_to, boot_tex)
 			Cat.AbilityType.SCORE_CAT:
 				targeting_cat.ability_used = true
 				_play_photographer_animation(caster_sprite, cat_object)
@@ -333,18 +499,22 @@ func _on_click_cat(cat: Cat, cat_object):
 				$Sounds/BuffCat.play()
 				_play_witch_buff_animation(caster_sprite, cat_object)
 			Cat.AbilityType.STAR_SWAP:
+				var swap_idx = cats_inside.find(cat)
+				var swap_pos = to_local(cat_object.get_sprite_center_global()) if is_instance_valid(cat_object) else Vector2(400, 400)
+				var old_tex: Texture2D = cat_object.get_current_frame_texture() if (is_instance_valid(cat_object) and cat_object.has_method("get_current_frame_texture")) else null
 				if star_swap(cat):
 					targeting_cat.ability_used = true
 					$Sounds/StarSwap.play()
+					_play_trampoline_swap_animation(targeting_cat, swap_idx, swap_pos, old_tex)
 				else:
 					targeting_cat.ability_used = false
 			Cat.AbilityType.COPY_CAT:
 				if targeting_cat.has_method("copy_from") and targeting_cat.copy_from(cat):
 					$Sounds/BuffCat.play()
-					for sp in cat_sprites:
-						if sp.cat == targeting_cat:
-							sp.update_ability_icon()
-							sp.flash_highlight(Color(1.0, 0.45, 0.75, 0.75))
+					var kirby_sp = _find_sprite_for_cat(targeting_cat)
+					if is_instance_valid(kirby_sp):
+						kirby_sp.update_ability_icon()
+						_play_kirby_copy_animation(kirby_sp, cat_object)
 				else:
 					targeting_cat.ability_used = false
 
@@ -388,10 +558,12 @@ func _on_click_cat(cat: Cat, cat_object):
 	
 	match cat.ability_type:
 		Cat.AbilityType.PEEK:
-			show_next_cat()
+			show_next_cat(cat_object)
 		Cat.AbilityType.FETCH:
 			if len(cats_inside) < cat_tower_size:
 				targeting_cat = cat
+				_fetching_source_cat = cat
+				_fetching_source_sprite = cat_object
 				pick_cat()
 		Cat.AbilityType.TELEPORT:
 			cat.ability_used = true
@@ -431,11 +603,14 @@ func _on_click_cat(cat: Cat, cat_object):
 			_play_coffee_refresh_animation(cat_object, refreshed_sprites)
 		Cat.AbilityType.SILENCE_CATS:
 			$Sounds/Shh.play()
+			var silenced_sprites: Array[Node] = []
 			for sprite in cat_sprites:
 				var c: Cat = sprite.cat
 				if c.trouble > 0:
+					if not c.silenced:
+						silenced_sprites.append(sprite)
 					c.silenced = true
-					sprite.flash_highlight(Color(0.4, 0.9, 0.5, 0.7))
+			_play_silence_animation(cat_object, silenced_sprites)
 		Cat.AbilityType.SCORE_NEXT_CAT:
 			score_next_cat(cat_object)
 		_:
@@ -798,6 +973,8 @@ func cancel_targeting() -> void:
 		targeting_cat.targeting_ability = false
 	targeting_cat = null
 	_targeting_source_sprite = null
+	_fetching_source_cat = null
+	_fetching_source_sprite = null
 	targeting_ability = false
 	_hovered_target_sprite = null
 	_clear_target_highlights()
@@ -939,6 +1116,7 @@ func score_cats():
 			total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
 			scored_pop += pop
 			_highlight_synergies_for(cat_in_house.cat)
+			_play_synergy_accent_for(cat_in_house, false)
 			cat_in_house.score_popularity_animation(pop, score_animation_delay)
 	await get_tree().create_timer(score_animation_delay).timeout
 	if not is_inside_tree():
@@ -951,6 +1129,7 @@ func score_cats():
 		scored_cash += cash
 		if cash != 0:
 			_highlight_synergies_for(cat_in_house.cat)
+			_play_synergy_accent_for(cat_in_house, true)
 		cat_in_house.score_cash_animation(cash, score_animation_delay)
 	$UI.set_cash(total_cash)
 		
@@ -961,12 +1140,14 @@ func score_cat(cat_in_house: Node, animation_duration):
 		
 	if pop != 0:
 		total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
+		_play_synergy_accent_for(cat_in_house, false)
 		cat_in_house.score_popularity_animation(pop, animation_duration)
 		scored_pop += pop
 		await get_tree().create_timer(animation_duration).timeout
 		
 	if cash != 0:
 		total_cash = min(GameConstants.MAX_CASH, total_cash + cash)
+		_play_synergy_accent_for(cat_in_house, true)
 		cat_in_house.score_cash_animation(cash, animation_duration)
 		scored_cash += cash
 		await get_tree().create_timer(animation_duration).timeout
@@ -1015,6 +1196,12 @@ func view_deck(pick_cat : bool):
 	$UI.hide()
 		
 func _on_door_button_pressed() -> void:
+	if is_instance_valid(door_cat):
+		var door_pt = to_local(door_cat.get_sprite_center_global())
+		var door_tex: Texture2D = door_cat.get_current_frame_texture() if door_cat.has_method("get_current_frame_texture") else null
+		var kick_fx = CatExtraEffects.create_door_kick(door_pt, door_tex, maxf(0.18, 0.52 * _anim_speed_scale()))
+		add_child(kick_fx)
+		$Sounds/Kick.play()
 	$Door.get_node("DoorButton").visible = false
 	clear_next_cat()
 
@@ -1025,6 +1212,10 @@ func _on_view_deck_button_pressed() -> void:
 func _on_view_deck_picked_cat(cat: Cat) -> void:
 	$UI.show()
 	print("_on_view_deck_picked_cat")
+	var fetch_cat = _fetching_source_cat
+	var fetch_sprite = _fetching_source_sprite
+	_fetching_source_cat = null
+	_fetching_source_sprite = null
 	if cat == null:
 		if targeting_cat:
 			targeting_cat.ability_used = false
@@ -1035,8 +1226,9 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 		targeting_cat = null
 		next_cat = cat
 		cats_outside.erase(cat)
-		open_door()
+		var admitted_node = open_door()
 		$Sounds/Fish.play()
+		_play_fetch_animation(fetch_cat, fetch_sprite, admitted_node)
 		refresh_ui()
 
 func _on_end_day_button_pressed() -> void:

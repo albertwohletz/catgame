@@ -200,6 +200,38 @@ func play_caffeine_jitter(color: Color = Color("#F5C542"), flash_duration: float
 	_jitter_tween.tween_property(sprite_node, "position", p + Vector2(3, -3), 0.035)
 	_jitter_tween.tween_property(sprite_node, "position", p, 0.045)
 
+func play_drop_in_animation(drop_height: float = 175.0, duration: float = 0.28) -> void:
+	var sprite_node = get_node_or_null("AnimatedSprite")
+	if sprite_node == null:
+		return
+	var base_p = _base_sprite_pos
+	var base_s = _base_sprite_scale
+	if _enter_scale_tween and _enter_scale_tween.is_valid():
+		_enter_scale_tween.kill()
+	if _jitter_tween and _jitter_tween.is_valid():
+		_jitter_tween.kill()
+	sprite_node.position = base_p - Vector2(0.0, drop_height)
+	sprite_node.scale = Vector2(base_s.x * 0.86, base_s.y * 1.18)
+	_jitter_tween = create_tween()
+	_jitter_tween.tween_property(sprite_node, "position", base_p, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_jitter_tween.tween_property(sprite_node, "scale", Vector2(base_s.x * 1.20, base_s.y * 0.82), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_jitter_tween.tween_property(sprite_node, "scale", base_s, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func play_kirby_inhale_squash(inhale_duration: float = 0.44) -> void:
+	var sprite_node = get_node_or_null("AnimatedSprite")
+	if sprite_node == null:
+		return
+	var base_s = _base_sprite_scale
+	if _pop_scale_tween and _pop_scale_tween.is_valid():
+		_pop_scale_tween.kill()
+	var dur = maxf(0.08, inhale_duration)
+	_pop_scale_tween = create_tween()
+	_pop_scale_tween.tween_property(sprite_node, "scale", Vector2(base_s.x * 1.12, base_s.y * 1.08), dur * 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_pop_scale_tween.tween_property(sprite_node, "scale", Vector2(base_s.x * 1.18, base_s.y * 0.94), dur * 0.56).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Cute puffed-cheek gulp right before swallow burst
+	_pop_scale_tween.tween_property(sprite_node, "scale", Vector2(base_s.x * 1.24, base_s.y * 1.16), dur * 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_pop_scale_tween.tween_property(sprite_node, "scale", base_s, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func get_current_frame_texture() -> Texture2D:
 	var sprites = _get_animated_sprites()
 	for sp in sprites:

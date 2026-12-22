@@ -3,6 +3,8 @@ extends "res://tests/test_suite.gd"
 const HouseScene = preload("res://house.tscn")
 const CatLinkEffect = preload("res://cat_link_effect.gd")
 const CatAbilityEffects = preload("res://cat_ability_effects.gd")
+const CatExtraEffects = preload("res://cat_extra_effects.gd")
+const CatPassiveEffects = preload("res://cat_passive_effects.gd")
 
 func get_suite_name() -> String:
 	return "HouseComponentTests"
@@ -36,6 +38,8 @@ func get_tests() -> Array[String]:
 		"test_next_cat_button_disabled_and_greyed_out_when_no_more_cats",
 		"test_love_cat_and_themed_link_effects",
 		"test_witch_photographer_and_coffee_custom_animations",
+		"test_extra_active_cat_animations",
+		"test_passive_entry_and_end_day_synergy_animations",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -810,4 +814,234 @@ func test_witch_photographer_and_coffee_custom_animations() -> void:
 	assert_eq(steam_count, 1, "Barista Cat always emits a warm steam puff")
 	assert_eq(cup_count, 1, "Barista Cat tosses flying mug ONLY to spent active cat (not ready or passive cats)")
 	assert_false(spent_police.ability_used, "Spent Police Cat is refreshed")
+	await free_node(h3)
+
+func test_extra_active_cat_animations() -> void:
+	# 1. Boot per-cat themes (Police, Knife, Hero) + ghost texture capture
+	var police = load_cat_copy("police_cat")
+	var knife = load_cat_copy("knife_cat")
+	var hero = load_cat_copy("hero_cat")
+	var target1 = load_cat_copy("chill_cat")
+	var target2 = load_cat_copy("fat_cat")
+	var target3 = load_cat_copy("chef_cat")
+	var h1 = _spawn_house([police, knife, hero, target1, target2, target3], 6)
+	await wait_frames(1)
+	var p_sp = _admit_specific_cat(h1, police)
+	var k_sp = _admit_specific_cat(h1, knife)
+	var hr_sp = _admit_specific_cat(h1, hero)
+	var t1_sp = _admit_specific_cat(h1, target1)
+	_admit_specific_cat(h1, target2)
+	_admit_specific_cat(h1, target3)
+
+	h1._on_click_cat(police, p_sp)
+	h1._on_click_cat(target1, t1_sp)
+	var boot_fx = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(boot_fx.size(), 1, "Police boot spawns 1 effect")
+	assert_eq(boot_fx[0].kind, CatExtraEffects.EffectKind.BOOT_POLICE, "Police uses siren boot theme")
+	assert_not_null(boot_fx[0].ghost_texture, "Boot captures booted cat ghost texture")
+	boot_fx[0].queue_free()
+	await wait_frames(1)
+
+	k_sp = h1._find_sprite_for_cat(knife)
+	var t2_sp = h1._find_sprite_for_cat(target2)
+	h1._on_click_cat(knife, k_sp)
+	h1._on_click_cat(target2, t2_sp)
+	boot_fx = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(boot_fx[0].kind, CatExtraEffects.EffectKind.BOOT_KNIFE, "Knife uses slash boot theme")
+	boot_fx[0].queue_free()
+	await wait_frames(1)
+
+	hr_sp = h1._find_sprite_for_cat(hero)
+	var t3_sp = h1._find_sprite_for_cat(target3)
+	h1._on_click_cat(hero, hr_sp)
+	h1._on_click_cat(target3, t3_sp)
+	boot_fx = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(boot_fx[0].kind, CatExtraEffects.EffectKind.BOOT_HERO, "Hero uses golden uppercut theme")
+	await free_node(h1)
+
+	# 2. Kirby Inhale + inherits copied Knife Boot flavor
+	var kirby = load_cat_copy("kirby_cat")
+	var k_src = load_cat_copy("knife_cat")
+	var victim = load_cat_copy("chill_cat")
+	var h2 = _spawn_house([kirby, k_src, victim], 5)
+	await wait_frames(1)
+	var kirby_sp = _admit_specific_cat(h2, kirby)
+	var ksrc_sp = _admit_specific_cat(h2, k_src)
+	var vic_sp = _admit_specific_cat(h2, victim)
+	h2._on_click_cat(kirby, kirby_sp)
+	h2._on_click_cat(k_src, ksrc_sp)
+	var kirby_fx = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(kirby_fx.size(), 1, "Kirby copy spawns KIRBY_INHALE effect")
+	assert_eq(kirby_fx[0].kind, CatExtraEffects.EffectKind.KIRBY_INHALE)
+	assert_eq(CatExtraEffects.boot_kind_for_cat(kirby), CatExtraEffects.EffectKind.BOOT_KNIFE,
+		"Kirby inherits Knife boot animation theme when copying Knife Cat")
+	await free_node(h2)
+
+	# 3. Trampoline Star Swap
+	var tramp = load_cat_copy("trampoline_cat")
+	var chill = load_cat_copy("chill_cat")
+	var star = load_cat_copy("party_cat")
+	var h3 = _spawn_house([tramp, chill, star], 5)
+	await wait_frames(1)
+	var tramp_sp = _admit_specific_cat(h3, tramp)
+	var chill_sp = _admit_specific_cat(h3, chill)
+	h3._on_click_cat(tramp, tramp_sp)
+	h3._on_click_cat(chill, chill_sp)
+	var tramp_fx = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(tramp_fx.size(), 1, "Trampoline spawns TRAMPOLINE_SWAP effect")
+	assert_eq(tramp_fx[0].kind, CatExtraEffects.EffectKind.TRAMPOLINE_SWAP)
+	assert_true(tramp_fx[0].swap_to_star, "Swapping non-star to Star Cat flags star burst")
+	assert_not_null(tramp_fx[0].ghost_texture, "Trampoline captures swapped-out ghost texture")
+	await free_node(h3)
+
+	# 4. Librarian Silence Wave + Quiet Cat Hush Ring (only when noise > 0)
+	var lib = load_cat_copy("therapist_cat")
+	var bongo = load_cat_copy("bongo_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var quiet1 = load_cat_copy("quiet_cat")
+	var quiet2 = load_cat_copy("quiet_cat")
+	var h4 = _spawn_house([lib, bongo, roomba, quiet1, quiet2], 6)
+	await wait_frames(1)
+	# First quiet cat enters when noise == 0 -> NO hush ring
+	_admit_specific_cat(h4, quiet1)
+	assert_eq(tree.get_nodes_in_group("cat_extra_effects").size(), 0,
+		"Quiet cat does not spawn hush ring when active noise is 0")
+	_admit_specific_cat(h4, bongo)
+	_admit_specific_cat(h4, roomba)
+	# Second quiet cat enters while active noise > 0 -> DOES spawn hush ring
+	_admit_specific_cat(h4, quiet2)
+	var hush_fx = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(hush_fx.size(), 1, "Quiet cat emits HUSH_RING when active noise is present")
+	assert_eq(hush_fx[0].kind, CatExtraEffects.EffectKind.HUSH_RING)
+	hush_fx[0].queue_free()
+	await wait_frames(1)
+	var lib_sp = _admit_specific_cat(h4, lib)
+	h4._on_click_cat(lib, lib_sp)
+	var sil_fx = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(sil_fx.size(), 1, "Librarian Cat emits SILENCE_WAVE")
+	assert_eq(sil_fx[0].kind, CatExtraEffects.EffectKind.SILENCE_WAVE)
+	assert_eq(sil_fx[0].extra_targets.size(), 2, "Silence wave targets both noisy cats")
+	await free_node(h4)
+
+	# 5. Fetch (Fisher vs Laser) + Peek (Sus vs Spy) + Door Kick
+	var fisher = load_cat_copy("fisher_cat")
+	var laser = load_cat_copy("laser_pointer_cat")
+	var sus = load_cat_copy("amogus_cat")
+	var spy = load_cat_copy("spy_cat")
+	var pick1 = load_cat_copy("chill_cat")
+	var pick2 = load_cat_copy("fat_cat")
+	var door1 = load_cat_copy("chef_cat")
+	var door2 = load_cat_copy("fortune_cat")
+	var h5 = _spawn_house([fisher, laser, sus, spy, pick1, pick2, door1, door2], 8)
+	await wait_frames(1)
+	var f_sp = _admit_specific_cat(h5, fisher)
+	var l_sp = _admit_specific_cat(h5, laser)
+	var s_sp = _admit_specific_cat(h5, sus)
+	var sp_sp = _admit_specific_cat(h5, spy)
+
+	h5._on_click_cat(fisher, f_sp)
+	h5._on_view_deck_picked_cat(pick1)
+	var fx_list = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(fx_list.size(), 1, "Fisher Cat spawns FETCH_FISHER")
+	assert_eq(fx_list[0].kind, CatExtraEffects.EffectKind.FETCH_FISHER)
+	fx_list[0].queue_free()
+	await wait_frames(1)
+
+	h5._on_click_cat(laser, l_sp)
+	h5._on_view_deck_picked_cat(pick2)
+	fx_list = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(fx_list.size(), 1, "Laser Cat spawns FETCH_LASER")
+	assert_eq(fx_list[0].kind, CatExtraEffects.EffectKind.FETCH_LASER)
+	fx_list[0].queue_free()
+	await wait_frames(1)
+
+	h5._on_click_cat(sus, s_sp)
+	fx_list = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(fx_list.size(), 1, "Sus Cat spawns PEEK_SUS")
+	assert_eq(fx_list[0].kind, CatExtraEffects.EffectKind.PEEK_SUS)
+	fx_list[0].queue_free()
+	await wait_frames(1)
+
+	h5._on_door_button_pressed()
+	fx_list = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(fx_list.size(), 1, "Clicking Kick on Peek card spawns DOOR_KICK ghost")
+	assert_eq(fx_list[0].kind, CatExtraEffects.EffectKind.DOOR_KICK)
+	assert_not_null(fx_list[0].ghost_texture)
+	fx_list[0].queue_free()
+	await wait_frames(1)
+
+	h5._on_click_cat(spy, sp_sp)
+	fx_list = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(fx_list.size(), 1, "Spy Cat spawns PEEK_SPY")
+	assert_eq(fx_list[0].kind, CatExtraEffects.EffectKind.PEEK_SPY)
+	await free_node(h5)
+
+func test_passive_entry_and_end_day_synergy_animations() -> void:
+	# 1. Schrödinger's Cat quantum reveal + DBZ Cat golden aura on entry
+	var schrod = load_cat_copy("shrodinger_cat")
+	var dbz = load_cat_copy("super_saiyan_cat")
+	var h1 = _spawn_house([schrod, dbz], 5)
+	await wait_frames(1)
+	_admit_specific_cat(h1, schrod)
+	var pfx = tree.get_nodes_in_group("cat_passive_effects")
+	assert_eq(pfx.size(), 1, "Schrödinger's Cat spawns QUANTUM_REVEAL on entry")
+	assert_eq(pfx[0].kind, CatPassiveEffects.PassiveKind.QUANTUM_REVEAL)
+	assert_eq(pfx[0].quantum_alive, schrod.alive, "Quantum reveal matches rolled state")
+	pfx[0].queue_free()
+	await wait_frames(1)
+
+	_admit_specific_cat(h1, dbz)
+	pfx = tree.get_nodes_in_group("cat_passive_effects")
+	assert_eq(pfx.size(), 1, "DBZ Cat spawns DBZ_AURA on entry")
+	assert_eq(pfx[0].kind, CatPassiveEffects.PassiveKind.DBZ_AURA)
+	assert_eq(pfx[0].power_level, dbz.popularity)
+	await free_node(h1)
+
+	# 2. End-Day synergy accents fire ONLY when bonuses trigger
+	var rave = load_cat_copy("rave_cat")
+	var dj = load_cat_copy("dj_cat")
+	var jam1 = load_cat_copy("catjam")
+	var jam2 = load_cat_copy("catjam")
+	var popcorn = load_cat_copy("popcorn_cat")
+	var chill = load_cat_copy("chill_cat")
+	var clown = load_cat_copy("clown_cat")
+	var bongo = load_cat_copy("bongo_cat")
+	# Full 8-slot tower with active noise, 2 CatJams, Popcorn+Chill, full Clown
+	var h2 = _spawn_house([rave, dj, jam1, jam2, popcorn, chill, clown, bongo], 8)
+	await wait_frames(1)
+	for c in [rave, dj, jam1, jam2, popcorn, chill, clown, bongo]:
+		_admit_specific_cat(h2, c)
+	h2.score_cats()
+	await wait_frames(1)
+	var pop_kinds: Array[int] = []
+	for fx in tree.get_nodes_in_group("cat_passive_effects"):
+		pop_kinds.append(fx.kind)
+	assert_true(CatPassiveEffects.PassiveKind.SYNERGY_RAVE in pop_kinds, "Rave synergy fires with active noise")
+	assert_true(CatPassiveEffects.PassiveKind.SYNERGY_CATJAM in pop_kinds, "CatJam synergy fires with 2+ CatJams")
+	assert_true(CatPassiveEffects.PassiveKind.SYNERGY_POPCORN in pop_kinds, "Popcorn synergy fires with Chill Cat")
+	assert_true(CatPassiveEffects.PassiveKind.SYNERGY_CLOWN in pop_kinds, "Clown confetti fires when tower is full")
+	await tree.create_timer(h2.score_animation_delay + 0.04).timeout
+	var cash_kinds: Array[int] = []
+	for fx in tree.get_nodes_in_group("cat_passive_effects"):
+		cash_kinds.append(fx.kind)
+	assert_true(CatPassiveEffects.PassiveKind.SYNERGY_DJ in cash_kinds, "DJ equalizer fires with active noise")
+	await free_node(h2)
+
+	# 3. Inactive synergies stay clean (0 accents); Stretch fires when empty slots exist
+	var rave_idle = load_cat_copy("rave_cat")
+	var jam_solo = load_cat_copy("catjam")
+	var pop_idle = load_cat_copy("popcorn_cat")
+	var clown_idle = load_cat_copy("clown_cat")
+	var stretch = load_cat_copy("stretch_cat")
+	var h3 = _spawn_house([rave_idle, jam_solo, pop_idle, clown_idle, stretch], 8)
+	await wait_frames(1)
+	for c in [rave_idle, jam_solo, pop_idle, clown_idle, stretch]:
+		_admit_specific_cat(h3, c)
+	h3.score_cats()
+	await wait_frames(1)
+	var idle_kinds: Array[int] = []
+	for fx in tree.get_nodes_in_group("cat_passive_effects"):
+		idle_kinds.append(fx.kind)
+	assert_eq(idle_kinds.size(), 1, "Only Stretch Cat (with empty slots) should emit a synergy accent here")
+	assert_eq(idle_kinds[0], CatPassiveEffects.PassiveKind.SYNERGY_STRETCH)
 	await free_node(h3)
