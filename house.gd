@@ -75,7 +75,8 @@ func open_door():
 	cats_inside.append(cat)
 	
 	var cat_in_house = display_cat_new(cat, len(cats_inside) - 1)
-	var enter_sound = cat_in_house.get_node("AnimatedSprite").get_node("Enter")
+	var animated_sprite = cat_in_house.get_node_or_null("AnimatedSprite")
+	var enter_sound = animated_sprite.get_node_or_null("Enter") if animated_sprite else null
 	if enter_sound:
 		enter_sound.play()
 	elif starting_trouble == 1 and cat.trouble == 1:

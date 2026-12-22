@@ -10,6 +10,7 @@ func get_tests() -> Array[String]:
 		"test_house_ready_does_not_upload_manual_scores",
 		"test_tower_creation_and_slot_capacity",
 		"test_open_door_moves_cat_inside",
+		"test_alien_cat_plays_custom_enter_sound",
 		"test_trouble_bust_at_three_and_cancellation",
 		"test_peek_and_kick_next_cat",
 		"test_peek_and_admit_very_last_cat_outside",
@@ -77,6 +78,18 @@ func test_open_door_moves_cat_inside() -> void:
 	var second = house.open_door()
 	assert_null(second, "Tower full should prevent admitting another cat")
 	assert_eq(house.cats_inside.size(), 1)
+	await free_node(house)
+
+func test_alien_cat_plays_custom_enter_sound() -> void:
+	var alien = load_cat_copy("alien_cat")
+	var deck: Array[Cat] = [alien]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var alien_node = _admit_specific_cat(house, alien)
+	var enter_sound = alien_node.get_node("AnimatedSprite").get_node_or_null("Enter")
+	assert_not_null(enter_sound, "Alien Cat should have a custom Enter sound node")
+	assert_true(enter_sound.playing, "Alien Cat custom Enter sound should play on arrival")
 	await free_node(house)
 
 func test_trouble_bust_at_three_and_cancellation() -> void:
