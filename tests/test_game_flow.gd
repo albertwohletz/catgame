@@ -1,6 +1,7 @@
 extends "res://tests/test_suite.gd"
 
 const MainScene = preload("res://main.tscn")
+const GameSelectScene = preload("res://game_select.tscn")
 const SaveManagerScript = preload("res://save_manager.gd")
 
 func get_suite_name() -> String:
@@ -9,6 +10,7 @@ func get_suite_name() -> String:
 func get_tests() -> Array[String]:
 	return [
 		"test_starting_deck_cats_are_independent_instances",
+		"test_game_select_sorts_cats_by_cost_and_roundtrips_share_code",
 		"test_day_progression_and_game_over_after_max_days",
 		"test_win_game_days_left_matches_leaderboard_score",
 		"test_save_manager_streaks_and_fastest_clear",
@@ -46,6 +48,38 @@ func test_starting_deck_cats_are_independent_instances() -> void:
 	var chill_asset: Cat = ResourceLoader.load("res://cats/chill_cat.tres")
 	assert_eq(chill_asset.popularity, 1, "Buffing starting Chill Cat must not mutate cached .tres")
 	await free_node(main)
+
+func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
+	var gs = GameSelectScene.instantiate()
+	tree.root.add_child(gs)
+	await wait_frames(3)
+
+	# Scenario 0 should be sorted ascending by cost (tie-broken by name)
+	assert_eq(gs.cats_out.size(), 13, "Scenario 0 loads 13 cats")
+	for i in range(gs.cats_out.size() - 1):
+		var a: Cat = gs.cats_out[i]
+		var b: Cat = gs.cats_out[i + 1]
+		assert_true(a.cost < b.cost or (a.cost == b.cost and a.name <= b.name),
+			"Cats should be sorted by ascending cost then name: %s (%d) vs %s (%d)" % [a.name, a.cost, b.name, b.cost])
+
+	# Share-code round-trip
+	var orig_names: Array[String] = []
+	for c in gs.cats_out:
+		orig_names.append(c.name)
+	var code = gs.get_cat_hash(gs.cats_out)
+	gs.load_scenario(1)
+	assert_ne(gs.cats_out[0].name, orig_names[0], "Loading scenario 1 changes selection")
+
+	gs.get_cats_from_code(code)
+	assert_eq(gs.cats_out.size(), orig_names.size(), "Round-tripped code restores cat count")
+	for i in range(orig_names.size()):
+		assert_eq(gs.cats_out[i].name, orig_names[i], "Round-tripped code restores exact sorted cats")
+
+	# Invalid / partial codes must not crash or clobber selection
+	gs.get_cats_from_code("")
+	gs.get_cats_from_code("not-valid-base64!!!")
+	assert_eq(gs.cats_out.size(), orig_names.size(), "Invalid code should leave selection intact")
+	await free_node(gs)
 
 func test_day_progression_and_game_over_after_max_days() -> void:
 	var main = MainScene.instantiate()

@@ -153,7 +153,7 @@ func sort_cost(a : Cat, b : Cat):
 
 func load_cat_list(cats_list) -> String:
 	var cats = load_cats(cats_list)
-	cats_list.sort_custom(sort_cost)
+	cats.sort_custom(sort_cost)
 	set_cats_available(cats)
 	return get_cat_hash(cats)
 
@@ -224,12 +224,20 @@ func get_cat_hash(cat_selected : Array[Cat]) -> String:
 	return code
 
 func get_cats_from_code(code): # -> Array[Cat]:
-	var bitmask = Marshalls.base64_to_variant(code)
+	var trimmed = str(code).strip_edges()
+	if trimmed.is_empty():
+		return
+	var bitmask = Marshalls.base64_to_variant(trimmed)
+	if not (bitmask is int):
+		return
 	
 	var selected_cats: Array[String] = []
 	for i in range(all_cats.size()):
 		if (bitmask >> i) & 1:
 			selected_cats.append(all_cats[i])
+	if selected_cats.is_empty():
+		return
+	selected_scenario_code = trimmed
 	load_cat_list(selected_cats)
 
 
