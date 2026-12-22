@@ -19,6 +19,10 @@ var current_scene = null
 
 func _ready():
 	run_stats = RunStats.new()
+	var duplicated_cats: Array[Cat] = []
+	for cat in cats:
+		duplicated_cats.append(cat.duplicate())
+	cats = duplicated_cats
 
  
 func load_house():

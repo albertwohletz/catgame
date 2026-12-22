@@ -290,10 +290,11 @@ func clear_next_cat():
 	$Door.get_node("DoorButton").visible = false
 	
 func _ready():
-	cats_outside = cat_resources
+	cats_outside = cat_resources.duplicate()
 	for cat in cats_outside:
 		cat.ability_used = false
 		cat.targeting_ability = false
+		cat.silenced = false
 	
 	$CatTower.create_tower(cat_tower_size)
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')

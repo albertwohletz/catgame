@@ -8,10 +8,42 @@ func get_suite_name() -> String:
 
 func get_tests() -> Array[String]:
 	return [
+		"test_starting_deck_cats_are_independent_instances",
 		"test_save_manager_streaks_and_fastest_clear",
 		"test_iou_penalty_on_negative_cash",
 		"test_iou_penalty_on_negative_popularity",
 	]
+
+func test_starting_deck_cats_are_independent_instances() -> void:
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+
+	assert_eq(main.cats.size(), 10, "Starting deck should have 10 cats")
+	var seen_ids := {}
+	var roombas: Array[Cat] = []
+	var chills: Array[Cat] = []
+	for c in main.cats:
+		var id = c.get_instance_id()
+		assert_false(seen_ids.has(id), "Every starting deck cat must be a distinct Resource instance")
+		seen_ids[id] = true
+		if c.name == "Roomba Cat":
+			roombas.append(c)
+		elif c.name == "Chill Cat":
+			chills.append(c)
+
+	assert_eq(roombas.size(), 4)
+	assert_eq(chills.size(), 4)
+
+	# Mutating one copy must not affect siblings or the underlying .tres asset
+	roombas[0].silenced = true
+	assert_false(roombas[1].silenced, "Silencing one starting Roomba must not silence siblings")
+	chills[0].popularity += 2
+	assert_eq(chills[1].popularity, 1, "Buffing one starting Chill Cat must not buff siblings")
+
+	var chill_asset: Cat = ResourceLoader.load("res://cats/chill_cat.tres")
+	assert_eq(chill_asset.popularity, 1, "Buffing starting Chill Cat must not mutate cached .tres")
+	await free_node(main)
 
 func test_save_manager_streaks_and_fastest_clear() -> void:
 	var sm = tree.root.get_node("SaveManager")
