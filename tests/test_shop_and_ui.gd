@@ -173,14 +173,16 @@ func test_ui_stats_formatting() -> void:
 	assert_eq(ui.get_node("Days").text, "Days: 7 / 25")
 
 	ui.update_trouble_chance(3, 4)
-	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=red]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=red]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "3 / 4")
 	ui.update_trouble_chance(1, 3)
-	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=yellow]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=yellow]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "1 / 3")
 	ui.update_trouble_chance(1, 5)
-	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=green]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=green]")
 	ui.update_trouble_chance(0, 0)
-	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=green]")
-	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "0 / 0")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=green]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "0 / 0")
 	await free_node(ui)
 
 func test_cat_in_house_dbz_cat_zero_and_positive_popularity() -> void:

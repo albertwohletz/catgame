@@ -13,4 +13,19 @@ if [[ -z "$GODOT_BIN" ]]; then
   exit 1
 fi
 
-exec "$GODOT_BIN" --headless --path "$PROJECT_DIR" --script res://tests/run_tests.gd -- -ApplePersistenceIgnoreState YES
+OUT_FILE="$(mktemp)"
+trap 'rm -f "$OUT_FILE"' EXIT
+
+set +e
+"$GODOT_BIN" --headless --path "$PROJECT_DIR" --script res://tests/run_tests.gd -- -ApplePersistenceIgnoreState YES 2>&1 | tee "$OUT_FILE"
+RC=${PIPESTATUS[0]}
+set -e
+
+if [[ $RC -ne 0 ]]; then
+  exit $RC
+fi
+
+if grep -q "SCRIPT ERROR:" "$OUT_FILE"; then
+  echo "FAIL: Detected SCRIPT ERROR during test run." >&2
+  exit 1
+fi
