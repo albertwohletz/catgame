@@ -67,29 +67,29 @@ color = Color(0.701961, 0.780392, 0.866667, 1)
 offset_left = -72.0
 offset_right = 1936.0
 offset_bottom = 1104.0
-color = Color(0.34902, 0.627451, 0.882353, 1)
+color = Color(0.36, 0.65, 0.9, 1)
 
 [node name="ColorRect6" type="ColorRect" parent="."]
 offset_left = 1260.0
 offset_top = 264.0
 offset_right = 1321.0
 offset_bottom = 1104.0
-color = Color(0.347363, 0.164468, 0.0271717, 1)
+color = Color(0.38, 0.21, 0.1, 1)
 
 [node name="ColorRect2" type="ColorRect" parent="."]
 offset_left = 4.0
 offset_top = 234.0
 offset_right = 1260.0
 offset_bottom = 1086.0
-color = Color(0.490196, 0.298039, 0.407843, 1)
+color = Color(0.31, 0.17, 0.25, 1)
 
 [node name="ShopContainer" type="GridContainer" parent="."]
-offset_left = 8.0
-offset_top = 320.0
-offset_right = 1272.0
-offset_bottom = 1094.0
-theme_override_constants/h_separation = 0
-theme_override_constants/v_separation = 0
+offset_left = 14.0
+offset_top = 312.0
+offset_right = 1252.0
+offset_bottom = 1076.0
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
 columns = 5
 
 [node name="Roof" type="Sprite2D" parent="."]
@@ -111,182 +111,158 @@ scale = Vector2(1.4, 1.4)
 texture = ExtResource("16_tuxin")
 
 [node name="PopularityText" type="Label" parent="."]
-offset_left = 1536.0
-offset_top = 416.0
-offset_right = 1735.0
-offset_bottom = 496.0
-theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
-theme_override_font_sizes/font_size = 40
+offset_left = 1506.0
+offset_top = 412.0
+offset_right = 1754.0
+offset_bottom = 450.0
+theme_override_colors/font_color = Color(0.960784, 0.772549, 0.258824, 1)
+theme_override_font_sizes/font_size = 28
 text = "Popularity"
+horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Daystext" type="Label" parent="."]
-offset_left = 1472.0
-offset_top = 680.0
-offset_right = 1671.0
-offset_bottom = 760.0
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 40
+offset_left = 1488.0
+offset_top = 656.0
+offset_right = 1736.0
+offset_bottom = 694.0
+theme_override_colors/font_color = Color(1, 0.952941, 0.862745, 1)
+theme_override_font_sizes/font_size = 28
 text = "Days Left"
+horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="CashText" type="Label" parent="."]
-offset_left = 1512.0
-offset_top = 560.0
-offset_right = 1688.0
-offset_bottom = 701.0
-theme_override_colors/font_color = Color(0, 0.854902, 0, 1)
-theme_override_font_sizes/font_size = 50
-text = "Cash
-"
+offset_left = 1496.0
+offset_top = 532.0
+offset_right = 1744.0
+offset_bottom = 570.0
+theme_override_colors/font_color = Color(0.180392, 0.8, 0.443137, 1)
+theme_override_font_sizes/font_size = 28
+text = "Cash"
+horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="CashLabel" type="Label" parent="."]
-offset_left = 1496.0
-offset_top = 608.0
-offset_right = 1680.0
-offset_bottom = 691.0
-theme_override_colors/font_color = Color(0, 0.854902, 0, 1)
-theme_override_font_sizes/font_size = 60
-text = "30/30"
+offset_left = 1492.0
+offset_top = 568.0
+offset_right = 1744.0
+offset_bottom = 636.0
+theme_override_colors/font_color = Color(0.180392, 0.8, 0.443137, 1)
+theme_override_font_sizes/font_size = 54
+text = "30 / 30"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="DayLabel" type="Label" parent="."]
-offset_left = 1576.0
-offset_top = 688.0
-offset_right = 1696.0
-offset_bottom = 840.0
+offset_left = 1484.0
+offset_top = 692.0
+offset_right = 1736.0
+offset_bottom = 762.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 60
+theme_override_font_sizes/font_size = 54
 text = "22"
+horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="CatDisplay" type="Node2D" parent="."]
 script = SubResource("GDScript_e7rdd")
 
 [node name="EndDay" type="Button" parent="."]
-offset_left = 1608.0
-offset_top = 936.0
-offset_right = 1872.0
-offset_bottom = 1084.0
-theme_override_colors/font_disabled_color = Color(0, 0, 0, 1)
-theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
-theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 50
-theme_override_styles/focus = SubResource("StyleBoxEmpty_db3q1")
-theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_8f8xc")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_g4q3a")
-theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_bv3hj")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_lccd8")
-theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_ckaty")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_ugyvi")
-theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_kdli5")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_ebk4j")
-theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_2807j")
-theme_override_styles/normal = SubResource("StyleBoxEmpty_u7exk")
+offset_left = 1618.0
+offset_top = 956.0
+offset_right = 1888.0
+offset_bottom = 1044.0
+theme_override_font_sizes/font_size = 36
 text = "Next Day"
-icon = ExtResource("17_2807j")
-icon_alignment = 1
 
 [node name="ViewDeckBtn" type="Button" parent="."]
 offset_left = 1336.0
-offset_top = 936.0
-offset_right = 1600.0
-offset_bottom = 1084.0
-theme_override_colors/font_disabled_color = Color(0, 0, 0, 1)
-theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
-theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 50
-theme_override_styles/focus = SubResource("StyleBoxEmpty_db3q1")
-theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_8f8xc")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_g4q3a")
-theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_bv3hj")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_lccd8")
-theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_ckaty")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_ugyvi")
-theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_kdli5")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_ebk4j")
-theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_2807j")
-theme_override_styles/normal = SubResource("StyleBoxEmpty_u7exk")
+offset_top = 956.0
+offset_right = 1596.0
+offset_bottom = 1044.0
+theme_override_font_sizes/font_size = 34
 text = "View Cats"
-icon = ExtResource("17_2807j")
-icon_alignment = 1
 
 [node name="UpgradeTree" type="Panel" parent="."]
 material = SubResource("CanvasItemMaterial_2807j")
-offset_left = 1008.0
+offset_left = 1006.0
 offset_top = 824.0
-offset_right = 1260.0
-offset_bottom = 1084.0
+offset_right = 1246.0
+offset_bottom = 1072.0
 mouse_default_cursor_shape = 2
 
 [node name="UpgradeTreeButton" type="TextureButton" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 16.0
+offset_left = 20.0
 offset_top = 8.0
-offset_right = 264.0
+offset_right = 268.0
 offset_bottom = 285.0
-scale = Vector2(0.9, 0.9)
+scale = Vector2(0.84, 0.84)
 tooltip_text = "Increase the size of your cat tree."
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("3_blqjs")
 
 [node name="TreeUpgradeCostLabel" type="Label" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 80.0
-offset_top = 120.0
-offset_right = 258.0
-offset_bottom = 257.0
-theme_override_colors/font_color = Color(0, 0.8, 0, 1)
-theme_override_font_sizes/font_size = 90
-text = "4$"
+offset_left = 68.0
+offset_top = 114.0
+offset_right = 228.0
+offset_bottom = 194.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.180392, 0.8, 0.443137, 1)
+theme_override_font_sizes/font_size = 62
+text = "$4"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="TreeUpgradeCostLabel2" type="Label" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 88.0
-offset_top = 216.0
+offset_left = 12.0
+offset_top = 196.0
 offset_right = 228.0
-offset_bottom = 260.0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 30
+offset_bottom = 236.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.968627, 0.909804, 1)
+theme_override_font_sizes/font_size = 24
 text = "UPGRADE"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="TreeLevelLabel" type="Label" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = -16.0
-offset_top = 16.0
-offset_right = 96.0
-offset_bottom = 119.0
-theme_override_font_sizes/font_size = 75
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 92.0
+offset_bottom = 80.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 54
 text = "12"
-horizontal_alignment = 2
+horizontal_alignment = 1
+vertical_alignment = 1
 metadata/_edit_lock_ = true
 
 [node name="UpgradeHelp" type="RichTextLabel" parent="UpgradeTree"]
 visible = false
+z_index = 500
 layout_mode = 0
-offset_left = -216.0
-offset_top = 16.0
-offset_bottom = 257.0
-theme_override_font_sizes/normal_font_size = 25
-text = "Cash is spent to upgrade your cat tower.  Each level allows one more cat to safely sit on it."
+offset_left = -356.0
+offset_top = 14.0
+offset_right = -14.0
+offset_bottom = 218.0
+mouse_filter = 2
+theme_override_font_sizes/normal_font_size = 22
+bbcode_enabled = true
+text = "[color=#157A3D]Cash[/color] is spent to upgrade your cat tower. Each level allows one more cat to safely sit on it."
 
 [node name="PopularityLabel" type="Label" parent="."]
-offset_left = 1504.0
-offset_top = 456.0
-offset_right = 1728.0
-offset_bottom = 552.0
-theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
-theme_override_font_sizes/font_size = 70
-text = "48/65"
+offset_left = 1500.0
+offset_top = 448.0
+offset_right = 1754.0
+offset_bottom = 516.0
+theme_override_colors/font_color = Color(0.960784, 0.772549, 0.258824, 1)
+theme_override_font_sizes/font_size = 54
+text = "48 / 65"
 horizontal_alignment = 1
 vertical_alignment = 1
 max_lines_visible = 1
@@ -333,37 +309,39 @@ color = Color(0.584314, 0.803922, 1, 0)
 
 [node name="ShopHeaderLabel" type="Label" parent="ColorRect3"]
 layout_mode = 0
-offset_left = -48.0
-offset_top = -24.0
-offset_right = 816.0
-offset_bottom = 113.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 80
+offset_left = -144.0
+offset_top = 2.0
+offset_right = 973.0
+offset_bottom = 86.0
+theme_override_colors/font_color = Color(0.290196, 0.172549, 0.101961, 1)
+theme_override_font_sizes/font_size = 66
 text = "Le Chet Shoppe"
 horizontal_alignment = 1
 vertical_alignment = 1
 metadata/_edit_lock_ = true
 
-[node name="ColorRect4" type="ColorRect" parent="."]
-offset_left = 1592.0
-offset_top = 72.0
-offset_right = 1920.0
-offset_bottom = 192.0
+[node name="ColorRect4" type="Panel" parent="."]
+offset_left = 1500.0
+offset_top = 48.0
+offset_right = 1892.0
+offset_bottom = 178.0
 
 [node name="Line2D" type="Line2D" parent="ColorRect4"]
-position = Vector2(-1616, -80)
-points = PackedVector2Array(1736, 232, 1800, 184)
+position = Vector2(0, 0)
+points = PackedVector2Array(212, 130, 196, 174)
+width = 8.0
+default_color = Color(1, 0.968627, 0.909804, 1)
 
 [node name="ShopHeaderLabel" type="RichTextLabel" parent="ColorRect4"]
 layout_mode = 0
-offset_left = 8.0
-offset_top = -32.0
-offset_right = 328.0
-offset_bottom = 144.0
-theme_override_font_sizes/normal_font_size = 40
+offset_left = 14.0
+offset_top = 12.0
+offset_right = 378.0
+offset_bottom = 118.0
+theme_override_font_sizes/normal_font_size = 30
 bbcode_enabled = true
-text = "[color=black]Buy more cats
-with [/color][color=b7a32d]popularity.[/color]"
+text = "[center][color=#2E1D12]Buy more cats with
+[/color][outline_size=5][outline_color=#3B2314][color=#F5C542]Popularity[/color][/outline_color][/outline_size][color=#2E1D12]![/color][/center]"
 horizontal_alignment = 1
 vertical_alignment = 1
 metadata/_edit_lock_ = true

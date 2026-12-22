@@ -32,80 +32,85 @@ ability_type = 1
 metadata/_custom_type_script = "uid://dak7klr482ix0"
 
 [node name="CatInShop" type="Panel"]
-custom_minimum_size = Vector2(250, 250)
-offset_top = 3.0
-offset_right = 250.0
-offset_bottom = 253.0
+custom_minimum_size = Vector2(240, 248)
+offset_right = 240.0
+offset_bottom = 248.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_va247")
 script = ExtResource("1_va247")
 cat = ExtResource("2_va247")
 
 [node name="BuyButton" type="Button" parent="."]
 layout_mode = 0
-offset_left = 8.0
-offset_top = 173.0
-offset_right = 240.0
-offset_bottom = 244.0
+offset_left = 10.0
+offset_top = 176.0
+offset_right = 230.0
+offset_bottom = 238.0
 tooltip_text = "Click to buy!"
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.941176, 0.886275, 0.192157, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 36
 text = "IntPrice"
 
 [node name="CatRemaining" type="RichTextLabel" parent="BuyButton"]
 layout_mode = 0
-offset_left = 185.0
-offset_top = 16.0
-offset_right = 215.0
-offset_bottom = 47.0
+offset_left = 152.0
+offset_top = 5.0
+offset_right = 214.0
+offset_bottom = 33.0
+mouse_filter = 2
 text = "4"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="LeftLabel" type="RichTextLabel" parent="BuyButton"]
 layout_mode = 0
-offset_left = 168.0
-offset_top = 32.0
-offset_right = 232.0
-offset_bottom = 60.0
+offset_left = 148.0
+offset_top = 31.0
+offset_right = 216.0
+offset_bottom = 55.0
+mouse_filter = 2
 text = "Left"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="CatInHouse" parent="." instance=ExtResource("3_48whw")]
 layout_mode = 0
-offset_left = 24.0
-offset_top = 5.0
-offset_right = 198.0
-offset_bottom = 134.0
+offset_left = 42.0
+offset_top = 4.0
+offset_right = 222.0
+offset_bottom = 144.0
 cat = SubResource("Resource_l1o83")
 
 [node name="NameLabel" type="Label" parent="."]
 layout_mode = 0
-offset_left = 8.0
-offset_top = 141.0
-offset_right = 240.0
-offset_bottom = 196.0
-theme_override_font_sizes/font_size = 25
+offset_left = 6.0
+offset_top = 139.0
+offset_right = 234.0
+offset_bottom = 173.0
+theme_override_font_sizes/font_size = 22
 text = "CatName"
 horizontal_alignment = 1
+vertical_alignment = 1
 autowrap_mode = 2
 
 [node name="SoldOut" type="ColorRect" parent="."]
 visible = false
 layout_mode = 0
-offset_top = 232.0
-offset_right = 330.0
-offset_bottom = 262.0
-rotation = -0.785397
-color = Color(0, 0, 0, 1)
+offset_left = -20.0
+offset_top = 198.0
+offset_right = 310.0
+offset_bottom = 234.0
+rotation = -0.68
+mouse_filter = 2
+color = Color(0.28, 0.12, 0.1, 0.92)
 
 [node name="Label" type="Label" parent="SoldOut"]
 layout_mode = 0
-offset_left = 133.643
-offset_top = 2.12117
-offset_right = 213.643
-offset_bottom = 25.1212
+offset_right = 330.0
+offset_bottom = 36.0
+theme_override_font_sizes/font_size = 22
 text = "SOLD OUT"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [connection signal="pressed" from="BuyButton" to="." method="_on_buy_button_pressed"]
