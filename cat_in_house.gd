@@ -133,9 +133,9 @@ func _ready():
 	else:
 		$StarIcon.hide()
 		
-	if cat.name == "DBZ Cat":
+	if cat.name == "DBZ Cat" and cat.popularity > 0:
 		var start_pos = $AnimatedSprite.position
-		var freq = 10/float(cat.popularity * cat.popularity)
+		var freq = 10.0 / float(cat.popularity * cat.popularity)
 		var mag = cat.popularity * 2
 		var tween = create_tween().set_loops() # Loop the animation
 		tween.tween_property($AnimatedSprite, "position:y", start_pos.y+mag, freq)

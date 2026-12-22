@@ -4,6 +4,7 @@ const ShopScene = preload("res://shop.tscn")
 const UIScene = preload("res://ui.tscn")
 const TooltipScene = preload("res://cat_tooltip.tscn")
 const ViewDeckScene = preload("res://view_deck.tscn")
+const CatInHouseScene = preload("res://cat_in_house.tscn")
 
 func get_suite_name() -> String:
 	return "ShopAndUITests"
@@ -17,6 +18,7 @@ func get_tests() -> Array[String]:
 		"test_schrodinger_timers_stop_when_shop_or_view_deck_closes",
 		"test_view_deck_emits_single_pick_or_cancel_signal",
 		"test_ui_stats_formatting",
+		"test_cat_in_house_dbz_cat_zero_and_positive_popularity",
 		"test_tooltip_positive_delay_shows_and_hides",
 	]
 
@@ -178,6 +180,26 @@ func test_ui_stats_formatting() -> void:
 	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "[color=green]")
 	assert_contains(ui.get_node("TroubleChanceLabel").bbcode_text, "0 / 0")
 	await free_node(ui)
+
+func test_cat_in_house_dbz_cat_zero_and_positive_popularity() -> void:
+	var dbz_zero = load_cat_copy("super_saiyan_cat")
+	assert_eq(dbz_zero.popularity, 0)
+	var node0 = CatInHouseScene.instantiate()
+	node0.cat = dbz_zero
+	tree.root.add_child(node0)
+	await wait_frames(2)
+	assert_not_null(node0.get_node_or_null("AnimatedSprite"), "DBZ Cat with 0 pop should instantiate cleanly")
+	await free_node(node0)
+
+	var dbz_powered = load_cat_copy("super_saiyan_cat")
+	dbz_powered.on_enter()
+	dbz_powered.on_enter()
+	var node2 = CatInHouseScene.instantiate()
+	node2.cat = dbz_powered
+	tree.root.add_child(node2)
+	await wait_frames(2)
+	assert_not_null(node2.get_node_or_null("AnimatedSprite"), "Powered DBZ Cat should instantiate and animate")
+	await free_node(node2)
 
 func test_tooltip_positive_delay_shows_and_hides() -> void:
 	var tt = TooltipScene.instantiate()
