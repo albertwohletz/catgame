@@ -31,6 +31,7 @@ func get_tests() -> Array[String]:
 		"test_end_day_ignores_duplicate_calls_and_blocks_door",
 		"test_settings_fast_animations_and_audio_mute_controls",
 		"test_overflow_collapse_when_extra_exceeds_tower",
+		"test_next_cat_button_disabled_and_greyed_out_when_no_more_cats",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -595,3 +596,79 @@ func test_overflow_collapse_when_extra_exceeds_tower() -> void:
 	await tree.create_timer(0.1).timeout
 	assert_true(house.get_node("CatTower/Pivot").rotation_degrees > 0.0, "CatTower pivot should rotate during collapse")
 	await free_node(house)
+
+func test_next_cat_button_disabled_and_greyed_out_when_no_more_cats() -> void:
+	# Case 1: Deck runs out even when tower still has empty slots (and peeked last cat stays enabled until admitted/kicked)
+	var peek_cat = load_cat_copy("amogus_cat")
+	var last_cat = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [peek_cat, last_cat]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var btn: Button = house.get_node("NextCatButton")
+	assert_false(btn.disabled, "NextCatButton starts enabled when cats are outside")
+	assert_eq(btn.icon, house.NEXT_CAT_ICON_ENABLED, "Enabled NextCatButton uses green icon")
+	assert_eq(btn.mouse_default_cursor_shape, Control.CURSOR_POINTING_HAND)
+
+	var peek_node = _admit_specific_cat(house, peek_cat)
+	assert_false(btn.disabled, "NextCatButton stays enabled while 1 cat remains outside")
+
+	# Peek at the very last cat: cats_outside is empty, but next_cat is waiting at the door
+	house._on_click_cat(peek_cat, peek_node)
+	assert_eq(house.cats_outside.size(), 0)
+	assert_eq(house.next_cat, last_cat)
+	assert_false(btn.disabled, "NextCatButton stays enabled when a peeked last cat is waiting at the door")
+	assert_eq(btn.icon, house.NEXT_CAT_ICON_ENABLED)
+
+	# Admit the peeked last cat -> now no cats left to let in despite empty tower slots
+	house.open_door()
+	assert_true(btn.disabled, "NextCatButton disables when no cats remain outside even if tower has space")
+	assert_eq(btn.icon, house.NEXT_CAT_ICON_DISABLED, "Disabled NextCatButton uses greyed-out icon")
+	assert_eq(btn.mouse_default_cursor_shape, Control.CURSOR_ARROW)
+	await free_node(house)
+
+	# Case 2: Kicking a peeked last cat also disables and greys out NextCatButton
+	var peek2 = load_cat_copy("amogus_cat")
+	var last2 = load_cat_copy("fat_cat")
+	var house2 = _spawn_house([peek2, last2], 5)
+	await wait_frames(1)
+	var btn2: Button = house2.get_node("NextCatButton")
+	var peek2_node = _admit_specific_cat(house2, peek2)
+	house2._on_click_cat(peek2, peek2_node)
+	assert_false(btn2.disabled)
+	house2._on_door_button_pressed()
+	assert_true(btn2.disabled, "Kicking the last cat outside must disable NextCatButton")
+	assert_eq(btn2.icon, house2.NEXT_CAT_ICON_DISABLED)
+	await free_node(house2)
+
+	# Case 3: Tower full disables & greys out; booting a cat re-enables when cats are still outside
+	var police = load_cat_copy("police_cat")
+	var spare = load_cat_copy("chill_cat")
+	var house3 = _spawn_house([police, spare], 1)
+	await wait_frames(1)
+	var btn3: Button = house3.get_node("NextCatButton")
+	var police_node = _admit_specific_cat(house3, police)
+	assert_true(btn3.disabled, "Full tower disables NextCatButton")
+	assert_eq(btn3.icon, house3.NEXT_CAT_ICON_DISABLED)
+
+	house3._on_click_cat(police, police_node)
+	house3._on_click_cat(police, police_node)
+	assert_false(btn3.disabled, "Booting a cat frees a slot and re-enables NextCatButton")
+	assert_eq(btn3.icon, house3.NEXT_CAT_ICON_ENABLED)
+	await free_node(house3)
+
+	# Case 4: Teleport disables during animation, then re-enables once cats return outside
+	var spock = load_cat_copy("spock_cat")
+	var house4 = _spawn_house([spock], 5)
+	house4.teleport_duration = 0.08
+	await wait_frames(1)
+	var btn4: Button = house4.get_node("NextCatButton")
+	var spock_node = _admit_specific_cat(house4, spock)
+	assert_true(btn4.disabled, "No cats left after admitting only cat")
+	house4._on_click_cat(spock, spock_node)
+	assert_true(btn4.disabled, "NextCatButton stays disabled during teleport animation")
+	assert_eq(btn4.icon, house4.NEXT_CAT_ICON_DISABLED)
+	await tree.create_timer(0.14).timeout
+	assert_false(btn4.disabled, "NextCatButton re-enables after teleport returns cats outside")
+	assert_eq(btn4.icon, house4.NEXT_CAT_ICON_ENABLED)
+	await free_node(house4)

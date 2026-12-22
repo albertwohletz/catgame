@@ -1,6 +1,8 @@
 extends Node2D
 
 const GameConstants = preload("res://game_constants.gd")
+const NEXT_CAT_ICON_ENABLED = preload("res://sprites/buttons/CGB02-green_L_btn.png")
+const NEXT_CAT_ICON_DISABLED = preload("res://sprites/buttons/CGB02-grey_L_btn.png")
 
 @export var cat_resources : Array[Cat]
 @export var cat_tower_size: int = 5
@@ -267,6 +269,7 @@ func _on_click_cat(cat: Cat, cat_object):
 			teleporting = true
 			door_can_be_opened = false
 			timer_cancelled = true
+			_update_next_cat_button()
 			while not cats_inside.is_empty():
 				var c = cats_inside.front()
 				cats_outside.append(c)
@@ -344,6 +347,7 @@ func lose_day(trouble: bool):
 	if day_over:
 		return
 	day_over = true
+	_update_next_cat_button()
 	if targeting_ability:
 		cancel_targeting()
 	for sp in cat_sprites:
@@ -577,8 +581,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	if targeting_ability and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		cancel_targeting()
 	
+func has_cats_to_admit() -> bool:
+	return next_cat != null or not cats_outside.is_empty()
+
+func can_open_door() -> bool:
+	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting:
+		return false
+	if not has_cats_to_admit():
+		return false
+	if len(cats_inside) >= cat_tower_size:
+		return false
+	return true
+
+func _update_next_cat_button() -> void:
+	var is_disabled = not can_open_door()
+	$NextCatButton.disabled = is_disabled
+	$NextCatButton.icon = NEXT_CAT_ICON_DISABLED if is_disabled else NEXT_CAT_ICON_ENABLED
+	$NextCatButton.mouse_default_cursor_shape = Control.CURSOR_ARROW if is_disabled else Control.CURSOR_POINTING_HAND
+
 func refresh_ui() -> void:
-	$NextCatButton.disabled = cat_tower_size == len(cats_inside) or day_over or ending_day or teleporting
 	for cat_sprite in cat_sprites:
 		if not is_instance_valid(cat_sprite):
 			continue
@@ -586,6 +607,7 @@ func refresh_ui() -> void:
 		cat_sprite.get_node("CashLabel").text = str(cat_sprite.cat.get_cash(cats_inside))
 		cat_sprite.refresh_display()
 	update_stats()
+	_update_next_cat_button()
 	if not targeting_ability:
 		$ToolTip.hide()
 
@@ -711,6 +733,7 @@ func end_day() -> void:
 	ending_day = true
 	$EndDayButton.disabled = true
 	door_can_be_opened = false
+	_update_next_cat_button()
 	for sp in cat_sprites:
 		if is_instance_valid(sp):
 			sp.interactive_in_house = false
