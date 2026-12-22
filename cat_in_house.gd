@@ -17,8 +17,7 @@ func bounce(node, bounce_height, bounce_duration):
 	tween.tween_property(node, "position:y", original_position.y - bounce_height / 2, bounce_duration).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(node, "position:y", original_position.y + bounce_height / 2, bounce_duration).set_ease(Tween.EASE_IN_OUT)
 
-func transporter_animation() -> void:
-	var animation_duration = 3.0
+func transporter_animation(animation_duration: float = 3.0) -> void:
 	if $AnimatedSprite == null:
 		printerr("Can't teleport null $AnimatedSprite")
 		return
@@ -37,6 +36,8 @@ func transporter_animation() -> void:
 	# Start the particle effect at the same time.
 	particles.emitting = true
 	await get_tree().create_timer(animation_duration).timeout	
+	if not is_inside_tree():
+		return
 	
 	# Reset
 	particles.emitting = false

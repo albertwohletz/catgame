@@ -23,6 +23,7 @@ func get_tests() -> Array[String]:
 		"test_bug_catcher_scores_next_cat",
 		"test_photographer_cat_scores_target_and_plays_sound",
 		"test_star_swap_preserves_deck_and_handles_no_match",
+		"test_teleport_locks_input_and_moves_all_cats_outside",
 		"test_scoring_caps_popularity_and_cash",
 		"test_win_game_triggers_with_four_star_cats",
 		"test_overflow_collapse_when_extra_exceeds_tower",
@@ -354,6 +355,33 @@ func test_star_swap_preserves_deck_and_handles_no_match() -> void:
 	assert_false(tramp.ability_used, "Failed star swap must not consume ability")
 	assert_false(tramp.targeting_ability, "Failed star swap must still clear targeting highlight")
 	assert_false(house.targeting_ability)
+	await free_node(house)
+
+func test_teleport_locks_input_and_moves_all_cats_outside() -> void:
+	var spock = load_cat_copy("spock_cat")
+	var chill = load_cat_copy("chill_cat")
+	var fat = load_cat_copy("fat_cat")
+	var deck: Array[Cat] = [spock, chill, fat]
+	var house = _spawn_house(deck, 5)
+	house.teleport_duration = 0.1
+	await wait_frames(1)
+
+	var spock_node = _admit_specific_cat(house, spock)
+	_admit_specific_cat(house, chill)
+
+	house._on_click_cat(spock, spock_node)
+	# Immediately during the teleport animation:
+	assert_true(spock.ability_used, "Teleport must mark ability_used before await completes")
+	assert_true(house.teleporting, "Teleport must lock teleporting state during animation")
+	assert_false(house.door_can_be_opened, "Door must be locked while teleporting")
+	assert_null(house.open_door(), "open_door must not admit cats mid-teleport")
+
+	await tree.create_timer(0.16).timeout
+	assert_false(house.teleporting, "Teleport lock clears after animation finishes")
+	assert_true(house.door_can_be_opened, "Door unlocks after teleport finishes")
+	assert_eq(house.cats_inside.size(), 0, "All cats should be moved outside")
+	assert_eq(house.cats_outside.size(), 3, "All 3 cats should be outside after teleport")
+	assert_eq(house.cat_sprites.size(), 0, "House cat sprites cleared after teleport")
 	await free_node(house)
 
 func test_scoring_caps_popularity_and_cash() -> void:

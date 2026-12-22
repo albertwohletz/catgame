@@ -23,7 +23,9 @@ var next_cat : Cat
 var door_cat : Node
 var door_can_be_opened : bool = true
 var timer_cancelled : bool = false
+var teleporting : bool = false
 var score_animation_delay = 1.3
+var teleport_duration = 3.0
 
 var scored_pop = 0 # How much pop was scored today (used for stats)
 var scored_cash = 0 # How much cash was scored today (used for stats)
@@ -58,7 +60,7 @@ func extra_cat(num_cat : int):
 		
 func open_door():
 	var starting_trouble = trouble
-	if trouble >= 3:
+	if trouble >= 3 or teleporting:
 		return
 	if next_cat == null and cats_outside.is_empty():
 		print("There are no cats outside!")
@@ -159,6 +161,8 @@ func star_swap(cat: Cat) -> bool:
 	return true
 	
 func _on_click_cat(cat: Cat, cat_object):
+	if teleporting:
+		return
 	# We are actively targeting an ability, use on clicked cat.
 	if targeting_ability:
 		print(targeting_cat.name + ' is using ' + str(targeting_cat.ability_type) + ' on ' + cat.name)
@@ -210,6 +214,10 @@ func _on_click_cat(cat: Cat, cat_object):
 				targeting_cat = cat
 				pick_cat()
 		Cat.AbilityType.TELEPORT:
+			cat.ability_used = true
+			teleporting = true
+			door_can_be_opened = false
+			timer_cancelled = true
 			while not cats_inside.is_empty():
 				var c = cats_inside.front()
 				cats_outside.append(c)
@@ -217,11 +225,16 @@ func _on_click_cat(cat: Cat, cat_object):
 			
 			$Sounds/TransporterSound.play()
 			for cat_in_house in cat_sprites:
-				cat_in_house.transporter_animation()
+				cat_in_house.transporter_animation(teleport_duration)
 			
-			await get_tree().create_timer(3).timeout
+			await get_tree().create_timer(teleport_duration).timeout
+			if not is_inside_tree():
+				return
 				
 			display_cats(cats_inside)
+			teleporting = false
+			door_can_be_opened = true
+			timer_cancelled = false
 		Cat.AbilityType.REFRESH_CATS:
 			$Sounds/Coffee.play()
 			for c in cats_inside:
@@ -308,7 +321,7 @@ func _ready():
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 	
 func _process(delta):
-	if cat_tower_size == len(cats_inside):
+	if cat_tower_size == len(cats_inside) or teleporting:
 		$NextCatButton.disabled = true
 	else:
 		$NextCatButton.disabled = false
