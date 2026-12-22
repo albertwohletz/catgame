@@ -301,14 +301,17 @@ offset_right = 1944.0
 offset_bottom = 1104.0
 metadata/_edit_lock_ = true
 
-[node name="Cats" type="GridContainer" parent="."]
+[node name="CatsScroll" type="ScrollContainer" parent="."]
 offset_left = 24.0
 offset_top = 17.0
-offset_right = 1160.0
-offset_bottom = 1105.0
+offset_right = 1360.0
+offset_bottom = 1060.0
+
+[node name="Cats" type="GridContainer" parent="CatsScroll"]
+layout_mode = 2
 theme_override_constants/h_separation = 200
 theme_override_constants/v_separation = 150
-columns = 7
+columns = 6
 
 [node name="RunStatsText" type="RichTextLabel" parent="."]
 offset_left = 1408.0
@@ -366,11 +369,13 @@ text = "Play Again"
 icon = ExtResource("3_pslnv")
 icon_alignment = 1
 
-[node name="NamePopup" type="Window" parent="."]
-title = "New High Score"
-initial_position = 1
-size = Vector2i(500, 500)
+[node name="NamePopup" type="Panel" parent="."]
 visible = false
+z_index = 100
+offset_left = 710.0
+offset_top = 270.0
+offset_right = 1210.0
+offset_bottom = 810.0
 
 [node name="PartyCat" parent="NamePopup" instance=ExtResource("3_ejjhu")]
 position = Vector2(40, 46)
@@ -381,36 +386,29 @@ position = Vector2(458, 46)
 scale = Vector2(-0.5, 0.5)
 
 [node name="WinLabel" type="Label" parent="NamePopup"]
-anchors_preset = -1
-anchor_left = 0.132
-anchor_top = 0.08
-anchor_right = 0.132
-anchor_bottom = 0.08
-offset_left = -64.0
-offset_top = -58.0
-offset_right = 432.0
-offset_bottom = 46.0
+layout_mode = 0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 496.0
+offset_bottom = 96.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 75
 text = "YOU WIN"
 horizontal_alignment = 1
 
 [node name="WinLabel2" type="Label" parent="NamePopup"]
-anchors_preset = -1
-anchor_left = 0.132
-anchor_top = 0.08
-anchor_right = 0.132
-anchor_bottom = 0.08
-offset_left = -64.0
-offset_top = 70.0
-offset_right = 436.0
-offset_bottom = 174.0
+layout_mode = 0
+offset_left = 4.0
+offset_top = 98.0
+offset_right = 496.0
+offset_bottom = 136.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 20
 text = "Enter your name to save your high score"
 horizontal_alignment = 1
 
 [node name="CheckBox" type="CheckBox" parent="NamePopup"]
+layout_mode = 0
 offset_left = 218.0
 offset_top = 286.0
 offset_right = 250.0
@@ -419,13 +417,11 @@ scale = Vector2(2, 2)
 mouse_default_cursor_shape = 2
 
 [node name="SaveNameButton" type="Button" parent="NamePopup"]
-anchors_preset = -1
-anchor_right = 0.02
-anchor_bottom = 0.012
+layout_mode = 0
 offset_left = 130.0
-offset_top = 350.0
+offset_top = 344.0
 offset_right = 384.0
-offset_bottom = 484.0
+offset_bottom = 456.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
@@ -446,6 +442,15 @@ text = "Submit"
 icon = ExtResource("5_hmiuj")
 icon_alignment = 1
 
+[node name="SkipButton" type="Button" parent="NamePopup"]
+layout_mode = 0
+offset_left = 185.0
+offset_top = 468.0
+offset_right = 325.0
+offset_bottom = 522.0
+theme_override_font_sizes/font_size = 28
+text = "Skip"
+
 [node name="CatName" type="Control" parent="NamePopup"]
 layout_mode = 3
 anchors_preset = 0
@@ -454,12 +459,13 @@ offset_top = -10.0
 offset_right = 42.0
 offset_bottom = 30.0
 
-[node name="TextEdit" type="TextEdit" parent="NamePopup/CatName"]
+[node name="TextEdit" type="LineEdit" parent="NamePopup/CatName"]
 layout_mode = 0
 offset_left = 218.0
 offset_top = 238.0
 offset_right = 442.0
 offset_bottom = 286.0
+placeholder_text = "Optional"
 
 [node name="Label" type="Label" parent="NamePopup/CatName"]
 layout_mode = 0
@@ -472,6 +478,7 @@ text = "Your Favorite Cat(s)"
 horizontal_alignment = 2
 
 [node name="Label2" type="Label" parent="NamePopup"]
+layout_mode = 0
 offset_top = 286.0
 offset_right = 200.0
 offset_bottom = 318.0
@@ -486,12 +493,13 @@ offset_top = -80.0
 offset_right = 40.0
 offset_bottom = -40.0
 
-[node name="TextEdit" type="TextEdit" parent="NamePopup/HumanName"]
+[node name="TextEdit" type="LineEdit" parent="NamePopup/HumanName"]
 layout_mode = 0
 offset_left = 218.0
 offset_top = 238.0
 offset_right = 442.0
 offset_bottom = 286.0
+placeholder_text = "Your name"
 
 [node name="Label" type="Label" parent="NamePopup/HumanName"]
 layout_mode = 0
@@ -514,6 +522,7 @@ frame_progress = 0.504699
 stream = ExtResource("7_ticir")
 
 [node name="CodeLabel" type="Label" parent="."]
+visible = false
 offset_left = 1373.0
 offset_top = 718.0
 offset_right = 1896.0
@@ -554,4 +563,5 @@ icon_alignment = 1
 [connection signal="pressed" from="NewGameButton" to="." method="_on_new_game_button_pressed"]
 [connection signal="pressed" from="NamePopup/CheckBox" to="." method="_on_check_box_pressed"]
 [connection signal="pressed" from="NamePopup/SaveNameButton" to="." method="_on_save_name_button_pressed"]
+[connection signal="pressed" from="NamePopup/SkipButton" to="." method="_on_skip_button_pressed"]
 [connection signal="pressed" from="CodeLabel/CopyButton" to="." method="_on_copy_button_pressed"]

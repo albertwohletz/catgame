@@ -174,6 +174,12 @@ func test_win_game_days_left_matches_leaderboard_score() -> void:
 
 	assert_true(main.get_node("WinGame").visible)
 	assert_contains(main.get_node("WinGame/RunStatsText").text, "Days Left: 9", "Day 16 clear leaves 9 days")
+	assert_false(main.get_node("WinGame/CodeLabel").visible, "CodeLabel should stay hidden on preset scenarios")
+	assert_true(main.get_node("WinGame/NamePopup") is Panel, "NamePopup should be an in-scene Panel for mobile Web compatibility")
+	assert_true(main.get_node("WinGame/NamePopup").visible, "NamePopup opens when username is unset")
+	assert_eq(main.get_node("WinGame").format_duration(125), "2:05", "Duration formats as M:SS")
+	main.get_node("WinGame/NamePopup/SkipButton").emit_signal("pressed")
+	assert_false(main.get_node("WinGame/NamePopup").visible, "Skip button dismisses NamePopup")
 
 	# Verify real SaveManager.upload_score sends 25 - run_stats.days (9) to SilentWolf
 	var real_sm = SaveManagerScript.new()
