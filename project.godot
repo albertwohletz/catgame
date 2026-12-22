@@ -30,6 +30,10 @@ window/stretch/mode="canvas_items"
 
 enabled=PackedStringArray("res://addons/silent_wolf/plugin.cfg")
 
+[gui]
+
+theme/custom="res://ui_theme.tres"
+
 [input]
 
 open_door={
