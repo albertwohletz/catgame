@@ -6,6 +6,7 @@ func get_suite_name() -> String:
 func get_tests() -> Array[String]:
 	return [
 		"test_all_cat_resources_load_cleanly",
+		"test_all_cat_textures_and_atlas_regions_fit_mobile_webgl_limits",
 		"test_base_cat_stats_and_reset",
 		"test_catjam_scoring",
 		"test_clown_cat_scoring",
@@ -42,6 +43,48 @@ func _cats(arr: Array) -> Array[Cat]:
 	for c in arr:
 		out.append(c)
 	return out
+
+func test_all_cat_textures_and_atlas_regions_fit_mobile_webgl_limits() -> void:
+	var dir = DirAccess.open("res://cats/")
+	assert_not_null(dir)
+	dir.list_dir_begin()
+	var file_name = dir.get_next()
+	var checked_frames = 0
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".tscn") and file_name != "cat_tower.tscn":
+			var packed: PackedScene = ResourceLoader.load("res://cats/" + file_name)
+			var inst = packed.instantiate()
+			var sprites: Array[AnimatedSprite2D] = []
+			if inst is AnimatedSprite2D:
+				sprites.append(inst)
+			for child in inst.get_children():
+				if child is AnimatedSprite2D:
+					sprites.append(child)
+			for sp in sprites:
+				var sf: SpriteFrames = sp.sprite_frames
+				if sf == null:
+					continue
+				for anim in sf.get_animation_names():
+					for idx in range(sf.get_frame_count(anim)):
+						var tex: Texture2D = sf.get_frame_texture(anim, idx)
+						assert_not_null(tex, "%s frame %d has null texture" % [file_name, idx])
+						if tex is AtlasTexture:
+							var atlas_sz = tex.atlas.get_size()
+							assert_true(atlas_sz.x <= 4096 and atlas_sz.y <= 4096,
+								"%s atlas exceeds 4096px mobile WebGL limit: %s" % [file_name, str(atlas_sz)])
+							assert_true(tex.region.position.x >= 0 and tex.region.position.y >= 0,
+								"%s frame %d has negative region" % [file_name, idx])
+							assert_true(tex.region.end.x <= atlas_sz.x and tex.region.end.y <= atlas_sz.y,
+								"%s frame %d region %s exceeds atlas %s" % [file_name, idx, str(tex.region), str(atlas_sz)])
+						elif tex != null:
+							var sz = tex.get_size()
+							assert_true(sz.x <= 4096 and sz.y <= 4096,
+								"%s texture exceeds 4096px mobile WebGL limit: %s" % [file_name, str(sz)])
+						checked_frames += 1
+			inst.free()
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	assert_true(checked_frames > 1500, "Expected >1500 checked frames, got %d" % checked_frames)
 
 func test_base_cat_stats_and_reset() -> void:
 	var chill = load_cat_copy("chill_cat")
