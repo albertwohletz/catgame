@@ -20,6 +20,7 @@ func get_tests() -> Array[String]:
 		"test_silence_cats_neutralizes_noise",
 		"test_refresh_cats_resets_other_abilities_only",
 		"test_bug_catcher_scores_next_cat",
+		"test_photographer_cat_scores_target_and_plays_sound",
 		"test_star_swap_preserves_deck_and_handles_no_match",
 		"test_scoring_caps_popularity_and_cash",
 		"test_win_game_triggers_with_four_star_cats",
@@ -285,6 +286,26 @@ func test_bug_catcher_scores_next_cat() -> void:
 	assert_true(bug_catcher.ability_used, "Bug Catcher should consume its ability")
 	assert_true(fortune in house.cats_inside, "Bug Catcher should admit the next cat")
 	assert_eq(house.total_cash, 3, "Bug Catcher should immediately score the admitted cat")
+	await free_node(house)
+
+func test_photographer_cat_scores_target_and_plays_sound() -> void:
+	var photo = load_cat_copy("photographer_cat")
+	var chef = load_cat_copy("chef_cat") # +4 pop, -1 cash
+	var deck: Array[Cat] = [photo, chef]
+	var house = _spawn_house(deck, 5, 10, 10)
+	await wait_frames(1)
+
+	var photo_node = _admit_specific_cat(house, photo)
+	var chef_node = _admit_specific_cat(house, chef)
+
+	house._on_click_cat(photo, photo_node)
+	house._on_click_cat(chef, chef_node)
+
+	assert_true(house.get_node("Sounds/Camera").playing, "Photographer Cat should actually play Camera sound")
+	await tree.create_timer(0.2).timeout
+	assert_true(photo.ability_used)
+	assert_eq(house.total_pop, 14, "Photographer Cat should score Chef Cat's +4 popularity")
+	assert_eq(house.total_cash, 9, "Photographer Cat should score Chef Cat's -1 cash")
 	await free_node(house)
 
 func test_star_swap_preserves_deck_and_handles_no_match() -> void:

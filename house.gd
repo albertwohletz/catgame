@@ -168,7 +168,7 @@ func _on_click_cat(cat: Cat, cat_object):
 				$Sounds/Kick.play()
 				targeting_cat.ability_used = true
 			Cat.AbilityType.SCORE_CAT:
-				$Sounds/Camera.play
+				$Sounds/Camera.play()
 				score_cat(cat_object, score_animation_delay)
 				targeting_cat.ability_used = true
 			Cat.AbilityType.BUFF_CAT:
