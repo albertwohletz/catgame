@@ -37,8 +37,11 @@ func hide_cat():
 	$Pivot.get_node("TroubleCat").hide()
 
 func collapse(cat_in_house):
-	$Pivot.get_node("AngryCat").visible = true
-	$Pivot.get_node("AngryCat").play()
+	var angry_cat = $Pivot.get_node_or_null("AngryCat")
+	if angry_cat:
+		angry_cat.visible = true
+		if angry_cat.has_method("play"):
+			angry_cat.play()
 	$Pivot.get_node("NoTroubleCat").hide()
 	$Pivot.get_node("TroubleCat").hide()
 	

@@ -462,4 +462,7 @@ func test_overflow_collapse_when_extra_exceeds_tower() -> void:
 	assert_true(house.house_full, "King Cat with 2 outside cats and 1 free slot should overflow tower")
 	assert_true(house.day_over, "Overflow should end the day as a loss")
 	assert_true(house.get_node("OverflowLabel").visible, "OverflowLabel should show on collapse")
+	assert_eq(house.get_node("CatTower/Pivot/Top").get_child_count(), 1, "Overflowing cat should attach to CatTower/Pivot/Top")
+	await tree.create_timer(0.1).timeout
+	assert_true(house.get_node("CatTower/Pivot").rotation_degrees > 0.0, "CatTower pivot should rotate during collapse")
 	await free_node(house)
