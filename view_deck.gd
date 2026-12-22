@@ -32,7 +32,7 @@ func draw_cats(cats : Array[Cat], pick_cat: bool):
 			x_pos = 20
 			y_pos += 150
 	
-		if cat.name == "Schrödinger's cat":
+		if cat.is_quantum():
 			var toggle_timer = Timer.new()
 			toggle_timer.wait_time = 1.0
 			toggle_timer.timeout.connect(cat.shop_toggle_alive)

@@ -191,7 +191,7 @@ func _ready():
 	else:
 		$StarIcon.hide()
 		
-	if cat.name == "DBZ Cat" and cat.popularity > 0:
+	if cat.has_power_bounce():
 		var start_pos = $AnimatedSprite.position
 		var freq = 10.0 / float(cat.popularity * cat.popularity)
 		var mag = cat.popularity * 2
@@ -307,13 +307,11 @@ func _process(delta):
 		$AbilityIcon.visible = false
 		
 	
-	if cat.name == "Schrödinger's cat":
-		if cat.alive:
-			$AnimatedSprite.play("alive")
-			cat.trouble = 0
-		else:
-			cat.trouble = 1
-			$AnimatedSprite.play("dead")
+	var anim_state = cat.get_animation_state()
+	if not anim_state.is_empty():
+		var sp = get_node_or_null("AnimatedSprite")
+		if sp and sp.animation != anim_state:
+			sp.play(anim_state)
 
 func _on_pressed() -> void:
 	$CatTooltip.hide_tooltip()

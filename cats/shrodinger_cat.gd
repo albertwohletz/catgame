@@ -6,18 +6,14 @@ var rng = RandomNumberGenerator.new()
 
 func shop_toggle_alive():
 	alive = !alive
-	if trouble:
-		trouble = 0
-	else:
-		trouble = 1
+	trouble = 0 if alive else 1
 
 func on_enter():
 	alive = rng.randi_range(0, 1) == 0
-	
-	if alive:
-		trouble = 0
-	else:
-		trouble = 1
+	trouble = 0 if alive else 1
+
+func get_animation_state() -> String:
+	return "alive" if alive else "dead"
 
 func get_cash(cats : Array[Cat]):
 	if alive:

@@ -17,6 +17,7 @@ func get_tests() -> Array[String]:
 		"test_super_saiyan_cat_power_up",
 		"test_schrodinger_cat_quantum_states",
 		"test_active_and_passive_ability_classification",
+		"test_polymorphic_cat_hooks",
 		"test_targeted_abilities_classification",
 	]
 
@@ -180,6 +181,31 @@ func test_active_and_passive_ability_classification() -> void:
 	assert_false(love.has_active_ability(), "EXTRA is a passive on-enter trigger, not a clickable active ability")
 	assert_false(alien.has_active_ability(), "Alien Cat EXTRA is not a clickable active ability")
 	assert_false(king.has_active_ability(), "King Cat EXTRA_2 is not a clickable active ability")
+
+func test_polymorphic_cat_hooks() -> void:
+	var sch = load_cat_copy("shrodinger_cat")
+	assert_true(sch.is_quantum())
+	sch.alive = true
+	assert_eq(sch.get_animation_state(), "alive")
+	sch.shop_toggle_alive()
+	assert_eq(sch.get_animation_state(), "dead")
+	assert_eq(sch.trouble, 1)
+
+	var dbz = load_cat_copy("super_saiyan_cat")
+	assert_false(dbz.has_power_bounce(), "DBZ Cat at 0 pop should not bounce")
+	dbz.on_enter()
+	assert_true(dbz.has_power_bounce(), "DBZ Cat at >0 pop should bounce")
+
+	var popcorn = load_cat_copy("popcorn_cat")
+	var chill = load_cat_copy("chill_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	assert_true(popcorn.get_synergy_highlight_color(chill).a > 0.0, "Popcorn Cat highlights Chill Cat")
+	assert_eq(popcorn.get_synergy_highlight_color(roomba).a, 0.0, "Popcorn Cat does not highlight Roomba Cat")
+
+	var dj = load_cat_copy("dj_cat")
+	assert_true(dj.get_synergy_highlight_color(roomba).a > 0.0, "DJ Cat highlights noisy cat")
+	roomba.silenced = true
+	assert_eq(dj.get_synergy_highlight_color(roomba).a, 0.0, "DJ Cat does not highlight silenced cat")
 
 func test_targeted_abilities_classification() -> void:
 	assert_true(load_cat_copy("police_cat").targeted_ability(), "BOOT is targeted")

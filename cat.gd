@@ -16,17 +16,17 @@ class_name Cat
 enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT}
 @export var ability_type : AbilityType
 
-# Function to be overridden by individual cat types
-func use_ability(target = null):
-	if target == null and target_ability:
-		return target_ability()
-		
-	print(name, " used its ability.")
-	pass # Base cat ability does nothing.
+func is_quantum() -> bool:
+	return ability_type == AbilityType.QUANTUM_CAT
 
-func target_ability():
-	print(name, " targeting its ability")
-	pass
+func has_power_bounce() -> bool:
+	return false
+
+func get_animation_state() -> String:
+	return ""
+
+func get_synergy_highlight_color(_other: Cat) -> Color:
+	return Color(0, 0, 0, 0)
 
 func get_stats_string() -> String:
 	var stats_string = "Name: " + name + "\n"

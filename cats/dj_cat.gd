@@ -8,3 +8,6 @@ func get_cash(cats : Array[Cat]):
 		if not cat.silenced and cat.trouble > 0:
 				trouble_count += 2
 	return cash + trouble_count
+
+func get_synergy_highlight_color(other: Cat) -> Color:
+	return Color(1.0, 0.3, 0.7, 0.65) if (not other.silenced and other.trouble > 0) else Color(0, 0, 0, 0)

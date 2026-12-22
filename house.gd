@@ -573,12 +573,9 @@ func _highlight_synergies_for(source_cat: Cat) -> void:
 	for sprite in cat_sprites:
 		if not is_instance_valid(sprite) or sprite.cat == source_cat:
 			continue
-		if source_cat.name == "Popcorn Cat" and sprite.cat.name == "Chill Cat":
-			sprite.flash_highlight(Color(1.0, 0.85, 0.2, 0.65), score_animation_delay)
-		elif source_cat.name == "CatJam" and sprite.cat.name == "CatJam":
-			sprite.flash_highlight(Color(0.3, 0.95, 1.0, 0.65), score_animation_delay)
-		elif (source_cat.name == "Rave Cat" or source_cat.name == "DJ Cat") and sprite.cat.trouble > 0 and not sprite.cat.silenced:
-			sprite.flash_highlight(Color(1.0, 0.3, 0.7, 0.65), score_animation_delay)
+		var color: Color = source_cat.get_synergy_highlight_color(sprite.cat)
+		if color.a > 0.0:
+			sprite.flash_highlight(color, score_animation_delay)
 
 func score_cats():
 	for cat_in_house in cat_sprites:

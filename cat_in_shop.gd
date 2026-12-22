@@ -22,7 +22,7 @@ func _ready():
 	if $CatInHouse != null:
 		$CatInHouse.cat = cat
 	
-	if cat.name == "Schrödinger's cat":
+	if cat != null and cat.is_quantum():
 		_toggle_timer = Timer.new()
 		_toggle_timer.wait_time = 1.0
 		_toggle_timer.timeout.connect(cat_toggle)
