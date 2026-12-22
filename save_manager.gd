@@ -61,6 +61,13 @@ var stats_data = {
 		"wins": 0,
 		"losses": 0,
 	},
+	"7": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
 }
 
 func _default_scenario_stats() -> Dictionary:
@@ -73,7 +80,7 @@ func _default_scenario_stats() -> Dictionary:
 	}
 
 func _ensure_all_scenario_keys() -> void:
-	for i in range(7):
+	for i in range(GameConstants.MAX_SCENARIO_ID + 1):
 		var key = str(i)
 		if not stats_data.has(key):
 			stats_data[key] = _default_scenario_stats()
@@ -192,7 +199,7 @@ func save_stats():
 # Example: var data = StatsManager.get_stats_for_scenario("scenario_1")
 func get_stats_for_scenario(scenario_id: int):
 	var scenario_key = str(scenario_id)
-	if not stats_data.has(scenario_key) and scenario_id >= 0 and scenario_id <= GameConstants.CUSTOM_SCENARIO_ID:
+	if not stats_data.has(scenario_key) and scenario_id >= 0 and scenario_id <= GameConstants.MAX_SCENARIO_ID:
 		stats_data[scenario_key] = _default_scenario_stats()
 	if stats_data.has(scenario_key):
 		return stats_data[scenario_key]
@@ -211,7 +218,7 @@ func get_max_unlocked_scenario() -> int:
 func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
 	print("updating ", scenario_id, player_won, clear_time)
 	var scenario_key = str(scenario_id)
-	if not stats_data.has(scenario_key) and scenario_id >= 0 and scenario_id <= GameConstants.CUSTOM_SCENARIO_ID:
+	if not stats_data.has(scenario_key) and scenario_id >= 0 and scenario_id <= GameConstants.MAX_SCENARIO_ID:
 		stats_data[scenario_key] = _default_scenario_stats()
 	if not stats_data.has(scenario_key):
 		print("Error: Tried to update non-existent scenario: ", scenario_key)

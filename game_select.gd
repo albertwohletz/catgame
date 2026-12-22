@@ -28,7 +28,8 @@ var scenario_map = {
 	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "stonk_cat", "nyan_cat", "hero_cat"], 
 	3: ["laser_pointer_cat", "thief_cat", "police_cat", "photographer_cat", "clown_cat", "chef_cat", "coder_cat", "wizard_cat", "witch_cat", "headphone_cat", "spy_cat", "meowth", "ghostbuster_cat"], 
 	4: ["knife_cat","bongo_cat",
-		"trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"]
+		"trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"],
+	7: ["fisher_cat", "police_cat", "quiet_cat", "coffee_cat", "kirby_cat", "photographer_cat", "shrodinger_cat", "trampoline_cat", "wizard_cat", "witch_cat", "pokemaster_cat", "meowth", "cowboy_cat"],
 }
 var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat"]
 
@@ -110,8 +111,8 @@ func _apply_theme() -> void:
 	selected_sb.set_corner_radius_all(12)
 	selected_sb.content_margin_left = 14
 	selected_sb.content_margin_right = 14
-	selected_sb.content_margin_top = 6
-	selected_sb.content_margin_bottom = 6
+	selected_sb.content_margin_top = 3
+	selected_sb.content_margin_bottom = 3
 	sl.add_theme_stylebox_override("selected", selected_sb)
 	sl.add_theme_stylebox_override("selected_focus", selected_sb)
 	sl.add_theme_stylebox_override("hovered_selected", selected_sb)
@@ -123,16 +124,16 @@ func _apply_theme() -> void:
 	hover_sb.set_corner_radius_all(12)
 	hover_sb.content_margin_left = 14
 	hover_sb.content_margin_right = 14
-	hover_sb.content_margin_top = 6
-	hover_sb.content_margin_bottom = 6
+	hover_sb.content_margin_top = 3
+	hover_sb.content_margin_bottom = 3
 	sl.add_theme_stylebox_override("hovered", hover_sb)
 	sl.add_theme_color_override("font_color", UIStyle.INK_DARK)
 	sl.add_theme_color_override("font_hovered_color", UIStyle.WOOD_DARK)
 	sl.add_theme_color_override("font_selected_color", UIStyle.WOOD_DARK)
 	sl.add_theme_color_override("font_hovered_selected_color", UIStyle.WOOD_DARK)
 	sl.add_theme_color_override("guide_color", Color(0.48, 0.29, 0.16, 0.15))
-	sl.add_theme_constant_override("v_separation", 6)
-	sl.add_theme_font_size_override("font_size", 27)
+	sl.add_theme_constant_override("v_separation", 3)
+	sl.add_theme_font_size_override("font_size", 23)
 	var font = UIStyle.get_font()
 	if font:
 		sl.add_theme_font_override("font", font)
@@ -436,15 +437,11 @@ func _ready() -> void:
 	$ScenarioList.select(0)
 	_on_scenario_list_item_selected(0)
 	
-	var max_unlocked_scenario : int= SaveManager.get_max_unlocked_scenario()
-	max_unlocked_scenario = 6
-	for i in range(6):
-		if i > max_unlocked_scenario:
-			$ScenarioList.set_item_disabled(i, true)
-		else:
-			await fetch_scores(i)
-			if i == 0:	
-				set_leaderboard(0)
+	var leaderboard_ids = [0, 1, 2, 3, 4, GameConstants.COPY_CAT_SCENARIO_ID, GameConstants.RANDOM_SCENARIO_ID]
+	for sid in leaderboard_ids:
+		await fetch_scores(sid)
+		if sid == 0:
+			set_leaderboard(0)
 	
 func clear_node_children(target_node: Node):
 	# Basic check to ensure the target node is valid
@@ -670,11 +667,20 @@ func get_cats_from_code(code): # -> Array[Cat]:
 	load_cat_list(selected_cats)
 
 
+func get_scenario_id_for_list_index(index: int) -> int:
+	if index >= 0 and index < GameConstants.SCENARIO_LIST_IDS.size():
+		return GameConstants.SCENARIO_LIST_IDS[index]
+	return index
+
+func get_list_index_for_scenario_id(scenario_id: int) -> int:
+	return GameConstants.SCENARIO_LIST_IDS.find(scenario_id)
+
 func _on_scenario_list_item_selected(index: int) -> void:
-	load_scenario(index)
-	set_stats(SaveManager.get_stats_for_scenario(index))
-	if index != GameConstants.CUSTOM_SCENARIO_ID:
-		set_leaderboard(index)
+	var scenario_id = get_scenario_id_for_list_index(index)
+	load_scenario(scenario_id)
+	set_stats(SaveManager.get_stats_for_scenario(scenario_id))
+	if scenario_id != GameConstants.CUSTOM_SCENARIO_ID:
+		set_leaderboard(scenario_id)
 
 func _on_button_pressed() -> void:
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and not is_custom_selection_valid():

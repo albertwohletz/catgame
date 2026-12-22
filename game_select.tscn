@@ -86,7 +86,7 @@ offset_bottom = 936.0
 tooltip_text = "Beat scenarios to unlock more!"
 theme = SubResource("Theme_w616s")
 theme_override_font_sizes/font_size = 28
-item_count = 7
+item_count = 8
 same_column_width = true
 fixed_column_width = 640
 icon_scale = 2.0
@@ -95,8 +95,9 @@ item_1/text = "2. Sci-Fi Chaos"
 item_2/text = "3. Magic & Quantum"
 item_3/text = "4. Cat Heist"
 item_4/text = "5. Cat-astrophe"
-item_5/text = "Random Cats"
-item_6/text = "Custom Scenario"
+item_5/text = "6. Copy Cat"
+item_6/text = "Random Cats"
+item_7/text = "Custom Scenario"
 
 [node name="CatCodeLabel" type="Label" parent="ScenarioList"]
 visible = false

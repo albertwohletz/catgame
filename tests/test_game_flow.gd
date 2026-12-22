@@ -128,10 +128,22 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	gs.get_cats_from_code("not-valid-base64!!!")
 	assert_eq(gs.cats_out.size(), orig_names.size(), "Invalid code should leave selection intact")
 
-	# All 5 preset scenarios should have 13 cats and Kirby/Stonk cats should round-trip in share codes
-	for s_id in range(5):
+	# All 6 preset scenarios (0..4 and Copy Cat ID 7) should have 13 cats
+	for s_id in [0, 1, 2, 3, 4, GameConstants.COPY_CAT_SCENARIO_ID]:
 		gs.load_scenario(s_id)
 		assert_eq(gs.cats_out.size(), 13, "Scenario %d should contain 13 cats" % s_id)
+	# Verify Scenario 6 ("6. Copy Cat") contains Kirby, PokeMaster, Cowboy, Meowth, and no DJ Cat
+	gs._on_scenario_list_item_selected(5)
+	assert_eq(gs.selected_scenario, GameConstants.COPY_CAT_SCENARIO_ID, "List row 5 maps to Copy Cat scenario_id 7")
+	var copy_names: Array[String] = []
+	for c in gs.cats_out:
+		copy_names.append(c.name)
+	for expected in ["Kirby Cat", "PokeMaster Cat", "Cowboy Cat", "Meowth", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "Wizard Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
+		assert_true(expected in copy_names, "6. Copy Cat should include %s" % expected)
+	assert_false("DJ Cat" in copy_names, "6. Copy Cat must not include DJ Cat")
+	# Row 6 maps to preserved Random Cats ID 5
+	gs._on_scenario_list_item_selected(6)
+	assert_eq(gs.selected_scenario, GameConstants.RANDOM_SCENARIO_ID, "List row 6 preserves Random Cats scenario_id 5")
 	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "pokemaster_cat", "party_cat"])
 	gs.load_scenario(0)
 	gs.get_cats_from_code(custom_code)
@@ -288,12 +300,14 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	await wait_frames(3)
 
 	var sl: ItemList = gs.get_node("ScenarioList")
-	assert_eq(sl.item_count, 7, "ScenarioList should include Custom Scenario as 7th item")
-	assert_eq(sl.get_item_text(GameConstants.CUSTOM_SCENARIO_ID), "Custom Scenario")
+	var custom_row = gs.get_list_index_for_scenario_id(GameConstants.CUSTOM_SCENARIO_ID)
+	assert_eq(sl.item_count, 8, "ScenarioList should include 6 preset scenarios + Random + Custom (8 items)")
+	assert_eq(sl.get_item_text(5), "6. Copy Cat")
+	assert_eq(sl.get_item_text(custom_row), "Custom Scenario")
 
 	# Select Custom Scenario -> empty state disables Start Scenario and hides Leaderboard Tree
-	sl.select(GameConstants.CUSTOM_SCENARIO_ID)
-	gs._on_scenario_list_item_selected(GameConstants.CUSTOM_SCENARIO_ID)
+	sl.select(custom_row)
+	gs._on_scenario_list_item_selected(custom_row)
 	await wait_frames(1)
 
 	assert_false(gs.get_node("Leaderboard/Tree").visible, "Custom Scenario hides public leaderboard")
