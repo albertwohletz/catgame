@@ -4,8 +4,9 @@ extends Button
 			
 signal click_cat(cat_resource, object)
 @export var show_name: bool = false
-@onready var particles: GPUParticles2D = $GPUParticles2D
+@onready var particles: CPUParticles2D = $CPUParticles2D
 
+var _dissolve_material: ShaderMaterial
 var delta_x = 0
 var delta_y = 0
 	
@@ -17,34 +18,37 @@ func bounce(node, bounce_height, bounce_duration):
 	tween.tween_property(node, "position:y", original_position.y - bounce_height / 2, bounce_duration).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(node, "position:y", original_position.y + bounce_height / 2, bounce_duration).set_ease(Tween.EASE_IN_OUT)
 
+func _apply_material_to_sprite(node: Node, mat: Material) -> void:
+	if node is CanvasItem:
+		node.material = mat
+	for child in node.get_children():
+		if child is CanvasItem:
+			child.material = mat
+
 func transporter_animation(animation_duration: float = 3.0) -> void:
-	if $AnimatedSprite == null:
+	var sprite_node = get_node_or_null("AnimatedSprite")
+	if sprite_node == null:
 		printerr("Can't teleport null $AnimatedSprite")
+		return
+	if _dissolve_material == null:
 		return
 		
 	print("transporter_animation...")
-	# A Tween is perfect for animating properties over time.
+	_dissolve_material.set_shader_parameter("dissolve_amount", 0.0)
+	_apply_material_to_sprite(sprite_node, _dissolve_material)
+
 	var tween = create_tween()
+	tween.tween_property(_dissolve_material, "shader_parameter/dissolve_amount", 1.0, animation_duration).from(0.0)
+	tween.set_ease(Tween.EASE_IN)
 
-	# We want to animate the shader's "dissolve_amount" parameter.
-	# We target the sprite's material property.
-	# The property string is "shader_parameter/dissolve_amount".
-	# We animate it from its current value (should be 0) to 1.0 over 3 seconds.
-	tween.tween_property($AnimatedSprite.material, "shader_parameter/dissolve_amount", 1.0, animation_duration).from(0.0)
-	tween.set_ease(Tween.EASE_IN) # Makes the animation start slow and accelerate.
-
-	# Start the particle effect at the same time.
 	particles.emitting = true
-	await get_tree().create_timer(animation_duration).timeout	
+	await get_tree().create_timer(animation_duration).timeout
 	if not is_inside_tree():
 		return
 	
-	# Reset
 	particles.emitting = false
-	var retween = create_tween()
-	
-	# For rematerializing, we animate from 1.0 down to 0.0.
-	retween.tween_property($AnimatedSprite.material, "shader_parameter/dissolve_amount", 0.0, 0).from(1.0)
+	_dissolve_material.set_shader_parameter("dissolve_amount", 0.0)
+	_apply_material_to_sprite(sprite_node, null)
 
 func remove_button_styling():
 	var style = StyleBoxEmpty.new() # An empty style box
@@ -209,18 +213,18 @@ func animate_cat():
 		if $PlaceholderAnimatedSprite == null:
 			printerr("Placeholder sprite for " + cat.name + " unexpectedly null")
 			return
-		cat_sprite_instance.position = $PlaceholderAnimatedSprite.position
+		var placeholder = $PlaceholderAnimatedSprite
+		if placeholder.material is ShaderMaterial:
+			_dissolve_material = placeholder.material.duplicate()
+		cat_sprite_instance.position = placeholder.position
 		cat_sprite_instance.name = "AnimatedSprite"
-		cat_sprite_instance.material = $PlaceholderAnimatedSprite.material
 		add_child(cat_sprite_instance)
-		if cat_sprite_instance  is AnimatedSprite2D:
+		if cat_sprite_instance is AnimatedSprite2D:
 			var sprite_v2 = get_animated_sprite_original_frame_size(cat_sprite_instance)
 			if (sprite_v2.x != 128 or sprite_v2.y != 128):
 				cat_sprite_instance.scale = Vector2(128.0/sprite_v2.x, 128.0/sprite_v2.y)
-				printerr("Adjusting scale of " + cat.name + " to ", cat_sprite_instance.scale)
 				
 		cat_sprite_instance.play()
-		var placeholder = $PlaceholderAnimatedSprite
 		remove_child(placeholder)
 		placeholder.queue_free()
 

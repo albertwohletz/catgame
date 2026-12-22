@@ -20,6 +20,7 @@ func get_tests() -> Array[String]:
 		"test_ui_stats_formatting",
 		"test_cat_in_house_dbz_cat_zero_and_positive_popularity",
 		"test_cat_in_house_frees_placeholder_sprite",
+		"test_cat_in_house_uses_cpu_particles_and_isolated_dissolve_shader",
 		"test_tooltip_positive_delay_shows_and_hides",
 		"test_tooltip_zero_delay_shows_immediately",
 		"test_tooltip_clamps_all_edges_and_resets_position",
@@ -218,6 +219,30 @@ func test_cat_in_house_frees_placeholder_sprite() -> void:
 	assert_null(node.get_node_or_null("PlaceholderAnimatedSprite"), "Placeholder should be removed from children")
 	assert_false(is_instance_valid(placeholder), "PlaceholderAnimatedSprite must be freed rather than leaked")
 	await free_node(node)
+
+func test_cat_in_house_uses_cpu_particles_and_isolated_dissolve_shader() -> void:
+	var a = CatInHouseScene.instantiate()
+	a.cat = load_cat_copy("chill_cat")
+	var b = CatInHouseScene.instantiate()
+	b.cat = load_cat_copy("fat_cat")
+	tree.root.add_child(a)
+	tree.root.add_child(b)
+	await wait_frames(2)
+
+	assert_true(a.particles is CPUParticles2D, "CatInHouse should use mobile-safe CPUParticles2D")
+	assert_null(a.get_node("AnimatedSprite").material, "Dissolve shader should not run on idle cats")
+	assert_not_null(a._dissolve_material)
+	assert_ne(a._dissolve_material, b._dissolve_material, "Each cat must have an isolated dissolve ShaderMaterial")
+	var noise_tex = a._dissolve_material.get_shader_parameter("noise_texture")
+	assert_true(noise_tex is NoiseTexture2D and noise_tex.noise != null, "Dissolve shader NoiseTexture2D must have FastNoiseLite assigned")
+
+	a.transporter_animation(0.08)
+	assert_eq(a.get_node("AnimatedSprite").material, a._dissolve_material, "Dissolve shader attaches during teleport")
+	assert_null(b.get_node("AnimatedSprite").material, "Teleporting cat A must not attach material to cat B")
+	await tree.create_timer(0.14).timeout
+	assert_null(a.get_node("AnimatedSprite").material, "Dissolve shader detaches after teleport finishes")
+	await free_node(a)
+	await free_node(b)
 
 func test_tooltip_positive_delay_shows_and_hides() -> void:
 	var tt = TooltipScene.instantiate()
