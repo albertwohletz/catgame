@@ -25,6 +25,10 @@ var _normal_section_lbl: Label
 var _star_grid: GridContainer
 var _normal_grid: GridContainer
 var _status_lbl: Label
+var _code_pill: PanelContainer
+var _code_pill_lbl: Label
+var _copy_code_btn: Button
+var _share_code: String = ""
 var _start_btn: Button
 var _done_btn: Button
 var _fill_btn: Button
@@ -201,14 +205,47 @@ func _build_ui() -> void:
 	bot_div.color = Color(0.48, 0.29, 0.16, 0.24)
 	_panel.add_child(bot_div)
 
-	# Footer status & buttons
+	# Footer status, share code badge & buttons
 	_status_lbl = Label.new()
 	_status_lbl.name = "StatusLabel"
 	_status_lbl.position = Vector2(28, 952)
-	_status_lbl.size = Vector2(1180, 56)
+	_status_lbl.size = Vector2(760, 56)
 	_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_status_lbl.add_theme_font_size_override("font_size", 26)
+	_status_lbl.add_theme_font_size_override("font_size", 25)
 	_panel.add_child(_status_lbl)
+
+	_code_pill = PanelContainer.new()
+	_code_pill.name = "ShareCodePill"
+	_code_pill.visible = false
+	_code_pill.position = Vector2(798, 952)
+	_code_pill.size = Vector2(316, 58)
+	_code_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, UIStyle.WOOD_BORDER, 14, 2, 0, 12, 6))
+	_code_pill_lbl = Label.new()
+	_code_pill_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_code_pill_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_code_pill_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_code_pill_lbl.add_theme_font_size_override("font_size", 22)
+	_code_pill.add_child(_code_pill_lbl)
+	_panel.add_child(_code_pill)
+
+	_copy_code_btn = Button.new()
+	_copy_code_btn.name = "PickerCopyCodeButton"
+	_copy_code_btn.text = "Copy Code"
+	_copy_code_btn.visible = false
+	_copy_code_btn.position = Vector2(1124, 950)
+	_copy_code_btn.size = Vector2(174, 62)
+	_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_copy_code_btn, "cream", 22, 14)
+	_copy_code_btn.pressed.connect(func():
+		if not _share_code.is_empty():
+			DisplayServer.clipboard_set(_share_code)
+			_copy_code_btn.text = "Copied!"
+			get_tree().create_timer(1.2).timeout.connect(func():
+				if is_instance_valid(_copy_code_btn):
+					_copy_code_btn.text = "Copy Code"
+			)
+	)
+	_panel.add_child(_copy_code_btn)
 
 	_done_btn = Button.new()
 	_done_btn.name = "DoneButton"
@@ -448,6 +485,19 @@ func clear_selection() -> void:
 	_refresh_all_visuals()
 	selection_changed.emit(get_selected_keys())
 
+func set_share_code(code: String) -> void:
+	_share_code = code.strip_edges()
+	_update_share_code_badge()
+
+func _update_share_code_badge() -> void:
+	if not is_node_ready():
+		return
+	var show_code = is_selection_valid() and not _share_code.is_empty()
+	_code_pill.visible = show_code
+	_copy_code_btn.visible = show_code
+	if show_code:
+		_code_pill_lbl.text = "Code: " + _share_code
+
 func open_picker() -> void:
 	visible = true
 	if is_instance_valid(_scroll):
@@ -538,3 +588,4 @@ func _refresh_all_visuals() -> void:
 
 	_start_btn.disabled = not valid
 	_start_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if valid else Control.CURSOR_ARROW
+	_update_share_code_badge()

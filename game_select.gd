@@ -15,6 +15,7 @@ var _custom_summary: Control = null
 var _custom_normal_lbl: Label = null
 var _custom_star_lbl: Label = null
 var _custom_empty_prompt: Control = null
+var _copy_code_btn: Button = null
 var meowable = true
 var _user_interacted = false
 
@@ -187,33 +188,12 @@ func _apply_theme() -> void:
 		lb.add_theme_font_override("title_button_font", font)
 
 func _setup_custom_scenario_ui() -> void:
-	# Build the full-screen Custom Cat Picker overlay
-	custom_picker = CustomScenarioPicker.new()
-	custom_picker.name = "CustomScenarioPicker"
-	add_child(custom_picker)
-
-	var normal_entries: Array = []
-	for key in basic_cats:
-		var c: Cat = load_cat(key)
-		if c != null:
-			normal_entries.append({"key": key, "cat": c})
-	normal_entries.sort_custom(func(a, b): return sort_cost(a["cat"], b["cat"]))
-
-	var star_entries: Array = []
-	for key in star_cats:
-		var c: Cat = load_cat(key)
-		if c != null:
-			star_entries.append({"key": key, "cat": c})
-	star_entries.sort_custom(func(a, b): return sort_cost(a["cat"], b["cat"]))
-
-	custom_picker.setup(normal_entries, star_entries)
-	custom_picker.selection_changed.connect(_on_custom_selection_changed)
-	custom_picker.start_requested.connect(_on_button_pressed)
-
-	# Empty-state prompt centered inside CatsCard when Custom Scenario has 0 cats picked
+	# Empty-state prompt centered inside CatsCard when Custom Scenario has 0 cats picked.
+	# Added BEFORE custom_picker with MOUSE_FILTER_IGNORE so it can never intercept picker clicks.
 	_custom_empty_prompt = Control.new()
 	_custom_empty_prompt.name = "CustomEmptyPrompt"
 	_custom_empty_prompt.visible = false
+	_custom_empty_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_custom_empty_prompt.position = Vector2(28, 84)
 	_custom_empty_prompt.size = Vector2(1864, 412)
 	add_child(_custom_empty_prompt)
@@ -223,6 +203,7 @@ func _setup_custom_scenario_ui() -> void:
 	empty_title.position = Vector2(0, 108)
 	empty_title.size = Vector2(1864, 48)
 	empty_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	empty_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	empty_title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	empty_title.add_theme_font_size_override("font_size", 38)
 	_custom_empty_prompt.add_child(empty_title)
@@ -232,6 +213,7 @@ func _setup_custom_scenario_ui() -> void:
 	empty_sub.position = Vector2(0, 164)
 	empty_sub.size = Vector2(1864, 38)
 	empty_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	empty_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	empty_sub.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	empty_sub.add_theme_font_size_override("font_size", 24)
 	_custom_empty_prompt.add_child(empty_sub)
@@ -245,6 +227,18 @@ func _setup_custom_scenario_ui() -> void:
 	UIStyle.style_button(empty_pick_btn, "amber", 32, 18)
 	empty_pick_btn.pressed.connect(open_custom_picker)
 	_custom_empty_prompt.add_child(empty_pick_btn)
+
+	# One-click Copy button next to ScenarioList/CatCode (for Random & Custom scenarios)
+	_copy_code_btn = Button.new()
+	_copy_code_btn.name = "CopyCodeButton"
+	_copy_code_btn.text = "Copy"
+	_copy_code_btn.visible = false
+	_copy_code_btn.position = Vector2(548, 314)
+	_copy_code_btn.size = Vector2(102, 50)
+	_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_copy_code_btn, "cream", 20, 12)
+	_copy_code_btn.pressed.connect(_on_copy_code_pressed)
+	$ScenarioList.add_child(_copy_code_btn)
 
 	# Custom Builder summary panel inside the Leaderboard card (shown when Custom Scenario is selected)
 	_custom_summary = Control.new()
@@ -306,17 +300,56 @@ func _setup_custom_scenario_ui() -> void:
 	note.bbcode_enabled = false
 	note.scroll_active = false
 	note.fit_content = true
-	note.text = "Custom scenarios track your personal stats and generate a shareable Level Code (no public leaderboard)."
+	note.text = "Custom scenarios track your personal stats and generate a shareable short Level Code (no public leaderboard)."
 	note.position = Vector2(10, 320)
 	note.size = Vector2(548, 112)
 	note.add_theme_color_override("default_color", UIStyle.INK_MUTED)
 	note.add_theme_font_size_override("normal_font_size", 21)
 	_custom_summary.add_child(note)
 
+	# Build the full-screen Custom Cat Picker overlay LAST so it is always topmost in GUI hit-testing!
+	custom_picker = CustomScenarioPicker.new()
+	custom_picker.name = "CustomScenarioPicker"
+	add_child(custom_picker)
+
+	var normal_entries: Array = []
+	for key in basic_cats:
+		var c: Cat = load_cat(key)
+		if c != null:
+			normal_entries.append({"key": key, "cat": c})
+	normal_entries.sort_custom(func(a, b): return sort_cost(a["cat"], b["cat"]))
+
+	var star_entries: Array = []
+	for key in star_cats:
+		var c: Cat = load_cat(key)
+		if c != null:
+			star_entries.append({"key": key, "cat": c})
+	star_entries.sort_custom(func(a, b): return sort_cost(a["cat"], b["cat"]))
+
+	custom_picker.setup(normal_entries, star_entries)
+	custom_picker.selection_changed.connect(_on_custom_selection_changed)
+	custom_picker.closed.connect(_update_custom_controls_state)
+	custom_picker.start_requested.connect(_on_button_pressed)
+
+func _on_copy_code_pressed() -> void:
+	var code = $ScenarioList/CatCode.text.strip_edges()
+	if code.is_empty():
+		return
+	DisplayServer.clipboard_set(code)
+	if is_instance_valid(_copy_code_btn):
+		_copy_code_btn.text = "Copied!"
+		get_tree().create_timer(1.2).timeout.connect(func():
+			if is_instance_valid(_copy_code_btn):
+				_copy_code_btn.text = "Copy"
+		)
+
 func open_custom_picker() -> void:
 	if is_instance_valid(custom_picker):
 		custom_picker.set_selected_keys(custom_cat_keys)
+		custom_picker.set_share_code(selected_scenario_code if is_custom_selection_valid() else "")
+		custom_picker.move_to_front()
 		custom_picker.open_picker()
+		_update_custom_controls_state()
 
 func is_custom_selection_valid() -> bool:
 	if is_instance_valid(custom_picker):
@@ -344,17 +377,27 @@ func _refresh_custom_preview() -> void:
 	selected_scenario_code = code
 	if $ScenarioList/CatCode.text != code:
 		$ScenarioList/CatCode.text = code
+	if is_instance_valid(custom_picker):
+		custom_picker.set_share_code(code if is_custom_selection_valid() else "")
 	_update_custom_controls_state()
 
 func _update_custom_controls_state() -> void:
 	var is_custom = selected_scenario == GameConstants.CUSTOM_SCENARIO_ID
+	var is_code_scenario = is_custom or selected_scenario == GameConstants.RANDOM_SCENARIO_ID
 	if is_instance_valid(_custom_summary):
 		_custom_summary.visible = is_custom
 	$Leaderboard/Tree.visible = not is_custom
 	$Leaderboard/StatsLabel.text = "Custom Builder" if is_custom else "Scenario Leaderboard"
 
+	var picker_open = is_instance_valid(custom_picker) and custom_picker.visible
 	if is_instance_valid(_custom_empty_prompt):
-		_custom_empty_prompt.visible = is_custom and custom_cat_keys.is_empty()
+		_custom_empty_prompt.visible = is_custom and custom_cat_keys.is_empty() and not picker_open
+
+	if is_instance_valid(_copy_code_btn):
+		var has_code = is_code_scenario and not $ScenarioList/CatCode.text.strip_edges().is_empty()
+		_copy_code_btn.visible = is_code_scenario
+		_copy_code_btn.disabled = not has_code
+		_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if has_code else Control.CURSOR_ARROW
 
 	if is_custom:
 		var counts = custom_picker.get_counts() if is_instance_valid(custom_picker) else {"normal": 0, "star": 0}
@@ -555,24 +598,57 @@ func set_leaderboard(scenario_id):
 		new_score.set_text(2, Time.get_date_string_from_unix_time(score["timestamp"] / 1000.0)) # Column 2 is 'Date'
 	
 
+const SHORT_CODE_ALPHABET := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+static func encode_short_bitmask(bitmask: int) -> String:
+	if bitmask <= 0:
+		return ""
+	var n: int = bitmask
+	var chars: Array[String] = []
+	while n > 0:
+		chars.append(SHORT_CODE_ALPHABET[n % 36])
+		n = n / 36
+	chars.reverse()
+	var raw = "".join(chars)
+	if raw.length() > 4:
+		var split_idx = raw.length() / 2
+		return raw.substr(0, split_idx) + "-" + raw.substr(split_idx)
+	return raw
+
+static func decode_short_bitmask(code: String) -> int:
+	var clean = code.strip_edges().to_upper().replace("-", "").replace(" ", "")
+	if clean.is_empty() or clean.length() > 12:
+		return -1
+	var result: int = 0
+	for i in range(clean.length()):
+		var idx = SHORT_CODE_ALPHABET.find(clean[i])
+		if idx == -1:
+			return -1
+		result = result * 36 + idx
+	return result
+
 func get_cat_hash(cat_selected : Array[Cat]) -> String:
-	var bitmask = 0
+	var bitmask: int = 0
 	for cat in cat_selected:
 		for i in range(len(all_cats)):
 			if _get_filepath(all_cats[i]) == cat.resource_path:
 				bitmask |= (1 << i)
 				break
-			
-				
-	var code = Marshalls.variant_to_base64(bitmask)
-	return code
+	return encode_short_bitmask(bitmask)
 
 func get_cats_from_code(code): # -> Array[Cat]:
 	var trimmed = str(code).strip_edges()
 	if trimmed.is_empty():
 		return
-	var bitmask = Marshalls.base64_to_variant(trimmed)
-	if not (bitmask is int):
+	var bitmask: int = -1
+	# Support legacy Godot variant_to_base64 codes (always begin with "AgA")
+	if trimmed.begins_with("AgA") and trimmed.length() >= 12:
+		var decoded = Marshalls.base64_to_variant(trimmed)
+		if decoded is int:
+			bitmask = decoded
+	else:
+		bitmask = decode_short_bitmask(trimmed)
+	if bitmask <= 0:
 		return
 	
 	var selected_cats: Array[String] = []
@@ -581,11 +657,13 @@ func get_cats_from_code(code): # -> Array[Cat]:
 			selected_cats.append(all_cats[i])
 	if selected_cats.is_empty():
 		return
-	selected_scenario_code = trimmed
+	var canonical = encode_short_bitmask(bitmask)
+	selected_scenario_code = canonical
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
 		custom_cat_keys = selected_cats.duplicate()
 		if is_instance_valid(custom_picker):
 			custom_picker.set_selected_keys(custom_cat_keys)
+			custom_picker.set_share_code(canonical if is_custom_selection_valid() else "")
 		load_cat_list(selected_cats)
 		_update_custom_controls_state()
 		return

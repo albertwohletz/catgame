@@ -304,8 +304,19 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	gs._on_button_pressed()
 	assert_eq(started_payloads.size(), 0, "Invalid custom selection must not start game")
 
-	# Pick 12 normal cats -> 13th normal blocked, still invalid without a star cat
+	# Regression: picker must sit ABOVE CustomEmptyPrompt in scene-tree input order & allow selecting a Star Cat first!
 	var picker = gs.custom_picker
+	var empty_prompt = gs.get_node("CustomEmptyPrompt")
+	assert_true(picker.get_index() > empty_prompt.get_index(), "CustomScenarioPicker must be later in tree than CustomEmptyPrompt so top Star Cats are never blocked")
+	assert_eq(empty_prompt.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Empty prompt container must ignore mouse events")
+	gs.open_custom_picker()
+	assert_false(empty_prompt.visible, "Empty prompt must hide while picker is open")
+	assert_true(picker.toggle_cat(gs.star_cats[0]), "Selecting a Star Cat FIRST before any normal cat must succeed immediately")
+	assert_eq(picker.get_counts()["star"], 1)
+	picker.clear_selection()
+	picker.close_picker()
+
+	# Pick 12 normal cats -> 13th normal blocked, still invalid without a star cat
 	for i in range(12):
 		assert_true(picker.toggle_cat(gs.basic_cats[i]), "Normal cat #%d should toggle on" % (i + 1))
 	assert_false(picker.toggle_cat(gs.basic_cats[12]), "13th normal cat must be blocked by cap of 12")
@@ -324,17 +335,30 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_eq(gs.cats_out.size(), 14)
 	assert_false(picker.toggle_cat(gs.star_cats[2]), "3rd star cat must be blocked by cap of 2")
 
-	# Share code round-trip inside Custom Scenario
+	# Short Base36 share code format, case/dash tolerance, picker badge, and legacy Base64 compatibility
 	var saved_code: String = gs.selected_scenario_code
 	assert_false(saved_code.is_empty(), "Valid custom selection generates a shareable level code")
+	assert_true(saved_code.length() <= 10, "Short share code should be <= 10 chars (got '%s')" % saved_code)
+	assert_false(saved_code.begins_with("AgA"), "New share codes should use compact Base36 instead of 16-char Base64")
+	assert_true(picker.get_node("PickerPanel/ShareCodePill").visible, "Picker footer displays share code pill when valid")
+	assert_true(picker.get_node("PickerPanel/PickerCopyCodeButton").visible, "Picker footer shows Copy Code button when valid")
+
 	picker.clear_selection()
 	assert_eq(gs.cats_out.size(), 0)
 	assert_true(gs.get_node("Button").disabled)
 
-	gs.get_cats_from_code(saved_code)
-	assert_eq(gs.cats_out.size(), 14, "Pasting share code in Custom Scenario restores all 14 cats")
+	# Lowercase + dashless paste still restores exact 14 cats!
+	gs.get_cats_from_code(saved_code.to_lower().replace("-", ""))
+	assert_eq(gs.cats_out.size(), 14, "Pasting lowercase/dashless short code restores all 14 cats")
 	assert_true(gs.is_custom_selection_valid(), "Restored share code restores valid custom state")
 	assert_false(gs.get_node("Button").disabled)
+
+	# Legacy Base64 code backwards compatibility
+	var legacy_mask: int = gs.decode_short_bitmask(saved_code)
+	var legacy_b64: String = Marshalls.variant_to_base64(legacy_mask)
+	picker.clear_selection()
+	gs.get_cats_from_code(legacy_b64)
+	assert_eq(gs.cats_out.size(), 14, "Legacy Base64 codes remain backwards-compatible")
 
 	# Fill Random produces a valid 12 + 2 build and Start emits start_game
 	picker.clear_selection()
