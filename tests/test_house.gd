@@ -607,23 +607,26 @@ func test_next_cat_button_disabled_and_greyed_out_when_no_more_cats() -> void:
 
 	var btn: Button = house.get_node("NextCatButton")
 	assert_false(btn.disabled, "NextCatButton starts enabled when cats are outside")
-	assert_eq(btn.icon, house.NEXT_CAT_ICON_ENABLED, "Enabled NextCatButton uses green icon")
+	assert_eq(btn.text, "Next Cat (2)")
 	assert_eq(btn.mouse_default_cursor_shape, Control.CURSOR_POINTING_HAND)
 
 	var peek_node = _admit_specific_cat(house, peek_cat)
 	assert_false(btn.disabled, "NextCatButton stays enabled while 1 cat remains outside")
+	assert_eq(btn.text, "Next Cat (1)")
 
 	# Peek at the very last cat: cats_outside is empty, but next_cat is waiting at the door
 	house._on_click_cat(peek_cat, peek_node)
 	assert_eq(house.cats_outside.size(), 0)
 	assert_eq(house.next_cat, last_cat)
 	assert_false(btn.disabled, "NextCatButton stays enabled when a peeked last cat is waiting at the door")
-	assert_eq(btn.icon, house.NEXT_CAT_ICON_ENABLED)
+	assert_eq(btn.text, "Admit Cat", "NextCatButton reads Admit Cat while peeking")
+	assert_true(house.get_node("Door/PeekCard").visible, "PeekCard frames the peeked cat at the door")
 
 	# Admit the peeked last cat -> now no cats left to let in despite empty tower slots
 	house.open_door()
 	assert_true(btn.disabled, "NextCatButton disables when no cats remain outside even if tower has space")
-	assert_eq(btn.icon, house.NEXT_CAT_ICON_DISABLED, "Disabled NextCatButton uses greyed-out icon")
+	assert_eq(btn.text, "No Cats Left")
+	assert_false(house.get_node("Door/PeekCard").visible, "PeekCard hides after admitting peeked cat")
 	assert_eq(btn.mouse_default_cursor_shape, Control.CURSOR_ARROW)
 	await free_node(house)
 
@@ -638,7 +641,8 @@ func test_next_cat_button_disabled_and_greyed_out_when_no_more_cats() -> void:
 	assert_false(btn2.disabled)
 	house2._on_door_button_pressed()
 	assert_true(btn2.disabled, "Kicking the last cat outside must disable NextCatButton")
-	assert_eq(btn2.icon, house2.NEXT_CAT_ICON_DISABLED)
+	assert_false(house2.get_node("Door/PeekCard").visible)
+	assert_eq(btn2.mouse_default_cursor_shape, Control.CURSOR_ARROW)
 	await free_node(house2)
 
 	# Case 3: Tower full disables & greys out; booting a cat re-enables when cats are still outside
@@ -649,12 +653,12 @@ func test_next_cat_button_disabled_and_greyed_out_when_no_more_cats() -> void:
 	var btn3: Button = house3.get_node("NextCatButton")
 	var police_node = _admit_specific_cat(house3, police)
 	assert_true(btn3.disabled, "Full tower disables NextCatButton")
-	assert_eq(btn3.icon, house3.NEXT_CAT_ICON_DISABLED)
+	assert_eq(btn3.mouse_default_cursor_shape, Control.CURSOR_ARROW)
 
 	house3._on_click_cat(police, police_node)
 	house3._on_click_cat(police, police_node)
 	assert_false(btn3.disabled, "Booting a cat frees a slot and re-enables NextCatButton")
-	assert_eq(btn3.icon, house3.NEXT_CAT_ICON_ENABLED)
+	assert_eq(btn3.mouse_default_cursor_shape, Control.CURSOR_POINTING_HAND)
 	await free_node(house3)
 
 	# Case 4: Teleport disables during animation, then re-enables once cats return outside
@@ -667,8 +671,7 @@ func test_next_cat_button_disabled_and_greyed_out_when_no_more_cats() -> void:
 	assert_true(btn4.disabled, "No cats left after admitting only cat")
 	house4._on_click_cat(spock, spock_node)
 	assert_true(btn4.disabled, "NextCatButton stays disabled during teleport animation")
-	assert_eq(btn4.icon, house4.NEXT_CAT_ICON_DISABLED)
 	await tree.create_timer(0.14).timeout
 	assert_false(btn4.disabled, "NextCatButton re-enables after teleport returns cats outside")
-	assert_eq(btn4.icon, house4.NEXT_CAT_ICON_ENABLED)
+	assert_eq(btn4.text, "Next Cat (1)")
 	await free_node(house4)

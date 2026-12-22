@@ -1,8 +1,7 @@
 extends Node2D
 
 const GameConstants = preload("res://game_constants.gd")
-const NEXT_CAT_ICON_ENABLED = preload("res://sprites/buttons/CGB02-green_L_btn.png")
-const NEXT_CAT_ICON_DISABLED = preload("res://sprites/buttons/CGB02-grey_L_btn.png")
+const UIStyle = preload("res://ui_style.gd")
 
 @export var cat_resources : Array[Cat]
 @export var cat_tower_size: int = 5
@@ -23,6 +22,8 @@ var cancel_targeting_button : Button
 var _hovered_target_sprite : Node = null
 var _last_input_was_touch : bool = false
 var _targeting_overlay : Node2D = null
+var _peek_card : Panel = null
+var _end_day_win_styled : bool = false
 
 var cats_inside : Array[Cat]
 var cats_outside : Array[Cat]
@@ -149,6 +150,8 @@ func show_next_cat():
 		cat_in_house_instance.cat = next_cat
 		door_cat = cat_in_house_instance
 		$Door.get_node("DoorCat").add_child(door_cat)
+		if is_instance_valid(_peek_card):
+			_peek_card.visible = true
 		$Door.get_node("DoorButton").visible = true
 		refresh_ui()
 	
@@ -338,6 +341,7 @@ func update_stats():
 	$UI.set_house_indicators(trouble, stars)
 	$CatTower.set_trouble(trouble)
 	$UI.update_trouble_chance(calculate_trouble_chance(), len(cats_outside))
+	_update_end_day_button(stars)
 	
 	if trouble >= GameConstants.MAX_NOISE:
 		lose_day(true)
@@ -375,6 +379,8 @@ func clear_next_cat():
 	# Clear Door
 	next_cat = null
 	door_cat = null
+	if is_instance_valid(_peek_card):
+		_peek_card.visible = false
 	$Door.get_node("DoorButton").visible = false
 	refresh_ui()
 	
@@ -389,11 +395,79 @@ func _ready():
 	_base_score_delay = score_animation_delay
 	_base_teleport_duration = teleport_duration
 	_apply_animation_speed()
+	_style_house_controls()
+	_setup_peek_card()
 	_setup_targeting_overlay()
 	_setup_cancel_targeting_button()
 	_setup_settings_controls()
 	refresh_ui()
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
+
+func _style_house_controls() -> void:
+	# Clean, non-overlapping cozy hierarchy around the painted door (door sits at y=472..875)
+	$EndDayButton.scale = Vector2.ONE
+	$EndDayButton.position = Vector2(1348, 336)
+	$EndDayButton.size = Vector2(332, 82)
+	UIStyle.style_button($EndDayButton, "amber", 36, 22)
+	_end_day_win_styled = false
+
+	$NextCatButton.scale = Vector2.ONE
+	$NextCatButton.position = Vector2(1328, 888)
+	$NextCatButton.size = Vector2(372, 82)
+	UIStyle.style_button($NextCatButton, "green", 36, 22)
+
+	$ViewDeckButton.scale = Vector2.ONE
+	$ViewDeckButton.position = Vector2(1328, 986)
+	$ViewDeckButton.size = Vector2(372, 68)
+	UIStyle.style_button($ViewDeckButton, "cream", 30, 18)
+
+	$SettingsButton.modulate = Color.WHITE
+	$SettingsButton.scale = Vector2.ONE
+	$SettingsButton.position = Vector2(1810, 976)
+	$SettingsButton.size = Vector2(82, 82)
+	$SettingsButton.expand_icon = true
+	UIStyle.style_button($SettingsButton, "icon_cream", 0, 41)
+
+func _setup_peek_card() -> void:
+	_peek_card = Panel.new()
+	_peek_card.name = "PeekCard"
+	_peek_card.visible = false
+	_peek_card.position = Vector2(236, 200)
+	_peek_card.size = Vector2(310, 286)
+	_peek_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 18, 4, 8, 0, 0))
+	$Door.add_child(_peek_card)
+	$Door.move_child(_peek_card, 0)
+
+	var title = Label.new()
+	title.name = "PeekTitle"
+	title.text = "At the Door!"
+	title.position = Vector2(10, 10)
+	title.size = Vector2(290, 36)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	title.add_theme_font_size_override("font_size", 26)
+	_peek_card.add_child(title)
+
+	$Door/DoorCat.position = Vector2(314, 252)
+	var kick_btn: Button = $Door/DoorButton
+	kick_btn.position = Vector2(304, 416)
+	kick_btn.size = Vector2(174, 54)
+	kick_btn.text = "Kick"
+	kick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(kick_btn, "coral", 28, 14)
+
+func _update_end_day_button(stars: int) -> void:
+	var can_win = stars >= GameConstants.STARS_TO_WIN and trouble < GameConstants.MAX_NOISE and not house_full and not day_over
+	if can_win:
+		$EndDayButton.text = "★ Win Game! ★"
+		if not _end_day_win_styled:
+			UIStyle.style_button($EndDayButton, "gold_win", 34, 22)
+			_end_day_win_styled = true
+	else:
+		$EndDayButton.text = "End Day"
+		if _end_day_win_styled:
+			UIStyle.style_button($EndDayButton, "amber", 36, 22)
+			_end_day_win_styled = false
 
 func _apply_animation_speed() -> void:
 	if fast_animations_enabled:
@@ -422,6 +496,12 @@ func _setup_settings_controls() -> void:
 	var settings_panel: Control = get_node_or_null("Settings")
 	if settings_panel == null:
 		return
+	settings_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 12, 0, 0))
+	var exit_btn: Button = settings_panel.get_node_or_null("ExitSettings")
+	if exit_btn:
+		exit_btn.position = Vector2(620, 492)
+		exit_btn.size = Vector2(150, 62)
+		UIStyle.style_button(exit_btn, "green", 30, 14)
 
 	var vol_label = Label.new()
 	vol_label.text = "Master Volume"
@@ -597,8 +677,13 @@ func can_open_door() -> bool:
 func _update_next_cat_button() -> void:
 	var is_disabled = not can_open_door()
 	$NextCatButton.disabled = is_disabled
-	$NextCatButton.icon = NEXT_CAT_ICON_DISABLED if is_disabled else NEXT_CAT_ICON_ENABLED
 	$NextCatButton.mouse_default_cursor_shape = Control.CURSOR_ARROW if is_disabled else Control.CURSOR_POINTING_HAND
+	if next_cat != null:
+		$NextCatButton.text = "Admit Cat"
+	elif not cats_outside.is_empty():
+		$NextCatButton.text = "Next Cat (%d)" % cats_outside.size()
+	else:
+		$NextCatButton.text = "No Cats Left"
 
 func refresh_ui() -> void:
 	for cat_sprite in cat_sprites:
