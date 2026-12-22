@@ -95,19 +95,21 @@ autowrap_mode = 2
 
 [node name="SoldOut" type="ColorRect" parent="."]
 visible = false
+z_index = 1000
 layout_mode = 0
-offset_left = -20.0
-offset_top = 198.0
-offset_right = 310.0
-offset_bottom = 234.0
-rotation = -0.68
+offset_left = 18.0
+offset_top = 74.0
+offset_right = 222.0
+offset_bottom = 112.0
+pivot_offset = Vector2(102, 19)
+rotation = -0.18
 mouse_filter = 2
 color = Color(0.28, 0.12, 0.1, 0.92)
 
 [node name="Label" type="Label" parent="SoldOut"]
 layout_mode = 0
-offset_right = 330.0
-offset_bottom = 36.0
+offset_right = 204.0
+offset_bottom = 38.0
 theme_override_font_sizes/font_size = 22
 text = "SOLD OUT"
 horizontal_alignment = 1

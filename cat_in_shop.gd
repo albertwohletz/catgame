@@ -123,5 +123,7 @@ func _on_buy_button_pressed() -> void:
 func disable():
 	$BuyButton.disabled = true
 	$BuyButton.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
-	$BuyButton/CatRemaining.modulate = Color(0.85, 0.82, 0.78, 0.72)
-	$BuyButton/LeftLabel.modulate = Color(0.85, 0.82, 0.78, 0.72)
+	$BuyButton/CatRemaining.add_theme_color_override("default_color", Color("#3B2E26"))
+	$BuyButton/LeftLabel.add_theme_color_override("default_color", Color("#4D3E34"))
+	$BuyButton/CatRemaining.modulate = Color.WHITE
+	$BuyButton/LeftLabel.modulate = Color.WHITE

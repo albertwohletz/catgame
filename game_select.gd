@@ -240,12 +240,16 @@ func load_scenario(scenario_id: int) :
 		cats_list.append_array(star.slice(0,2))
 	else:
 		$ScenarioList/CatCode.visible = false
+		if has_node("ScenarioList/CatCodeLabel"):
+			$ScenarioList/CatCodeLabel.visible = false
 		cats_list = scenario_map[scenario_id]
 	var code = load_cat_list(cats_list)
 	selected_scenario = scenario_id
 	if scenario_id == 5:
 		selected_scenario_code = code
 		$ScenarioList/CatCode.visible = true
+		if has_node("ScenarioList/CatCodeLabel"):
+			$ScenarioList/CatCodeLabel.visible = true
 		$ScenarioList/CatCode.text = code
 
 func sort_cost(a : Cat, b : Cat):

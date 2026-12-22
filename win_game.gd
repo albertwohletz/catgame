@@ -61,7 +61,7 @@ func set_stats(stats: RunStats):
 	$RunStatsText.text = str
 
 	run_stats.cats.sort_custom(_sort_cats_by_cost)
-	var cats_grid = $CatsScroll/Cats
+	var cats_grid = $CatsScroll/CatsMargin/Cats
 	for child in cats_grid.get_children():
 		child.queue_free()
 	

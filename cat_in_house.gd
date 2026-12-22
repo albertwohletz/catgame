@@ -25,6 +25,7 @@ var _is_flashing: bool = false
 var _hover_scale_tween: Tween
 var _enter_scale_tween: Tween
 var _flash_tween: Tween
+var _ability_badge: Panel
 var delta_x = 0
 var delta_y = 0
 
@@ -263,6 +264,8 @@ func update_labels():
 		
 	if cat.ability_used:
 		$AbilityIcon.visible = false
+		if is_instance_valid(_ability_badge):
+			_ability_badge.visible = false
 		return
 	
 	match cat.ability_type:
@@ -328,6 +331,21 @@ func _ready():
 	$CatTooltip.tooltip_delay = 0.35 if interactive_in_house else 0.15
 	$ScoreCat.visible = false
 	$AbilityInUseRect.visible = false
+
+	_ability_badge = Panel.new()
+	_ability_badge.name = "AbilityBadge"
+	_ability_badge.visible = false
+	_ability_badge.z_index = 998
+	_ability_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ability_badge.position = $AbilityIcon.position - Vector2(18, 18)
+	_ability_badge.size = Vector2(36, 36)
+	var badge_sb = StyleBoxFlat.new()
+	badge_sb.bg_color = Color(0.26, 0.16, 0.11, 0.88)
+	badge_sb.border_color = Color(1.0, 0.96, 0.88, 0.85)
+	badge_sb.set_border_width_all(2)
+	badge_sb.set_corner_radius_all(18)
+	_ability_badge.add_theme_stylebox_override("panel", badge_sb)
+	add_child(_ability_badge)
 		
 	if cat != null:
 		animate_cat()
@@ -350,21 +368,21 @@ func _ready():
 	refresh_display()
 
 func update_ability_icon() -> void:
-	$AbilityIcon.modulate = Color(0.960784, 0.960784, 0.862745, 1)
-	$AbilityIcon.scale = Vector2(0.08, 0.08)
+	$AbilityIcon.modulate = Color(1.0, 0.98, 0.92, 1.0)
+	$AbilityIcon.scale = Vector2(0.065, 0.065)
 	match cat.ability_type:
 		Cat.AbilityType.PEEK: 
 			$AbilityIcon.texture = load("res://sprites/icons/peek.png")
 		Cat.AbilityType.BOOT: 
 			$AbilityIcon.texture = load("res://sprites/icons/kick.png")
-			$AbilityIcon.modulate = Color.SADDLE_BROWN
+			$AbilityIcon.modulate = Color("#FFB84D")
 		Cat.AbilityType.FETCH: 
 			$AbilityIcon.texture = load("res://sprites/icons/fishing-pole.png")
 		Cat.AbilityType.EXTRA: 
 			$AbilityIcon.texture = load("res://sprites/icons/cat.png")
 		Cat.AbilityType.EXTRA_2: 
 			$AbilityIcon.texture = load("res://sprites/icons/meow_couple.png")
-			$AbilityIcon.scale = Vector2(0.5, 0.5)
+			$AbilityIcon.scale = Vector2(0.42, 0.42)
 		Cat.AbilityType.TELEPORT: 
 			$AbilityIcon.texture = load("res://sprites/icons/transportation-rings.png")
 		Cat.AbilityType.SILENCE_CATS: 
@@ -375,7 +393,7 @@ func update_ability_icon() -> void:
 			$AbilityIcon.texture = load("res://sprites/icons/coffee-cup.png")
 		Cat.AbilityType.SCORE_CAT:
 			$AbilityIcon.texture = load("res://sprites/icons/photo-camera.png")
-			$AbilityIcon.modulate = Color.BLACK
+			$AbilityIcon.modulate = Color("#FFF7E8")
 		Cat.AbilityType.BUFF_CAT:
 			$AbilityIcon.texture = load("res://sprites/icons/upgrade.png")
 			$AbilityIcon.modulate = Color.SKY_BLUE
@@ -444,6 +462,8 @@ func refresh_display() -> void:
 		cat.targeting_ability = false
 	
 	$AbilityIcon.visible = cat.has_active_ability()
+	if is_instance_valid(_ability_badge):
+		_ability_badge.visible = $AbilityIcon.visible
 	
 	var anim_state = cat.get_animation_state()
 	if not anim_state.is_empty():

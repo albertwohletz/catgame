@@ -244,15 +244,17 @@ metadata/_edit_lock_ = true
 
 [node name="UpgradeHelp" type="RichTextLabel" parent="UpgradeTree"]
 visible = false
-z_index = 500
+z_index = 1500
 layout_mode = 0
 offset_left = -356.0
-offset_top = 14.0
+offset_top = 42.0
 offset_right = -14.0
-offset_bottom = 218.0
+offset_bottom = 176.0
 mouse_filter = 2
 theme_override_font_sizes/normal_font_size = 22
 bbcode_enabled = true
+fit_content = true
+scroll_active = false
 text = "[color=#157A3D]Cash[/color] is spent to upgrade your cat tower. Each level allows one more cat to safely sit on it."
 
 [node name="PopularityLabel" type="Label" parent="."]
@@ -326,11 +328,15 @@ offset_top = 48.0
 offset_right = 1892.0
 offset_bottom = 178.0
 
+[node name="TailFill" type="Polygon2D" parent="ColorRect4"]
+color = Color(1, 0.968627, 0.909804, 1)
+polygon = PackedVector2Array(188, 126, 224, 126, 198, 168)
+
 [node name="Line2D" type="Line2D" parent="ColorRect4"]
 position = Vector2(0, 0)
-points = PackedVector2Array(212, 130, 196, 174)
-width = 8.0
-default_color = Color(1, 0.968627, 0.909804, 1)
+points = PackedVector2Array(188, 129, 198, 168, 224, 129)
+width = 3.0
+default_color = Color(0.478431, 0.294118, 0.164706, 1)
 
 [node name="ShopHeaderLabel" type="RichTextLabel" parent="ColorRect4"]
 layout_mode = 0

@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://d20yesma0isxe" path="res://cat_tooltip.gd" id="1_yu58n"]
 
 [node name="CatTooltip" type="PanelContainer"]
-z_index = 1000
+z_index = 2000
 custom_minimum_size = Vector2(360, 0)
 offset_right = 376.0
 offset_bottom = 80.0

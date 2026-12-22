@@ -1343,122 +1343,41 @@ flip_h = true
 position = Vector2(80, 32)
 
 [node name="ViewDeckButton" type="Button" parent="."]
-offset_left = 1328.0
-offset_top = 976.0
-offset_right = 1840.0
-offset_bottom = 1116.0
-scale = Vector2(0.75, 0.75)
+offset_left = 1324.0
+offset_top = 986.0
+offset_right = 1696.0
+offset_bottom = 1052.0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_disabled_color = Color(0, 0, 0, 1)
-theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
-theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 70
-theme_override_styles/focus = SubResource("StyleBoxEmpty_cgaom")
-theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_kf312")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_n3jyx")
-theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_6kvi6")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_k7p41")
-theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_bn3um")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_jtd6f")
-theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_r2vnm")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_56pte")
-theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_86jnc")
-theme_override_styles/normal = SubResource("StyleBoxEmpty_4wfvm")
+theme_override_font_sizes/font_size = 30
 text = "View Cats"
-icon = ExtResource("8_cgaom")
-icon_alignment = 1
 
 [node name="EndDayButton" type="Button" parent="."]
-offset_left = 1328.0
-offset_top = 360.0
-offset_right = 1848.0
-offset_bottom = 508.0
-scale = Vector2(0.75, 0.75)
+offset_left = 1350.0
+offset_top = 352.0
+offset_right = 1670.0
+offset_bottom = 428.0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_disabled_color = Color(0, 0, 0, 1)
-theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
-theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 80
-theme_override_styles/focus = SubResource("StyleBoxEmpty_cgaom")
-theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_kf312")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_n3jyx")
-theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_6kvi6")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_k7p41")
-theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_bn3um")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_jtd6f")
-theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_r2vnm")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_56pte")
-theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_86jnc")
-theme_override_styles/normal = SubResource("StyleBoxEmpty_c55dp")
+theme_override_font_sizes/font_size = 36
 text = "End Day"
-icon = ExtResource("8_cgaom")
-icon_alignment = 1
 
 [node name="SettingsButton" type="Button" parent="."]
-modulate = Color(0.259294, 0.259294, 0.259294, 1)
-offset_left = 1800.0
+offset_left = 1812.0
 offset_top = 972.0
-offset_right = 2312.0
-offset_bottom = 1484.0
-scale = Vector2(0.2, 0.2)
+offset_right = 1892.0
+offset_bottom = 1052.0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_disabled_color = Color(0, 0, 0, 1)
-theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
-theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 80
-theme_override_styles/focus = SubResource("StyleBoxEmpty_cgaom")
-theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_kf312")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_n3jyx")
-theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_6kvi6")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_k7p41")
-theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_bn3um")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_jtd6f")
-theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_r2vnm")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_56pte")
-theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_86jnc")
-theme_override_styles/normal = SubResource("StyleBoxEmpty_c55dp")
 icon = ExtResource("9_r2vnm")
 icon_alignment = 1
-metadata/_edit_use_anchors_ = true
+expand_icon = true
 
 [node name="NextCatButton" type="Button" parent="."]
-offset_left = 1328.0
-offset_top = 864.0
-offset_right = 1840.0
-offset_bottom = 1008.0
-scale = Vector2(0.75, 0.75)
+offset_left = 1324.0
+offset_top = 892.0
+offset_right = 1696.0
+offset_bottom = 972.0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_disabled_color = Color(0.25, 0.25, 0.25, 0.85)
-theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
-theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
-theme_override_colors/icon_disabled_color = Color(0.95, 0.95, 0.95, 0.9)
-theme_override_font_sizes/font_size = 80
-theme_override_styles/focus = SubResource("StyleBoxEmpty_cgaom")
-theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_kf312")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_n3jyx")
-theme_override_styles/hover_pressed_mirrored = SubResource("StyleBoxEmpty_6kvi6")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_k7p41")
-theme_override_styles/hover_mirrored = SubResource("StyleBoxEmpty_bn3um")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_jtd6f")
-theme_override_styles/pressed_mirrored = SubResource("StyleBoxEmpty_r2vnm")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_56pte")
-theme_override_styles/normal_mirrored = SubResource("StyleBoxEmpty_86jnc")
-theme_override_styles/normal = SubResource("StyleBoxEmpty_1xqxo")
+theme_override_font_sizes/font_size = 36
 text = "Next Cat"
-icon = ExtResource("8_cgaom")
-icon_alignment = 1
 
 [node name="Door" type="Sprite2D" parent="."]
 position = Vector2(1120, 375)
@@ -1575,59 +1494,53 @@ script = ExtResource("27_jtd6f")
 
 [node name="Settings" type="Panel" parent="."]
 visible = false
-z_index = 999
-offset_left = 712.0
-offset_top = 272.0
-offset_right = 1520.0
-offset_bottom = 856.0
+z_index = 1500
+offset_left = 560.0
+offset_top = 248.0
+offset_right = 1360.0
+offset_bottom = 832.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_56pte")
 
 [node name="MeowFreq" type="HSlider" parent="Settings"]
-layout_mode = 1
-anchors_preset = -1
-anchor_bottom = 0.055
-offset_left = 480.0
-offset_top = 218.0
-offset_right = 768.0
-offset_bottom = 257.88
+layout_mode = 0
+offset_left = 448.0
+offset_top = 156.0
+offset_right = 744.0
+offset_bottom = 192.0
 max_value = 10.0
 value = 3.0
 
 [node name="Label" type="Label" parent="Settings"]
 layout_mode = 0
-offset_left = 8.0
-offset_top = 8.0
-offset_right = 808.0
-offset_bottom = 213.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 150
+offset_left = 24.0
+offset_top = 22.0
+offset_right = 776.0
+offset_bottom = 96.0
+theme_override_colors/font_color = Color(0.290196, 0.172549, 0.101961, 1)
+theme_override_font_sizes/font_size = 54
 text = "Settings"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Label2" type="Label" parent="Settings"]
 layout_mode = 0
-offset_left = -168.0
-offset_top = 152.0
-offset_right = 632.0
-offset_bottom = 357.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 50
+offset_left = 52.0
+offset_top = 148.0
+offset_right = 420.0
+offset_bottom = 200.0
+theme_override_colors/font_color = Color(0.180392, 0.113725, 0.0705882, 1)
+theme_override_font_sizes/font_size = 34
 text = "Meow Frequency"
-horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="ExitSettings" type="Button" parent="Settings"]
-layout_mode = 1
-anchors_preset = -1
-anchor_right = 0.03
-anchor_bottom = 0.024
-offset_left = 680.0
-offset_top = 488.0
-offset_right = 759.76
-offset_bottom = 545.984
-theme_override_font_sizes/font_size = 40
-text = "Exit"
+layout_mode = 0
+offset_left = 592.0
+offset_top = 492.0
+offset_right = 752.0
+offset_bottom = 554.0
+theme_override_font_sizes/font_size = 30
+text = "Close"
 
 [connection signal="pressed" from="ViewDeckButton" to="." method="_on_view_deck_button_pressed"]
 [connection signal="pressed" from="EndDayButton" to="." method="_on_end_day_button_pressed"]

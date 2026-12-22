@@ -314,14 +314,21 @@ offset_right = 1896.0
 offset_bottom = 924.0
 
 [node name="CatsScroll" type="ScrollContainer" parent="."]
-offset_left = 56.0
-offset_top = 40.0
-offset_right = 1352.0
-offset_bottom = 1040.0
+offset_left = 36.0
+offset_top = 36.0
+offset_right = 1356.0
+offset_bottom = 1044.0
 
-[node name="Cats" type="GridContainer" parent="CatsScroll"]
+[node name="CatsMargin" type="MarginContainer" parent="CatsScroll"]
 layout_mode = 2
-theme_override_constants/h_separation = 210
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="Cats" type="GridContainer" parent="CatsScroll/CatsMargin"]
+layout_mode = 2
+theme_override_constants/h_separation = 212
 theme_override_constants/v_separation = 160
 columns = 6
 
@@ -368,7 +375,7 @@ text = "Play Again"
 
 [node name="NamePopup" type="Panel" parent="."]
 visible = false
-z_index = 100
+z_index = 1500
 offset_left = 710.0
 offset_top = 270.0
 offset_right = 1210.0
@@ -466,11 +473,11 @@ placeholder_text = "Optional"
 
 [node name="Label" type="Label" parent="NamePopup/CatName"]
 layout_mode = 0
-offset_left = 10.0
+offset_left = 4.0
 offset_top = 246.0
-offset_right = 200.0
+offset_right = 208.0
 offset_bottom = 274.0
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 18
 text = "Your Favorite Cat(s)"
 horizontal_alignment = 2
 

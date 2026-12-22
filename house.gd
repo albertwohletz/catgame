@@ -404,29 +404,32 @@ func _ready():
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 
 func _style_house_controls() -> void:
-	# Clean, non-overlapping cozy hierarchy around the painted door (door sits at y=472..875)
+	# Clean, non-overlapping cozy hierarchy centered around the painted door (door x=1370..1650, y=472..875)
+	UIStyle.style_button($EndDayButton, "amber", 34, 22)
 	$EndDayButton.scale = Vector2.ONE
-	$EndDayButton.position = Vector2(1348, 336)
-	$EndDayButton.size = Vector2(332, 82)
-	UIStyle.style_button($EndDayButton, "amber", 36, 22)
+	$EndDayButton.position = Vector2(1350, 352)
+	$EndDayButton.size = Vector2(320, 76)
 	_end_day_win_styled = false
 
+	UIStyle.style_button($NextCatButton, "green", 34, 22)
 	$NextCatButton.scale = Vector2.ONE
-	$NextCatButton.position = Vector2(1328, 888)
-	$NextCatButton.size = Vector2(372, 82)
-	UIStyle.style_button($NextCatButton, "green", 36, 22)
+	$NextCatButton.position = Vector2(1324, 892)
+	$NextCatButton.size = Vector2(372, 80)
 
-	$ViewDeckButton.scale = Vector2.ONE
-	$ViewDeckButton.position = Vector2(1328, 986)
-	$ViewDeckButton.size = Vector2(372, 68)
 	UIStyle.style_button($ViewDeckButton, "cream", 30, 18)
+	$ViewDeckButton.scale = Vector2.ONE
+	$ViewDeckButton.position = Vector2(1324, 986)
+	$ViewDeckButton.size = Vector2(372, 66)
 
 	$SettingsButton.modulate = Color.WHITE
 	$SettingsButton.scale = Vector2.ONE
-	$SettingsButton.position = Vector2(1810, 976)
-	$SettingsButton.size = Vector2(82, 82)
 	$SettingsButton.expand_icon = true
-	UIStyle.style_button($SettingsButton, "icon_cream", 0, 41)
+	UIStyle.style_button($SettingsButton, "icon_cream", 0, 40)
+	$SettingsButton.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
+	$SettingsButton.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
+	$SettingsButton.add_theme_color_override("icon_pressed_color", UIStyle.WOOD_DARK)
+	$SettingsButton.position = Vector2(1812, 972)
+	$SettingsButton.size = Vector2(80, 80)
 
 func _setup_peek_card() -> void:
 	_peek_card = Panel.new()
@@ -496,18 +499,27 @@ func _setup_settings_controls() -> void:
 	var settings_panel: Control = get_node_or_null("Settings")
 	if settings_panel == null:
 		return
-	settings_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 12, 0, 0))
+	settings_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 14, 0, 0))
+
+	var divider = ColorRect.new()
+	divider.position = Vector2(36, 108)
+	divider.size = Vector2(728, 3)
+	divider.color = Color(0.48, 0.29, 0.16, 0.28)
+	settings_panel.add_child(divider)
+
 	var exit_btn: Button = settings_panel.get_node_or_null("ExitSettings")
 	if exit_btn:
-		exit_btn.position = Vector2(620, 492)
-		exit_btn.size = Vector2(150, 62)
-		UIStyle.style_button(exit_btn, "green", 30, 14)
+		UIStyle.style_button(exit_btn, "green", 30, 16)
+		exit_btn.position = Vector2(592, 492)
+		exit_btn.size = Vector2(160, 62)
 
 	var vol_label = Label.new()
 	vol_label.text = "Master Volume"
-	vol_label.position = Vector2(40, 290)
-	vol_label.add_theme_color_override("font_color", Color.BLACK)
-	vol_label.add_theme_font_size_override("font_size", 42)
+	vol_label.position = Vector2(52, 236)
+	vol_label.size = Vector2(368, 52)
+	vol_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	vol_label.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	vol_label.add_theme_font_size_override("font_size", 34)
 	settings_panel.add_child(vol_label)
 
 	var vol_slider = HSlider.new()
@@ -516,7 +528,7 @@ func _setup_settings_controls() -> void:
 	vol_slider.max_value = 1.0
 	vol_slider.step = 0.05
 	vol_slider.value = 0.0 if AudioServer.is_bus_mute(0) else db_to_linear(AudioServer.get_bus_volume_db(0))
-	vol_slider.position = Vector2(480, 304)
+	vol_slider.position = Vector2(448, 246)
 	vol_slider.size = Vector2(220, 32)
 	vol_slider.value_changed.connect(set_master_volume)
 	settings_panel.add_child(vol_slider)
@@ -525,12 +537,16 @@ func _setup_settings_controls() -> void:
 	mute_btn.name = "MuteButton"
 	mute_btn.toggle_mode = true
 	mute_btn.button_pressed = AudioServer.is_bus_mute(0)
-	mute_btn.position = Vector2(716, 290)
-	mute_btn.size = Vector2(64, 56)
 	mute_btn.expand_icon = true
 	var tex_on = load("res://sprites/icons/speaker.png")
 	var tex_off = load("res://sprites/icons/speaker-off.png")
 	mute_btn.icon = tex_off if mute_btn.button_pressed else tex_on
+	UIStyle.style_button(mute_btn, "icon_cream", 0, 12)
+	mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
+	mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
+	mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
+	mute_btn.position = Vector2(684, 234)
+	mute_btn.size = Vector2(60, 52)
 	mute_btn.toggled.connect(func(pressed: bool):
 		set_audio_muted(pressed)
 		mute_btn.icon = tex_off if pressed else tex_on
@@ -539,25 +555,29 @@ func _setup_settings_controls() -> void:
 
 	var fast_label = Label.new()
 	fast_label.text = "Fast Animations"
-	fast_label.position = Vector2(40, 366)
-	fast_label.add_theme_color_override("font_color", Color.BLACK)
-	fast_label.add_theme_font_size_override("font_size", 42)
+	fast_label.position = Vector2(52, 326)
+	fast_label.size = Vector2(368, 52)
+	fast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	fast_label.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	fast_label.add_theme_font_size_override("font_size", 34)
 	settings_panel.add_child(fast_label)
 
 	var fast_toggle = CheckButton.new()
 	fast_toggle.name = "FastAnimationsToggle"
 	fast_toggle.button_pressed = fast_animations_enabled
-	fast_toggle.position = Vector2(480, 372)
-	fast_toggle.scale = Vector2(1.6, 1.6)
+	fast_toggle.position = Vector2(448, 330)
+	fast_toggle.scale = Vector2(1.5, 1.5)
 	fast_toggle.toggled.connect(set_fast_animations)
 	settings_panel.add_child(fast_toggle)
 
 	var controls_label = Label.new()
 	controls_label.name = "ControlsHint"
 	controls_label.text = "Space: Next Cat  ·  Enter: End Day  ·  Esc / Right-Click: Cancel"
-	controls_label.position = Vector2(36, 444)
-	controls_label.add_theme_color_override("font_color", Color(0.15, 0.15, 0.15, 1))
-	controls_label.add_theme_font_size_override("font_size", 24)
+	controls_label.position = Vector2(36, 424)
+	controls_label.size = Vector2(728, 38)
+	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	controls_label.add_theme_font_size_override("font_size", 21)
 	settings_panel.add_child(controls_label)
 
 func _setup_targeting_overlay() -> void:

@@ -261,9 +261,9 @@ color = Color(0.988235, 0.360784, 0.686275, 0.411765)
 z_index = 999
 layout_mode = 0
 offset_left = -57.0
-offset_top = 18.0
+offset_top = 24.0
 offset_right = 20.0
-offset_bottom = 87.0
+offset_bottom = 92.0
 theme_override_colors/font_color = Color(0.623514, 0.565389, 9.62615e-07, 1)
 theme_override_font_sizes/font_size = 50
 text = "2"
@@ -271,16 +271,16 @@ horizontal_alignment = 2
 
 [node name="CatLabel" type="Label" parent="."]
 layout_mode = 0
-offset_left = 36.0
+offset_left = 18.0
 offset_top = 126.0
-offset_right = 177.0
+offset_right = 194.0
 offset_bottom = 185.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_color = Color(0.180392, 0.113725, 0.0705882, 1)
 theme_override_font_sizes/font_size = 20
 text = "Photographer Cat"
 horizontal_alignment = 1
 vertical_alignment = 1
-autowrap_mode = 3
+autowrap_mode = 2
 
 [node name="AbilityLabel" type="Label" parent="."]
 visible = false
@@ -299,9 +299,9 @@ horizontal_alignment = 2
 z_index = 999
 layout_mode = 0
 offset_left = -48.0
-offset_top = 59.48
+offset_top = 68.0
 offset_right = 20.0
-offset_bottom = 128.48
+offset_bottom = 136.0
 theme_override_colors/font_color = Color(1.44392e-06, 0.429092, 0.00167899, 1)
 theme_override_font_sizes/font_size = 50
 text = "2"
@@ -364,17 +364,17 @@ color_ramp = SubResource("Gradient_lor5x")
 
 [node name="AbilityIcon" type="Sprite2D" parent="."]
 visible = false
-modulate = Color(0.960784, 0.960784, 0.862745, 1)
+modulate = Color(1, 0.99, 0.94, 1)
 z_index = 999
-position = Vector2(8, 13)
+position = Vector2(8, 8)
 scale = Vector2(0.08, 0.08)
 texture = ExtResource("6_u1vw3")
 
 [node name="NoiseIcon" type="Sprite2D" parent="."]
 modulate = Color(0.931066, 0, 0.116562, 1)
 z_index = 999
-position = Vector2(9, 11)
-scale = Vector2(0.12, 0.12)
+position = Vector2(8, 7)
+scale = Vector2(0.115, 0.115)
 texture = ExtResource("7_5y870")
 
 [node name="StarIcon" type="Sprite2D" parent="."]
@@ -386,8 +386,8 @@ texture = ExtResource("8_u1vw3")
 [node name="NoiseIcon2" type="Sprite2D" parent="."]
 modulate = Color(2.40654e-07, 0.60422, 0.129286, 1)
 z_index = 999
-position = Vector2(8.72, 10.72)
-scale = Vector2(0.12, 0.12)
+position = Vector2(8, 7)
+scale = Vector2(0.115, 0.115)
 texture = ExtResource("8_5y870")
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
