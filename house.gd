@@ -22,11 +22,15 @@ var cats_outside : Array[Cat]
 var cat_sprites : Array[Node] = []
 var next_cat : Cat
 var door_cat : Node
+static var fast_animations_enabled : bool = false
+
 var door_can_be_opened : bool = true
 var timer_cancelled : bool = false
 var teleporting : bool = false
 var score_animation_delay = 1.3
 var teleport_duration = 3.0
+var _base_score_delay = 1.3
+var _base_teleport_duration = 3.0
 
 var scored_pop = 0 # How much pop was scored today (used for stats)
 var scored_cash = 0 # How much cash was scored today (used for stats)
@@ -341,8 +345,109 @@ func _ready():
 		cat.silenced = false
 	
 	$CatTower.create_tower(cat_tower_size)
+	_base_score_delay = score_animation_delay
+	_base_teleport_duration = teleport_duration
+	_apply_animation_speed()
 	_setup_cancel_targeting_button()
+	_setup_settings_controls()
+	_setup_hotkey_hint()
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
+
+func _apply_animation_speed() -> void:
+	if fast_animations_enabled:
+		score_animation_delay = _base_score_delay * 0.42
+		teleport_duration = _base_teleport_duration * 0.4
+	else:
+		score_animation_delay = _base_score_delay
+		teleport_duration = _base_teleport_duration
+
+func set_fast_animations(enabled: bool) -> void:
+	fast_animations_enabled = enabled
+	_apply_animation_speed()
+
+func set_audio_muted(muted: bool) -> void:
+	AudioServer.set_bus_mute(0, muted)
+
+func set_master_volume(linear: float) -> void:
+	var clamped = clampf(linear, 0.0, 1.0)
+	if clamped <= 0.001:
+		AudioServer.set_bus_mute(0, true)
+	else:
+		AudioServer.set_bus_mute(0, false)
+		AudioServer.set_bus_volume_db(0, linear_to_db(clamped))
+
+func _setup_settings_controls() -> void:
+	var settings_panel: Control = get_node_or_null("Settings")
+	if settings_panel == null:
+		return
+
+	var vol_label = Label.new()
+	vol_label.text = "Master Volume"
+	vol_label.position = Vector2(40, 290)
+	vol_label.add_theme_color_override("font_color", Color.BLACK)
+	vol_label.add_theme_font_size_override("font_size", 42)
+	settings_panel.add_child(vol_label)
+
+	var vol_slider = HSlider.new()
+	vol_slider.name = "MasterVolumeSlider"
+	vol_slider.min_value = 0.0
+	vol_slider.max_value = 1.0
+	vol_slider.step = 0.05
+	vol_slider.value = 0.0 if AudioServer.is_bus_mute(0) else db_to_linear(AudioServer.get_bus_volume_db(0))
+	vol_slider.position = Vector2(480, 304)
+	vol_slider.size = Vector2(220, 32)
+	vol_slider.value_changed.connect(set_master_volume)
+	settings_panel.add_child(vol_slider)
+
+	var mute_btn = Button.new()
+	mute_btn.name = "MuteButton"
+	mute_btn.toggle_mode = true
+	mute_btn.button_pressed = AudioServer.is_bus_mute(0)
+	mute_btn.position = Vector2(716, 290)
+	mute_btn.size = Vector2(64, 56)
+	mute_btn.expand_icon = true
+	var tex_on = load("res://sprites/icons/speaker.png")
+	var tex_off = load("res://sprites/icons/speaker-off.png")
+	mute_btn.icon = tex_off if mute_btn.button_pressed else tex_on
+	mute_btn.toggled.connect(func(pressed: bool):
+		set_audio_muted(pressed)
+		mute_btn.icon = tex_off if pressed else tex_on
+	)
+	settings_panel.add_child(mute_btn)
+
+	var fast_label = Label.new()
+	fast_label.text = "Fast Animations"
+	fast_label.position = Vector2(40, 366)
+	fast_label.add_theme_color_override("font_color", Color.BLACK)
+	fast_label.add_theme_font_size_override("font_size", 42)
+	settings_panel.add_child(fast_label)
+
+	var fast_toggle = CheckButton.new()
+	fast_toggle.name = "FastAnimationsToggle"
+	fast_toggle.button_pressed = fast_animations_enabled
+	fast_toggle.position = Vector2(480, 372)
+	fast_toggle.scale = Vector2(1.6, 1.6)
+	fast_toggle.toggled.connect(set_fast_animations)
+	settings_panel.add_child(fast_toggle)
+
+	var controls_label = Label.new()
+	controls_label.name = "ControlsHint"
+	controls_label.text = "Space: Next Cat  ·  Enter: End Day  ·  Esc / Right-Click: Cancel"
+	controls_label.position = Vector2(36, 444)
+	controls_label.add_theme_color_override("font_color", Color(0.15, 0.15, 0.15, 1))
+	controls_label.add_theme_font_size_override("font_size", 24)
+	settings_panel.add_child(controls_label)
+
+func _setup_hotkey_hint() -> void:
+	var hint = Label.new()
+	hint.name = "HotkeyHint"
+	hint.text = "Space: Next Cat  ·  Enter: End Day  ·  Esc: Cancel"
+	hint.position = Vector2(1310, 1042)
+	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
+	hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	hint.add_theme_constant_override("outline_size", 4)
+	hint.add_theme_font_size_override("font_size", 24)
+	add_child(hint)
 
 func _setup_cancel_targeting_button() -> void:
 	cancel_targeting_button = Button.new()

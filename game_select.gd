@@ -6,6 +6,7 @@ var CATS_DIRECTORY = "res://cats/"
 @export var selected_scenario: int
 @export var selected_scenario_code: String
 var meowable = true
+var _user_interacted = false
 
 signal start_game(cats)
 		
@@ -51,8 +52,13 @@ func _load_cats_in_background():
 				print("loading==", full_path)
 		file_name = dir.get_next()
 
+func _input(event: InputEvent) -> void:
+	if not _user_interacted and (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey):
+		if event.is_pressed():
+			_user_interacted = true
+
 func _process(delta: float) -> void:
-	if meowable:
+	if _user_interacted and meowable:
 		meowable = false
 		$MeowPlayer.play_random_meow()
 		var tempTimer = get_tree().create_timer(3)

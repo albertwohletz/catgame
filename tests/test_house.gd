@@ -28,6 +28,7 @@ func get_tests() -> Array[String]:
 		"test_scoring_caps_popularity_and_cash",
 		"test_win_game_triggers_with_four_star_cats",
 		"test_end_day_ignores_duplicate_calls_and_blocks_door",
+		"test_settings_fast_animations_and_audio_mute_controls",
 		"test_overflow_collapse_when_extra_exceeds_tower",
 	]
 
@@ -472,6 +473,30 @@ func test_end_day_ignores_duplicate_calls_and_blocks_door() -> void:
 	await tree.create_timer(0.2).timeout
 	assert_eq(ended_count[0], 1, "scene_ended must fire exactly once despite duplicate end_day calls")
 	assert_eq(failed_flags, [false])
+	await free_node(house)
+
+func test_settings_fast_animations_and_audio_mute_controls() -> void:
+	var deck: Array[Cat] = [load_cat_copy("chill_cat")]
+	var house = _spawn_house(deck, 5)
+	await wait_frames(1)
+
+	var fast_toggle: CheckButton = house.get_node_or_null("Settings/FastAnimationsToggle")
+	var mute_btn: Button = house.get_node_or_null("Settings/MuteButton")
+	assert_not_null(fast_toggle, "FastAnimationsToggle should exist in Settings")
+	assert_not_null(mute_btn, "MuteButton should exist in Settings")
+
+	var orig_score_delay = house.score_animation_delay
+	var orig_teleport = house.teleport_duration
+	fast_toggle.button_pressed = true
+	assert_true(house.score_animation_delay < orig_score_delay, "Fast mode should speed up scoring animations")
+	assert_true(house.teleport_duration < orig_teleport, "Fast mode should speed up teleport animation")
+	fast_toggle.button_pressed = false
+	assert_eq(house.score_animation_delay, orig_score_delay, "Disabling fast mode restores default scoring delay")
+
+	mute_btn.button_pressed = true
+	assert_true(AudioServer.is_bus_mute(0), "MuteButton should mute Master audio bus")
+	mute_btn.button_pressed = false
+	assert_false(AudioServer.is_bus_mute(0), "Unmuting should restore Master audio bus")
 	await free_node(house)
 
 func test_overflow_collapse_when_extra_exceeds_tower() -> void:
