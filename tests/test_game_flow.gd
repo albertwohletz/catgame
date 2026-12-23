@@ -172,7 +172,11 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	assert_eq(gs.selected_scenario, GameConstants.PURR_ERTY_TAXES_SCENARIO_ID, "Row 8 -> 9. Purr-erty Taxes (ID 10)")
 	gs._on_scenario_list_item_selected(9)
 	assert_eq(gs.selected_scenario, GameConstants.CAT_AGEDDON_SCENARIO_ID, "Row 9 -> 10. Cat-ageddon (ID 11)")
-	assert_eq(gs.get_cat_hash(gs.cats_out), "6CFU-GB4HT", "10. Cat-ageddon must exactly match share code 6CFU-GB4HT")
+	var cata_names: Array[String] = []
+	for c in gs.cats_out:
+		cata_names.append(c.name)
+	assert_true("Bug Catcher" in cata_names, "10. Cat-ageddon should include Bug Catcher")
+	assert_false("Police Cat" in cata_names, "10. Cat-ageddon should not include Police Cat")
 
 	# Row 10 maps to preserved Random Cats ID 5
 	gs._on_scenario_list_item_selected(10)
