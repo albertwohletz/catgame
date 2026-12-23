@@ -35,6 +35,7 @@ class TestSaveManager extends Node:
 	var manual_uploads: Array = []
 	var uploaded_scores: Array = []
 	var stats_data: Dictionary = {}
+	var won_cats: Dictionary = {}
 	var settings_data: Dictionary = {
 		"meow_freq": 3.0,
 		"master_volume": 1.0,
@@ -46,6 +47,7 @@ class TestSaveManager extends Node:
 		catname = ""
 		manual_uploads.clear()
 		uploaded_scores.clear()
+		won_cats.clear()
 		settings_data = {
 			"meow_freq": 3.0,
 			"master_volume": 1.0,
@@ -74,6 +76,52 @@ class TestSaveManager extends Node:
 
 	func get_catname() -> String:
 		return catname
+
+	func record_won_cats(cats_list: Array) -> void:
+		var unique_names: Dictionary = {}
+		for c in cats_list:
+			if c != null and not str(c.name).is_empty():
+				unique_names[str(c.name)] = true
+		for cname in unique_names.keys():
+			won_cats[cname] = int(won_cats.get(cname, 0)) + 1
+
+	func get_won_cats() -> Dictionary:
+		return won_cats
+
+	func get_cat_win_count(cat_name: String) -> int:
+		return int(won_cats.get(cat_name, 0))
+
+	func has_won_with_cat(cat_name: String) -> bool:
+		return get_cat_win_count(cat_name) > 0
+
+	func get_overall_stats() -> Dictionary:
+		var total_wins = 0
+		var total_losses = 0
+		var best_streak = 0
+		var scenarios_cleared = 0
+		var preset_ids = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11]
+		for sid in range(12):
+			var st = get_stats_for_scenario(sid)
+			if st == null:
+				continue
+			var w = int(st.get("wins", 0))
+			var l = int(st.get("losses", 0))
+			total_wins += w
+			total_losses += l
+			best_streak = max(best_streak, int(st.get("best_streak", 0)))
+			if sid in preset_ids and w > 0:
+				scenarios_cleared += 1
+		var total_games = total_wins + total_losses
+		var win_rate = int(round(float(total_wins) * 100.0 / float(total_games))) if total_games > 0 else -1
+		return {
+			"total_wins": total_wins,
+			"total_losses": total_losses,
+			"total_games": total_games,
+			"win_rate": win_rate,
+			"best_streak": best_streak,
+			"scenarios_cleared": scenarios_cleared,
+			"total_presets": preset_ids.size(),
+		}
 
 	func get_meow_freq() -> float:
 		return clampf(float(settings_data.get("meow_freq", 3.0)), 0.0, 10.0)

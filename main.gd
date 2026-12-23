@@ -101,6 +101,7 @@ func win_game():
 
 	$WinGame.set_stats(run_stats)
 	SaveManager.update_after_game(run_stats.scenario, true, day)
+	SaveManager.record_won_cats(cats)
 	
 func _on_house_switch_scene(lost: bool):
 	if lost:

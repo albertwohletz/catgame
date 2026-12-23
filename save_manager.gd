@@ -6,10 +6,12 @@ const GameConstants = preload("res://game_constants.gd")
 # application's data folder on the user's computer, which is the correct place for save files.
 const SAVE_PATH = "user://save_data.json"
 const SETTINGS_PATH = "user://settings.json"
+const CATALOGUE_PATH = "user://catalogue.json"
 const NAME_PATH = "user://name.text"
 const CAT_PATH = "user://cat.text"
 
 var username = ""
+var won_cats: Dictionary = {}
 var settings_data: Dictionary = {
 	"meow_freq": 3.0,
 	"master_volume": 1.0,
@@ -129,6 +131,7 @@ func _ready():
 	
 	load_stats()
 	load_settings()
+	load_catalogue()
 
 func load_settings() -> void:
 	if FileAccess.file_exists(SETTINGS_PATH):
@@ -210,6 +213,16 @@ func get_username():
 	
 	return username
 	
+func get_catname() -> String:
+	if not FileAccess.file_exists(CAT_PATH):
+		return ""
+	var file = FileAccess.open(CAT_PATH, FileAccess.READ)
+	if file == null:
+		return ""
+	var cname = file.get_as_text()
+	file.close()
+	return cname
+
 func save_catname(catname: String):
 	# Open the file for writing. This will create the file if it doesn't exist.
 	var file = FileAccess.open(CAT_PATH, FileAccess.WRITE)
@@ -235,6 +248,75 @@ func save_username(username : String):
 	
 	# Close the file to ensure the data is written to disk.
 	file.close()
+
+func load_catalogue() -> void:
+	if not FileAccess.file_exists(CATALOGUE_PATH):
+		won_cats = {}
+		return
+	var file = FileAccess.open(CATALOGUE_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed is Dictionary:
+		won_cats = {}
+		for k in parsed.keys():
+			won_cats[str(k)] = int(parsed[k])
+
+func save_catalogue() -> void:
+	var file = FileAccess.open(CATALOGUE_PATH, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(won_cats, "\t"))
+	file.close()
+
+func record_won_cats(cats_list: Array) -> void:
+	var unique_names: Dictionary = {}
+	for c in cats_list:
+		if c != null and not str(c.name).is_empty():
+			unique_names[str(c.name)] = true
+	if unique_names.is_empty():
+		return
+	for cname in unique_names.keys():
+		won_cats[cname] = int(won_cats.get(cname, 0)) + 1
+	save_catalogue()
+
+func get_won_cats() -> Dictionary:
+	return won_cats
+
+func get_cat_win_count(cat_name: String) -> int:
+	return int(won_cats.get(cat_name, 0))
+
+func has_won_with_cat(cat_name: String) -> bool:
+	return get_cat_win_count(cat_name) > 0
+
+func get_overall_stats() -> Dictionary:
+	var total_wins = 0
+	var total_losses = 0
+	var best_streak = 0
+	var scenarios_cleared = 0
+	for sid in range(GameConstants.MAX_SCENARIO_ID + 1):
+		var st = get_stats_for_scenario(sid)
+		if st == null:
+			continue
+		var w = int(st.get("wins", 0))
+		var l = int(st.get("losses", 0))
+		total_wins += w
+		total_losses += l
+		best_streak = max(best_streak, int(st.get("best_streak", 0)))
+		if sid in GameConstants.PRESET_SCENARIO_IDS and w > 0:
+			scenarios_cleared += 1
+	var total_games = total_wins + total_losses
+	var win_rate = int(round(float(total_wins) * 100.0 / float(total_games))) if total_games > 0 else -1
+	return {
+		"total_wins": total_wins,
+		"total_losses": total_losses,
+		"total_games": total_games,
+		"win_rate": win_rate,
+		"best_streak": best_streak,
+		"scenarios_cleared": scenarios_cleared,
+		"total_presets": GameConstants.PRESET_SCENARIO_IDS.size(),
+	}
 
 # Function to load stats from the file.
 func load_stats():

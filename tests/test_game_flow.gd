@@ -22,6 +22,7 @@ func get_tests() -> Array[String]:
 		"test_custom_scenario_picker_validation_and_share_codes",
 		"test_persisted_settings_and_house_restart_controls",
 		"test_scenario_badges_difficulty_tags_and_on_demand_leaderboard",
+		"test_profile_modal_editable_names_and_catalogue_tracking",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -557,5 +558,67 @@ func test_scenario_badges_difficulty_tags_and_on_demand_leaderboard() -> void:
 	await wait_frames(2)
 	assert_eq(sw.Scores.fetched_boards.size(), 2, "Cached scenario leaderboard must not re-fetch on re-selection")
 
+	sm.reset()
+	await free_node(gs)
+
+func test_profile_modal_editable_names_and_catalogue_tracking() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	sm.reset()
+
+	# Win a run via Main so duplicated deck cats get recorded into SaveManager.won_cats
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+	var bongo = load_cat_copy("bongo_cat")
+	var avail: Array[Cat] = [bongo]
+	main._on_start_game_start_game(avail)
+	await wait_frames(2)
+	main.cats.append(bongo.duplicate(true))
+	main.day = 15
+	main.win_game()
+	await wait_frames(2)
+
+	assert_true(sm.has_won_with_cat("Chill Cat"), "Winning run records starting Chill Cat in Cat-alogue")
+	assert_true(sm.has_won_with_cat("Bongo Cat"), "Winning run records recruited Bongo Cat (even duplicated) in Cat-alogue")
+	assert_eq(sm.get_cat_win_count("Chill Cat"), 1, "Multiple copies in one run count as 1 win for that cat")
+	assert_false(sm.has_won_with_cat("Alien Cat"), "Unowned cat is not marked won")
+	await free_node(main)
+
+	# Add a loss on another scenario -> check overall career stats (1W, 1L -> 50% win rate)
+	sm.update_after_game(1, false, 0)
+	var overall = sm.get_overall_stats()
+	assert_eq(overall["total_wins"], 1)
+	assert_eq(overall["total_losses"], 1)
+	assert_eq(overall["win_rate"], 50)
+	assert_eq(overall["scenarios_cleared"], 1)
+
+	# Open ProfileModal on Scenario Select -> edit player + cat name, verify save & filter tabs
+	var gs = GameSelectScene.instantiate()
+	tree.root.add_child(gs)
+	await wait_frames(2)
+	gs.open_profile()
+	await wait_frames(1)
+
+	var pm = gs.profile_modal
+	assert_true(pm.visible, "ProfileModal opens cleanly")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Won with 4 /", "Cat-alogue counts Chill, Roomba, Fat, and Bongo (4 unique cats)")
+
+	pm.get_node("ProfilePanel/NamesCard/PlayerNameEdit").text = "Albert"
+	pm.get_node("ProfilePanel/NamesCard/CatNameEdit").text = "Mochi"
+	pm.get_node("ProfilePanel/NamesCard/SaveNamesButton").emit_signal("pressed")
+	assert_eq(sm.get_username(), "Albert", "Profile saves updated leaderboard name")
+	assert_eq(sm.get_catname(), "Mochi", "Profile saves updated cat name")
+	assert_eq(pm.get_node("ProfilePanel/GreetingLabel").text, "Albert  &  Mochi")
+
+	# Filter to Won only -> exactly 4 visible cards!
+	pm.set_filter_mode(pm.FilterMode.WON)
+	var visible_won = 0
+	for child in pm._catalogue_grid.get_children():
+		if child.visible:
+			visible_won += 1
+	assert_eq(visible_won, 4, "Won filter shows only the 4 cats won with")
+
+	pm.close_profile()
+	assert_false(pm.visible)
 	sm.reset()
 	await free_node(gs)

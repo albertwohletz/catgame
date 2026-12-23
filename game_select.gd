@@ -3,6 +3,7 @@ extends Node2D
 const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
 const CustomScenarioPicker = preload("res://custom_scenario_picker.gd")
+const ProfileModal = preload("res://profile_modal.gd")
 
 var CATS_DIRECTORY = "res://cats/"
 @export var cats_out : Array[Cat]
@@ -19,6 +20,8 @@ var _copy_code_btn: Button = null
 var _mute_btn: Button = null
 var _how_to_play_btn: Button = null
 var _how_to_play_modal: Control = null
+var _profile_btn: Button = null
+var profile_modal: Control = null
 var meowable = true
 var _user_interacted = false
 
@@ -84,7 +87,10 @@ func _input(event: InputEvent) -> void:
 		if event.is_pressed():
 			_user_interacted = true
 	if event.is_action_pressed("cancel"):
-		if is_instance_valid(_how_to_play_modal) and _how_to_play_modal.visible:
+		if is_instance_valid(profile_modal) and profile_modal.visible:
+			profile_modal.close_profile()
+			get_viewport().set_input_as_handled()
+		elif is_instance_valid(_how_to_play_modal) and _how_to_play_modal.visible:
 			_how_to_play_modal.visible = false
 			get_viewport().set_input_as_handled()
 
@@ -183,6 +189,16 @@ func _apply_theme() -> void:
 	UIStyle.style_button(_how_to_play_btn, "cream", 22, 16)
 	_how_to_play_btn.pressed.connect(open_how_to_play)
 	add_child(_how_to_play_btn)
+
+	_profile_btn = Button.new()
+	_profile_btn.name = "ProfileButton"
+	_profile_btn.text = "★ Profile"
+	_profile_btn.position = Vector2(1632, 18)
+	_profile_btn.size = Vector2(190, 52)
+	_profile_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_profile_btn, "amber", 22, 16)
+	_profile_btn.pressed.connect(open_profile)
+	add_child(_profile_btn)
 
 	_mute_btn = Button.new()
 	_mute_btn.name = "MuteButton"
@@ -388,6 +404,28 @@ func _setup_custom_scenario_ui() -> void:
 	custom_picker.closed.connect(_update_custom_controls_state)
 	custom_picker.start_requested.connect(_on_button_pressed)
 	_setup_how_to_play_modal()
+	_setup_profile_modal()
+
+func _setup_profile_modal() -> void:
+	profile_modal = ProfileModal.new()
+	profile_modal.name = "ProfileModal"
+	add_child(profile_modal)
+
+	var starter_keys: Array[String] = ["chill_cat", "troublemaker_cat", "fat_cat"]
+	var seen: Dictionary = {}
+	var catalogue_cats: Array[Cat] = []
+	for key in starter_keys + basic_cats + star_cats:
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var c: Cat = load_cat(key)
+		if c != null:
+			catalogue_cats.append(c)
+	profile_modal.setup(catalogue_cats)
+
+func open_profile() -> void:
+	if is_instance_valid(profile_modal):
+		profile_modal.open_profile()
 
 func _setup_how_to_play_modal() -> void:
 	_how_to_play_modal = Control.new()
