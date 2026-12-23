@@ -139,11 +139,12 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	]
 	for s_id in all_preset_ids:
 		gs.load_scenario(s_id)
-		assert_eq(gs.cats_out.size(), 13, "Scenario %d should contain 13 cats" % s_id)
+		var expected_count = 14 if s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID else 13
+		assert_eq(gs.cats_out.size(), expected_count, "Scenario %d should contain %d cats" % [s_id, expected_count])
 		var unique_paths: Dictionary = {}
 		for c in gs.cats_out:
 			unique_paths[c.resource_path] = true
-		assert_eq(unique_paths.size(), 13, "Scenario %d should have 13 unique cats" % s_id)
+		assert_eq(unique_paths.size(), expected_count, "Scenario %d should have %d unique cats" % [s_id, expected_count])
 
 	# Verify Scenario 6 ("6. Copy Cat") contains Kirby, PokeMaster, Cowboy, Meowth, and no DJ Cat
 	gs._on_scenario_list_item_selected(5)
@@ -155,7 +156,7 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 		assert_true(expected in copy_names, "6. Copy Cat should include %s" % expected)
 	assert_false("DJ Cat" in copy_names, "6. Copy Cat must not include DJ Cat")
 
-	# Verify Scenarios 7..10 map cleanly and honor their core difficulty rules
+	# Verify Scenarios 7..10 map cleanly and honor their core rules
 	gs._on_scenario_list_item_selected(6)
 	assert_eq(gs.selected_scenario, GameConstants.NOISE_COMPLAINT_SCENARIO_ID, "Row 6 -> 7. Noise Complaint (ID 8)")
 	for c in gs.cats_out:
@@ -171,8 +172,7 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	assert_eq(gs.selected_scenario, GameConstants.PURR_ERTY_TAXES_SCENARIO_ID, "Row 8 -> 9. Purr-erty Taxes (ID 10)")
 	gs._on_scenario_list_item_selected(9)
 	assert_eq(gs.selected_scenario, GameConstants.CAT_AGEDDON_SCENARIO_ID, "Row 9 -> 10. Cat-ageddon (ID 11)")
-	for c in gs.cats_out:
-		assert_true(c.cost >= 4, "10. Cat-ageddon has no cost-3 cats")
+	assert_eq(gs.get_cat_hash(gs.cats_out), "6CFU-GB4HT", "10. Cat-ageddon must exactly match share code 6CFU-GB4HT")
 
 	# Row 10 maps to preserved Random Cats ID 5
 	gs._on_scenario_list_item_selected(10)
