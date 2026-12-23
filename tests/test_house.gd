@@ -43,6 +43,7 @@ func get_tests() -> Array[String]:
 		"test_pokemaster_summon_all_pokemon_and_edge_cases",
 		"test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence",
 		"test_score_cat_handles_freed_sprite_mid_animation",
+		"test_ability_and_hotkey_safeguards",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -1205,3 +1206,92 @@ func test_score_cat_handles_freed_sprite_mid_animation() -> void:
 	assert_eq(house.total_pop, 11, "Pop phase still scored +1 cleanly")
 	assert_eq(house.total_cash, 9, "Cash phase completes cleanly without freed-Object type error")
 	await free_node(house)
+
+func test_ability_and_hotkey_safeguards() -> void:
+	# 1. Peek, Fetch, and Bug Catcher preserve charge on invalid state (empty outside / already peeked / full tower)
+	var sus = load_cat_copy("amogus_cat")
+	var spy = load_cat_copy("spy_cat")
+	var fisher = load_cat_copy("fisher_cat")
+	var bug = load_cat_copy("bug_catcher")
+	var extra = load_cat_copy("chill_cat")
+	var house = _spawn_house([sus, spy, fisher, bug, extra], 4)
+	await wait_frames(1)
+
+	var sus_sp = _admit_specific_cat(house, sus)
+	var spy_sp = _admit_specific_cat(house, spy)
+	var fisher_sp = _admit_specific_cat(house, fisher)
+	var bug_sp = _admit_specific_cat(house, bug)
+	# Tower is now full (4/4), 1 cat outside (extra)
+
+	# Fetch when tower is full -> rejected, keeps charge
+	house._on_click_cat(fisher, fisher_sp)
+	assert_false(fisher.ability_used, "Fetch must not waste charge when tower is full")
+	assert_false(house.get_node("ViewDeck").visible, "Fetch must not open ViewDeck when tower is full")
+
+	# Bug Catcher when tower is full -> rejected, keeps charge
+	house._on_click_cat(bug, bug_sp)
+	assert_false(bug.ability_used, "Bug Catcher must not waste charge when tower is full")
+
+	# Peek works once -> second Peek while already peeked is rejected and keeps charge!
+	house._on_click_cat(sus, sus_sp)
+	assert_true(sus.ability_used, "First Peek succeeds and uses charge")
+	assert_not_null(house.next_cat)
+	house._on_click_cat(spy, spy_sp)
+	assert_false(spy.ability_used, "Second Peek while a cat is already at door must preserve charge")
+
+	# Kick the peeked cat so outside deck is completely empty -> Peek, Fetch, and Bug Catcher all preserve charge
+	house._on_door_button_pressed()
+	house.cat_tower_size = 6 # plenty of room now, but 0 cats outside
+	house._on_click_cat(spy, spy_sp)
+	assert_false(spy.ability_used, "Peek with empty outside deck preserves charge")
+	house._on_click_cat(fisher, fisher_sp)
+	assert_false(fisher.ability_used, "Fetch with empty outside deck preserves charge")
+	house._on_click_cat(bug, bug_sp)
+	assert_false(bug.ability_used, "Bug Catcher with empty outside deck preserves charge")
+	await free_node(house)
+
+	# 2. Modal hotkey blocking & Esc dismissal (Settings and ViewDeck)
+	var c1 = load_cat_copy("fisher_cat")
+	var c2 = load_cat_copy("chill_cat")
+	var h2 = _spawn_house([c1, c2], 5)
+	await wait_frames(1)
+	var f_sp = _admit_specific_cat(h2, c1)
+
+	h2._on_settings_button_pressed()
+	assert_true(h2.is_modal_open())
+	assert_false(h2.handle_open_door_hotkey(), "Space blocked while Settings is open")
+	assert_false(h2.handle_end_day_hotkey(), "Enter blocked while Settings is open")
+	assert_eq(h2.cats_inside.size(), 1)
+	assert_true(h2.handle_cancel_hotkey(), "Esc closes Settings")
+	assert_false(h2.get_node("Settings").visible)
+
+	# Open Fetch ViewDeck -> Space/Enter blocked, Esc closes and restores Fisher charge!
+	h2._on_click_cat(c1, f_sp)
+	assert_true(h2.get_node("ViewDeck").visible)
+	assert_false(h2.handle_open_door_hotkey(), "Space blocked while ViewDeck is open")
+	assert_false(h2.handle_end_day_hotkey(), "Enter blocked while ViewDeck is open")
+	assert_true(h2.handle_cancel_hotkey(), "Esc closes ViewDeck")
+	assert_false(h2.get_node("ViewDeck").visible)
+	assert_false(c1.ability_used, "Esc canceling Fetch restores Fetch ability charge")
+	await free_node(h2)
+
+	# 3. Space safety guard when 4 ★ Star Cats are ready to win
+	var s1 = load_cat_copy("party_cat")
+	var s2 = load_cat_copy("party_cat")
+	var s3 = load_cat_copy("party_cat")
+	var s4 = load_cat_copy("party_cat")
+	var bomb = load_cat_copy("troublemaker_cat")
+	var h3 = _spawn_house([s1, s2, s3, s4, bomb], 6)
+	await wait_frames(1)
+	_admit_specific_cat(h3, s1)
+	_admit_specific_cat(h3, s2)
+	_admit_specific_cat(h3, s3)
+	_admit_specific_cat(h3, s4)
+	assert_true(h3.is_ready_to_win(), "4 Star Cats inside triggers win-ready state")
+	assert_false(h3.handle_open_door_hotkey(), "Space hotkey must NOT accidentally draw more cats when 4 Stars are ready to win")
+	assert_eq(h3.cats_inside.size(), 4, "Board remains safe at 4 Stars")
+	var won := [false]
+	h3.win_game.connect(func(): won[0] = true)
+	assert_true(h3.handle_end_day_hotkey(), "Enter hotkey wins cleanly")
+	assert_true(won[0], "Pressing Enter with 4 Stars emits win_game")
+	await free_node(h3)

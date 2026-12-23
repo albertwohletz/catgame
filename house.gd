@@ -679,13 +679,18 @@ func _on_click_cat(cat: Cat, cat_object):
 	
 	match cat.ability_type:
 		Cat.AbilityType.PEEK:
+			if next_cat != null or cats_outside.is_empty():
+				_reject_ability_click(cat_object)
+				return
 			show_next_cat(cat_object)
 		Cat.AbilityType.FETCH:
-			if len(cats_inside) < cat_tower_size:
-				targeting_cat = cat
-				_fetching_source_cat = cat
-				_fetching_source_sprite = cat_object
-				pick_cat()
+			if len(cats_inside) >= cat_tower_size or cats_outside.is_empty():
+				_reject_ability_click(cat_object)
+				return
+			targeting_cat = cat
+			_fetching_source_cat = cat
+			_fetching_source_sprite = cat_object
+			pick_cat()
 		Cat.AbilityType.TELEPORT:
 			cat.ability_used = true
 			teleporting = true
@@ -733,17 +738,23 @@ func _on_click_cat(cat: Cat, cat_object):
 					c.silenced = true
 			_play_silence_animation(cat_object, silenced_sprites)
 		Cat.AbilityType.SCORE_NEXT_CAT:
+			if not can_open_door():
+				_reject_ability_click(cat_object)
+				return
 			score_next_cat(cat_object)
 		Cat.AbilityType.SUMMON_POKEMON:
 			if len(cats_inside) >= cat_tower_size:
-				if is_instance_valid(cat_object) and cat_object.has_method("play_link_pop"):
-					cat_object.play_link_pop(Color("#EF4444"), 0.30)
+				_reject_ability_click(cat_object)
 				return
 			summon_pokemon_cat(cat_object)
 		_:
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	cat.ability_used = true
 	refresh_ui()
+
+func _reject_ability_click(cat_object: Node) -> void:
+	if is_instance_valid(cat_object) and cat_object.has_method("play_link_pop"):
+		cat_object.play_link_pop(Color("#EF4444"), 0.30)
 	
 func calculate_trouble_chance():
 	var trouble_count = 0
@@ -1313,25 +1324,67 @@ func refresh_ui() -> void:
 	if not targeting_ability:
 		$ToolTip.hide()
 
+func is_modal_open() -> bool:
+	return (has_node("Settings") and $Settings.visible) or (has_node("ViewDeck") and $ViewDeck.visible)
+
+func is_ready_to_win() -> bool:
+	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day:
+		return false
+	var stars = 0
+	for c in cats_inside:
+		if c != null and c.star:
+			stars += 1
+	return stars >= GameConstants.STARS_TO_WIN
+
+func handle_open_door_hotkey() -> bool:
+	if is_modal_open() or not door_can_be_opened:
+		return false
+	if is_ready_to_win():
+		# Protect against accidentally Space-drawing past a 4-Star win!
+		var end_btn: Button = $EndDayButton
+		end_btn.pivot_offset = end_btn.size * 0.5
+		var tw = create_tween()
+		tw.tween_property(end_btn, "scale", Vector2(1.09, 1.09), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(end_btn, "scale", Vector2.ONE, 0.10)
+		return false
+	open_door()
+	door_can_be_opened = false
+	var tempTimer = get_tree().create_timer(0.25)
+	tempTimer.timeout.connect(func():
+		if not timer_cancelled:
+			door_can_be_opened = true
+			timer_cancelled = false
+	)
+	return true
+
+func handle_cancel_hotkey() -> bool:
+	if has_node("Settings") and $Settings.visible:
+		_on_exit_settings_pressed()
+		return true
+	if has_node("ViewDeck") and $ViewDeck.visible:
+		$ViewDeck._on_exit_pressed()
+		return true
+	if targeting_ability or targeting_cat != null:
+		cancel_targeting()
+		return true
+	return false
+
+func handle_end_day_hotkey() -> bool:
+	if is_modal_open():
+		return false
+	end_day()
+	return true
+
 func _process(_delta):
 	if Input.is_action_just_pressed("open_door"):
-		if door_can_be_opened:
-			open_door()
-			door_can_be_opened = false
-			var tempTimer = get_tree().create_timer(0.25)
-			tempTimer.timeout.connect(func(): 
-				if not timer_cancelled:
-					door_can_be_opened = true
-					timer_cancelled = false
-			)
+		handle_open_door_hotkey()
 	
-	# Cancel Active Ability
+	# Close modals or cancel active ability on Esc
 	if Input.is_action_just_pressed("cancel"):
-		if targeting_ability or targeting_cat != null:
-			cancel_targeting()
+		handle_cancel_hotkey()
 		
 	if Input.is_action_just_pressed("end_day"):
-		end_day()
+		handle_end_day_hotkey()
 	
 	if targeting_ability:
 		var new_mouse = get_local_mouse_position()
