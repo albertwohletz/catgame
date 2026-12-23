@@ -33,7 +33,7 @@ func get_tests() -> Array[String]:
 		"test_scoring_caps_popularity_and_cash",
 		"test_win_game_triggers_with_four_star_cats",
 		"test_end_day_ignores_duplicate_calls_and_blocks_door",
-		"test_settings_fast_animations_and_audio_mute_controls",
+		"test_settings_audio_mute_controls",
 		"test_overflow_collapse_when_extra_exceeds_tower",
 		"test_next_cat_button_disabled_and_greyed_out_when_no_more_cats",
 		"test_love_cat_and_themed_link_effects",
@@ -569,23 +569,14 @@ func test_end_day_ignores_duplicate_calls_and_blocks_door() -> void:
 	assert_eq(failed_flags, [false])
 	await free_node(house)
 
-func test_settings_fast_animations_and_audio_mute_controls() -> void:
+func test_settings_audio_mute_controls() -> void:
 	var deck: Array[Cat] = [load_cat_copy("chill_cat")]
 	var house = _spawn_house(deck, 5)
 	await wait_frames(1)
 
-	var fast_toggle: CheckButton = house.get_node_or_null("Settings/FastAnimationsToggle")
+	assert_null(house.get_node_or_null("Settings/FastAnimationsToggle"), "FastAnimationsToggle should be removed from Settings")
 	var mute_btn: Button = house.get_node_or_null("Settings/MuteButton")
-	assert_not_null(fast_toggle, "FastAnimationsToggle should exist in Settings")
 	assert_not_null(mute_btn, "MuteButton should exist in Settings")
-
-	var orig_score_delay = house.score_animation_delay
-	var orig_teleport = house.teleport_duration
-	fast_toggle.button_pressed = true
-	assert_true(house.score_animation_delay < orig_score_delay, "Fast mode should speed up scoring animations")
-	assert_true(house.teleport_duration < orig_teleport, "Fast mode should speed up teleport animation")
-	fast_toggle.button_pressed = false
-	assert_eq(house.score_animation_delay, orig_score_delay, "Disabling fast mode restores default scoring delay")
 
 	mute_btn.button_pressed = true
 	assert_true(AudioServer.is_bus_mute(0), "MuteButton should mute Master audio bus")
@@ -708,13 +699,6 @@ func test_love_cat_and_themed_link_effects() -> void:
 	var chill = load_cat_copy("chill_cat") # +1 pop
 	var house = _spawn_house([love, chill], 5)
 	await wait_frames(1)
-
-	var orig_extra_delay = house._extra_cat_delay
-	var orig_link_travel = house._link_travel_duration
-	house.set_fast_animations(true)
-	assert_true(house._extra_cat_delay < orig_extra_delay, "Fast mode speeds up extra_cat pause")
-	assert_true(house._link_travel_duration < orig_link_travel, "Fast mode speeds up link travel")
-	house.set_fast_animations(false)
 
 	_admit_specific_cat(house, love)
 	# Wait for extra_cat delay (0.05s in test) so chill enters and link spawns

@@ -47,19 +47,14 @@ var cats_outside : Array[Cat]
 var cat_sprites : Array[Node] = []
 var next_cat : Cat
 var door_cat : Node
-static var fast_animations_enabled : bool = false
 
 var door_can_be_opened : bool = true
 var timer_cancelled : bool = false
 var teleporting : bool = false
 var score_animation_delay = 1.3
 var teleport_duration = 3.0
-var _base_score_delay = 1.3
-var _base_teleport_duration = 3.0
 var _extra_cat_delay: float = 0.45
-var _base_extra_cat_delay: float = 0.45
 var _link_travel_duration: float = 0.35
-var _base_link_travel_duration: float = 0.35
 var _active_extra_chains: int = 0
 var _link_chime_player: AudioStreamPlayer = null
 
@@ -191,7 +186,7 @@ func show_next_cat(source_node: Node = null):
 			_peek_card.pivot_offset = _peek_card.size * 0.5
 			_peek_card.scale = Vector2(0.84, 0.84)
 			var tw = create_tween()
-			tw.tween_property(_peek_card, "scale", Vector2.ONE, 0.16 if not fast_animations_enabled else 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(_peek_card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		$Door.get_node("DoorButton").visible = true
 		if is_instance_valid(source_node):
 			_play_peek_animation(source_node)
@@ -209,7 +204,7 @@ func _spawn_cat_link_effect(source_node: Node, target_node: Node, curve_bias: fl
 	var cfg = CatLinkEffect.get_style_config(link_style)
 	var flash_col: Color = cfg["cat_flash"]
 	var travel = _get_effective_link_travel()
-	var hold = maxf(0.28 if fast_animations_enabled else 0.55, score_animation_delay * 0.72)
+	var hold = maxf(0.55, score_animation_delay * 0.72)
 	if score_animation_delay < 0.2:
 		hold = maxf(0.08, score_animation_delay * 1.6)
 	var fade = minf(0.35, maxf(0.05, score_animation_delay * 0.4))
@@ -273,7 +268,7 @@ func _play_witch_buff_animation(source_node: Node, target_node: Node) -> void:
 		return
 	var to_pt = to_local(target_node.get_sprite_center_global())
 	var from_pt = to_local(source_node.get_sprite_center_global()) if is_instance_valid(source_node) else to_pt
-	var travel = minf(0.34 * (0.45 if fast_animations_enabled else 1.0), maxf(0.03, score_animation_delay))
+	var travel = minf(0.34, maxf(0.03, score_animation_delay))
 	var hold = maxf(0.22, minf(0.90, score_animation_delay * 0.72))
 	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
 		source_node.play_link_pop(Color("#A855F7"), maxf(0.40, travel + 0.2))
@@ -293,7 +288,7 @@ func _play_photographer_animation(source_node: Node, target_node: Node) -> void:
 	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
 		source_node.play_link_pop(Color("#FFF7E8"), 0.35)
 	var snap_tex: Texture2D = target_node.get_current_frame_texture() if target_node.has_method("get_current_frame_texture") else null
-	var snap_dur = minf(0.16 * (0.45 if fast_animations_enabled else 1.0), maxf(0.03, score_animation_delay))
+	var snap_dur = minf(0.16, maxf(0.03, score_animation_delay))
 	var hold_dur = maxf(0.20, minf(1.25, score_animation_delay * 0.95))
 	var fx = CatAbilityEffects.create_photo_flash(from_pt, to_pt, snap_tex, snap_dur, hold_dur)
 	add_child(fx)
@@ -313,8 +308,8 @@ func _play_coffee_refresh_animation(source_node: Node, refreshed_sprites: Array[
 	var steam_fx = CatAbilityEffects.create_coffee_steam(from_pt, hold)
 	add_child(steam_fx)
 
-	var travel = minf(0.38 * (0.45 if fast_animations_enabled else 1.0), maxf(0.03, score_animation_delay))
-	var stagger = 0.06 * (0.5 if fast_animations_enabled else 1.0)
+	var travel = minf(0.38, maxf(0.03, score_animation_delay))
+	var stagger = 0.06
 	for i in range(refreshed_sprites.size()):
 		var target_sp = refreshed_sprites[i]
 		if not is_instance_valid(target_sp):
@@ -332,9 +327,6 @@ func _play_coffee_refresh_animation(source_node: Node, refreshed_sprites: Array[
 				target_sp.play_caffeine_jitter(Color("#F5C542"), 0.55)
 		)
 
-func _anim_speed_scale() -> float:
-	return 0.48 if fast_animations_enabled else 1.0
-
 func _find_sprite_for_cat(target: Cat) -> Node:
 	for sp in cat_sprites:
 		if is_instance_valid(sp) and sp.cat == target:
@@ -343,8 +335,7 @@ func _find_sprite_for_cat(target: Cat) -> Node:
 
 func _play_boot_animation(caster_cat: Cat, caster_pos: Vector2, target_pos: Vector2, target_tex: Texture2D) -> void:
 	var boot_kind = CatExtraEffects.boot_kind_for_cat(caster_cat)
-	var dur = maxf(0.18, 0.62 * _anim_speed_scale())
-	var fx = CatExtraEffects.create_boot(boot_kind, caster_pos, target_pos, target_tex, dur)
+	var fx = CatExtraEffects.create_boot(boot_kind, caster_pos, target_pos, target_tex, 0.62)
 	add_child(fx)
 	var new_caster_sp = _find_sprite_for_cat(caster_cat)
 	if is_instance_valid(new_caster_sp) and new_caster_sp.has_method("play_link_pop"):
@@ -362,8 +353,8 @@ func _play_kirby_copy_animation(kirby_sprite: Node, target_sprite: Node) -> void
 		return
 	var k_pos = to_local(kirby_sprite.get_sprite_center_global())
 	var t_pos = to_local(target_sprite.get_sprite_center_global()) if is_instance_valid(target_sprite) else k_pos + Vector2(120, 0)
-	var inhale_dur = maxf(0.06, 0.46 * _anim_speed_scale())
-	var hold_dur = maxf(0.16, 0.42 * _anim_speed_scale())
+	var inhale_dur = 0.46
+	var hold_dur = 0.42
 	var fx = CatExtraEffects.create_kirby_inhale(k_pos, t_pos, inhale_dur, hold_dur)
 	add_child(fx)
 	if kirby_sprite.has_method("play_kirby_inhale_squash"):
@@ -385,12 +376,11 @@ func _play_trampoline_swap_animation(caster_cat: Cat, slot_idx: int, slot_pos: V
 		return
 	var new_sp = cat_sprites[slot_idx]
 	var to_star = is_instance_valid(new_sp) and new_sp.cat != null and new_sp.cat.star
-	var dur = maxf(0.22, 0.68 * _anim_speed_scale())
-	var fx = CatExtraEffects.create_trampoline_swap(slot_pos, old_tex, to_star, dur)
+	var fx = CatExtraEffects.create_trampoline_swap(slot_pos, old_tex, to_star, 0.68)
 	add_child(fx)
 	if is_instance_valid(new_sp):
 		if new_sp.has_method("play_drop_in_animation"):
-			new_sp.play_drop_in_animation(175.0, maxf(0.10, 0.28 * _anim_speed_scale()))
+			new_sp.play_drop_in_animation(175.0, 0.28)
 		new_sp.flash_highlight(Color("#F5C542") if to_star else Color("#FFF7E8"), 0.45)
 		_play_entry_passive_animations(new_sp.cat, new_sp, trouble > 0)
 	var caster_sp = _find_sprite_for_cat(caster_cat)
@@ -406,8 +396,7 @@ func _play_silence_animation(source_node: Node, silenced_sprites: Array[Node]) -
 		if is_instance_valid(sp):
 			pts.append(to_local(sp.get_sprite_center_global()))
 			sp.flash_highlight(Color(0.37, 0.92, 0.83, 0.8), 0.55)
-	var dur = maxf(0.24, 0.82 * _anim_speed_scale())
-	var fx = CatExtraEffects.create_silence_wave(origin, pts, dur)
+	var fx = CatExtraEffects.create_silence_wave(origin, pts, 0.82)
 	add_child(fx)
 
 func _play_fetch_animation(source_cat: Cat, source_node: Node, admitted_node: Node) -> void:
@@ -416,9 +405,7 @@ func _play_fetch_animation(source_cat: Cat, source_node: Node, admitted_node: No
 	var to_pt = to_local(admitted_node.get_sprite_center_global())
 	var from_pt = to_local(source_node.get_sprite_center_global()) if is_instance_valid(source_node) else (to_pt + Vector2(-180, -40))
 	var fetch_kind = CatExtraEffects.fetch_kind_for_cat(source_cat)
-	var travel = maxf(0.06, 0.32 * _anim_speed_scale())
-	var hold = maxf(0.18, 0.42 * _anim_speed_scale())
-	var fx = CatExtraEffects.create_fetch(fetch_kind, from_pt, to_pt, travel, hold)
+	var fx = CatExtraEffects.create_fetch(fetch_kind, from_pt, to_pt, 0.32, 0.42)
 	add_child(fx)
 	var col = Color("#38BDF8")
 	if fetch_kind == CatExtraEffects.EffectKind.FETCH_LASER:
@@ -468,8 +455,8 @@ func summon_pokemon_cat(source_node: Node = null, forced_pokemon_id: String = ""
 	var to_pt = to_local(pokemon_node.get_sprite_center_global())
 	var from_pt = to_local(source_node.get_sprite_center_global()) if is_instance_valid(source_node) else (to_pt + Vector2(-140, 60))
 	var accent = _pokemon_accent_color(chosen_id)
-	var travel = maxf(0.06, 0.34 * _anim_speed_scale())
-	var hold = maxf(0.18, 0.52 * _anim_speed_scale())
+	var travel = 0.34
+	var hold = 0.52
 	if poke_sp != null:
 		poke_sp.visible = false
 
@@ -517,8 +504,7 @@ func _play_peek_animation(source_node: Node) -> void:
 	var from_pt = to_local(source_node.get_sprite_center_global())
 	var door_pt = to_local($Door.get_node("DoorCat").global_position + Vector2(95, 70))
 	var peek_kind = CatExtraEffects.peek_kind_for_cat(source_node.cat)
-	var dur = maxf(0.18, 0.48 * _anim_speed_scale())
-	var fx = CatExtraEffects.create_peek(peek_kind, from_pt, door_pt, dur)
+	var fx = CatExtraEffects.create_peek(peek_kind, from_pt, door_pt, 0.48)
 	add_child(fx)
 	var col = Color("#34D399") if peek_kind == CatExtraEffects.EffectKind.PEEK_SPY else Color("#F59E0B")
 	if source_node.has_method("play_link_pop"):
@@ -528,18 +514,17 @@ func _play_entry_passive_animations(cat: Cat, cat_node: Node, had_active_noise: 
 	if cat == null or not is_instance_valid(cat_node):
 		return
 	var pos = to_local(cat_node.get_sprite_center_global())
-	var sp_scale = _anim_speed_scale()
 	if cat.trouble < 0 and had_active_noise:
-		var hush = CatExtraEffects.create_hush_ring(pos, maxf(0.20, 0.58 * sp_scale))
+		var hush = CatExtraEffects.create_hush_ring(pos, 0.58)
 		add_child(hush)
 		cat_node.flash_highlight(Color("#5EEAD4"), 0.48)
 	if cat.is_quantum():
 		var is_alive = bool(cat.get("alive"))
-		var q_fx = CatPassiveEffects.create_quantum_reveal(pos, is_alive, maxf(0.22, 0.72 * sp_scale))
+		var q_fx = CatPassiveEffects.create_quantum_reveal(pos, is_alive, 0.72)
 		add_child(q_fx)
 		cat_node.flash_highlight(Color("#F5C542") if is_alive else Color("#2ECC71"), 0.50)
 	if cat.has_power_bounce():
-		var dbz_fx = CatPassiveEffects.create_dbz_aura(pos, cat.popularity, maxf(0.22, 0.68 * sp_scale))
+		var dbz_fx = CatPassiveEffects.create_dbz_aura(pos, cat.popularity, 0.68)
 		add_child(dbz_fx)
 		if cat_node.has_method("play_link_pop"):
 			cat_node.play_link_pop(Color("#F5C542"), 0.45)
@@ -802,16 +787,11 @@ func _ready():
 		cat.silenced = false
 	
 	$CatTower.create_tower(cat_tower_size)
-	_base_score_delay = score_animation_delay
-	_base_teleport_duration = teleport_duration
-	_base_extra_cat_delay = _extra_cat_delay
-	_base_link_travel_duration = _link_travel_duration
 	_link_chime_player = AudioStreamPlayer.new()
 	_link_chime_player.name = "LinkChime"
 	_link_chime_player.stream = LinkChimeSound
 	_link_chime_player.volume_db = -9.0
 	$Sounds.add_child(_link_chime_player)
-	_apply_animation_speed()
 	_style_house_controls()
 	_setup_peek_card()
 	_setup_targeting_overlay()
@@ -889,22 +869,6 @@ func _update_end_day_button(stars: int) -> void:
 			UIStyle.style_button($EndDayButton, "amber", 36, 22)
 			_end_day_win_styled = false
 
-func _apply_animation_speed() -> void:
-	if fast_animations_enabled:
-		score_animation_delay = _base_score_delay * 0.42
-		teleport_duration = _base_teleport_duration * 0.4
-		_extra_cat_delay = _base_extra_cat_delay * 0.42
-		_link_travel_duration = _base_link_travel_duration * 0.45
-	else:
-		score_animation_delay = _base_score_delay
-		teleport_duration = _base_teleport_duration
-		_extra_cat_delay = _base_extra_cat_delay
-		_link_travel_duration = _base_link_travel_duration
-
-func set_fast_animations(enabled: bool) -> void:
-	fast_animations_enabled = enabled
-	_apply_animation_speed()
-
 func set_audio_muted(muted: bool) -> void:
 	AudioServer.set_bus_mute(0, muted)
 
@@ -921,6 +885,8 @@ func _setup_settings_controls() -> void:
 	if settings_panel == null:
 		return
 	settings_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 14, 0, 0))
+	settings_panel.position.y = 290.0
+	settings_panel.size.y = 500.0
 
 	var divider = ColorRect.new()
 	divider.position = Vector2(36, 108)
@@ -931,12 +897,12 @@ func _setup_settings_controls() -> void:
 	var exit_btn: Button = settings_panel.get_node_or_null("ExitSettings")
 	if exit_btn:
 		UIStyle.style_button(exit_btn, "green", 30, 16)
-		exit_btn.position = Vector2(592, 492)
+		exit_btn.position = Vector2(592, 412)
 		exit_btn.size = Vector2(160, 62)
 
 	var vol_label = Label.new()
 	vol_label.text = "Master Volume"
-	vol_label.position = Vector2(52, 236)
+	vol_label.position = Vector2(52, 246)
 	vol_label.size = Vector2(368, 52)
 	vol_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	vol_label.add_theme_color_override("font_color", UIStyle.INK_DARK)
@@ -949,7 +915,7 @@ func _setup_settings_controls() -> void:
 	vol_slider.max_value = 1.0
 	vol_slider.step = 0.05
 	vol_slider.value = 0.0 if AudioServer.is_bus_mute(0) else db_to_linear(AudioServer.get_bus_volume_db(0))
-	vol_slider.position = Vector2(448, 246)
+	vol_slider.position = Vector2(448, 256)
 	vol_slider.size = Vector2(220, 32)
 	vol_slider.value_changed.connect(set_master_volume)
 	settings_panel.add_child(vol_slider)
@@ -966,7 +932,7 @@ func _setup_settings_controls() -> void:
 	mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
 	mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
-	mute_btn.position = Vector2(684, 234)
+	mute_btn.position = Vector2(684, 244)
 	mute_btn.size = Vector2(60, 52)
 	mute_btn.toggled.connect(func(pressed: bool):
 		set_audio_muted(pressed)
@@ -974,27 +940,10 @@ func _setup_settings_controls() -> void:
 	)
 	settings_panel.add_child(mute_btn)
 
-	var fast_label = Label.new()
-	fast_label.text = "Fast Animations"
-	fast_label.position = Vector2(52, 326)
-	fast_label.size = Vector2(368, 52)
-	fast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	fast_label.add_theme_color_override("font_color", UIStyle.INK_DARK)
-	fast_label.add_theme_font_size_override("font_size", 34)
-	settings_panel.add_child(fast_label)
-
-	var fast_toggle = CheckButton.new()
-	fast_toggle.name = "FastAnimationsToggle"
-	fast_toggle.button_pressed = fast_animations_enabled
-	fast_toggle.position = Vector2(448, 330)
-	fast_toggle.scale = Vector2(1.5, 1.5)
-	fast_toggle.toggled.connect(set_fast_animations)
-	settings_panel.add_child(fast_toggle)
-
 	var controls_label = Label.new()
 	controls_label.name = "ControlsHint"
 	controls_label.text = "Space: Next Cat  ·  Enter: End Day  ·  Esc / Right-Click: Cancel"
-	controls_label.position = Vector2(36, 424)
+	controls_label.position = Vector2(36, 344)
 	controls_label.size = Vector2(728, 38)
 	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
@@ -1305,7 +1254,7 @@ func _on_door_button_pressed() -> void:
 	if is_instance_valid(door_cat):
 		var door_pt = to_local(door_cat.get_sprite_center_global())
 		var door_tex: Texture2D = door_cat.get_current_frame_texture() if door_cat.has_method("get_current_frame_texture") else null
-		var kick_fx = CatExtraEffects.create_door_kick(door_pt, door_tex, maxf(0.18, 0.52 * _anim_speed_scale()))
+		var kick_fx = CatExtraEffects.create_door_kick(door_pt, door_tex, 0.52)
 		add_child(kick_fx)
 		$Sounds/Kick.play()
 	$Door.get_node("DoorButton").visible = false
