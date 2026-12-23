@@ -560,8 +560,7 @@ func _refresh_custom_preview() -> void:
 
 func _update_custom_controls_state() -> void:
 	var is_custom = selected_scenario == GameConstants.CUSTOM_SCENARIO_ID
-	var is_code_scenario = is_custom or selected_scenario == GameConstants.RANDOM_SCENARIO_ID
-	$ScenarioList.size.y = 304.0 if is_code_scenario else 368.0
+	$ScenarioList.size.y = 304.0 if is_custom else 368.0
 	if is_instance_valid(_custom_summary):
 		_custom_summary.visible = is_custom
 	$Leaderboard/Tree.visible = not is_custom
@@ -572,8 +571,8 @@ func _update_custom_controls_state() -> void:
 		_custom_empty_prompt.visible = is_custom and custom_cat_keys.is_empty() and not picker_open
 
 	if is_instance_valid(_copy_code_btn):
-		var has_code = is_code_scenario and not $ScenarioCard/CatCode.text.strip_edges().is_empty()
-		_copy_code_btn.visible = is_code_scenario
+		var has_code = is_custom and not $ScenarioCard/CatCode.text.strip_edges().is_empty()
+		_copy_code_btn.visible = is_custom
 		_copy_code_btn.disabled = not has_code
 		_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if has_code else Control.CURSOR_ARROW
 
@@ -711,26 +710,11 @@ func load_scenario(scenario_id: int) :
 		_refresh_custom_preview()
 		return
 
-	var cats_list = []
-	if scenario_id == GameConstants.RANDOM_SCENARIO_ID:
-		var cats = basic_cats.duplicate()
-		cats.shuffle()
-		cats_list.append_array(cats.slice(0,11))
-		var star = star_cats.duplicate()
-		star.shuffle()
-		cats_list.append_array(star.slice(0,2))
-	else:
-		$ScenarioCard/CatCode.visible = false
-		if has_node("ScenarioCard/CatCodeLabel"):
-			$ScenarioCard/CatCodeLabel.visible = false
-		cats_list = scenario_map[scenario_id]
-	var code = load_cat_list(cats_list)
-	if scenario_id == GameConstants.RANDOM_SCENARIO_ID:
-		selected_scenario_code = code
-		$ScenarioCard/CatCode.visible = true
-		if has_node("ScenarioCard/CatCodeLabel"):
-			$ScenarioCard/CatCodeLabel.visible = true
-		$ScenarioCard/CatCode.text = code
+	$ScenarioCard/CatCode.visible = false
+	if has_node("ScenarioCard/CatCodeLabel"):
+		$ScenarioCard/CatCodeLabel.visible = false
+	var cats_list = scenario_map[scenario_id]
+	load_cat_list(cats_list)
 	_update_custom_controls_state()
 
 func sort_cost(a : Cat, b : Cat):

@@ -87,7 +87,7 @@ func set_stats(stats: RunStats) -> void:
 	lines.append("[color=#6E5442]Time:[/color]  %s" % format_duration(stats.time_seconds))
 	$StatsCard/RunStatsText.text = "\n".join(lines)
 
-	var show_code = (stats.scenario == GameConstants.RANDOM_SCENARIO_ID or stats.scenario == GameConstants.CUSTOM_SCENARIO_ID) and not stats.scenario_code.is_empty()
+	var show_code = stats.scenario == GameConstants.CUSTOM_SCENARIO_ID and not stats.scenario_code.is_empty()
 	$StatsCard/CodeRow.visible = show_code
 	if show_code:
 		$StatsCard/CodeRow/CodeValue.text = stats.scenario_code

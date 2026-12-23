@@ -181,9 +181,9 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	assert_true("Bug Catcher" in cata_names, "10. Cat-ageddon should include Bug Catcher")
 	assert_false("Police Cat" in cata_names, "10. Cat-ageddon should not include Police Cat")
 
-	# Row 10 maps to preserved Random Cats ID 5
+	# Row 10 maps directly to Custom Scenario ID 6 (Random Cats removed; covered by Custom Scenario's Fill Random)
 	gs._on_scenario_list_item_selected(10)
-	assert_eq(gs.selected_scenario, GameConstants.RANDOM_SCENARIO_ID, "List row 10 preserves Random Cats scenario_id 5")
+	assert_eq(gs.selected_scenario, GameConstants.CUSTOM_SCENARIO_ID, "List row 10 maps directly to Custom Scenario ID 6")
 	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "pokemaster_cat", "party_cat"])
 	gs.load_scenario(0)
 	gs.get_cats_from_code(custom_code)
@@ -362,13 +362,15 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 
 	var sl: ItemList = gs.get_node("ScenarioList")
 	var custom_row = gs.get_list_index_for_scenario_id(GameConstants.CUSTOM_SCENARIO_ID)
-	assert_eq(sl.item_count, 12, "ScenarioList should include 10 preset scenarios + Random + Custom (12 items)")
+	assert_eq(sl.item_count, 11, "ScenarioList should include 10 preset scenarios + Custom Scenario (11 items)")
 	assert_contains(sl.get_item_text(5), "6. Copy Cat")
 	assert_contains(sl.get_item_text(6), "7. Noise Complaint")
 	assert_contains(sl.get_item_text(7), "8. Crowded House")
 	assert_contains(sl.get_item_text(8), "9. Purr-erty Taxes")
 	assert_contains(sl.get_item_text(9), "10. Cat-ageddon")
 	assert_contains(sl.get_item_text(custom_row), "Custom Scenario")
+	for row_i in range(sl.item_count):
+		assert_false(sl.get_item_text(row_i).contains("Random Cats"), "Random Cats scenario should be removed")
 
 	# Select Custom Scenario -> empty state disables Start Scenario and hides Leaderboard Tree
 	sl.select(custom_row)

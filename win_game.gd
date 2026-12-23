@@ -79,7 +79,7 @@ func set_stats(stats: RunStats):
 			$NamePopup/PartyCat.play()
 			$NamePopup/PartyCat2.play()
 	
-	if run_stats.scenario == GameConstants.RANDOM_SCENARIO_ID or run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID:
+	if run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID:
 		$CodeLabel.show()
 		$CodeLabel/Label.text = run_stats.scenario_code
 	else:
