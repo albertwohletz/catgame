@@ -18,6 +18,9 @@ const num_cats_per_row : int = 5
 var cats_in_shop : Array[Node]
 var _mute_btn: Button = null
 var _undo_btn: Button = null
+var _upgrade_card_btn: Button = null
+var _upgrade_hovered: bool = false
+var _upgrade_pressed: bool = false
 var _buy_sound_player: AudioStreamPlayer = null
 var _undo_stack: Array[Dictionary] = []
 signal scene_ended
@@ -151,6 +154,68 @@ func _apply_shop_theme() -> void:
 	help_lbl.add_theme_font_size_override("normal_font_size", 22)
 	help_lbl.text = "[color=%s]Cash[/color] upgrades your cat tower.\nEach level lets one more cat safely sit on it." % UIStyle.CASH_HEX_ON_CREAM
 
+	# Make the entire UpgradeTree card clickable (not only the bottom emerald pill)
+	_upgrade_card_btn = Button.new()
+	_upgrade_card_btn.name = "UpgradeCardButton"
+	_upgrade_card_btn.position = Vector2.ZERO
+	_upgrade_card_btn.size = $UpgradeTree.size
+	_upgrade_card_btn.focus_mode = Control.FOCUS_NONE
+	_upgrade_card_btn.tooltip_text = upg_btn.tooltip_text
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		_upgrade_card_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	$UpgradeTree.add_child(_upgrade_card_btn)
+	$UpgradeTree.move_child(_upgrade_card_btn, 0)
+	_upgrade_card_btn.pressed.connect(_on_upgrade_tree_button_pressed)
+	_upgrade_card_btn.mouse_entered.connect(_on_upgrade_tree_mouse_entered)
+	_upgrade_card_btn.mouse_exited.connect(_on_upgrade_tree_mouse_exited)
+	_upgrade_card_btn.button_down.connect(_on_upgrade_card_button_down)
+	_upgrade_card_btn.button_up.connect(_on_upgrade_card_button_up)
+	upg_btn.button_down.connect(_on_upgrade_card_button_down)
+	upg_btn.button_up.connect(_on_upgrade_card_button_up)
+
+func _on_upgrade_card_button_down() -> void:
+	_upgrade_pressed = true
+	_refresh_upgrade_card_visuals()
+
+func _on_upgrade_card_button_up() -> void:
+	_upgrade_pressed = false
+	_refresh_upgrade_card_visuals()
+
+func _refresh_upgrade_card_visuals() -> void:
+	var upgrade_cost = get_cat_tower_upgrade_cost(cat_tower_size)
+	var can_upgrade = cash >= upgrade_cost
+	var upg_btn: Button = $UpgradeTree/UpgradeTreeButton
+	upg_btn.disabled = not can_upgrade
+	if is_instance_valid(_upgrade_card_btn):
+		_upgrade_card_btn.disabled = not can_upgrade
+	var plus_lbl: Label = $UpgradeTree/UpgradeTreeButton/PlusOneLabel
+	var slot_lbl: Label = $UpgradeTree/UpgradeTreeButton/SlotLabel
+	if can_upgrade:
+		var bg = Color("#313E30") if _upgrade_pressed else (Color("#485A46") if _upgrade_hovered else Color("#3D4A3B"))
+		var border = Color("#4CE68A") if (_upgrade_hovered and not _upgrade_pressed) else UIStyle.CASH_COLOR
+		var shadow = 2 if _upgrade_pressed else (7 if _upgrade_hovered else 4)
+		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(bg, border, 14, 3, shadow, 0, 0))
+		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#243125"), border, 10, 2, 0, 0, 0))
+		$UpgradeTree.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		upg_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		if is_instance_valid(_upgrade_card_btn):
+			_upgrade_card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		plus_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+		slot_lbl.add_theme_color_override("font_color", Color("#C7F2D6"))
+		plus_lbl.modulate = Color.WHITE
+		slot_lbl.modulate = Color.WHITE
+	else:
+		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#3B3532"), Color("#7D6B5E"), 14, 2, 2, 0, 0))
+		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#2B2623"), Color("#7D6B5E"), 10, 2, 0, 0, 0))
+		$UpgradeTree.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+		upg_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+		if is_instance_valid(_upgrade_card_btn):
+			_upgrade_card_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+		plus_lbl.add_theme_color_override("font_color", Color("#3B2E26"))
+		slot_lbl.add_theme_color_override("font_color", Color("#4D3E34"))
+		plus_lbl.modulate = Color.WHITE
+		slot_lbl.modulate = Color.WHITE
+
 func update_labels():
 	$PopularityLabel.text = "%d / %d" % [popularity, GameConstants.MAX_POPULARITY]
 	$CashLabel.text = "%d / %d" % [cash, GameConstants.MAX_CASH]
@@ -160,26 +225,7 @@ func update_labels():
 	upg_btn.text = "$" + str(upgrade_cost)
 	$DayLabel.text = str(GameConstants.MAX_DAYS - day)
 
-	var can_upgrade = cash >= upgrade_cost
-	upg_btn.disabled = not can_upgrade
-	var plus_lbl: Label = $UpgradeTree/UpgradeTreeButton/PlusOneLabel
-	var slot_lbl: Label = $UpgradeTree/UpgradeTreeButton/SlotLabel
-	if can_upgrade:
-		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#3D4A3B"), UIStyle.CASH_COLOR, 14, 3, 4, 0, 0))
-		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#243125"), UIStyle.CASH_COLOR, 10, 2, 0, 0, 0))
-		upg_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		plus_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-		slot_lbl.add_theme_color_override("font_color", Color("#C7F2D6"))
-		plus_lbl.modulate = Color.WHITE
-		slot_lbl.modulate = Color.WHITE
-	else:
-		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#3B3532"), Color("#7D6B5E"), 14, 2, 2, 0, 0))
-		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#2B2623"), Color("#7D6B5E"), 10, 2, 0, 0, 0))
-		upg_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
-		plus_lbl.add_theme_color_override("font_color", Color("#3B2E26"))
-		slot_lbl.add_theme_color_override("font_color", Color("#4D3E34"))
-		plus_lbl.modulate = Color.WHITE
-		slot_lbl.modulate = Color.WHITE
+	_refresh_upgrade_card_visuals()
 	
 	for cat_in_shop_card in cats_in_shop:
 		if cat_in_shop_card.num_available <= 0 or cat_in_shop_card.cat.cost > popularity:
@@ -304,13 +350,20 @@ func _on_view_deck_btn_pressed() -> void:
 
 
 func _on_upgrade_tree_mouse_entered() -> void:
+	_upgrade_hovered = true
+	_refresh_upgrade_card_visuals()
 	$UpgradeTree.get_node("UpgradeHelp").visible = true
 
 func _on_upgrade_tree_mouse_exited() -> void:
 	if Rect2(Vector2.ZERO, $UpgradeTree.size).has_point($UpgradeTree.get_local_mouse_position()):
 		return
+	_upgrade_hovered = false
+	_upgrade_pressed = false
+	_refresh_upgrade_card_visuals()
 	$UpgradeTree.get_node("UpgradeHelp").visible = false
 
 
 func _on_upgrade_tree_button_mouse_entered() -> void:
+	_upgrade_hovered = true
+	_refresh_upgrade_card_visuals()
 	$UpgradeTree.get_node("UpgradeHelp").visible = true

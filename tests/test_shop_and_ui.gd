@@ -120,9 +120,12 @@ func test_shop_tower_upgrade_cost_and_purchase() -> void:
 	assert_eq(shop.get_node("UpgradeTree/TreeLevelLabel").text, "5 → 6")
 	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton").text, "$2")
 	assert_false(shop.get_node("UpgradeTree/UpgradeTreeButton").disabled, "Upgrade button enabled when cash >= cost")
+	var card_btn: Button = shop.get_node("UpgradeTree/UpgradeCardButton")
+	assert_eq(card_btn.size, shop.get_node("UpgradeTree").size, "Whole UpgradeTree card should be clickable")
+	assert_false(card_btn.disabled, "Full-card upgrade button enabled when cash >= cost")
 
-	shop._on_upgrade_tree_button_pressed()
-	assert_eq(shop.cat_tower_size, 6, "Tower size increments on upgrade")
+	card_btn.emit_signal("pressed")
+	assert_eq(shop.cat_tower_size, 6, "Clicking anywhere on UpgradeTree card increments tower size")
 	assert_eq(shop.cash, 18, "Upgrade deducts $2 at level 5")
 	assert_eq(shop.get_node("UpgradeTree/TreeLevelLabel").text, "6 → 7")
 	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton").text, "$3")
@@ -130,6 +133,7 @@ func test_shop_tower_upgrade_cost_and_purchase() -> void:
 	shop.cash = 1
 	shop.update_labels()
 	assert_true(shop.get_node("UpgradeTree/UpgradeTreeButton").disabled, "Upgrade button disables when cash < cost")
+	assert_true(card_btn.disabled, "Full-card upgrade button disables when cash < cost")
 	await free_node(shop)
 
 func test_shop_handles_fourteen_custom_cats_cleanly() -> void:
