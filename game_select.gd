@@ -16,6 +16,7 @@ var _custom_normal_lbl: Label = null
 var _custom_star_lbl: Label = null
 var _custom_empty_prompt: Control = null
 var _copy_code_btn: Button = null
+var _mute_btn: Button = null
 var meowable = true
 var _user_interacted = false
 
@@ -33,7 +34,7 @@ var scenario_map = {
 	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "shrodinger_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
 	9: ["popcorn_cat", "quiet_cat", "stretch_cat", "thief_cat", "bug_catcher", "clown_cat", "love_cat", "trampoline_cat", "pokemaster_cat", "stonk_cat", "king_cat", "alien_cat", "box_cat"],
 	10: ["laser_pointer_cat", "stretch_cat", "thief_cat", "catjam", "chef_cat", "clown_cat", "photographer_cat", "headphone_cat", "witch_cat", "spy_cat", "stonk_cat", "meowth", "ghostbuster_cat"],
-	11: ["fisher_cat", "bug_catcher", "amogus_cat", "stretch_cat", "chef_cat", "photographer_cat", "coffee_cat", "coder_cat", "witch_cat", "pokemaster_cat", "knife_cat", "super_saiyan_cat", "nyan_cat", "meowth"],
+	11: ["fisher_cat", "bug_catcher", "amogus_cat", "stretch_cat", "chef_cat", "photographer_cat", "coffee_cat", "coder_cat", "witch_cat", "pokemaster_cat", "love_cat", "super_saiyan_cat", "nyan_cat", "meowth"],
 }
 var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat"]
 
@@ -81,10 +82,11 @@ func _input(event: InputEvent) -> void:
 			_user_interacted = true
 
 func _process(delta: float) -> void:
-	if _user_interacted and meowable:
+	if _user_interacted and meowable and SaveManager.get_meow_freq() > 0.0:
 		meowable = false
 		$MeowPlayer.play_random_meow()
-		var tempTimer = get_tree().create_timer(3)
+		var delay = maxf(1.2, SaveManager.get_meow_delay())
+		var tempTimer = get_tree().create_timer(delay)
 		tempTimer.timeout.connect(func():
 			meowable = true
 		)
@@ -153,6 +155,31 @@ func _apply_theme() -> void:
 
 	# Primary Start Scenario button
 	UIStyle.style_button($Button, "green", 44, 22)
+
+	# Top-right Mute button on Scenario Select
+	if has_node("StatLegend"):
+		$StatLegend.offset_right = 1816.0
+	_mute_btn = Button.new()
+	_mute_btn.name = "MuteButton"
+	_mute_btn.toggle_mode = true
+	_mute_btn.button_pressed = SaveManager.is_audio_muted()
+	_mute_btn.expand_icon = true
+	_mute_btn.tooltip_text = "Mute / Unmute Audio"
+	_mute_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var tex_on = load("res://sprites/icons/speaker.png")
+	var tex_off = load("res://sprites/icons/speaker-off.png")
+	_mute_btn.icon = tex_off if _mute_btn.button_pressed else tex_on
+	UIStyle.style_button(_mute_btn, "icon_cream", 0, 28)
+	_mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
+	_mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
+	_mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
+	_mute_btn.position = Vector2(1836, 16)
+	_mute_btn.size = Vector2(56, 56)
+	_mute_btn.toggled.connect(func(pressed: bool):
+		SaveManager.set_audio_muted(pressed)
+		_mute_btn.icon = tex_off if pressed else tex_on
+	)
+	add_child(_mute_btn)
 
 	# Leaderboard Tree styling
 	var lb: Tree = $Leaderboard/Tree

@@ -14,6 +14,7 @@ const UIStyle = preload("res://ui_style.gd")
 const num_cats_per_row : int = 5
 
 var cats_in_shop : Array[Node]
+var _mute_btn: Button = null
 signal scene_ended
 	
 func cat_sorter(a, b):
@@ -56,9 +57,35 @@ func _apply_shop_theme() -> void:
 	$DayLabel.add_theme_constant_override("outline_size", 6)
 	$DayLabel.add_theme_font_size_override("font_size", 54)
 
-	# Action buttons
-	UIStyle.style_button($ViewDeckBtn, "cream", 34, 22)
-	UIStyle.style_button($EndDay, "green", 36, 22)
+	# Action buttons + bottom-right Mute button (consistent with House)
+	UIStyle.style_button($ViewDeckBtn, "cream", 30, 22)
+	$ViewDeckBtn.position = Vector2(1324, 956)
+	$ViewDeckBtn.size = Vector2(226, 88)
+	UIStyle.style_button($EndDay, "green", 34, 22)
+	$EndDay.position = Vector2(1564, 956)
+	$EndDay.size = Vector2(236, 88)
+
+	_mute_btn = Button.new()
+	_mute_btn.name = "MuteButton"
+	_mute_btn.toggle_mode = true
+	_mute_btn.button_pressed = SaveManager.is_audio_muted()
+	_mute_btn.expand_icon = true
+	_mute_btn.tooltip_text = "Mute / Unmute Audio"
+	_mute_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var tex_on = load("res://sprites/icons/speaker.png")
+	var tex_off = load("res://sprites/icons/speaker-off.png")
+	_mute_btn.icon = tex_off if _mute_btn.button_pressed else tex_on
+	UIStyle.style_button(_mute_btn, "icon_cream", 0, 38)
+	_mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
+	_mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
+	_mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
+	_mute_btn.position = Vector2(1816, 962)
+	_mute_btn.size = Vector2(76, 76)
+	_mute_btn.toggled.connect(func(pressed: bool):
+		SaveManager.set_audio_muted(pressed)
+		_mute_btn.icon = tex_off if pressed else tex_on
+	)
+	add_child(_mute_btn)
 
 	# Cat tower upgrade card (matches CatInShop 3-row layout with emerald Cash buy button)
 	var lvl_lbl: Label = $UpgradeTree/TreeLevelLabel

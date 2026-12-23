@@ -44,6 +44,12 @@ var _peek_card : Panel = null
 var _overflow_card : Panel = null
 var _crash_sound_player : AudioStreamPlayer = null
 var _end_day_win_styled : bool = false
+var _restart_armed : bool = false
+var _exit_armed : bool = false
+var _restart_btn : Button = null
+var _exit_scenarios_btn : Button = null
+var _mute_btn : Button = null
+var _vol_slider : HSlider = null
 
 var cats_inside : Array[Cat]
 var cats_outside : Array[Cat]
@@ -69,6 +75,8 @@ var ending_day : bool = false
 signal scene_ended(day_failed)
 signal click_cat(cat_resource, object)
 signal win_game
+signal restart_run
+signal return_to_scenarios
 		
 func get_next_cat() -> Cat:
 	if next_cat:
@@ -1018,23 +1026,34 @@ func _update_end_day_button(stars: int) -> void:
 			_end_day_win_styled = false
 
 func set_audio_muted(muted: bool) -> void:
-	AudioServer.set_bus_mute(0, muted)
+	SaveManager.set_audio_muted(muted)
+	if is_instance_valid(_vol_slider):
+		_vol_slider.set_value_no_signal(0.0 if muted else SaveManager.get_master_volume())
 
 func set_master_volume(linear: float) -> void:
-	var clamped = clampf(linear, 0.0, 1.0)
-	if clamped <= 0.001:
-		AudioServer.set_bus_mute(0, true)
-	else:
-		AudioServer.set_bus_mute(0, false)
-		AudioServer.set_bus_volume_db(0, linear_to_db(clamped))
+	SaveManager.set_master_volume(linear)
+	if is_instance_valid(_mute_btn):
+		var is_muted = SaveManager.is_audio_muted()
+		_mute_btn.set_pressed_no_signal(is_muted)
+		var tex_on = load("res://sprites/icons/speaker.png")
+		var tex_off = load("res://sprites/icons/speaker-off.png")
+		_mute_btn.icon = tex_off if is_muted else tex_on
+
+func _reset_run_control_confirmations() -> void:
+	_restart_armed = false
+	_exit_armed = false
+	if is_instance_valid(_restart_btn):
+		_restart_btn.text = "Restart Run"
+	if is_instance_valid(_exit_scenarios_btn):
+		_exit_scenarios_btn.text = "Back to Scenarios"
 
 func _setup_settings_controls() -> void:
 	var settings_panel: Control = get_node_or_null("Settings")
 	if settings_panel == null:
 		return
 	settings_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 14, 0, 0))
-	settings_panel.position.y = 290.0
-	settings_panel.size.y = 500.0
+	settings_panel.position.y = 228.0
+	settings_panel.size.y = 608.0
 
 	var divider = ColorRect.new()
 	divider.position = Vector2(36, 108)
@@ -1042,10 +1061,18 @@ func _setup_settings_controls() -> void:
 	divider.color = Color(0.48, 0.29, 0.16, 0.28)
 	settings_panel.add_child(divider)
 
+	# Restore persisted Meow Frequency immediately so it doesn't reset each day
+	var saved_freq: float = SaveManager.get_meow_freq()
+	var meow_slider = settings_panel.get_node_or_null("MeowFreq")
+	if meow_slider is HSlider:
+		meow_slider.set_value_no_signal(saved_freq)
+	if has_node("MeowPlayer"):
+		$MeowPlayer.meow_delay = SaveManager.get_meow_delay(saved_freq)
+
 	var exit_btn: Button = settings_panel.get_node_or_null("ExitSettings")
 	if exit_btn:
 		UIStyle.style_button(exit_btn, "green", 30, 16)
-		exit_btn.position = Vector2(592, 412)
+		exit_btn.position = Vector2(592, 518)
 		exit_btn.size = Vector2(160, 62)
 
 	var vol_label = Label.new()
@@ -1057,46 +1084,94 @@ func _setup_settings_controls() -> void:
 	vol_label.add_theme_font_size_override("font_size", 34)
 	settings_panel.add_child(vol_label)
 
-	var vol_slider = HSlider.new()
-	vol_slider.name = "MasterVolumeSlider"
-	vol_slider.min_value = 0.0
-	vol_slider.max_value = 1.0
-	vol_slider.step = 0.05
-	vol_slider.value = 0.0 if AudioServer.is_bus_mute(0) else db_to_linear(AudioServer.get_bus_volume_db(0))
-	vol_slider.position = Vector2(448, 256)
-	vol_slider.size = Vector2(220, 32)
-	vol_slider.value_changed.connect(set_master_volume)
-	settings_panel.add_child(vol_slider)
+	_vol_slider = HSlider.new()
+	_vol_slider.name = "MasterVolumeSlider"
+	_vol_slider.min_value = 0.0
+	_vol_slider.max_value = 1.0
+	_vol_slider.step = 0.05
+	_vol_slider.value = 0.0 if SaveManager.is_audio_muted() else SaveManager.get_master_volume()
+	_vol_slider.position = Vector2(448, 256)
+	_vol_slider.size = Vector2(220, 32)
+	_vol_slider.value_changed.connect(set_master_volume)
+	settings_panel.add_child(_vol_slider)
 
-	var mute_btn = Button.new()
-	mute_btn.name = "MuteButton"
-	mute_btn.toggle_mode = true
-	mute_btn.button_pressed = AudioServer.is_bus_mute(0)
-	mute_btn.expand_icon = true
+	_mute_btn = Button.new()
+	_mute_btn.name = "MuteButton"
+	_mute_btn.toggle_mode = true
+	_mute_btn.button_pressed = SaveManager.is_audio_muted()
+	_mute_btn.expand_icon = true
 	var tex_on = load("res://sprites/icons/speaker.png")
 	var tex_off = load("res://sprites/icons/speaker-off.png")
-	mute_btn.icon = tex_off if mute_btn.button_pressed else tex_on
-	UIStyle.style_button(mute_btn, "icon_cream", 0, 12)
-	mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
-	mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
-	mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
-	mute_btn.position = Vector2(684, 244)
-	mute_btn.size = Vector2(60, 52)
-	mute_btn.toggled.connect(func(pressed: bool):
+	_mute_btn.icon = tex_off if _mute_btn.button_pressed else tex_on
+	UIStyle.style_button(_mute_btn, "icon_cream", 0, 12)
+	_mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
+	_mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
+	_mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
+	_mute_btn.position = Vector2(684, 244)
+	_mute_btn.size = Vector2(60, 52)
+	_mute_btn.toggled.connect(func(pressed: bool):
 		set_audio_muted(pressed)
-		mute_btn.icon = tex_off if pressed else tex_on
+		_mute_btn.icon = tex_off if pressed else tex_on
 	)
-	settings_panel.add_child(mute_btn)
+	settings_panel.add_child(_mute_btn)
 
 	var controls_label = Label.new()
 	controls_label.name = "ControlsHint"
 	controls_label.text = "Space: Next Cat  ·  Enter: End Day  ·  Esc / Right-Click: Cancel"
-	controls_label.position = Vector2(36, 344)
+	controls_label.position = Vector2(36, 336)
 	controls_label.size = Vector2(728, 38)
 	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	controls_label.add_theme_font_size_override("font_size", 21)
 	settings_panel.add_child(controls_label)
+
+	var run_divider = ColorRect.new()
+	run_divider.position = Vector2(36, 394)
+	run_divider.size = Vector2(728, 3)
+	run_divider.color = Color(0.48, 0.29, 0.16, 0.22)
+	settings_panel.add_child(run_divider)
+
+	_restart_btn = Button.new()
+	_restart_btn.name = "RestartRunButton"
+	_restart_btn.text = "Restart Run"
+	_restart_btn.position = Vector2(48, 418)
+	_restart_btn.size = Vector2(334, 68)
+	_restart_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_restart_btn, "amber", 28, 16)
+	_restart_btn.pressed.connect(func():
+		if not _restart_armed:
+			_restart_armed = true
+			_exit_armed = false
+			_restart_btn.text = "Confirm Restart?"
+			if is_instance_valid(_exit_scenarios_btn):
+				_exit_scenarios_btn.text = "Back to Scenarios"
+		else:
+			_reset_run_control_confirmations()
+			$Settings.hide()
+			emit_signal("restart_run")
+	)
+	settings_panel.add_child(_restart_btn)
+
+	_exit_scenarios_btn = Button.new()
+	_exit_scenarios_btn.name = "BackToScenariosButton"
+	_exit_scenarios_btn.text = "Back to Scenarios"
+	_exit_scenarios_btn.position = Vector2(418, 418)
+	_exit_scenarios_btn.size = Vector2(334, 68)
+	_exit_scenarios_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_exit_scenarios_btn, "coral", 28, 16)
+	_exit_scenarios_btn.pressed.connect(func():
+		if not _exit_armed:
+			_exit_armed = true
+			_restart_armed = false
+			_exit_scenarios_btn.text = "Confirm Exit?"
+			if is_instance_valid(_restart_btn):
+				_restart_btn.text = "Restart Run"
+		else:
+			_reset_run_control_confirmations()
+			$Settings.hide()
+			emit_signal("return_to_scenarios")
+	)
+	settings_panel.add_child(_exit_scenarios_btn)
 
 func _setup_targeting_overlay() -> void:
 	_targeting_overlay = Node2D.new()
@@ -1460,17 +1535,15 @@ func _on_next_cat_button_pressed() -> void:
 
 
 func _on_settings_button_pressed() -> void:
+	_reset_run_control_confirmations()
 	$Settings.show()
 
 
 func _on_exit_settings_pressed() -> void:
+	_reset_run_control_confirmations()
 	$Settings.hide()
 
 
 func _on_meow_freq_value_changed(value: float) -> void:
-	if value <= 0:
-		$MeowPlayer.meow_delay = 9999.0
-	elif value >= 10:
-		$MeowPlayer.meow_delay = 0
-	else:
-		$MeowPlayer.meow_delay = 10.0 / value
+	SaveManager.set_meow_freq(value)
+	$MeowPlayer.meow_delay = SaveManager.get_meow_delay(value)

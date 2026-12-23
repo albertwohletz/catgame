@@ -33,12 +33,24 @@ class TestSaveManager extends Node:
 	var manual_uploads: Array = []
 	var uploaded_scores: Array = []
 	var stats_data: Dictionary = {}
+	var settings_data: Dictionary = {
+		"meow_freq": 3.0,
+		"master_volume": 1.0,
+		"muted": false,
+	}
 
 	func reset() -> void:
 		username = ""
 		catname = ""
 		manual_uploads.clear()
 		uploaded_scores.clear()
+		settings_data = {
+			"meow_freq": 3.0,
+			"master_volume": 1.0,
+			"muted": false,
+		}
+		AudioServer.set_bus_mute(0, false)
+		AudioServer.set_bus_volume_db(0, 0.0)
 		stats_data = {}
 		for i in range(12):
 			stats_data[str(i)] = {
@@ -57,6 +69,49 @@ class TestSaveManager extends Node:
 
 	func save_catname(new_catname: String) -> void:
 		catname = new_catname
+
+	func get_catname() -> String:
+		return catname
+
+	func get_meow_freq() -> float:
+		return clampf(float(settings_data.get("meow_freq", 3.0)), 0.0, 10.0)
+
+	func set_meow_freq(value: float) -> void:
+		settings_data["meow_freq"] = clampf(value, 0.0, 10.0)
+
+	func get_meow_delay(freq: float = -1.0) -> float:
+		var f = get_meow_freq() if freq < 0.0 else freq
+		if f <= 0.0:
+			return 9999.0
+		if f >= 10.0:
+			return 0.0
+		return 10.0 / f
+
+	func get_master_volume() -> float:
+		return clampf(float(settings_data.get("master_volume", 1.0)), 0.0, 1.0)
+
+	func set_master_volume(linear: float) -> void:
+		var clamped = clampf(linear, 0.0, 1.0)
+		settings_data["master_volume"] = clamped
+		settings_data["muted"] = clamped <= 0.001
+		if clamped <= 0.001:
+			AudioServer.set_bus_mute(0, true)
+		else:
+			AudioServer.set_bus_mute(0, false)
+			AudioServer.set_bus_volume_db(0, linear_to_db(clamped))
+
+	func is_audio_muted() -> bool:
+		return bool(settings_data.get("muted", false)) or AudioServer.is_bus_mute(0)
+
+	func set_audio_muted(muted: bool) -> void:
+		settings_data["muted"] = muted
+		if not muted and float(settings_data.get("master_volume", 1.0)) <= 0.001:
+			settings_data["master_volume"] = 0.75
+		if muted:
+			AudioServer.set_bus_mute(0, true)
+		else:
+			AudioServer.set_bus_mute(0, false)
+			AudioServer.set_bus_volume_db(0, linear_to_db(float(settings_data.get("master_volume", 1.0))))
 
 	func get_stats_for_scenario(scenario_id: int):
 		var key = str(scenario_id)

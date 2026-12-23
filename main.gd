@@ -38,8 +38,11 @@ func _make_fresh_starting_deck() -> Array[Cat]:
 
 func restart_current_run() -> void:
 	if current_scene and is_instance_valid(current_scene):
-		current_scene.queue_free()
+		var old_scene = current_scene
 		current_scene = null
+		if old_scene.get_parent() == self:
+			remove_child(old_scene)
+		old_scene.queue_free()
 	$GameOver.hide()
 	$WinGame.hide()
 	$IOUScene.hide()
@@ -72,6 +75,8 @@ func load_house():
 	current_scene.day = day
 	current_scene.connect("scene_ended", _on_house_switch_scene)
 	current_scene.connect("win_game", win_game)
+	current_scene.connect("restart_run", restart_current_run)
+	current_scene.connect("return_to_scenarios", return_to_scenarios)
 	add_child(current_scene)
 
 func load_shop():

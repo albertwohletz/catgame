@@ -20,6 +20,7 @@ func get_tests() -> Array[String]:
 		"test_iou_penalty_on_negative_cash",
 		"test_iou_penalty_on_negative_popularity",
 		"test_custom_scenario_picker_validation_and_share_codes",
+		"test_persisted_settings_and_house_restart_controls",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -466,4 +467,54 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_false(main.get_node("WinGame/NamePopup").visible, "Custom Scenario skips public leaderboard NamePopup")
 	assert_eq(sm.uploaded_scores.size(), 0, "Custom Scenario must not upload public leaderboard scores")
 	assert_eq(sm.get_stats_for_scenario(GameConstants.CUSTOM_SCENARIO_ID)["wins"], 1, "Custom Scenario tracks local wins")
+	await free_node(main)
+
+func test_persisted_settings_and_house_restart_controls() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	sm.reset()
+
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+
+	# Scenario select has MuteButton synced with SaveManager
+	var gs_mute: Button = main.get_node("StartGame/MuteButton")
+	assert_not_null(gs_mute, "Scenario select should expose MuteButton")
+	gs_mute.button_pressed = true
+	assert_true(sm.is_audio_muted(), "Scenario select mute persists to SaveManager")
+	gs_mute.button_pressed = false
+	assert_false(sm.is_audio_muted())
+
+	var avail: Array[Cat] = [load_cat_copy("bongo_cat")]
+	main._on_start_game_start_game(avail)
+	await wait_frames(2)
+
+	# Change Meow Frequency on Day 1 -> must persist into Day 2 fresh House instance!
+	main.current_scene._on_meow_freq_value_changed(0.0)
+	main.current_scene.set_master_volume(0.4)
+	assert_eq(sm.get_meow_freq(), 0.0)
+	assert_true(absf(sm.get_master_volume() - 0.4) < 0.01)
+
+	main._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_not_null(main.current_scene.get_node_or_null("MuteButton"), "Shop should expose MuteButton")
+
+	main._on_shop_switch_scene()
+	await wait_frames(2)
+	assert_eq(main.day, 2)
+	assert_eq(main.current_scene.get_node("Settings/MeowFreq").value, 0.0, "MeowFreq persists across days")
+	assert_eq(main.current_scene.get_node("MeowPlayer").meow_delay, 9999.0, "Persisted MeowFreq=0 silences MeowPlayer on Day 2")
+
+	# Two-click confirm Restart Run inside Settings restarts back to Day 1 cleanly
+	var restart_btn: Button = main.current_scene.get_node("Settings/RestartRunButton")
+	assert_eq(restart_btn.text, "Restart Run")
+	restart_btn.emit_signal("pressed")
+	assert_eq(restart_btn.text, "Confirm Restart?", "First click arms restart confirmation")
+	assert_eq(main.day, 2, "First click does not immediately wipe run")
+	restart_btn.emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(main.day, 1, "Second click restarts run back to Day 1")
+	assert_eq(main.current_scene.name, "House")
+
+	sm.reset()
 	await free_node(main)

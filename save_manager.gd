@@ -5,10 +5,16 @@ const GameConstants = preload("res://game_constants.gd")
 # The path to our save file. "user://" is a special Godot path that points to the
 # application's data folder on the user's computer, which is the correct place for save files.
 const SAVE_PATH = "user://save_data.json"
+const SETTINGS_PATH = "user://settings.json"
 const NAME_PATH = "user://name.text"
 const CAT_PATH = "user://cat.text"
 
 var username = ""
+var settings_data: Dictionary = {
+	"meow_freq": 3.0,
+	"master_volume": 1.0,
+	"muted": false,
+}
 
 # This dictionary will hold all our stats data in memory while the game is running.
 # We will initialize it with a default structure.
@@ -122,6 +128,73 @@ func _ready():
 	})
 	
 	load_stats()
+	load_settings()
+
+func load_settings() -> void:
+	if FileAccess.file_exists(SETTINGS_PATH):
+		var file = FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+		if file != null:
+			var parsed = JSON.parse_string(file.get_as_text())
+			file.close()
+			if parsed is Dictionary:
+				if parsed.has("meow_freq"):
+					settings_data["meow_freq"] = clampf(float(parsed["meow_freq"]), 0.0, 10.0)
+				if parsed.has("master_volume"):
+					settings_data["master_volume"] = clampf(float(parsed["master_volume"]), 0.0, 1.0)
+				if parsed.has("muted"):
+					settings_data["muted"] = bool(parsed["muted"])
+	apply_audio_settings()
+
+func save_settings() -> void:
+	var file = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(settings_data, "\t"))
+	file.close()
+
+func apply_audio_settings() -> void:
+	var vol: float = clampf(float(settings_data.get("master_volume", 1.0)), 0.0, 1.0)
+	var muted: bool = bool(settings_data.get("muted", false))
+	if muted or vol <= 0.001:
+		AudioServer.set_bus_mute(0, true)
+	else:
+		AudioServer.set_bus_mute(0, false)
+		AudioServer.set_bus_volume_db(0, linear_to_db(vol))
+
+func get_meow_freq() -> float:
+	return clampf(float(settings_data.get("meow_freq", 3.0)), 0.0, 10.0)
+
+func set_meow_freq(value: float) -> void:
+	settings_data["meow_freq"] = clampf(value, 0.0, 10.0)
+	save_settings()
+
+func get_meow_delay(freq: float = -1.0) -> float:
+	var f = get_meow_freq() if freq < 0.0 else freq
+	if f <= 0.0:
+		return 9999.0
+	if f >= 10.0:
+		return 0.0
+	return 10.0 / f
+
+func get_master_volume() -> float:
+	return clampf(float(settings_data.get("master_volume", 1.0)), 0.0, 1.0)
+
+func set_master_volume(linear: float) -> void:
+	var clamped = clampf(linear, 0.0, 1.0)
+	settings_data["master_volume"] = clamped
+	settings_data["muted"] = clamped <= 0.001
+	apply_audio_settings()
+	save_settings()
+
+func is_audio_muted() -> bool:
+	return bool(settings_data.get("muted", false)) or AudioServer.is_bus_mute(0)
+
+func set_audio_muted(muted: bool) -> void:
+	settings_data["muted"] = muted
+	if not muted and float(settings_data.get("master_volume", 1.0)) <= 0.001:
+		settings_data["master_volume"] = 0.75
+	apply_audio_settings()
+	save_settings()
 
 func get_username():
 	if not FileAccess.file_exists(NAME_PATH):
