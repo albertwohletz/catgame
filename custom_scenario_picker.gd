@@ -4,6 +4,8 @@ const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
 const CatInHouseScene = preload("res://cat_in_house.tscn")
 const CatTooltipScene = preload("res://cat_tooltip.tscn")
+const LONG_PRESS_DURATION: float = 0.35
+const DRAG_CANCEL_THRESHOLD: float = 16.0
 
 signal selection_changed(selected_keys: Array[String])
 signal start_requested
@@ -35,6 +37,14 @@ var _fill_btn: Button
 var _clear_btn: Button
 var _shared_tooltip: Control
 var _scroll: ScrollContainer
+var _tooltip_pinned: bool = false
+var _pinned_tile: Control = null
+var _long_press_timer: Timer = null
+var _long_press_tile: Control = null
+var _long_press_cat_node: Node = null
+var _long_press_key: String = ""
+var _long_press_triggered_key: String = ""
+var _press_origin_global: Vector2 = Vector2.ZERO
 
 var _tile_normal_sb: StyleBoxFlat
 var _tile_hover_sb: StyleBoxFlat
@@ -88,7 +98,7 @@ func _build_ui() -> void:
 	_panel.add_child(title)
 
 	var subtitle = Label.new()
-	subtitle.text = "Click cats to toggle · Hover any cat for abilities"
+	subtitle.text = "Tap cats to toggle · Hover or hold any cat for abilities"
 	subtitle.position = Vector2(30, 58)
 	subtitle.size = Vector2(580, 28)
 	subtitle.add_theme_color_override("font_color", UIStyle.INK_MUTED)
@@ -280,6 +290,46 @@ func _build_ui() -> void:
 	_shared_tooltip.tooltip_delay = 0.15
 	add_child(_shared_tooltip)
 
+	_long_press_timer = Timer.new()
+	_long_press_timer.wait_time = LONG_PRESS_DURATION
+	_long_press_timer.one_shot = true
+	_long_press_timer.timeout.connect(_on_picker_long_press_timeout)
+	add_child(_long_press_timer)
+
+func _dismiss_pinned_tooltip() -> void:
+	_tooltip_pinned = false
+	_pinned_tile = null
+	if is_instance_valid(_shared_tooltip):
+		_shared_tooltip.hide_tooltip()
+
+func _on_picker_long_press_timeout() -> void:
+	if not visible or not is_instance_valid(_long_press_tile) or not is_instance_valid(_long_press_cat_node):
+		return
+	_long_press_triggered_key = _long_press_key
+	_tooltip_pinned = true
+	_pinned_tile = _long_press_tile
+	_show_tile_tooltip(_long_press_tile, _long_press_cat_node, true)
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if is_instance_valid(_long_press_timer) and not _long_press_timer.is_stopped():
+		if event is InputEventScreenDrag or event is InputEventMouseMotion:
+			if event.position.distance_to(_press_origin_global) > DRAG_CANCEL_THRESHOLD:
+				_long_press_timer.stop()
+				_long_press_tile = null
+				_long_press_cat_node = null
+	if not _tooltip_pinned:
+		return
+	if event is InputEventScreenDrag:
+		if _long_press_tile == null or event.position.distance_to(_press_origin_global) > DRAG_CANCEL_THRESHOLD:
+			_dismiss_pinned_tooltip()
+		return
+	if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed):
+		var inside_pinned = is_instance_valid(_pinned_tile) and _pinned_tile.get_global_rect().has_point(event.position)
+		if not inside_pinned:
+			_dismiss_pinned_tooltip()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		close_picker()
@@ -375,10 +425,41 @@ func _add_cat_tile(grid: GridContainer, key: String, cat: Cat, is_star: bool) ->
 	check_badge.add_child(check_lbl)
 	tile.add_child(check_badge)
 
-	tile.pressed.connect(func(): toggle_cat(key))
-	tile.mouse_entered.connect(func(): _show_tile_tooltip(tile, cat_node))
+	tile.button_down.connect(func():
+		_long_press_triggered_key = ""
+		_long_press_tile = tile
+		_long_press_cat_node = cat_node
+		_long_press_key = key
+		_press_origin_global = get_viewport().get_mouse_position() if get_viewport() != null else Vector2.ZERO
+		if is_instance_valid(_long_press_timer):
+			_long_press_timer.wait_time = LONG_PRESS_DURATION
+			_long_press_timer.start()
+	)
+	tile.button_up.connect(func():
+		if is_instance_valid(_long_press_timer):
+			_long_press_timer.stop()
+		_long_press_tile = null
+		_long_press_cat_node = null
+	)
+	tile.pressed.connect(func():
+		if is_instance_valid(_long_press_timer):
+			_long_press_timer.stop()
+		if _long_press_triggered_key == key:
+			_long_press_triggered_key = ""
+			return
+		_dismiss_pinned_tooltip()
+		toggle_cat(key)
+	)
+	tile.mouse_entered.connect(func():
+		if not _tooltip_pinned:
+			_show_tile_tooltip(tile, cat_node, false)
+	)
 	tile.mouse_exited.connect(func():
-		if is_instance_valid(_shared_tooltip):
+		if is_instance_valid(_long_press_timer) and _long_press_tile == tile:
+			_long_press_timer.stop()
+			_long_press_tile = null
+			_long_press_cat_node = null
+		if not _tooltip_pinned and is_instance_valid(_shared_tooltip):
 			_shared_tooltip.hide_tooltip()
 	)
 
@@ -389,15 +470,12 @@ func _add_cat_tile(grid: GridContainer, key: String, cat: Cat, is_star: bool) ->
 		"is_star": is_star,
 	}
 
-func _show_tile_tooltip(tile: Control, cat_node: Node) -> void:
+func _show_tile_tooltip(tile: Control, cat_node: Node, immediate: bool = false) -> void:
 	if not visible or not is_instance_valid(_shared_tooltip) or not is_instance_valid(cat_node):
 		return
-	var desired = tile.global_position + Vector2(tile.size.x + 8.0, 8.0)
-	if desired.x + 380.0 > 1900.0:
-		desired.x = tile.global_position.x - 376.0
-	_shared_tooltip.position = desired
-	_shared_tooltip._base_position = desired
-	_shared_tooltip.show_tooltip(cat_node.get_cat_tooltip_text())
+	var tile_rect = tile.get_global_rect()
+	var anchor = Vector2(tile_rect.end.x + 8.0, tile_rect.position.y + 8.0)
+	_shared_tooltip.show_tooltip_at_global(cat_node.get_cat_tooltip_text(), anchor, tile_rect, immediate)
 
 func get_counts() -> Dictionary:
 	var normal_count = 0
@@ -505,8 +583,12 @@ func open_picker() -> void:
 	_refresh_all_visuals()
 
 func close_picker() -> void:
-	if is_instance_valid(_shared_tooltip):
-		_shared_tooltip.hide_tooltip()
+	if is_instance_valid(_long_press_timer):
+		_long_press_timer.stop()
+	_long_press_tile = null
+	_long_press_cat_node = null
+	_long_press_triggered_key = ""
+	_dismiss_pinned_tooltip()
 	visible = false
 	closed.emit()
 

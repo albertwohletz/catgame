@@ -3,6 +3,8 @@ extends Button
 const OutlineShader = preload("res://cat_outline.gdshader")
 const PopularityBingSound = preload("res://sounds/popularity_bing.mp3")
 const UIStyle = preload("res://ui_style.gd")
+const LONG_PRESS_DURATION: float = 0.35
+const DRAG_CANCEL_THRESHOLD: float = 16.0
 
 enum TargetState { INVALID = -1, NORMAL = 0, VALID = 1, CASTING = 2 }
 enum IdleStyle { NONE = 0, BREATHE = 1, CALM = 2, PEPPY = 3, FLOAT = 4 }
@@ -10,6 +12,7 @@ enum IdleStyle { NONE = 0, BREATHE = 1, CALM = 2, PEPPY = 3, FLOAT = 4 }
 @export var cat: Cat
 @export var show_name: bool = false
 @export var interactive_in_house: bool = false
+@export var click_action_enabled: bool = false
 
 signal click_cat(cat_resource, object)
 signal hover_changed(cat_object, is_hovered)
@@ -40,6 +43,12 @@ var _hover_scale_mult: float = 1.0:
 		if _idle_style != IdleStyle.NONE and not _is_override_anim_active():
 			_apply_idle_transform()
 static var _pokeball_icon_cache: ImageTexture = null
+static var _pinned_tooltip_ref: WeakRef = null
+var _tooltip_pinned: bool = false
+var _long_press_timer: Timer = null
+var _long_press_triggered: bool = false
+var _press_origin_global: Vector2 = Vector2.ZERO
+var _is_pointer_down: bool = false
 var delta_x = 0
 var delta_y = 0
 
@@ -434,6 +443,8 @@ func flash_highlight(color: Color = Color(0.4, 0.95, 1.0, 1.0), duration: float 
 func set_target_state(state: int) -> void:
 	# state: CASTING (2), VALID (1), NORMAL (0), INVALID (-1)
 	_target_state = state
+	if state != TargetState.NORMAL and _tooltip_pinned:
+		unpin_tap_tooltip()
 	if state != TargetState.VALID:
 		_animate_hover_scale(false)
 	elif _is_hovered:
@@ -569,6 +580,16 @@ func score_cash_animation(cash, animation_duration):
 	
 func _ready():
 	set_process(false)
+	focus_mode = Control.FOCUS_NONE
+	if not disabled:
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_long_press_timer = Timer.new()
+	_long_press_timer.wait_time = LONG_PRESS_DURATION
+	_long_press_timer.one_shot = true
+	_long_press_timer.timeout.connect(_on_long_press_timeout)
+	add_child(_long_press_timer)
+	button_down.connect(_on_button_down)
+	button_up.connect(_on_button_up)
 	$PopularityLabel.text = str(cat.get_popularity([], 0))
 	$CashLabel.text = str(cat.get_cash([]))
 	UIStyle.style_pop_label($PopularityLabel, 40, 5)
@@ -764,7 +785,127 @@ func refresh_display() -> void:
 	_refresh_idle_animation_state()
 	_update_visual_highlight()
 
+static func dismiss_all_pinned_tooltips(except_node: Node = null) -> void:
+	if _pinned_tooltip_ref == null:
+		return
+	var prev = _pinned_tooltip_ref.get_ref()
+	if prev != null and is_instance_valid(prev) and prev != except_node:
+		prev.unpin_tap_tooltip()
+	elif prev == null or not is_instance_valid(prev):
+		_pinned_tooltip_ref = null
+
+func _get_canvas_rect() -> Rect2:
+	var eff_size = size
+	if eff_size.x <= 1.0 or eff_size.y <= 1.0:
+		eff_size = Vector2(180.0, 140.0)
+	return get_global_transform_with_canvas() * Rect2(Vector2.ZERO, eff_size)
+
+func _contains_viewport_point(viewport_pos: Vector2) -> bool:
+	var local_pos = get_global_transform_with_canvas().affine_inverse() * viewport_pos
+	var eff_size = size if (size.x > 1.0 and size.y > 1.0) else Vector2(180.0, 140.0)
+	return Rect2(Vector2.ZERO, eff_size).has_point(local_pos)
+
+func _is_actionable_click() -> bool:
+	if _target_state != TargetState.NORMAL:
+		return true
+	if interactive_in_house:
+		return cat != null and cat.has_active_ability()
+	return click_action_enabled
+
+func is_tooltip_pinned() -> bool:
+	return _tooltip_pinned
+
+func pin_tap_tooltip() -> void:
+	if cat == null or not is_inside_tree():
+		return
+	dismiss_all_pinned_tooltips(self)
+	_tooltip_pinned = true
+	_pinned_tooltip_ref = weakref(self)
+	var cat_rect = _get_canvas_rect()
+	var anchor = Vector2(cat_rect.end.x + 8.0, cat_rect.position.y + 4.0)
+	var avoid_rect = Rect2(cat_rect.position.x - 26.0, cat_rect.position.y, cat_rect.size.x + 26.0, cat_rect.size.y)
+	$CatTooltip.show_tooltip_immediate(_build_tooltip_text(), anchor, avoid_rect)
+
+func unpin_tap_tooltip() -> void:
+	_tooltip_pinned = false
+	if _pinned_tooltip_ref != null and _pinned_tooltip_ref.get_ref() == self:
+		_pinned_tooltip_ref = null
+	if has_node("CatTooltip"):
+		$CatTooltip.hide_tooltip()
+
+func toggle_tap_tooltip() -> void:
+	if _tooltip_pinned:
+		unpin_tap_tooltip()
+	else:
+		pin_tap_tooltip()
+
+func _on_button_down() -> void:
+	_is_pointer_down = true
+	_long_press_triggered = false
+	_press_origin_global = get_viewport().get_mouse_position() if get_viewport() != null else Vector2.ZERO
+	if _is_actionable_click() and _target_state == TargetState.NORMAL and is_instance_valid(_long_press_timer):
+		_long_press_timer.wait_time = LONG_PRESS_DURATION
+		_long_press_timer.start()
+
+func _on_button_up() -> void:
+	_is_pointer_down = false
+	if is_instance_valid(_long_press_timer):
+		_long_press_timer.stop()
+
+func _on_long_press_timeout() -> void:
+	if not _is_pointer_down or not is_visible_in_tree():
+		return
+	_long_press_triggered = true
+	pin_tap_tooltip()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and event.pressed and _is_pointer_down:
+		if _contains_viewport_point(event.position):
+			_press_origin_global = event.position
+	if _is_pointer_down and is_instance_valid(_long_press_timer) and not _long_press_timer.is_stopped():
+		if event is InputEventScreenDrag or event is InputEventMouseMotion:
+			if event.position.distance_to(_press_origin_global) > DRAG_CANCEL_THRESHOLD:
+				_long_press_timer.stop()
+				_is_pointer_down = false
+	if not _tooltip_pinned:
+		return
+	if event is InputEventScreenDrag:
+		if not _is_pointer_down or event.position.distance_to(_press_origin_global) > DRAG_CANCEL_THRESHOLD:
+			unpin_tap_tooltip()
+		return
+	if event is InputEventScreenTouch and event.pressed:
+		if not _contains_viewport_point(event.position):
+			unpin_tap_tooltip()
+	elif event is InputEventMouseButton and event.pressed:
+		if not _contains_viewport_point(event.position):
+			unpin_tap_tooltip()
+	elif event.is_action_pressed("cancel") or event.is_action_pressed("ui_cancel"):
+		unpin_tap_tooltip()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_is_pointer_down = false
+		if is_instance_valid(_long_press_timer):
+			_long_press_timer.stop()
+		if _tooltip_pinned:
+			unpin_tap_tooltip()
+		elif has_node("CatTooltip"):
+			$CatTooltip.hide_tooltip()
+
+func _exit_tree() -> void:
+	if _pinned_tooltip_ref != null and _pinned_tooltip_ref.get_ref() == self:
+		_pinned_tooltip_ref = null
+
 func _on_pressed() -> void:
+	if is_instance_valid(_long_press_timer):
+		_long_press_timer.stop()
+	if _long_press_triggered:
+		_long_press_triggered = false
+		return
+	if not _is_actionable_click():
+		toggle_tap_tooltip()
+		return
+	dismiss_all_pinned_tooltips()
 	$CatTooltip.hide_tooltip()
 	emit_signal("click_cat", cat, self)
 	
@@ -811,14 +952,22 @@ func _on_mouse_entered():
 	elif interactive_in_house and cat != null and cat.has_active_ability():
 		_update_visual_highlight()
 	emit_signal("hover_changed", self, true)
-	$CatTooltip.show_tooltip(_build_tooltip_text())
+	dismiss_all_pinned_tooltips(self)
+	if not _tooltip_pinned and cat != null:
+		var cat_rect = _get_canvas_rect()
+		var anchor = Vector2(cat_rect.end.x + 8.0, cat_rect.position.y + 4.0)
+		var avoid_rect = Rect2(cat_rect.position.x - 26.0, cat_rect.position.y, cat_rect.size.x + 26.0, cat_rect.size.y)
+		$CatTooltip.show_tooltip_at_global(_build_tooltip_text(), anchor, avoid_rect, false)
 
 func _on_mouse_exited():
 	_is_hovered = false
+	if is_instance_valid(_long_press_timer):
+		_long_press_timer.stop()
 	if _target_state == TargetState.VALID:
 		_animate_hover_scale(false)
 		_update_visual_highlight()
 	elif interactive_in_house and cat != null and cat.has_active_ability():
 		_update_visual_highlight()
 	emit_signal("hover_changed", self, false)
-	$CatTooltip.hide_tooltip()
+	if not _tooltip_pinned:
+		$CatTooltip.hide_tooltip()

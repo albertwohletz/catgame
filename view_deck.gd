@@ -1,6 +1,7 @@
 extends Node2D
 
 const UIStyle = preload("res://ui_style.gd")
+const CatInHouseScript = preload("res://cat_in_house.gd")
 
 @export var cat_in_house: PackedScene
 var sprites : Array[Node] = []
@@ -62,7 +63,7 @@ func draw_cats(cats : Array[Cat], pick_cat: bool, title_override: String = "") -
 	else:
 		$HeaderPanel/TitleLabel.text = "Cats Outside (%d)" % total_count
 
-	$HeaderPanel/SubtitleLabel.text = "Click any cat to invite it in!" if pick_cat else "Sorted: ★ Star → Active → Cost  ·  Hover any cat for abilities"
+	$HeaderPanel/SubtitleLabel.text = "Tap any cat to invite it in · Hold for abilities" if pick_cat else "Sorted: ★ Star → Active → Cost  ·  Tap or hover any cat for abilities"
 	$Exit.text = "Cancel Fetch" if pick_cat else "← Back"
 
 	var grid: GridContainer = $DeckCard/DeckScroll/DeckMargin/DeckGrid
@@ -94,6 +95,7 @@ func draw_cats(cats : Array[Cat], pick_cat: bool, title_override: String = "") -
 
 		var slot = Panel.new()
 		slot.custom_minimum_size = Vector2(204, 198)
+		slot.mouse_filter = Control.MOUSE_FILTER_PASS
 		var border_col = Color("#D4A024") if cat.star else Color(0.48, 0.29, 0.16, 0.42)
 		var border_w = 3 if cat.star else 2
 		slot.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, border_col, 14, border_w, 2, 0, 0))
@@ -103,11 +105,11 @@ func draw_cats(cats : Array[Cat], pick_cat: bool, title_override: String = "") -
 		sprites.append(cat_in_house_instance)
 		cat_in_house_instance.cat = cat
 		cat_in_house_instance.show_name = true
+		cat_in_house_instance.mouse_filter = Control.MOUSE_FILTER_PASS
+		cat_in_house_instance.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if pick_cat:
+			cat_in_house_instance.click_action_enabled = true
 			cat_in_house_instance.connect("click_cat", _on_click_cat)
-			cat_in_house_instance.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		else:
-			cat_in_house_instance.disabled = true
 		cat_in_house_instance.position = Vector2(20, 8)
 		slot.add_child(cat_in_house_instance)
 
@@ -166,6 +168,7 @@ func _clear_entries() -> void:
 	sprites = []
 
 func clean_up() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	self.hide()
 	_clear_entries()
 

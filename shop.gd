@@ -2,6 +2,7 @@ extends Node2D
 
 const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
+const CatInHouseScript = preload("res://cat_in_house.gd")
 const BuyCatSound = preload("res://sounds/kaching.mp3")
 
 @export var available_cat_types : Array[Cat]
@@ -228,6 +229,7 @@ func _find_shop_card_for_cat(cat: Cat) -> Node:
 	return null
 
 func _on_buy_cat(cat : Cat):
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	print("Buying " + cat.name)
 	if popularity >= cat.cost:
 		popularity -= cat.cost
@@ -246,6 +248,7 @@ func _on_buy_cat(cat : Cat):
 	update_labels()
 
 func undo_last_purchase() -> bool:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if _undo_stack.is_empty():
 		return false
 	var last: Dictionary = _undo_stack.pop_back()
@@ -272,11 +275,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _on_end_day_pressed() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	print("_on_end_day_pressed")
 	emit_signal("scene_ended") # Replace with function body.
 
 
 func _on_upgrade_tree_button_pressed() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	var cost = get_cat_tower_upgrade_cost(cat_tower_size)
 	if cash >= cost:
 		var prev_size = cat_tower_size
@@ -293,6 +298,7 @@ func _on_upgrade_tree_button_pressed() -> void:
 		$UpgradeSound2.play()
 
 func _on_view_deck_btn_pressed() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	$ViewDeck.visible = true
 	$ViewDeck.draw_cats(current_cats, false, "Your Deck (%d)" % current_cats.size())
 

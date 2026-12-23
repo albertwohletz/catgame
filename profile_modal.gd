@@ -2,6 +2,7 @@ extends Control
 
 const UIStyle = preload("res://ui_style.gd")
 const CatInHouseScene = preload("res://cat_in_house.tscn")
+const CatInHouseScript = preload("res://cat_in_house.gd")
 
 signal profile_saved
 
@@ -299,12 +300,14 @@ func _ensure_catalogue_grid_built() -> void:
 	for cat in _catalogue_cats:
 		var slot = Panel.new()
 		slot.custom_minimum_size = Vector2(206, 198)
+		slot.mouse_filter = Control.MOUSE_FILTER_PASS
 		_catalogue_grid.add_child(slot)
 
 		var cat_node = CatInHouseScene.instantiate()
 		cat_node.cat = cat
 		cat_node.show_name = true
-		cat_node.disabled = true
+		cat_node.mouse_filter = Control.MOUSE_FILTER_PASS
+		cat_node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		cat_node.position = Vector2(20, 8)
 		slot.add_child(cat_node)
 
@@ -343,6 +346,7 @@ func _ensure_catalogue_grid_built() -> void:
 		})
 
 func set_filter_mode(mode: int) -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	_filter_mode = mode
 	UIStyle.style_button(_filter_all_btn, "amber" if mode == FilterMode.ALL else "cream", 20, 14)
 	UIStyle.style_button(_filter_won_btn, "amber" if mode == FilterMode.WON else "cream", 20, 14)
@@ -421,6 +425,7 @@ func open_profile() -> void:
 	visible = true
 
 func close_profile() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	visible = false
 
 func _on_save_names_pressed() -> void:

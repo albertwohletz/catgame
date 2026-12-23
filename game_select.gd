@@ -4,6 +4,7 @@ const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
 const CustomScenarioPicker = preload("res://custom_scenario_picker.gd")
 const ProfileModal = preload("res://profile_modal.gd")
+const CatInHouseScript = preload("res://cat_in_house.gd")
 
 var CATS_DIRECTORY = "res://cats/"
 @export var cats_out : Array[Cat]
@@ -178,7 +179,12 @@ func _apply_theme() -> void:
 		$StatLegend.offset_left = 758.0
 		$StatLegend.offset_right = 1396.0
 		$StatLegend.add_theme_font_size_override("normal_font_size", 19)
-		$StatLegend.text = "[right][outline_size=4][outline_color=#3B2314][color=%s]Popularity[/color][/outline_color][/outline_size]  •  [outline_size=4][outline_color=#123B22][color=%s]Cash[/color][/outline_color][/outline_size]  •  [color=#6E5442]Hover cats for info[/color][/right]" % [UIStyle.POP_HEX_BRIGHT, UIStyle.CASH_HEX_BRIGHT]
+		$StatLegend.text = "[right][outline_size=4][outline_color=#3B2314][color=%s]Popularity[/color][/outline_color][/outline_size]  •  [outline_size=4][outline_color=#123B22][color=%s]Cash[/color][/outline_color][/outline_size]  •  [color=#6E5442]Tap or hover cats for info[/color][/right]" % [UIStyle.POP_HEX_BRIGHT, UIStyle.CASH_HEX_BRIGHT]
+
+	# Give CatsAvailable real 180x176 cell hitboxes while preserving the exact 252x194 grid stride
+	if has_node("CatsAvailable"):
+		$CatsAvailable.add_theme_constant_override("h_separation", 72)
+		$CatsAvailable.add_theme_constant_override("v_separation", 18)
 
 	_how_to_play_btn = Button.new()
 	_how_to_play_btn.name = "HowToPlayButton"
@@ -424,6 +430,7 @@ func _setup_profile_modal() -> void:
 	profile_modal.setup(catalogue_cats)
 
 func open_profile() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if is_instance_valid(profile_modal):
 		profile_modal.open_profile()
 
@@ -487,7 +494,7 @@ func _setup_how_to_play_modal() -> void:
 		"",
 		"[b]• Le Chet Shoppe:[/b] Spend [color=%s]Popularity[/color] to recruit new cats into your deck and spend [color=%s]Cash[/color] to add slots to your Cat Tower. Use [b]← Undo[/b] if you misclick!" % [UIStyle.POP_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM],
 		"",
-		"[b]• Active Abilities & I.O.U. Debt:[/b] Cats glowing [b]blue[/b] on your tower have clickable abilities (hover any cat to read its effect). Ending a day below 0 Cash or Popularity triggers a [color=%s]-10 I.O.U. penalty[/color] on the other stat." % UIStyle.NOISE_HEX,
+		"[b]• Active Abilities & I.O.U. Debt:[/b] Cats glowing [b]blue[/b] on your tower have clickable abilities (tap or hover any cat — or hold an active cat — to read its effect). Ending a day below 0 Cash or Popularity triggers a [color=%s]-10 I.O.U. penalty[/color] on the other stat." % UIStyle.NOISE_HEX,
 		"",
 		"[b]• Starting Deck:[/b] Every run begins with 10 cats — 4 Chill Cats (+1 Pop), 4 noisy Roomba Cats (+2 Pop, ♫ Noise), and 2 Fat Cats (+$1 Cash).",
 	])
@@ -504,6 +511,7 @@ func _setup_how_to_play_modal() -> void:
 	card.add_child(close_btn)
 
 func open_how_to_play() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if is_instance_valid(_how_to_play_modal):
 		_how_to_play_modal.move_to_front()
 		_how_to_play_modal.visible = true
@@ -521,6 +529,7 @@ func _on_copy_code_pressed() -> void:
 		)
 
 func open_custom_picker() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if is_instance_valid(custom_picker):
 		custom_picker.set_selected_keys(custom_cat_keys)
 		custom_picker.set_share_code(selected_scenario_code if is_custom_selection_valid() else "")
@@ -668,6 +677,7 @@ func add_cat(cat : Cat):
 	var cat_in_house_instance = cat_in_house.instantiate()
 	cat_in_house_instance.cat = cat
 	cat_in_house_instance.show_name = true
+	cat_in_house_instance.custom_minimum_size = Vector2(180, 176)
 	$CatsAvailable.add_child(cat_in_house_instance)
 	var name_lbl = cat_in_house_instance.get_node_or_null("CatLabel")
 	if name_lbl is Label:
@@ -675,6 +685,7 @@ func add_cat(cat : Cat):
 		name_lbl.add_theme_font_size_override("font_size", 20)
 
 func set_cats_available(cats : Array[Cat]):
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	clear_node_children($CatsAvailable)
 	cats_out = cats
 	var x = 100
@@ -911,6 +922,7 @@ func _on_scenario_list_item_selected(index: int) -> void:
 		_ensure_leaderboard_loaded(scenario_id)
 
 func _on_button_pressed() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and not is_custom_selection_valid():
 		return
 	emit_signal("start_game", cats_out)

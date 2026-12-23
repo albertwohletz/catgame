@@ -6,6 +6,7 @@ const CatLinkEffect = preload("res://cat_link_effect.gd")
 const CatAbilityEffects = preload("res://cat_ability_effects.gd")
 const CatExtraEffects = preload("res://cat_extra_effects.gd")
 const CatPassiveEffects = preload("res://cat_passive_effects.gd")
+const CatInHouseScript = preload("res://cat_in_house.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
 const TowerCrashSound = preload("res://sounds/hammer_wood.mp3")
 
@@ -117,6 +118,7 @@ func extra_cat(num_cat : int, source_cat_node: Node = null):
 	refresh_ui()
 		
 func open_door():
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	var starting_trouble = trouble
 	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting:
 		return
@@ -793,6 +795,7 @@ func update_stats():
 func lose_day(trouble: bool):
 	if day_over:
 		return
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	day_over = true
 	_update_next_cat_button()
 	if targeting_ability:
@@ -1497,6 +1500,7 @@ func score_cat(cat_in_house: Variant, animation_duration):
 func end_day() -> void:
 	if ending_day or teleporting:
 		return
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if targeting_ability:
 		cancel_targeting()
 	ending_day = true
@@ -1535,6 +1539,7 @@ func end_day() -> void:
 	emit_signal("scene_ended", trouble >= GameConstants.MAX_NOISE or house_full)
 	
 func view_deck(pick_cat : bool):
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	$ViewDeck.visible = true
 	var title = ("Pick a Cat to Fetch (%d)" % cats_outside.size()) if pick_cat else ("Cats Outside (%d)" % cats_outside.size())
 	$ViewDeck.draw_cats(cats_outside, pick_cat, title)
@@ -1586,6 +1591,7 @@ func _on_next_cat_button_pressed() -> void:
 
 
 func _on_settings_button_pressed() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	_reset_run_control_confirmations()
 	$Settings.show()
 

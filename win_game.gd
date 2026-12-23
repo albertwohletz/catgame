@@ -2,6 +2,7 @@ extends Node2D
 
 const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
+const CatInHouseScript = preload("res://cat_in_house.gd")
 
 @export var cat_in_house: PackedScene
 var run_stats
@@ -62,12 +63,16 @@ func set_stats(stats: RunStats):
 
 	run_stats.cats.sort_custom(_sort_cats_by_cost)
 	var cats_grid = $CatsScroll/CatsMargin/Cats
+	cats_grid.add_theme_constant_override("h_separation", 32)
+	cats_grid.add_theme_constant_override("v_separation", 20)
 	for child in cats_grid.get_children():
 		child.queue_free()
 	
 	for cat in run_stats.cats:
 		var cat_node = cat_in_house.instantiate()
 		cat_node.cat = cat
+		cat_node.custom_minimum_size = Vector2(180, 140)
+		cat_node.mouse_filter = Control.MOUSE_FILTER_PASS
 		cats_grid.add_child(cat_node)
 		
 	if run_stats.scenario != GameConstants.CUSTOM_SCENARIO_ID:
@@ -93,6 +98,7 @@ func _sort_cats_by_cost(cat_a: Cat, cat_b: Cat):
 
 
 func _on_new_game_button_pressed() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
 	emit_signal("new_game")
 
 

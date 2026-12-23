@@ -30,6 +30,7 @@ func get_tests() -> Array[String]:
 		"test_static_cats_get_basic_idle_animation_without_affecting_animated_cats",
 		"test_view_deck_scrolls_sorts_and_groups_duplicates",
 		"test_shop_undo_restores_cats_sold_out_and_tower_upgrades",
+		"test_tap_to_inspect_tooltips_and_long_press_on_touch",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -522,3 +523,158 @@ func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:
 	assert_false(card.get_node("BuyButton").disabled, "Undo re-enables affordable cat button")
 	assert_true(undo_btn.disabled, "Undo disables again when stack is empty")
 	await free_node(shop)
+
+func test_tap_to_inspect_tooltips_and_long_press_on_touch() -> void:
+	var CatInHouseScript = preload("res://cat_in_house.gd")
+	var GameSelectScene = preload("res://game_select.tscn")
+	var HouseScene = preload("res://house.tscn")
+
+	# 1. GameSelect: cats have full hitboxes (not 0x0) and single tap toggles pinned unclipped tooltips
+	var gs = GameSelectScene.instantiate()
+	tree.root.add_child(gs)
+	await wait_frames(2)
+
+	var grid: GridContainer = gs.get_node("CatsAvailable")
+	assert_true(grid.get_child_count() >= 7, "Scenario 0 should display cats in CatsAvailable")
+	var c0 = grid.get_child(0)
+	var c1 = grid.get_child(1)
+	var c6 = grid.get_child(6) # Rightmost column in row 1
+	assert_true(c0.size.x >= 180.0 and c0.size.y >= 140.0, "GameSelect CatInHouse must have a real tappable hitbox")
+	assert_eq(int(round(c1.position.x - c0.position.x)), 252, "GameSelect column stride stays 252px")
+
+	# Tap c0 -> tooltip immediately pins & displays
+	c0._on_pressed()
+	await wait_frames(1)
+	assert_true(c0.is_tooltip_pinned(), "Tapping cat in Scenario Select should pin tooltip")
+	assert_true(c0.get_node("CatTooltip").visible, "Tapped cat tooltip should appear immediately")
+	assert_true(c0.get_node("CatTooltip").top_level, "Pinned tooltip floats top_level above grids/scroll containers")
+
+	# Tap c6 (right edge) -> switches pinned tooltip cleanly & flips left inside viewport
+	c6._on_pressed()
+	await wait_frames(2)
+	assert_false(c0.is_tooltip_pinned(), "Tapping second cat dismisses first cat's pinned tooltip")
+	assert_false(c0.get_node("CatTooltip").visible)
+	assert_true(c6.is_tooltip_pinned())
+	var tt6 = c6.get_node("CatTooltip")
+	assert_true(tt6.visible)
+	var vp_size = tt6.get_viewport_rect().size
+	assert_true(tt6.global_position.x >= 12.0 and tt6.global_position.x + tt6.size.x <= vp_size.x - 12.0 + 0.5, "Right-edge tapped tooltip clamps cleanly inside viewport")
+	assert_true(tt6.global_position.x < c6.global_position.x, "Right-edge tapped tooltip flips to the left of the cat")
+
+	# Tap c6 again -> toggles off
+	c6._on_pressed()
+	assert_false(c6.is_tooltip_pinned(), "Tapping same cat again dismisses tooltip")
+	assert_false(tt6.visible)
+
+	# Tap c0, then simulate touch outside -> dismisses tooltip
+	c0._on_pressed()
+	assert_true(c0.is_tooltip_pinned())
+	var touch_out = InputEventScreenTouch.new()
+	touch_out.pressed = true
+	touch_out.position = Vector2(10, 10)
+	c0._input(touch_out)
+	assert_false(c0.is_tooltip_pinned(), "Tapping outside dismisses pinned tooltip")
+	assert_false(c0.get_node("CatTooltip").visible)
+
+	# Profile / Cat-alogue cards are tappable (not disabled)
+	gs.open_profile()
+	await wait_frames(1)
+	var cat_card_node = gs.profile_modal._cat_cards[0]["cat_node"]
+	assert_false(cat_card_node.disabled, "Profile Cat-alogue cats must not be disabled so touch taps work")
+	cat_card_node._on_pressed()
+	assert_true(cat_card_node.is_tooltip_pinned(), "Tapping Cat-alogue cat opens pinned tooltip")
+	gs.profile_modal.close_profile()
+	assert_false(cat_card_node.is_tooltip_pinned(), "Closing Profile dismisses pinned tooltip")
+
+	# Custom Scenario Picker: short tap toggles selection; long-press pins tooltip without toggling
+	gs.open_custom_picker()
+	await wait_frames(1)
+	var picker = gs.custom_picker
+	var test_key = "bongo_cat"
+	var tile_info = picker._tiles[test_key]
+	var tile_btn: Button = tile_info["button"]
+	assert_false(test_key in picker.get_selected_keys())
+	tile_btn.emit_signal("button_down")
+	picker._on_picker_long_press_timeout()
+	tile_btn.emit_signal("button_up")
+	tile_btn.emit_signal("pressed")
+	assert_true(picker._shared_tooltip.visible, "Long-pressing Custom Scenario tile shows ability tooltip")
+	assert_false(test_key in picker.get_selected_keys(), "Long-press inspect must not toggle selection on release")
+	tile_btn.emit_signal("pressed")
+	assert_true(test_key in picker.get_selected_keys(), "Short tap in Custom Scenario Picker still toggles selection")
+	picker.close_picker()
+	await free_node(gs)
+
+	# 2. Shop: tapping cat sprite inspects stats without buying; buying dismisses tooltip
+	var bongo = load_cat_copy("bongo_cat")
+	var shop_avail: Array[Cat] = [bongo]
+	var shop_owned: Array[Cat] = []
+	var shop = _spawn_shop(shop_avail, shop_owned, 10, 0, 5, 1)
+	await wait_frames(2)
+	var shop_cat_node = shop.cats_in_shop[0].get_node("CatInHouse")
+	shop_cat_node._on_pressed()
+	assert_true(shop_cat_node.is_tooltip_pinned(), "Tapping cat sprite in Shop pins stats tooltip")
+	assert_eq(shop.popularity, 10, "Tapping cat sprite in Shop must not buy the cat")
+	shop.cats_in_shop[0]._on_buy_button_pressed()
+	assert_false(shop_cat_node.is_tooltip_pinned(), "Buying cat dismisses pinned tooltip")
+	assert_eq(shop.popularity, 7)
+	await free_node(shop)
+
+	# 3. ViewDeck: browse mode taps inspect; fetch mode short tap picks, long-press inspects without picking
+	var vd = ViewDeckScene.instantiate()
+	tree.root.add_child(vd)
+	await wait_frames(1)
+	var browse_cats: Array[Cat] = [load_cat_copy("police_cat")]
+	vd.draw_cats(browse_cats, false)
+	await wait_frames(1)
+	var browse_node = vd.sprites[0]
+	assert_false(browse_node.disabled, "ViewDeck browse mode must allow taps for tooltips")
+	browse_node._on_pressed()
+	assert_true(browse_node.is_tooltip_pinned(), "Tapping cat in ViewDeck browse mode pins tooltip")
+
+	var picked: Array = []
+	vd.picked_cat.connect(func(c): picked.append(c))
+	vd.draw_cats(browse_cats, true)
+	await wait_frames(1)
+	var pick_node = vd.sprites[0]
+	pick_node._on_button_down()
+	pick_node._on_long_press_timeout()
+	pick_node._on_button_up()
+	pick_node._on_pressed()
+	assert_true(pick_node.is_tooltip_pinned(), "Long-pressing in Fetch picker pins tooltip")
+	assert_eq(picked.size(), 0, "Long-pressing in Fetch picker must not pick the cat")
+	pick_node._on_pressed()
+	assert_eq(picked.size(), 1, "Short tap in Fetch picker picks the cat")
+	await free_node(vd)
+
+	# 4. House: passive cat taps inspect immediately; active cat short-tap activates, long-press inspects
+	var house = HouseScene.instantiate()
+	var h_cats: Array[Cat] = [load_cat_copy("chill_cat"), load_cat_copy("police_cat")]
+	house.cat_resources = h_cats
+	house.cat_tower_size = 5
+	tree.root.add_child(house)
+	await wait_frames(2)
+	house.next_cat = h_cats[0]
+	var chill_sp = house.open_door()
+	house.next_cat = h_cats[1]
+	var police_sp = house.open_door()
+	await wait_frames(1)
+
+	chill_sp._on_pressed()
+	assert_true(chill_sp.is_tooltip_pinned(), "Tapping passive cat in House pins tooltip immediately")
+	assert_false(house.targeting_ability)
+
+	# Long-press Police Cat -> pins tooltip without entering targeting mode
+	police_sp._on_button_down()
+	police_sp._on_long_press_timeout()
+	police_sp._on_button_up()
+	police_sp._on_pressed()
+	assert_true(police_sp.is_tooltip_pinned(), "Long-pressing active cat in House pins tooltip")
+	assert_false(house.targeting_ability, "Long-pressing active cat must not trigger its ability")
+
+	# Short tap Police Cat -> dismisses tooltip and enters targeting mode
+	police_sp._on_pressed()
+	assert_false(police_sp.is_tooltip_pinned())
+	assert_true(house.targeting_ability, "Short tap on active cat triggers its ability normally")
+	CatInHouseScript.dismiss_all_pinned_tooltips()
+	await free_node(house)
