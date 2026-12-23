@@ -8,7 +8,6 @@
 
 [node name="GameOver" type="Node2D"]
 script = ExtResource("1_8u835")
-tower_size = 5
 
 [node name="Background" type="Sprite2D" parent="."]
 position = Vector2(957.55, 538.473)
@@ -102,8 +101,8 @@ offset_right = 740.0
 offset_bottom = 552.0
 theme_override_font_sizes/normal_font_size = 28
 bbcode_enabled = true
-scroll_active = false
 text = "Days Played: 25 / 25"
+scroll_active = false
 
 [node name="CodeRow" type="Control" parent="StatsCard"]
 visible = false

@@ -149,5 +149,5 @@ offset_bottom = 276.0
 theme_override_font_sizes/normal_font_size = 23
 bbcode_enabled = true
 text = "[color=green]Noise Chance: 0 / 0[/color]"
-horizontal_alignment = 1
 scroll_active = false
+horizontal_alignment = 1

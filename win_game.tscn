@@ -1,35 +1,12 @@
-[gd_scene load_steps=72 format=3 uid="uid://cjunag0b5v0kb"]
+[gd_scene load_steps=60 format=3 uid="uid://cjunag0b5v0kb"]
 
 [ext_resource type="Script" uid="uid://bjgyoi24li1es" path="res://win_game.gd" id="1_kf1ky"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="2_pslnv"]
 [ext_resource type="PackedScene" uid="uid://3vxk7ocbdxwv" path="res://cats/party_cat.tscn" id="3_ejjhu"]
-[ext_resource type="Texture2D" uid="uid://kpbqc1jwbvun" path="res://sprites/buttons/CGB02-green_L_btn.png" id="3_pslnv"]
 [ext_resource type="Texture2D" uid="uid://ckbwkf8h4bjnx" path="res://sprites/cats/meow_glare.png" id="5_bmn5l"]
 [ext_resource type="Texture2D" uid="uid://qc37bsil34g6" path="res://sprites/buttons/CGB02-green_M_btn.png" id="5_hmiuj"]
 [ext_resource type="AudioStream" uid="uid://oda14iuande2" path="res://sounds/meow_victory.mp3" id="7_ticir"]
 [ext_resource type="Texture2D" uid="uid://y4w4sgctp75b" path="res://sprites/icons/clipboard.svg" id="8_5mrwl"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_b4vyu"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_t054u"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_rkvnv"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hm7kt"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_vuf8y"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_8npfh"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ema6g"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_aficb"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_8gx86"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_51qk6"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_qpgqk"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ejjhu"]
 
