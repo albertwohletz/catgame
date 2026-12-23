@@ -42,6 +42,7 @@ func get_tests() -> Array[String]:
 		"test_passive_entry_and_end_day_synergy_animations",
 		"test_pokemaster_summon_all_pokemon_and_edge_cases",
 		"test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence",
+		"test_score_cat_handles_freed_sprite_mid_animation",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -1176,4 +1177,31 @@ func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	assert_eq(house.total_pop, 10, "End-day scoring for Rave Cat must exclude silenced noisy cats")
 	assert_eq(house.total_cash, 2, "End-day scoring for DJ Cat must exclude silenced noisy cats")
 	assert_false(bongo_silenced.silenced, "Silenced flag resets during cleanup AFTER scoring finishes")
+	await free_node(house)
+
+func test_score_cat_handles_freed_sprite_mid_animation() -> void:
+	# Reproduces crash when a Pop+Cash cat (e.g. buffed Witch Cat / Chef Cat) is being scored
+	# and its sprite is freed mid-await by boot_cat / display_cats before the Cash phase resumes.
+	var witch = load_cat_copy("witch_cat") # 0 pop, -1 cash -> buffed to +1 pop, -1 cash
+	var police = load_cat_copy("police_cat")
+	var photo = load_cat_copy("photographer_cat")
+	var house = _spawn_house([witch, police, photo], 5, 10, 10)
+	house.score_animation_delay = 0.08
+	await wait_frames(1)
+
+	var witch_sp = _admit_specific_cat(house, witch)
+	var police_sp = _admit_specific_cat(house, police)
+	var photo_sp = _admit_specific_cat(house, photo)
+
+	# Buff Witch Cat (+1 pop, -1 cash), then photograph it and immediately boot it mid-scoring
+	house._on_click_cat(witch, witch_sp)
+	house._on_click_cat(witch, witch_sp)
+	house.score_cat(witch_sp, 0.08)
+	# Immediately boot Witch Cat (frees witch_sp while score_cat is awaiting between Pop and Cash!)
+	house._on_click_cat(police, police_sp)
+	house._on_click_cat(witch, witch_sp)
+	await tree.create_timer(0.22).timeout
+
+	assert_eq(house.total_pop, 11, "Pop phase still scored +1 cleanly")
+	assert_eq(house.total_cash, 9, "Cash phase completes cleanly without freed-Object type error")
 	await free_node(house)

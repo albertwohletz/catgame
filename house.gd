@@ -219,18 +219,28 @@ func _spawn_cat_link_effect(source_node: Node, target_node: Node, curve_bias: fl
 	fx.setup(from_pt, to_pt, link_style, travel, hold, fade, curve_bias)
 	add_child(fx)
 
+	var target_ref = weakref(target_node)
+	var target_cat: Cat = target_node.cat
 	fx.arrived.connect(func():
 		if not is_inside_tree():
 			return
 		if is_instance_valid(_link_chime_player):
 			_link_chime_player.pitch_scale = cfg["chime_pitch"]
 			_link_chime_player.play()
-		if is_instance_valid(target_node) and target_node.has_method("play_link_pop"):
-			target_node.play_link_pop(flash_col, maxf(0.45, score_animation_delay * 0.45))
+		var live_target = target_ref.get_ref()
+		if live_target == null or not is_instance_valid(live_target):
+			live_target = _find_sprite_for_cat(target_cat)
+		if is_instance_valid(live_target) and live_target.has_method("play_link_pop"):
+			live_target.play_link_pop(flash_col, maxf(0.45, score_animation_delay * 0.45))
 		var score_lead = minf(0.18, travel * 0.52)
 		await get_tree().create_timer(score_lead).timeout
-		if is_inside_tree() and is_instance_valid(target_node) and not day_over:
-			score_cat(target_node, score_animation_delay)
+		if not is_inside_tree() or day_over:
+			return
+		var score_target = target_ref.get_ref()
+		if score_target == null or not is_instance_valid(score_target):
+			score_target = _find_sprite_for_cat(target_cat)
+		if is_instance_valid(score_target):
+			score_cat(score_target, score_animation_delay)
 	)
 	return fx
 
@@ -272,11 +282,15 @@ func _play_witch_buff_animation(source_node: Node, target_node: Node) -> void:
 	var hold = maxf(0.22, minf(0.90, score_animation_delay * 0.72))
 	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
 		source_node.play_link_pop(Color("#A855F7"), maxf(0.40, travel + 0.2))
+	var target_ref = weakref(target_node)
 	var fx = CatAbilityEffects.create_witch_spell(from_pt, to_pt, travel, hold)
 	add_child(fx)
 	fx.impact.connect(func():
-		if is_inside_tree() and is_instance_valid(target_node) and target_node.has_method("play_link_pop"):
-			target_node.play_link_pop(Color("#C084FC"), maxf(0.50, hold * 0.65))
+		if not is_inside_tree():
+			return
+		var live_target = target_ref.get_ref()
+		if live_target != null and is_instance_valid(live_target) and live_target.has_method("play_link_pop"):
+			live_target.play_link_pop(Color("#C084FC"), maxf(0.50, hold * 0.65))
 	)
 
 func _play_photographer_animation(source_node: Node, target_node: Node) -> void:
@@ -290,14 +304,21 @@ func _play_photographer_animation(source_node: Node, target_node: Node) -> void:
 	var snap_tex: Texture2D = target_node.get_current_frame_texture() if target_node.has_method("get_current_frame_texture") else null
 	var snap_dur = minf(0.16, maxf(0.03, score_animation_delay))
 	var hold_dur = maxf(0.20, minf(1.25, score_animation_delay * 0.95))
+	var target_ref = weakref(target_node)
+	var target_cat: Cat = target_node.cat
 	var fx = CatAbilityEffects.create_photo_flash(from_pt, to_pt, snap_tex, snap_dur, hold_dur)
 	add_child(fx)
 	fx.impact.connect(func():
-		if not is_inside_tree() or not is_instance_valid(target_node):
+		if not is_inside_tree():
 			return
-		if target_node.has_method("play_link_pop"):
-			target_node.play_link_pop(Color("#FFFFFF"), 0.38)
-		score_cat(target_node, score_animation_delay)
+		var live_target = target_ref.get_ref()
+		if live_target == null or not is_instance_valid(live_target):
+			live_target = _find_sprite_for_cat(target_cat)
+		if not is_instance_valid(live_target):
+			return
+		if live_target.has_method("play_link_pop"):
+			live_target.play_link_pop(Color("#FFFFFF"), 0.38)
+		score_cat(live_target, score_animation_delay)
 	)
 
 func _play_coffee_refresh_animation(source_node: Node, refreshed_sprites: Array[Node]) -> void:
@@ -315,6 +336,7 @@ func _play_coffee_refresh_animation(source_node: Node, refreshed_sprites: Array[
 		if not is_instance_valid(target_sp):
 			continue
 		var to_pt = to_local(target_sp.get_sprite_center_global())
+		var cup_ref = weakref(target_sp)
 		var cup_fx = CatAbilityEffects.create_coffee_cup(from_pt, to_pt, travel, hold, float(i) * stagger)
 		add_child(cup_fx)
 		cup_fx.impact.connect(func():
@@ -323,8 +345,9 @@ func _play_coffee_refresh_animation(source_node: Node, refreshed_sprites: Array[
 			if is_instance_valid(_link_chime_player):
 				_link_chime_player.pitch_scale = 1.50
 				_link_chime_player.play()
-			if is_instance_valid(target_sp) and target_sp.has_method("play_caffeine_jitter"):
-				target_sp.play_caffeine_jitter(Color("#F5C542"), 0.55)
+			var live_sp = cup_ref.get_ref()
+			if live_sp != null and is_instance_valid(live_sp) and live_sp.has_method("play_caffeine_jitter"):
+				live_sp.play_caffeine_jitter(Color("#F5C542"), 0.55)
 		)
 
 func _find_sprite_for_cat(target: Cat) -> Node:
@@ -361,14 +384,16 @@ func _play_kirby_copy_animation(kirby_sprite: Node, target_sprite: Node) -> void
 		kirby_sprite.play_kirby_inhale_squash(inhale_dur)
 	if is_instance_valid(target_sprite) and target_sprite.has_method("play_link_pop"):
 		target_sprite.play_link_pop(Color("#F472B6"), inhale_dur)
+	var kirby_ref = weakref(kirby_sprite)
 	fx.impact.connect(func():
 		if not is_inside_tree():
 			return
 		if is_instance_valid(_link_chime_player):
 			_link_chime_player.pitch_scale = 1.42
 			_link_chime_player.play()
-		if is_instance_valid(kirby_sprite) and kirby_sprite.has_method("play_link_pop"):
-			kirby_sprite.play_link_pop(Color("#FF85C0"), 0.45)
+		var live_kirby = kirby_ref.get_ref()
+		if live_kirby != null and is_instance_valid(live_kirby) and live_kirby.has_method("play_link_pop"):
+			live_kirby.play_link_pop(Color("#FF85C0"), 0.45)
 	)
 
 func _play_trampoline_swap_animation(caster_cat: Cat, slot_idx: int, slot_pos: Vector2, old_tex: Texture2D) -> void:
@@ -529,7 +554,7 @@ func _play_entry_passive_animations(cat: Cat, cat_node: Node, had_active_noise: 
 		if cat_node.has_method("play_link_pop"):
 			cat_node.play_link_pop(Color("#F5C542"), 0.45)
 
-func _play_synergy_accent_for(cat_node: Node, is_cash_phase: bool) -> void:
+func _play_synergy_accent_for(cat_node: Variant, is_cash_phase: bool) -> void:
 	if not is_instance_valid(cat_node) or cat_node.cat == null:
 		return
 	var c: Cat = cat_node.cat
@@ -1165,7 +1190,9 @@ func _highlight_synergies_for(source_cat: Cat) -> void:
 			sprite.flash_highlight(color, score_animation_delay)
 
 func score_cats():
-	for cat_in_house in cat_sprites:
+	for cat_in_house in cat_sprites.duplicate():
+		if not is_instance_valid(cat_in_house) or cat_in_house.cat == null:
+			continue
 		var pop = cat_in_house.cat.get_popularity(cats_inside, cat_tower_size)
 		if pop != 0:
 			total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
@@ -1178,7 +1205,9 @@ func score_cats():
 		return
 	$UI.set_popularity(total_pop)
 	
-	for cat_in_house in cat_sprites:
+	for cat_in_house in cat_sprites.duplicate():
+		if not is_instance_valid(cat_in_house) or cat_in_house.cat == null:
+			continue
 		var cash = cat_in_house.cat.get_cash(cats_inside)
 		total_cash = min(GameConstants.MAX_CASH, total_cash + cash)
 		scored_cash += cash
@@ -1188,8 +1217,10 @@ func score_cats():
 		cat_in_house.score_cash_animation(cash, score_animation_delay)
 	$UI.set_cash(total_cash)
 		
-func score_cat(cat_in_house: Node, animation_duration):
-	var cat = cat_in_house.cat
+func score_cat(cat_in_house: Variant, animation_duration):
+	if not is_instance_valid(cat_in_house) or cat_in_house.cat == null:
+		return
+	var cat: Cat = cat_in_house.cat
 	var pop = cat.get_popularity(cats_inside, cat_tower_size)
 	var cash = cat.get_cash(cats_inside)
 		
@@ -1199,13 +1230,19 @@ func score_cat(cat_in_house: Node, animation_duration):
 		cat_in_house.score_popularity_animation(pop, animation_duration)
 		scored_pop += pop
 		await get_tree().create_timer(animation_duration).timeout
+		if not is_inside_tree():
+			return
 		
 	if cash != 0:
 		total_cash = min(GameConstants.MAX_CASH, total_cash + cash)
-		_play_synergy_accent_for(cat_in_house, true)
-		cat_in_house.score_cash_animation(cash, animation_duration)
+		var live_sp = cat_in_house if is_instance_valid(cat_in_house) else _find_sprite_for_cat(cat)
+		if is_instance_valid(live_sp):
+			_play_synergy_accent_for(live_sp, true)
+			live_sp.score_cash_animation(cash, animation_duration)
 		scored_cash += cash
 		await get_tree().create_timer(animation_duration).timeout
+		if not is_inside_tree():
+			return
 	$UI.update_stats(total_pop, total_cash, 0, 0, day)
 	
 func end_day() -> void:
