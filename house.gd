@@ -7,6 +7,7 @@ const CatAbilityEffects = preload("res://cat_ability_effects.gd")
 const CatExtraEffects = preload("res://cat_extra_effects.gd")
 const CatPassiveEffects = preload("res://cat_passive_effects.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
+const TowerCrashSound = preload("res://sounds/hammer_wood.mp3")
 
 const POKEMON_POOL: Array[String] = [
 	"mew_cat",
@@ -40,6 +41,8 @@ var _hovered_target_sprite : Node = null
 var _last_input_was_touch : bool = false
 var _targeting_overlay : Node2D = null
 var _peek_card : Panel = null
+var _overflow_card : Panel = null
+var _crash_sound_player : AudioStreamPlayer = null
 var _end_day_win_styled : bool = false
 
 var cats_inside : Array[Cat]
@@ -780,6 +783,9 @@ func lose_day(trouble: bool):
 			sp.interactive_in_house = false
 			sp.refresh_display()
 	$UI.visible = false
+	$EndDayButton.text = "Continue →"
+	UIStyle.style_button($EndDayButton, "coral", 34, 22)
+	_end_day_win_styled = false
 	if trouble:
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
@@ -790,6 +796,11 @@ func lose_day(trouble: bool):
 		var cat_in_house_instance = cat_in_house.instantiate()
 		cat_in_house_instance.cat = cat
 		$OverflowLabel.visible = true
+		if is_instance_valid(_overflow_card):
+			_overflow_card.visible = true
+		if is_instance_valid(_crash_sound_player):
+			_crash_sound_player.play()
+		$Sounds/Kick.play()
 		$CatTower.collapse(cat_in_house_instance)
 		
 func clear_next_cat():
@@ -817,7 +828,14 @@ func _ready():
 	_link_chime_player.stream = LinkChimeSound
 	_link_chime_player.volume_db = -9.0
 	$Sounds.add_child(_link_chime_player)
+	_crash_sound_player = AudioStreamPlayer.new()
+	_crash_sound_player.name = "TowerCrash"
+	_crash_sound_player.stream = TowerCrashSound
+	_crash_sound_player.pitch_scale = 0.72
+	_crash_sound_player.volume_db = 2.0
+	$Sounds.add_child(_crash_sound_player)
 	_style_house_controls()
+	_setup_bust_banners()
 	_setup_peek_card()
 	_setup_targeting_overlay()
 	_setup_cancel_targeting_button()
@@ -852,6 +870,111 @@ func _style_house_controls() -> void:
 	$SettingsButton.add_theme_color_override("icon_pressed_color", UIStyle.WOOD_DARK)
 	$SettingsButton.position = Vector2(1812, 972)
 	$SettingsButton.size = Vector2(80, 80)
+
+func _setup_bust_banners() -> void:
+	# 1. Noise Bust alert card next to the waking angry cat on top of the tower
+	var trouble_panel = get_node_or_null("TroublePanel")
+	if trouble_panel != null:
+		var raw_lbl = trouble_panel.get_node_or_null("TroubleLabel")
+		if raw_lbl is Label:
+			raw_lbl.visible = false
+		var t_card = Panel.new()
+		t_card.name = "TroubleCard"
+		t_card.position = Vector2(596, 8)
+		t_card.size = Vector2(760, 186)
+		t_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 10, 0, 0))
+		trouble_panel.add_child(t_card)
+
+		var t_title = Label.new()
+		t_title.name = "BustTitle"
+		t_title.text = "You woke me up!!"
+		t_title.position = Vector2(20, 14)
+		t_title.size = Vector2(720, 62)
+		t_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t_title.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
+		t_title.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
+		t_title.add_theme_constant_override("outline_size", 6)
+		t_title.add_theme_font_size_override("font_size", 46)
+		t_card.add_child(t_title)
+
+		var t_sub = Label.new()
+		t_sub.text = "Too much Noise (3 / 3) — no Popularity or Cash earned today."
+		t_sub.position = Vector2(24, 78)
+		t_sub.size = Vector2(712, 40)
+		t_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t_sub.add_theme_color_override("font_color", UIStyle.INK_DARK)
+		t_sub.add_theme_font_size_override("font_size", 21)
+		t_card.add_child(t_sub)
+
+		var t_hint = Panel.new()
+		t_hint.position = Vector2(146, 128)
+		t_hint.size = Vector2(468, 42)
+		t_hint.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, UIStyle.WOOD_BORDER, 12, 2, 0, 0, 0))
+		t_card.add_child(t_hint)
+
+		var t_hint_lbl = Label.new()
+		t_hint_lbl.text = "Click Continue → (or press Enter)"
+		t_hint_lbl.size = Vector2(468, 42)
+		t_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t_hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t_hint_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+		t_hint_lbl.add_theme_font_size_override("font_size", 21)
+		t_hint.add_child(t_hint_lbl)
+
+	# 2. Stack Overflow alert card (keeps OverflowLabel visible for tests, renders framed card cleanly)
+	_overflow_card = Panel.new()
+	_overflow_card.name = "OverflowCard"
+	_overflow_card.visible = false
+	_overflow_card.z_index = 1000
+	_overflow_card.position = Vector2(530, 232)
+	_overflow_card.size = Vector2(760, 206)
+	_overflow_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overflow_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 10, 0, 0))
+	add_child(_overflow_card)
+
+	var o_title = Label.new()
+	o_title.name = "OverflowTitle"
+	o_title.text = "Cat Stack Overflow!"
+	o_title.position = Vector2(20, 16)
+	o_title.size = Vector2(720, 66)
+	o_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	o_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	o_title.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
+	o_title.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
+	o_title.add_theme_constant_override("outline_size", 6)
+	o_title.add_theme_font_size_override("font_size", 48)
+	_overflow_card.add_child(o_title)
+
+	var o_sub = Label.new()
+	o_sub.text = "It's a Catastrophe — the tower collapsed! No Pop or Cash earned."
+	o_sub.position = Vector2(24, 88)
+	o_sub.size = Vector2(712, 42)
+	o_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	o_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	o_sub.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	o_sub.add_theme_font_size_override("font_size", 21)
+	_overflow_card.add_child(o_sub)
+
+	var o_hint = Panel.new()
+	o_hint.position = Vector2(146, 142)
+	o_hint.size = Vector2(468, 44)
+	o_hint.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, UIStyle.WOOD_BORDER, 12, 2, 0, 0, 0))
+	_overflow_card.add_child(o_hint)
+
+	var o_hint_lbl = Label.new()
+	o_hint_lbl.text = "Click Continue → (or press Enter)"
+	o_hint_lbl.size = Vector2(468, 44)
+	o_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	o_hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	o_hint_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	o_hint_lbl.add_theme_font_size_override("font_size", 21)
+	o_hint.add_child(o_hint_lbl)
+
+	if has_node("OverflowLabel"):
+		$OverflowLabel.modulate = Color(1, 1, 1, 0)
 
 func _setup_peek_card() -> void:
 	_peek_card = Panel.new()
@@ -1287,7 +1410,8 @@ func end_day() -> void:
 	
 func view_deck(pick_cat : bool):
 	$ViewDeck.visible = true
-	$ViewDeck.draw_cats(cats_outside, pick_cat)
+	var title = ("Pick a Cat to Fetch (%d)" % cats_outside.size()) if pick_cat else ("Cats Outside (%d)" % cats_outside.size())
+	$ViewDeck.draw_cats(cats_outside, pick_cat, title)
 	$UI.hide()
 		
 func _on_door_button_pressed() -> void:

@@ -185,7 +185,7 @@ func _on_upgrade_tree_button_pressed() -> void:
 
 func _on_view_deck_btn_pressed() -> void:
 	$ViewDeck.visible = true
-	$ViewDeck.draw_cats(current_cats, false)
+	$ViewDeck.draw_cats(current_cats, false, "Your Deck (%d)" % current_cats.size())
 
 
 func _on_upgrade_tree_mouse_entered() -> void:

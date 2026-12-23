@@ -14,17 +14,92 @@ offset_right = 1928.0
 offset_bottom = 1080.0
 texture = ExtResource("3_t6kkm")
 
-[node name="Exit" type="Button" parent="."]
-offset_left = 1440.0
-offset_top = 928.0
-offset_right = 1860.0
-offset_bottom = 1024.0
-theme_override_font_sizes/font_size = 42
-text = "← Back"
+[node name="BackdropDim" type="ColorRect" parent="."]
+offset_right = 1928.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.11, 0.08, 0.05, 0.34)
 
 [node name="CartoonHouse" type="Sprite2D" parent="."]
-position = Vector2(1584, 616)
-scale = Vector2(1.46111, 1.625)
+position = Vector2(1660, 560)
+scale = Vector2(1.22, 1.35)
 texture = ExtResource("7_alk7n")
+
+[node name="HeaderPanel" type="Panel" parent="."]
+offset_left = 36.0
+offset_top = 24.0
+offset_right = 1884.0
+offset_bottom = 102.0
+
+[node name="TitleLabel" type="Label" parent="HeaderPanel"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 10.0
+offset_right = 920.0
+offset_bottom = 68.0
+theme_override_font_sizes/font_size = 38
+text = "Cats Outside"
+vertical_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="HeaderPanel"]
+layout_mode = 0
+offset_left = 930.0
+offset_top = 14.0
+offset_right = 1822.0
+offset_bottom = 64.0
+theme_override_font_sizes/font_size = 22
+text = "Sorted: ★ Star → Active → Cost  ·  Hover any cat for abilities"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="DeckCard" type="Panel" parent="."]
+offset_left = 36.0
+offset_top = 118.0
+offset_right = 1428.0
+offset_bottom = 1044.0
+
+[node name="DeckScroll" type="ScrollContainer" parent="DeckCard"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 14.0
+offset_right = 1378.0
+offset_bottom = 912.0
+horizontal_scroll_mode = 0
+
+[node name="DeckMargin" type="MarginContainer" parent="DeckCard/DeckScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 16
+
+[node name="DeckGrid" type="GridContainer" parent="DeckCard/DeckScroll/DeckMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 16
+columns = 6
+
+[node name="EmptyLabel" type="Label" parent="DeckCard"]
+visible = false
+layout_mode = 0
+offset_left = 40.0
+offset_top = 380.0
+offset_right = 1352.0
+offset_bottom = 470.0
+theme_override_font_sizes/font_size = 34
+text = "No cats here right now!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Exit" type="Button" parent="."]
+offset_left = 1468.0
+offset_top = 936.0
+offset_right = 1880.0
+offset_bottom = 1032.0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 40
+text = "← Back"
 
 [connection signal="pressed" from="Exit" to="." method="_on_exit_pressed"]

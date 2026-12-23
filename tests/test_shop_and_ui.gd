@@ -28,6 +28,7 @@ func get_tests() -> Array[String]:
 		"test_tooltip_clamps_all_edges_and_resets_position",
 		"test_bundled_ui_font_covers_all_web_symbols",
 		"test_static_cats_get_basic_idle_animation_without_affecting_animated_cats",
+		"test_view_deck_scrolls_sorts_and_groups_duplicates",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -444,3 +445,36 @@ func test_static_cats_get_basic_idle_animation_without_affecting_animated_cats()
 				await free_node(node)
 		fname = dir.get_next()
 	dir.list_dir_end()
+
+func test_view_deck_scrolls_sorts_and_groups_duplicates() -> void:
+	var vd = ViewDeckScene.instantiate()
+	tree.root.add_child(vd)
+	await wait_frames(1)
+
+	assert_true(vd.get_node("DeckCard/DeckScroll") is ScrollContainer, "ViewDeck must use a ScrollContainer for large decks")
+	var chill1 = load_cat_copy("chill_cat")
+	var chill2 = load_cat_copy("chill_cat")
+	var buffed_chill = load_cat_copy("chill_cat")
+	buffed_chill.popularity += 2
+	var police = load_cat_copy("police_cat") # active
+	var alien = load_cat_copy("alien_cat") # star
+	var deck: Array[Cat] = [chill1, police, chill2, alien, buffed_chill]
+
+	vd.draw_cats(deck, true, "Pick a Cat to Fetch (5)")
+	await wait_frames(1)
+	assert_eq(vd.get_node("HeaderPanel/TitleLabel").text, "Pick a Cat to Fetch (5)")
+	assert_eq(vd.get_node("Exit").text, "Cancel Fetch")
+
+	# Identical Chill Cats group into 1 card (×2), while buffed Chill Cat stays separate -> 4 cards total
+	assert_eq(vd.sprites.size(), 4, "Identical copies should group while buffed variants remain separate")
+	# Sorted order: ★ Star (Alien) -> Active (Police) -> Cost/Name (buffed Chill -> base Chill)
+	assert_eq(vd.sprites[0].cat.name, "Alien Cat", "Star cats sort first in ViewDeck")
+	assert_eq(vd.sprites[1].cat.name, "Police Cat", "Active ability cats sort before passive cats")
+	assert_eq(vd.sprites[2].cat.popularity, 3, "Buffed Chill Cat sorts ahead of unbuffed copies")
+	assert_eq(vd.sprites[3].cat.popularity, 1)
+
+	# CountBadge appears on the grouped Chill Cat slot (×2)
+	var grouped_slot = vd.sprites[3].get_parent()
+	var badge = grouped_slot.get_node_or_null("CountBadge")
+	assert_not_null(badge, "Duplicate cat stack should display ×N CountBadge")
+	await free_node(vd)
