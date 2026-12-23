@@ -68,6 +68,34 @@ var stats_data = {
 		"wins": 0,
 		"losses": 0,
 	},
+	"8": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
+	"9": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
+	"10": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
+	"11": {
+		"current_streak": 0,
+		"best_streak": 0,
+		"fastest_clear": -1,
+		"wins": 0,
+		"losses": 0,
+	},
 }
 
 func _default_scenario_stats() -> Dictionary:

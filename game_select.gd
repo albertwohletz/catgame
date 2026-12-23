@@ -30,6 +30,10 @@ var scenario_map = {
 	4: ["knife_cat","bongo_cat",
 		"trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"],
 	7: ["fisher_cat", "police_cat", "quiet_cat", "coffee_cat", "kirby_cat", "photographer_cat", "shrodinger_cat", "trampoline_cat", "wizard_cat", "witch_cat", "pokemaster_cat", "meowth", "cowboy_cat"],
+	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "spock_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
+	9: ["popcorn_cat", "quiet_cat", "stretch_cat", "thief_cat", "bug_catcher", "clown_cat", "love_cat", "trampoline_cat", "pokemaster_cat", "stonk_cat", "king_cat", "alien_cat", "box_cat"],
+	10: ["laser_pointer_cat", "stretch_cat", "thief_cat", "catjam", "chef_cat", "clown_cat", "photographer_cat", "headphone_cat", "witch_cat", "spy_cat", "stonk_cat", "meowth", "ghostbuster_cat"],
+	11: ["popcorn_cat", "stretch_cat", "thief_cat", "catjam", "kirby_cat", "shrodinger_cat", "trampoline_cat", "headphone_cat", "rave_cat", "spy_cat", "super_saiyan_cat", "astronaut_cat", "cowboy_cat"],
 }
 var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat"]
 
@@ -138,8 +142,8 @@ func _apply_theme() -> void:
 	if font:
 		sl.add_theme_font_override("font", font)
 
-	# Share code box inside ScenarioList
-	var code_edit: TextEdit = $ScenarioList/CatCode
+	# Share code box in ScenarioCard footer (non-overlapping with scrollable ScenarioList)
+	var code_edit: TextEdit = $ScenarioCard/CatCode
 	var code_sb = UIStyle.make_panel_style(Color.WHITE, UIStyle.WOOD_BORDER, 10, 2, 0, 10, 4)
 	code_edit.add_theme_stylebox_override("normal", code_sb)
 	code_edit.add_theme_stylebox_override("focus", UIStyle.make_panel_style(Color.WHITE, UIStyle.POP_TEXT_ON_CREAM, 10, 3, 0, 10, 4))
@@ -229,17 +233,17 @@ func _setup_custom_scenario_ui() -> void:
 	empty_pick_btn.pressed.connect(open_custom_picker)
 	_custom_empty_prompt.add_child(empty_pick_btn)
 
-	# One-click Copy button next to ScenarioList/CatCode (for Random & Custom scenarios)
+	# One-click Copy button next to ScenarioCard/CatCode (for Random & Custom scenarios)
 	_copy_code_btn = Button.new()
 	_copy_code_btn.name = "CopyCodeButton"
 	_copy_code_btn.text = "Copy"
 	_copy_code_btn.visible = false
-	_copy_code_btn.position = Vector2(548, 314)
+	_copy_code_btn.position = Vector2(560, 362)
 	_copy_code_btn.size = Vector2(102, 50)
 	_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_copy_code_btn, "cream", 20, 12)
 	_copy_code_btn.pressed.connect(_on_copy_code_pressed)
-	$ScenarioList.add_child(_copy_code_btn)
+	$ScenarioCard.add_child(_copy_code_btn)
 
 	# Custom Builder summary panel inside the Leaderboard card (shown when Custom Scenario is selected)
 	_custom_summary = Control.new()
@@ -333,7 +337,7 @@ func _setup_custom_scenario_ui() -> void:
 	custom_picker.start_requested.connect(_on_button_pressed)
 
 func _on_copy_code_pressed() -> void:
-	var code = $ScenarioList/CatCode.text.strip_edges()
+	var code = $ScenarioCard/CatCode.text.strip_edges()
 	if code.is_empty():
 		return
 	DisplayServer.clipboard_set(code)
@@ -376,8 +380,8 @@ func _refresh_custom_preview() -> void:
 	if custom_cat_keys.is_empty():
 		set_cats_available([])
 	selected_scenario_code = code
-	if $ScenarioList/CatCode.text != code:
-		$ScenarioList/CatCode.text = code
+	if $ScenarioCard/CatCode.text != code:
+		$ScenarioCard/CatCode.text = code
 	if is_instance_valid(custom_picker):
 		custom_picker.set_share_code(code if is_custom_selection_valid() else "")
 	_update_custom_controls_state()
@@ -385,6 +389,7 @@ func _refresh_custom_preview() -> void:
 func _update_custom_controls_state() -> void:
 	var is_custom = selected_scenario == GameConstants.CUSTOM_SCENARIO_ID
 	var is_code_scenario = is_custom or selected_scenario == GameConstants.RANDOM_SCENARIO_ID
+	$ScenarioList.size.y = 304.0 if is_code_scenario else 368.0
 	if is_instance_valid(_custom_summary):
 		_custom_summary.visible = is_custom
 	$Leaderboard/Tree.visible = not is_custom
@@ -395,7 +400,7 @@ func _update_custom_controls_state() -> void:
 		_custom_empty_prompt.visible = is_custom and custom_cat_keys.is_empty() and not picker_open
 
 	if is_instance_valid(_copy_code_btn):
-		var has_code = is_code_scenario and not $ScenarioList/CatCode.text.strip_edges().is_empty()
+		var has_code = is_code_scenario and not $ScenarioCard/CatCode.text.strip_edges().is_empty()
 		_copy_code_btn.visible = is_code_scenario
 		_copy_code_btn.disabled = not has_code
 		_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if has_code else Control.CURSOR_ARROW
@@ -437,7 +442,15 @@ func _ready() -> void:
 	$ScenarioList.select(0)
 	_on_scenario_list_item_selected(0)
 	
-	var leaderboard_ids = [0, 1, 2, 3, 4, GameConstants.COPY_CAT_SCENARIO_ID, GameConstants.RANDOM_SCENARIO_ID]
+	var leaderboard_ids = [
+		0, 1, 2, 3, 4,
+		GameConstants.COPY_CAT_SCENARIO_ID,
+		GameConstants.NOISE_COMPLAINT_SCENARIO_ID,
+		GameConstants.CROWDED_HOUSE_SCENARIO_ID,
+		GameConstants.PURR_ERTY_TAXES_SCENARIO_ID,
+		GameConstants.CAT_AGEDDON_SCENARIO_ID,
+		GameConstants.RANDOM_SCENARIO_ID,
+	]
 	for sid in leaderboard_ids:
 		await fetch_scores(sid)
 		if sid == 0:
@@ -493,9 +506,9 @@ func load_cats(cats_list) -> Array[Cat]:
 func load_scenario(scenario_id: int) :
 	selected_scenario = scenario_id
 	if scenario_id == GameConstants.CUSTOM_SCENARIO_ID:
-		$ScenarioList/CatCode.visible = true
-		if has_node("ScenarioList/CatCodeLabel"):
-			$ScenarioList/CatCodeLabel.visible = true
+		$ScenarioCard/CatCode.visible = true
+		if has_node("ScenarioCard/CatCodeLabel"):
+			$ScenarioCard/CatCodeLabel.visible = true
 		if is_instance_valid(custom_picker):
 			custom_picker.set_selected_keys(custom_cat_keys)
 		_refresh_custom_preview()
@@ -510,17 +523,17 @@ func load_scenario(scenario_id: int) :
 		star.shuffle()
 		cats_list.append_array(star.slice(0,2))
 	else:
-		$ScenarioList/CatCode.visible = false
-		if has_node("ScenarioList/CatCodeLabel"):
-			$ScenarioList/CatCodeLabel.visible = false
+		$ScenarioCard/CatCode.visible = false
+		if has_node("ScenarioCard/CatCodeLabel"):
+			$ScenarioCard/CatCodeLabel.visible = false
 		cats_list = scenario_map[scenario_id]
 	var code = load_cat_list(cats_list)
 	if scenario_id == GameConstants.RANDOM_SCENARIO_ID:
 		selected_scenario_code = code
-		$ScenarioList/CatCode.visible = true
-		if has_node("ScenarioList/CatCodeLabel"):
-			$ScenarioList/CatCodeLabel.visible = true
-		$ScenarioList/CatCode.text = code
+		$ScenarioCard/CatCode.visible = true
+		if has_node("ScenarioCard/CatCodeLabel"):
+			$ScenarioCard/CatCodeLabel.visible = true
+		$ScenarioCard/CatCode.text = code
 	_update_custom_controls_state()
 
 func sort_cost(a : Cat, b : Cat):
@@ -688,8 +701,8 @@ func _on_button_pressed() -> void:
 	emit_signal("start_game", cats_out)
 
 func _on_text_edit_text_changed() -> void:
-	get_cats_from_code($ScenarioList/CatCode.text)
+	get_cats_from_code($ScenarioCard/CatCode.text)
 
 
 func _on_text_edit_text_set() -> void:
-	get_cats_from_code($ScenarioList/CatCode.text)
+	get_cats_from_code($ScenarioCard/CatCode.text)

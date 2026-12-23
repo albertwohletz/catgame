@@ -78,6 +78,29 @@ theme_override_font_sizes/font_size = 32
 text = "Scenarios"
 vertical_alignment = 1
 
+[node name="CatCodeLabel" type="Label" parent="ScenarioCard"]
+visible = false
+layout_mode = 0
+offset_left = 20.0
+offset_top = 364.0
+offset_right = 198.0
+offset_bottom = 410.0
+theme_override_colors/font_color = Color(0.431373, 0.329412, 0.258824, 1)
+theme_override_font_sizes/font_size = 22
+text = "Level Code:"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="CatCode" type="TextEdit" parent="ScenarioCard"]
+visible = false
+layout_mode = 0
+offset_left = 206.0
+offset_top = 362.0
+offset_right = 552.0
+offset_bottom = 412.0
+theme_override_font_sizes/font_size = 22
+placeholder_text = "Share code..."
+
 [node name="ScenarioList" type="ItemList" parent="."]
 offset_left = 40.0
 offset_top = 564.0
@@ -85,10 +108,10 @@ offset_right = 704.0
 offset_bottom = 936.0
 tooltip_text = "Beat scenarios to unlock more!"
 theme = SubResource("Theme_w616s")
-theme_override_font_sizes/font_size = 28
-item_count = 8
+theme_override_font_sizes/font_size = 24
+item_count = 12
 same_column_width = true
-fixed_column_width = 640
+fixed_column_width = 620
 icon_scale = 2.0
 item_0/text = "1. Classic Cat House"
 item_1/text = "2. Cat-Aclysm"
@@ -96,31 +119,12 @@ item_2/text = "3. Magic & Quantum"
 item_3/text = "4. Cat Heist"
 item_4/text = "5. Cat-astrophe"
 item_5/text = "6. Copy Cat"
-item_6/text = "Random Cats"
-item_7/text = "Custom Scenario"
-
-[node name="CatCodeLabel" type="Label" parent="ScenarioList"]
-visible = false
-layout_mode = 0
-offset_left = 8.0
-offset_top = 316.0
-offset_right = 186.0
-offset_bottom = 362.0
-theme_override_colors/font_color = Color(0.431373, 0.329412, 0.258824, 1)
-theme_override_font_sizes/font_size = 22
-text = "Level Code:"
-horizontal_alignment = 2
-vertical_alignment = 1
-
-[node name="CatCode" type="TextEdit" parent="ScenarioList"]
-visible = false
-layout_mode = 0
-offset_left = 194.0
-offset_top = 314.0
-offset_right = 540.0
-offset_bottom = 364.0
-theme_override_font_sizes/font_size = 22
-placeholder_text = "Share code..."
+item_6/text = "7. Noise Complaint"
+item_7/text = "8. Crowded House"
+item_8/text = "9. Purr-erty Taxes"
+item_9/text = "10. Cat-ageddon"
+item_10/text = "Random Cats"
+item_11/text = "Custom Scenario"
 
 [node name="Button" type="Button" parent="."]
 offset_left = 28.0
@@ -201,7 +205,7 @@ column_titles_visible = true
 [node name="MeowPlayer" parent="." instance=ExtResource("3_2beje")]
 script = ExtResource("4_pm0b0")
 
+[connection signal="text_changed" from="ScenarioCard/CatCode" to="." method="_on_text_edit_text_changed"]
+[connection signal="text_set" from="ScenarioCard/CatCode" to="." method="_on_text_edit_text_set"]
 [connection signal="item_selected" from="ScenarioList" to="." method="_on_scenario_list_item_selected"]
-[connection signal="text_changed" from="ScenarioList/CatCode" to="." method="_on_text_edit_text_changed"]
-[connection signal="text_set" from="ScenarioList/CatCode" to="." method="_on_text_edit_text_set"]
 [connection signal="pressed" from="Button" to="." method="_on_button_pressed"]

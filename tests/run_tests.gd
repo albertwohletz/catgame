@@ -40,7 +40,7 @@ class TestSaveManager extends Node:
 		manual_uploads.clear()
 		uploaded_scores.clear()
 		stats_data = {}
-		for i in range(8):
+		for i in range(12):
 			stats_data[str(i)] = {
 				"current_streak": 0,
 				"best_streak": 0,

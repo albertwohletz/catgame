@@ -128,10 +128,23 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	gs.get_cats_from_code("not-valid-base64!!!")
 	assert_eq(gs.cats_out.size(), orig_names.size(), "Invalid code should leave selection intact")
 
-	# All 6 preset scenarios (0..4 and Copy Cat ID 7) should have 13 cats
-	for s_id in [0, 1, 2, 3, 4, GameConstants.COPY_CAT_SCENARIO_ID]:
+	# All 10 preset scenarios (0..4 and IDs 7..11) should have 13 distinct cats
+	var all_preset_ids = [
+		0, 1, 2, 3, 4,
+		GameConstants.COPY_CAT_SCENARIO_ID,
+		GameConstants.NOISE_COMPLAINT_SCENARIO_ID,
+		GameConstants.CROWDED_HOUSE_SCENARIO_ID,
+		GameConstants.PURR_ERTY_TAXES_SCENARIO_ID,
+		GameConstants.CAT_AGEDDON_SCENARIO_ID,
+	]
+	for s_id in all_preset_ids:
 		gs.load_scenario(s_id)
 		assert_eq(gs.cats_out.size(), 13, "Scenario %d should contain 13 cats" % s_id)
+		var unique_paths: Dictionary = {}
+		for c in gs.cats_out:
+			unique_paths[c.resource_path] = true
+		assert_eq(unique_paths.size(), 13, "Scenario %d should have 13 unique cats" % s_id)
+
 	# Verify Scenario 6 ("6. Copy Cat") contains Kirby, PokeMaster, Cowboy, Meowth, and no DJ Cat
 	gs._on_scenario_list_item_selected(5)
 	assert_eq(gs.selected_scenario, GameConstants.COPY_CAT_SCENARIO_ID, "List row 5 maps to Copy Cat scenario_id 7")
@@ -141,9 +154,29 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	for expected in ["Kirby Cat", "PokeMaster Cat", "Cowboy Cat", "Meowth", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "Wizard Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
 		assert_true(expected in copy_names, "6. Copy Cat should include %s" % expected)
 	assert_false("DJ Cat" in copy_names, "6. Copy Cat must not include DJ Cat")
-	# Row 6 maps to preserved Random Cats ID 5
+
+	# Verify Scenarios 7..10 map cleanly and honor their core difficulty rules
 	gs._on_scenario_list_item_selected(6)
-	assert_eq(gs.selected_scenario, GameConstants.RANDOM_SCENARIO_ID, "List row 6 preserves Random Cats scenario_id 5")
+	assert_eq(gs.selected_scenario, GameConstants.NOISE_COMPLAINT_SCENARIO_ID, "Row 6 -> 7. Noise Complaint (ID 8)")
+	for c in gs.cats_out:
+		assert_true(c.trouble >= 0, "7. Noise Complaint must have zero quiet (-1 noise) cats")
+
+	gs._on_scenario_list_item_selected(7)
+	assert_eq(gs.selected_scenario, GameConstants.CROWDED_HOUSE_SCENARIO_ID, "Row 7 -> 8. Crowded House (ID 9)")
+	for c in gs.cats_out:
+		assert_true(c.ability_type != Cat.AbilityType.BOOT and c.ability_type != Cat.AbilityType.TELEPORT,
+			"8. Crowded House must have no Boot or Teleport cats")
+
+	gs._on_scenario_list_item_selected(8)
+	assert_eq(gs.selected_scenario, GameConstants.PURR_ERTY_TAXES_SCENARIO_ID, "Row 8 -> 9. Purr-erty Taxes (ID 10)")
+	gs._on_scenario_list_item_selected(9)
+	assert_eq(gs.selected_scenario, GameConstants.CAT_AGEDDON_SCENARIO_ID, "Row 9 -> 10. Cat-ageddon (ID 11)")
+	for c in gs.cats_out:
+		assert_true(c.cost >= 4, "10. Cat-ageddon has no cost-3 cats")
+
+	# Row 10 maps to preserved Random Cats ID 5
+	gs._on_scenario_list_item_selected(10)
+	assert_eq(gs.selected_scenario, GameConstants.RANDOM_SCENARIO_ID, "List row 10 preserves Random Cats scenario_id 5")
 	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "pokemaster_cat", "party_cat"])
 	gs.load_scenario(0)
 	gs.get_cats_from_code(custom_code)
@@ -301,8 +334,12 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 
 	var sl: ItemList = gs.get_node("ScenarioList")
 	var custom_row = gs.get_list_index_for_scenario_id(GameConstants.CUSTOM_SCENARIO_ID)
-	assert_eq(sl.item_count, 8, "ScenarioList should include 6 preset scenarios + Random + Custom (8 items)")
+	assert_eq(sl.item_count, 12, "ScenarioList should include 10 preset scenarios + Random + Custom (12 items)")
 	assert_eq(sl.get_item_text(5), "6. Copy Cat")
+	assert_eq(sl.get_item_text(6), "7. Noise Complaint")
+	assert_eq(sl.get_item_text(7), "8. Crowded House")
+	assert_eq(sl.get_item_text(8), "9. Purr-erty Taxes")
+	assert_eq(sl.get_item_text(9), "10. Cat-ageddon")
 	assert_eq(sl.get_item_text(custom_row), "Custom Scenario")
 
 	# Select Custom Scenario -> empty state disables Start Scenario and hides Leaderboard Tree
