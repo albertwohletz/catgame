@@ -113,9 +113,19 @@ func test_shop_tower_upgrade_cost_and_purchase() -> void:
 	assert_eq(shop.get_cat_tower_upgrade_cost(10), 7)
 	assert_eq(shop.get_cat_tower_upgrade_cost(20), 12, "Upgrade cost caps at 12")
 
+	assert_eq(shop.get_node("UpgradeTree/TreeLevelLabel").text, "5 → 6")
+	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton").text, "$2")
+	assert_false(shop.get_node("UpgradeTree/UpgradeTreeButton").disabled, "Upgrade button enabled when cash >= cost")
+
 	shop._on_upgrade_tree_button_pressed()
 	assert_eq(shop.cat_tower_size, 6, "Tower size increments on upgrade")
 	assert_eq(shop.cash, 18, "Upgrade deducts $2 at level 5")
+	assert_eq(shop.get_node("UpgradeTree/TreeLevelLabel").text, "6 → 7")
+	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton").text, "$3")
+
+	shop.cash = 1
+	shop.update_labels()
+	assert_true(shop.get_node("UpgradeTree/UpgradeTreeButton").disabled, "Upgrade button disables when cash < cost")
 	await free_node(shop)
 
 func test_shop_handles_fourteen_custom_cats_cleanly() -> void:
@@ -337,7 +347,7 @@ func test_bundled_ui_font_covers_all_web_symbols() -> void:
 	assert_true(fonts_to_check.size() >= 2, "UI font must bundle base font + symbol fallback for Web")
 
 	# Every non-ASCII symbol rendered across HUD, buttons, tooltips, and picker must exist without OS fallbacks
-	var required_symbols = ["★", "☆", "♫", "♪", "✓", "←", "•", "·", "–", "—", "é", "ö"]
+	var required_symbols = ["★", "☆", "♫", "♪", "✓", "←", "→", "•", "·", "–", "—", "é", "ö"]
 	for sym in required_symbols:
 		var cp = sym.unicode_at(0)
 		var covered = false

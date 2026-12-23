@@ -136,6 +136,13 @@ static func style_button(btn: Button, variant: String = "green", font_size: int 
 			border = Color("#D9A84E")
 			font_col = POP_COLOR
 			outline_col = POP_OUTLINE
+		"shop_cash_buy":
+			bg = Color("#1E5236")
+			hover = Color("#286B47")
+			pressed = Color("#153D28")
+			border = CASH_COLOR
+			font_col = CASH_COLOR
+			outline_col = CASH_OUTLINE
 
 	btn.add_theme_stylebox_override("normal", make_button_style(bg, border, radius))
 	btn.add_theme_stylebox_override("hover", make_button_style(hover, border, radius, 3, 6))

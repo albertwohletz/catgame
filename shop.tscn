@@ -190,57 +190,97 @@ offset_left = 1006.0
 offset_top = 824.0
 offset_right = 1246.0
 offset_bottom = 1072.0
-mouse_default_cursor_shape = 2
 
-[node name="UpgradeTreeButton" type="TextureButton" parent="UpgradeTree"]
+[node name="TowerPreview" type="TextureRect" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 20.0
+offset_left = 110.0
 offset_top = 8.0
-offset_right = 268.0
-offset_bottom = 285.0
-scale = Vector2(0.84, 0.84)
-tooltip_text = "Increase the size of your cat tree."
-mouse_default_cursor_shape = 2
-texture_normal = ExtResource("3_blqjs")
-
-[node name="TreeUpgradeCostLabel" type="Label" parent="UpgradeTree"]
-layout_mode = 0
-offset_left = 68.0
-offset_top = 114.0
-offset_right = 228.0
-offset_bottom = 194.0
+offset_right = 232.0
+offset_bottom = 136.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.180392, 0.8, 0.443137, 1)
-theme_override_font_sizes/font_size = 62
-text = "$4"
+texture = ExtResource("3_blqjs")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TreeLevelPill" type="Panel" parent="UpgradeTree"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 24.0
+offset_right = 108.0
+offset_bottom = 66.0
+mouse_filter = 2
+
+[node name="TreeLevelLabel" type="Label" parent="UpgradeTree"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 24.0
+offset_right = 108.0
+offset_bottom = 66.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 22
+text = "5 → 6"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SlotsCaption" type="Label" parent="UpgradeTree"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 70.0
+offset_right = 108.0
+offset_bottom = 94.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 16
+text = "Slots"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="TreeUpgradeCostLabel2" type="Label" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 12.0
-offset_top = 196.0
-offset_right = 228.0
-offset_bottom = 236.0
+offset_left = 6.0
+offset_top = 139.0
+offset_right = 234.0
+offset_bottom = 173.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.968627, 0.909804, 1)
-theme_override_font_sizes/font_size = 24
-text = "UPGRADE"
+theme_override_font_sizes/font_size = 22
+text = "Upgrade Tower"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="TreeLevelLabel" type="Label" parent="UpgradeTree"]
+[node name="UpgradeTreeButton" type="Button" parent="UpgradeTree"]
 layout_mode = 0
-offset_left = 12.0
-offset_top = 12.0
-offset_right = 92.0
-offset_bottom = 80.0
+offset_left = 10.0
+offset_top = 176.0
+offset_right = 230.0
+offset_bottom = 238.0
+tooltip_text = "Increase the size of your cat tree."
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 36
+text = "$2"
+
+[node name="PlusOneLabel" type="Label" parent="UpgradeTree/UpgradeTreeButton"]
+layout_mode = 0
+offset_left = 152.0
+offset_top = 5.0
+offset_right = 214.0
+offset_bottom = 33.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 54
-text = "12"
+theme_override_font_sizes/font_size = 20
+text = "+1"
 horizontal_alignment = 1
 vertical_alignment = 1
-metadata/_edit_lock_ = true
+
+[node name="SlotLabel" type="Label" parent="UpgradeTree/UpgradeTreeButton"]
+layout_mode = 0
+offset_left = 148.0
+offset_top = 31.0
+offset_right = 216.0
+offset_bottom = 55.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+text = "Slot"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="UpgradeHelp" type="RichTextLabel" parent="UpgradeTree"]
 visible = false
@@ -357,4 +397,5 @@ metadata/_edit_lock_ = true
 [connection signal="mouse_entered" from="UpgradeTree" to="." method="_on_upgrade_tree_mouse_entered"]
 [connection signal="mouse_exited" from="UpgradeTree" to="." method="_on_upgrade_tree_mouse_exited"]
 [connection signal="mouse_entered" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_button_mouse_entered"]
+[connection signal="mouse_exited" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_mouse_exited"]
 [connection signal="pressed" from="UpgradeTree/UpgradeTreeButton" to="." method="_on_upgrade_tree_button_pressed"]

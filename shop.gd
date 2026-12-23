@@ -60,21 +60,41 @@ func _apply_shop_theme() -> void:
 	UIStyle.style_button($ViewDeckBtn, "cream", 34, 22)
 	UIStyle.style_button($EndDay, "green", 36, 22)
 
-	# Cat tower upgrade card
+	# Cat tower upgrade card (matches CatInShop 3-row layout with emerald Cash buy button)
 	var lvl_lbl: Label = $UpgradeTree/TreeLevelLabel
 	lvl_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
 	lvl_lbl.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-	lvl_lbl.add_theme_constant_override("outline_size", 6)
-	lvl_lbl.add_theme_font_size_override("font_size", 54)
+	lvl_lbl.add_theme_constant_override("outline_size", 4)
+	lvl_lbl.add_theme_font_size_override("font_size", 22)
 
-	var cost_lbl: Label = $UpgradeTree/TreeUpgradeCostLabel
-	UIStyle.style_cash_label(cost_lbl, 60, 6)
+	var slots_cap: Label = $UpgradeTree/SlotsCaption
+	slots_cap.add_theme_color_override("font_color", Color("#E8D3B9"))
+	slots_cap.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
+	slots_cap.add_theme_constant_override("outline_size", 3)
+	slots_cap.add_theme_font_size_override("font_size", 16)
 
 	var upg_lbl: Label = $UpgradeTree/TreeUpgradeCostLabel2
 	upg_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
 	upg_lbl.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-	upg_lbl.add_theme_constant_override("outline_size", 4)
-	upg_lbl.add_theme_font_size_override("font_size", 24)
+	upg_lbl.add_theme_constant_override("outline_size", 3)
+	upg_lbl.add_theme_font_size_override("font_size", 22)
+
+	var upg_btn: Button = $UpgradeTree/UpgradeTreeButton
+	UIStyle.style_button(upg_btn, "shop_cash_buy", 34, 14)
+	for state_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb = upg_btn.get_theme_stylebox(state_name)
+		if sb is StyleBoxFlat:
+			sb.content_margin_right = 66
+			sb.content_margin_left = 14
+			sb.content_margin_top = 4
+			sb.content_margin_bottom = 4
+
+	var plus_lbl: Label = $UpgradeTree/UpgradeTreeButton/PlusOneLabel
+	plus_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+	plus_lbl.add_theme_font_size_override("font_size", 20)
+	var slot_lbl: Label = $UpgradeTree/UpgradeTreeButton/SlotLabel
+	slot_lbl.add_theme_color_override("font_color", Color("#C7F2D6"))
+	slot_lbl.add_theme_font_size_override("font_size", 13)
 
 	var help_lbl: RichTextLabel = $UpgradeTree/UpgradeHelp
 	help_lbl.add_theme_stylebox_override("normal", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 14, 3, 6, 14, 12))
@@ -86,19 +106,31 @@ func update_labels():
 	$PopularityLabel.text = "%d / %d" % [popularity, GameConstants.MAX_POPULARITY]
 	$CashLabel.text = "%d / %d" % [cash, GameConstants.MAX_CASH]
 	var upgrade_cost = get_cat_tower_upgrade_cost(cat_tower_size)
-	$UpgradeTree.get_node("TreeUpgradeCostLabel").text = '$' + str(upgrade_cost)
-	$UpgradeTree.get_node("TreeLevelLabel").text = str(cat_tower_size)
+	$UpgradeTree/TreeLevelLabel.text = "%d → %d" % [cat_tower_size, cat_tower_size + 1]
+	var upg_btn: Button = $UpgradeTree/UpgradeTreeButton
+	upg_btn.text = "$" + str(upgrade_cost)
 	$DayLabel.text = str(GameConstants.MAX_DAYS - day)
 
 	var can_upgrade = cash >= upgrade_cost
+	upg_btn.disabled = not can_upgrade
+	var plus_lbl: Label = $UpgradeTree/UpgradeTreeButton/PlusOneLabel
+	var slot_lbl: Label = $UpgradeTree/UpgradeTreeButton/SlotLabel
 	if can_upgrade:
-		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#4E3524"), UIStyle.CASH_COLOR, 14, 3, 4, 0, 0))
-		$UpgradeTree/TreeUpgradeCostLabel.modulate = Color.WHITE
-		$UpgradeTree/UpgradeTreeButton.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#3D4A3B"), UIStyle.CASH_COLOR, 14, 3, 4, 0, 0))
+		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#243125"), UIStyle.CASH_COLOR, 10, 2, 0, 0, 0))
+		upg_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		plus_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+		slot_lbl.add_theme_color_override("font_color", Color("#C7F2D6"))
+		plus_lbl.modulate = Color.WHITE
+		slot_lbl.modulate = Color.WHITE
 	else:
-		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#423026"), Color("#7D6B5E"), 14, 2, 2, 0, 0))
-		$UpgradeTree/TreeUpgradeCostLabel.modulate = Color(0.75, 0.78, 0.75, 0.65)
-		$UpgradeTree/UpgradeTreeButton.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#3B3532"), Color("#7D6B5E"), 14, 2, 2, 0, 0))
+		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#2B2623"), Color("#7D6B5E"), 10, 2, 0, 0, 0))
+		upg_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+		plus_lbl.add_theme_color_override("font_color", Color("#3B2E26"))
+		slot_lbl.add_theme_color_override("font_color", Color("#4D3E34"))
+		plus_lbl.modulate = Color.WHITE
+		slot_lbl.modulate = Color.WHITE
 	
 	for cat_in_shop in cats_in_shop:
 		if cat_in_shop.cat.cost > popularity:
@@ -160,6 +192,8 @@ func _on_upgrade_tree_mouse_entered() -> void:
 	$UpgradeTree.get_node("UpgradeHelp").visible = true
 
 func _on_upgrade_tree_mouse_exited() -> void:
+	if Rect2(Vector2.ZERO, $UpgradeTree.size).has_point($UpgradeTree.get_local_mouse_position()):
+		return
 	$UpgradeTree.get_node("UpgradeHelp").visible = false
 
 
