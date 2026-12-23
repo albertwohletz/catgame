@@ -38,6 +38,10 @@ func test_display_and_web_export_mobile_config() -> void:
 	var head: String = cfg.get_value("preset.0.options", "html/head_include", "")
 	assert_contains(head, "100dvh", "Web head_include should use 100dvh for iOS Safari")
 	assert_contains(head, "orientationchange", "Web head_include should nudge resize on iOS orientationchange")
+	assert_contains(head, "audioSession", "Web head_include should set iOS audioSession playback mode")
+	assert_contains(head, "AudioContext", "Web head_include should track and resume WebAudio contexts on iOS")
+	assert_contains(head, "touchend", "Web head_include should unlock audio on touchend for iOS Safari")
+	assert_contains(head, "visibilitychange", "Web head_include should resume audio after iOS interruption/backgrounding")
 
 func test_all_scenes_have_valid_signal_connections() -> void:
 	var scene_dirs: Array[String] = ["res://", "res://cats/"]
