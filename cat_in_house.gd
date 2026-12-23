@@ -5,6 +5,7 @@ const PopularityBingSound = preload("res://sounds/popularity_bing.mp3")
 const UIStyle = preload("res://ui_style.gd")
 
 enum TargetState { INVALID = -1, NORMAL = 0, VALID = 1, CASTING = 2 }
+enum IdleStyle { NONE = 0, BREATHE = 1, CALM = 2, PEPPY = 3, FLOAT = 4 }
 
 @export var cat: Cat
 @export var show_name: bool = false
@@ -29,6 +30,15 @@ var _pop_scale_tween: Tween
 var _jitter_tween: Tween
 var _flash_tween: Tween
 var _ability_badge: Panel
+var _idle_style: int = IdleStyle.NONE
+var _idle_time: float = 0.0
+var _idle_blend: float = 1.0
+var _idle_frame_height: float = 128.0
+var _hover_scale_mult: float = 1.0:
+	set(value):
+		_hover_scale_mult = value
+		if _idle_style != IdleStyle.NONE and not _is_override_anim_active():
+			_apply_idle_transform()
 static var _pokeball_icon_cache: ImageTexture = null
 var delta_x = 0
 var delta_y = 0
@@ -82,10 +92,10 @@ func _sync_sprite_outline_region(sp: AnimatedSprite2D, mat: ShaderMaterial) -> v
 					uv_max = tex.region.end / atlas_sz
 	mat.set_shader_parameter("region_uv_min", uv_min)
 	mat.set_shader_parameter("region_uv_max", uv_max)
-	var eff_scale = sp.scale.abs()
 	var root_sp = get_node_or_null("AnimatedSprite")
+	var eff_scale = _base_sprite_scale.abs() if sp == root_sp else sp.scale.abs()
 	if root_sp != null and root_sp != sp and root_sp is Node2D:
-		eff_scale *= root_sp.scale.abs()
+		eff_scale *= _base_sprite_scale.abs()
 	mat.set_shader_parameter("pixel_scale", eff_scale)
 
 func _apply_outline(color: Color, width: float, pulse_speed: float = 0.0, pulse_min: float = 0.45, tint: Color = Color(1, 1, 1, 0)) -> void:
@@ -145,9 +155,145 @@ func _animate_hover_scale(hovered: bool) -> void:
 		_pop_scale_tween.kill()
 	if _hover_scale_tween and _hover_scale_tween.is_valid():
 		_hover_scale_tween.kill()
-	var target = _base_sprite_scale * (1.12 if hovered else 1.0)
+	var target_mult = 1.12 if hovered else 1.0
 	_hover_scale_tween = create_tween()
-	_hover_scale_tween.tween_property(root_sp, "scale", target, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _idle_style != IdleStyle.NONE:
+		_hover_scale_tween.tween_property(self, "_hover_scale_mult", target_mult, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		_hover_scale_mult = target_mult
+		_hover_scale_tween.tween_property(root_sp, "scale", _base_sprite_scale * target_mult, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func has_procedural_idle() -> bool:
+	return _idle_style != IdleStyle.NONE
+
+func get_idle_style() -> int:
+	return _idle_style
+
+func _is_override_anim_active() -> bool:
+	if _is_teleporting:
+		return true
+	if _enter_scale_tween and _enter_scale_tween.is_valid() and _enter_scale_tween.is_running():
+		return true
+	if _pop_scale_tween and _pop_scale_tween.is_valid() and _pop_scale_tween.is_running():
+		return true
+	if _jitter_tween and _jitter_tween.is_valid() and _jitter_tween.is_running():
+		return true
+	return false
+
+func _is_static_sprite() -> bool:
+	if cat == null or cat.has_power_bounce():
+		return false
+	var sprites = _get_animated_sprites()
+	if sprites.is_empty():
+		return false
+	for sp in sprites:
+		var sf: SpriteFrames = sp.sprite_frames
+		if sf == null:
+			continue
+		var anim_name: StringName = sp.animation
+		if anim_name == &"" or not sf.has_animation(anim_name):
+			var names = sf.get_animation_names()
+			if names.is_empty():
+				continue
+			anim_name = names[0]
+		if sf.has_animation(anim_name) and sf.get_frame_count(anim_name) > 1:
+			return false
+	return true
+
+func _pick_idle_style_for_cat(c: Cat) -> int:
+	if c == null:
+		return IdleStyle.BREATHE
+	var lower = c.name.to_lower()
+	if lower.contains("alien") or lower.contains("astronaut") or lower.contains("kirby") or lower == "mew cat" or lower.begins_with("mew "):
+		return IdleStyle.FLOAT
+	if lower.contains("chill") or lower.contains("sshhh") or lower.contains("librarian") or lower.contains("vulcan") or lower.contains("king") or lower.contains("wizard") or lower.contains("schr"):
+		return IdleStyle.CALM
+	if lower.contains("pikachu") or lower.contains("sus") or lower.contains("clown") or lower.contains("knife") or lower.contains("charmander") or lower.contains("pokemaster"):
+		return IdleStyle.PEPPY
+	return IdleStyle.BREATHE
+
+func _refresh_idle_animation_state() -> void:
+	var new_style = _pick_idle_style_for_cat(cat) if _is_static_sprite() else IdleStyle.NONE
+	if new_style == _idle_style:
+		set_process(_idle_style != IdleStyle.NONE)
+		return
+	_idle_style = new_style
+	set_process(_idle_style != IdleStyle.NONE)
+	var root_sp = get_node_or_null("AnimatedSprite")
+	if _idle_style == IdleStyle.NONE:
+		if root_sp is AnimatedSprite2D:
+			root_sp.offset = Vector2.ZERO
+			root_sp.rotation = 0.0
+			if not _is_override_anim_active():
+				root_sp.scale = _base_sprite_scale * _hover_scale_mult
+	elif not _is_override_anim_active():
+		_apply_idle_transform()
+
+func _apply_idle_transform() -> void:
+	var root_sp = get_node_or_null("AnimatedSprite")
+	if not (root_sp is AnimatedSprite2D):
+		return
+	var b = clampf(_idle_blend, 0.0, 1.0)
+	var sx = 1.0
+	var sy = 1.0
+	var rot = 0.0
+	var off_y = 0.0
+	var safe_scale_y = maxf(absf(_base_sprite_scale.y), 0.2)
+	match _idle_style:
+		IdleStyle.CALM:
+			var omega = 2.35
+			var s = sin(_idle_time * omega)
+			var sway = sin(_idle_time * (omega * 0.5))
+			sx = 1.0 - 0.025 * s * b
+			sy = 1.0 + 0.033 * s * b
+			rot = 0.033 * sway * b
+			off_y = -((sy - 1.0) / maxf(sy, 0.5)) * (_idle_frame_height * 0.46)
+		IdleStyle.PEPPY:
+			var omega = 3.85
+			var s = sin(_idle_time * omega)
+			var sway = sin(_idle_time * (omega * 0.5))
+			var hop = maxf(0.0, s)
+			sx = 1.0 - 0.036 * s * b
+			sy = 1.0 + 0.046 * s * b
+			rot = 0.055 * sway * b
+			var base_plant = -((sy - 1.0) / maxf(sy, 0.5)) * (_idle_frame_height * 0.46)
+			off_y = base_plant - (hop * 1.8 * b / safe_scale_y)
+		IdleStyle.FLOAT:
+			var omega = 2.65
+			var s = sin(_idle_time * omega)
+			var sway = sin(_idle_time * (omega * 0.5) + 0.7)
+			sx = 1.0 + 0.018 * s * b
+			sy = 1.0 + 0.022 * s * b
+			rot = 0.056 * sway * b
+			off_y = (-4.2 * s * b) / safe_scale_y
+		_:
+			var omega = 2.95
+			var s = sin(_idle_time * omega)
+			var sway = sin(_idle_time * (omega * 0.5))
+			sx = 1.0 - 0.032 * s * b
+			sy = 1.0 + 0.042 * s * b
+			rot = 0.046 * sway * b
+			off_y = -((sy - 1.0) / maxf(sy, 0.5)) * (_idle_frame_height * 0.46)
+
+	root_sp.scale = Vector2(_base_sprite_scale.x * _hover_scale_mult * sx, _base_sprite_scale.y * _hover_scale_mult * sy)
+	root_sp.rotation = rot
+	root_sp.offset = Vector2(0.0, off_y)
+
+func _process(delta: float) -> void:
+	if _idle_style == IdleStyle.NONE:
+		set_process(false)
+		return
+	_idle_time += delta
+	var root_sp = get_node_or_null("AnimatedSprite")
+	if not (root_sp is AnimatedSprite2D):
+		return
+	if _is_override_anim_active():
+		_idle_blend = 0.0
+		root_sp.offset = root_sp.offset.lerp(Vector2.ZERO, minf(1.0, delta * 14.0))
+		root_sp.rotation = lerpf(root_sp.rotation, 0.0, minf(1.0, delta * 14.0))
+		return
+	_idle_blend = minf(1.0, _idle_blend + delta * 5.0)
+	_apply_idle_transform()
 
 func get_sprite_center_global() -> Vector2:
 	var root_sp = get_node_or_null("AnimatedSprite")
@@ -159,6 +305,7 @@ func play_enter_animation() -> void:
 	var sprite_node = get_node_or_null("AnimatedSprite")
 	if sprite_node == null:
 		return
+	_idle_blend = 0.0
 	var target_scale: Vector2 = _base_sprite_scale
 	sprite_node.scale = target_scale * 0.35
 	if _enter_scale_tween and _enter_scale_tween.is_valid():
@@ -172,6 +319,7 @@ func play_link_pop(color: Color, flash_duration: float = 0.55) -> void:
 	var sprite_node = get_node_or_null("AnimatedSprite")
 	if sprite_node == null:
 		return
+	_idle_blend = 0.0
 	var base = _base_sprite_scale
 	if _enter_scale_tween and _enter_scale_tween.is_valid():
 		_enter_scale_tween.kill()
@@ -205,6 +353,7 @@ func play_drop_in_animation(drop_height: float = 175.0, duration: float = 0.28) 
 	var sprite_node = get_node_or_null("AnimatedSprite")
 	if sprite_node == null:
 		return
+	_idle_blend = 0.0
 	var base_p = _base_sprite_pos
 	var base_s = _base_sprite_scale
 	if _enter_scale_tween and _enter_scale_tween.is_valid():
@@ -222,6 +371,7 @@ func play_kirby_inhale_squash(inhale_duration: float = 0.44) -> void:
 	var sprite_node = get_node_or_null("AnimatedSprite")
 	if sprite_node == null:
 		return
+	_idle_blend = 0.0
 	var base_s = _base_sprite_scale
 	if _pop_scale_tween and _pop_scale_tween.is_valid():
 		_pop_scale_tween.kill()
@@ -418,6 +568,7 @@ func score_cash_animation(cash, animation_duration):
 	$ScoreCashLabel.visible = false
 	
 func _ready():
+	set_process(false)
 	$PopularityLabel.text = str(cat.get_popularity([], 0))
 	$CashLabel.text = str(cat.get_cash([]))
 	UIStyle.style_pop_label($PopularityLabel, 40, 5)
@@ -578,14 +729,19 @@ func animate_cat():
 		add_child(cat_sprite_instance)
 		if cat_sprite_instance is AnimatedSprite2D:
 			var sprite_v2 = get_animated_sprite_original_frame_size(cat_sprite_instance)
+			if sprite_v2.y > 0.0:
+				_idle_frame_height = sprite_v2.y
 			if sprite_v2.x > 0 and sprite_v2.y > 0 and (sprite_v2.x != 128 or sprite_v2.y != 128):
 				cat_sprite_instance.scale = Vector2(128.0 / sprite_v2.x, 128.0 / sprite_v2.y)
 		_base_sprite_scale = cat_sprite_instance.scale
 		_base_sprite_pos = cat_sprite_instance.position
+		_idle_time = randf() * TAU * 4.0
+		_idle_blend = 1.0
 				
 		cat_sprite_instance.play()
 		remove_child(placeholder)
 		placeholder.queue_free()
+		_refresh_idle_animation_state()
 
 func refresh_display() -> void:
 	if cat == null:
@@ -604,6 +760,7 @@ func refresh_display() -> void:
 		if sp and sp.animation != anim_state:
 			sp.play(anim_state)
 
+	_refresh_idle_animation_state()
 	_update_visual_highlight()
 
 func _on_pressed() -> void:

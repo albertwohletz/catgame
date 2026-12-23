@@ -27,6 +27,7 @@ func get_tests() -> Array[String]:
 		"test_tooltip_zero_delay_shows_immediately",
 		"test_tooltip_clamps_all_edges_and_resets_position",
 		"test_bundled_ui_font_covers_all_web_symbols",
+		"test_static_cats_get_basic_idle_animation_without_affecting_animated_cats",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -356,3 +357,90 @@ func test_bundled_ui_font_covers_all_web_symbols() -> void:
 				covered = true
 				break
 		assert_true(covered, "Bundled Web fonts must include glyph '%s' (U+%04X)" % [sym, cp])
+
+func test_static_cats_get_basic_idle_animation_without_affecting_animated_cats() -> void:
+	var CatInHouseScript = preload("res://cat_in_house.gd")
+
+	# 1. Static cats get tailored basic idle styles and animate smoothly without shifting anchor center
+	var expected_static = {
+		"alien_cat": CatInHouseScript.IdleStyle.FLOAT,
+		"astronaut_cat": CatInHouseScript.IdleStyle.FLOAT,
+		"mew_cat": CatInHouseScript.IdleStyle.FLOAT,
+		"kirby_cat": CatInHouseScript.IdleStyle.FLOAT,
+		"chill_cat": CatInHouseScript.IdleStyle.CALM,
+		"quiet_cat": CatInHouseScript.IdleStyle.CALM,
+		"therapist_cat": CatInHouseScript.IdleStyle.CALM,
+		"spock_cat": CatInHouseScript.IdleStyle.CALM,
+		"king_cat": CatInHouseScript.IdleStyle.CALM,
+		"wizard_cat": CatInHouseScript.IdleStyle.CALM,
+		"pikachu_cat": CatInHouseScript.IdleStyle.PEPPY,
+		"amogus_cat": CatInHouseScript.IdleStyle.PEPPY,
+		"clown_cat": CatInHouseScript.IdleStyle.PEPPY,
+		"knife_cat": CatInHouseScript.IdleStyle.PEPPY,
+		"charmander_cat": CatInHouseScript.IdleStyle.PEPPY,
+		"pokemaster_cat": CatInHouseScript.IdleStyle.PEPPY,
+		"chef_cat": CatInHouseScript.IdleStyle.BREATHE,
+		"witch_cat": CatInHouseScript.IdleStyle.BREATHE,
+		"police_cat": CatInHouseScript.IdleStyle.BREATHE,
+		"bulbasaur_cat": CatInHouseScript.IdleStyle.BREATHE,
+		"squirtle_cat": CatInHouseScript.IdleStyle.BREATHE,
+		"eevee_cat": CatInHouseScript.IdleStyle.BREATHE,
+	}
+	for cat_id in expected_static.keys():
+		var node = CatInHouseScene.instantiate()
+		node.cat = load_cat_copy(cat_id)
+		tree.root.add_child(node)
+		await wait_frames(1)
+		assert_true(node.has_procedural_idle(), "%s (1-frame static) should enable basic idle animation" % cat_id)
+		assert_eq(node.get_idle_style(), expected_static[cat_id], "%s should use expected idle style" % cat_id)
+		var center_before = node.get_sprite_center_global()
+		var sp = node.get_node("AnimatedSprite")
+		var scale_a = sp.scale
+		var rot_a = sp.rotation
+		var off_a = sp.offset
+		node._process(0.45)
+		assert_eq(node.get_sprite_center_global(), center_before, "%s idle must keep sprite center anchor steady" % cat_id)
+		var moved = scale_a.distance_to(sp.scale) > 0.0005 or absf(rot_a - sp.rotation) > 0.0005 or off_a.distance_to(sp.offset) > 0.05
+		assert_true(moved, "%s idle must visibly animate transform over time" % cat_id)
+		await free_node(node)
+
+	# 2. Multi-frame animated cats (and multi-part Stretch Cat / DBZ Cat) must NOT double-animate
+	var animated_ids = ["bongo_cat", "headphone_cat", "catjam", "popcorn_cat", "rave_cat", "stretch_cat", "super_saiyan_cat", "meowth", "hero_cat", "fortune_cat"]
+	for cat_id in animated_ids:
+		var node = CatInHouseScene.instantiate()
+		node.cat = load_cat_copy(cat_id)
+		tree.root.add_child(node)
+		await wait_frames(1)
+		assert_false(node.has_procedural_idle(), "%s (multi-frame) should not enable procedural idle" % cat_id)
+		assert_false(node.is_processing(), "%s should disable _process overhead" % cat_id)
+		await free_node(node)
+
+	# 3. Every single playable cat in res://cats/*.tres either has multi-frame SpriteFrames or gets procedural idle
+	var dir = DirAccess.open("res://cats")
+	assert_not_null(dir)
+	dir.list_dir_begin()
+	var fname = dir.get_next()
+	while fname != "":
+		if fname.ends_with(".tres") and fname != "base_cat.tres":
+			var res = load("res://cats/" + fname)
+			if res is Cat and res.animated_sprite != null:
+				var node = CatInHouseScene.instantiate()
+				node.cat = res.duplicate(true)
+				tree.root.add_child(node)
+				await wait_frames(1)
+				var sp = node.get_node_or_null("AnimatedSprite")
+				var has_multiframe = false
+				for s in node._get_animated_sprites():
+					if s.sprite_frames != null:
+						var anim = s.animation
+						if anim == &"" or not s.sprite_frames.has_animation(anim):
+							var names = s.sprite_frames.get_animation_names()
+							if not names.is_empty():
+								anim = names[0]
+						if s.sprite_frames.has_animation(anim) and s.sprite_frames.get_frame_count(anim) > 1:
+							has_multiframe = true
+				assert_true(has_multiframe or node.has_procedural_idle(), "%s must have either multi-frame animation or procedural idle" % fname)
+				assert_not_null(sp)
+				await free_node(node)
+		fname = dir.get_next()
+	dir.list_dir_end()
