@@ -59,6 +59,10 @@ func collapse(cat_in_house):
 	
 func create_tower(segment_count):
 	print('create_tower with ' + str(segment_count))
+	for s in sprites:
+		if is_instance_valid(s):
+			s.queue_free()
+	sprites.clear()
 		
 	var top_node = $Pivot.get_node("Top")
 

@@ -19,14 +19,45 @@ var start_time : float
 
 var current_scene = null
 var _waiting_for_iou : bool = false
+var _starting_deck_templates : Array[Cat] = []
+var _current_scenario : int = 0
+var _current_scenario_code : String = ""
 signal _iou_dismissed
 
 func _ready():
 	run_stats = RunStats.new()
+	_starting_deck_templates = cats.duplicate()
+	cats = _make_fresh_starting_deck()
+
+func _make_fresh_starting_deck() -> Array[Cat]:
 	var duplicated_cats: Array[Cat] = []
-	for cat in cats:
-		duplicated_cats.append(cat.duplicate())
-	cats = duplicated_cats
+	for cat in _starting_deck_templates:
+		if cat != null:
+			duplicated_cats.append(cat.duplicate(true))
+	return duplicated_cats
+
+func restart_current_run() -> void:
+	if current_scene and is_instance_valid(current_scene):
+		current_scene.queue_free()
+		current_scene = null
+	$GameOver.hide()
+	$WinGame.hide()
+	$IOUScene.hide()
+	_waiting_for_iou = false
+	cats = _make_fresh_starting_deck()
+	tree_size = 5
+	popularity = 0
+	cash = 0
+	day = 1
+	lost_last_day = false
+	run_stats = RunStats.new()
+	run_stats.scenario = _current_scenario
+	run_stats.scenario_code = _current_scenario_code
+	start_time = Time.get_unix_time_from_system()
+	load_house()
+
+func return_to_scenarios() -> void:
+	get_tree().reload_current_scene()
 
  
 func load_house():
@@ -82,8 +113,9 @@ func _on_house_switch_scene(lost: bool):
 	
 	if cash < 0:
 		current_scene.queue_free()
+		current_scene = null
+		$IOUScene.set_penalty(true, popularity, cash, GameConstants.IOU_PENALTY)
 		$IOUScene.show()
-		$IOUScene.get_node("UI").update_stats(popularity, cash, max(-1 * popularity, -GameConstants.IOU_PENALTY), -1 * cash, -1)
 		await _wait_for_iou_or_timeout(5.0)
 		if not is_inside_tree():
 			return
@@ -92,8 +124,9 @@ func _on_house_switch_scene(lost: bool):
 		cash = 0
 	elif popularity < 0:
 		current_scene.queue_free()
+		current_scene = null
+		$IOUScene.set_penalty(false, popularity, cash, GameConstants.IOU_PENALTY)
 		$IOUScene.show()
-		$IOUScene.get_node("UI").update_stats(popularity, cash, -1 * popularity, max(-1 * cash, -GameConstants.IOU_PENALTY), -1)
 		await _wait_for_iou_or_timeout(5.0)
 		if not is_inside_tree():
 			return
@@ -104,7 +137,14 @@ func _on_house_switch_scene(lost: bool):
 	if day < max_days:
 		load_shop()
 	else:
-		$GameOver.visible = true
+		if current_scene and is_instance_valid(current_scene):
+			current_scene.queue_free()
+			current_scene = null
+		run_stats.days = day
+		run_stats.cats = cats
+		run_stats.cat_tower_size = tree_size
+		run_stats.time_seconds = int(Time.get_unix_time_from_system() - start_time)
+		$GameOver.set_stats(run_stats)
 		SaveManager.update_after_game(run_stats.scenario, false, 0)
 	
 func _on_shop_switch_scene():
@@ -117,8 +157,10 @@ func _on_shop_switch_scene():
 
 func _on_start_game_start_game(cats: Variant) -> void:
 	available_cat_types = cats
-	run_stats.scenario = $StartGame.selected_scenario
-	run_stats.scenario_code = $StartGame.selected_scenario_code
+	_current_scenario = $StartGame.selected_scenario
+	_current_scenario_code = $StartGame.selected_scenario_code
+	run_stats.scenario = _current_scenario
+	run_stats.scenario_code = _current_scenario_code
 	$StartGame.queue_free()
 	start_time = Time.get_unix_time_from_system()
 	load_house()
@@ -147,4 +189,7 @@ func _on_win_game_new_game() -> void:
 	get_tree().reload_current_scene()
 
 func _on_game_over_new_game() -> void:
-	get_tree().reload_current_scene()
+	return_to_scenarios()
+
+func _on_game_over_retry_scenario() -> void:
+	restart_current_run()

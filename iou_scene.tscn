@@ -1,44 +1,93 @@
 [gd_scene load_steps=5 format=3 uid="uid://hac31f6b8vc6"]
 
+[ext_resource type="Script" path="res://iou_scene.gd" id="0_iougd"]
 [ext_resource type="Texture2D" uid="uid://do7o0eh55l5yy" path="res://sprites/house_inside.jpeg" id="1_pq8qk"]
 [ext_resource type="Texture2D" uid="uid://beq1yguak46gw" path="res://cats/meow_yikes.png" id="2_1ygjd"]
 [ext_resource type="Texture2D" uid="uid://prrxobuir81y" path="res://sprites/cats/meow_iou.png" id="3_ap0or"]
-[ext_resource type="PackedScene" uid="uid://dd7x1m40ad8my" path="res://ui.tscn" id="4_eqvsp"]
 
 [node name="IouScene" type="Node2D"]
+script = ExtResource("0_iougd")
 
 [node name="HouseNoStairs" type="Sprite2D" parent="."]
 position = Vector2(1024, 535)
 scale = Vector2(-2, 2)
 texture = ExtResource("1_pq8qk")
 
+[node name="BackdropDim" type="ColorRect" parent="."]
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.11, 0.06, 0.04, 0.3)
+
+[node name="PenaltyCard" type="Panel" parent="."]
+offset_left = 260.0
+offset_top = 48.0
+offset_right = 1660.0
+offset_bottom = 226.0
+
+[node name="PenaltyTitle" type="Label" parent="PenaltyCard"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 14.0
+offset_right = 1376.0
+offset_bottom = 90.0
+theme_override_font_sizes/font_size = 52
+text = "I.O.U. Debt Collector!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PenaltyDetail" type="RichTextLabel" parent="PenaltyCard"]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 98.0
+offset_right = 1372.0
+offset_bottom = 166.0
+theme_override_font_sizes/normal_font_size = 30
+bbcode_enabled = true
+scroll_active = false
+text = "[center]Debt wiped to 0 with an I.O.U. penalty![/center]"
+
 [node name="MeowYikes" type="Sprite2D" parent="."]
-position = Vector2(504, 647)
-scale = Vector2(3, 3)
+position = Vector2(540, 515)
+scale = Vector2(2.65, 2.65)
 texture = ExtResource("2_1ygjd")
 
 [node name="MeowIou" type="Sprite2D" parent="."]
-position = Vector2(1206, 771)
-scale = Vector2(3, 3)
+position = Vector2(1360, 520)
+scale = Vector2(2.65, 2.65)
 texture = ExtResource("3_ap0or")
 
-[node name="Label" type="Label" parent="."]
-offset_left = 125.0
-offset_top = 920.0
-offset_right = 1917.0
-offset_bottom = 1181.0
-theme_override_font_sizes/font_size = 50
-text = "That's as good as money, meow. 
-Those are I.O.U.'s. Go ahead and add it up, every cent's accounted for."
+[node name="QuoteCard" type="Panel" parent="."]
+offset_left = 136.0
+offset_top = 772.0
+offset_right = 1784.0
+offset_bottom = 1022.0
 
-[node name="UI" parent="." instance=ExtResource("4_eqvsp")]
-position = Vector2(248, 3)
-metadata/_edit_group_ = true
+[node name="TailFill" type="Polygon2D" parent="QuoteCard"]
+color = Color(1, 0.968627, 0.909804, 1)
+polygon = PackedVector2Array(1180, 4, 1236, -54, 1252, 4)
+
+[node name="TailOutline" type="Line2D" parent="QuoteCard"]
+points = PackedVector2Array(1180, 2, 1236, -54, 1252, 2)
+width = 4.0
+default_color = Color(0.478431, 0.294118, 0.164706, 1)
+
+[node name="Label" type="Label" parent="."]
+offset_left = 180.0
+offset_top = 796.0
+offset_right = 1396.0
+offset_bottom = 1002.0
+theme_override_font_sizes/font_size = 36
+text = "\"That's as good as money, meow.
+Those are I.O.U.'s. Go ahead and add it up, every cent's accounted for.\""
+vertical_alignment = 1
+autowrap_mode = 2
 
 [node name="Button" type="Button" parent="."]
-offset_left = 1357.0
-offset_top = 318.0
-offset_right = 1642.0
-offset_bottom = 455.0
-theme_override_font_sizes/font_size = 48
+offset_left = 1432.0
+offset_top = 842.0
+offset_right = 1744.0
+offset_bottom = 952.0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 40
 text = "Continue"

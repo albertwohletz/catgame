@@ -46,5 +46,6 @@ visible = false
 visible = false
 
 [connection signal="new_game" from="GameOver" to="." method="_on_game_over_new_game"]
+[connection signal="retry_scenario" from="GameOver" to="." method="_on_game_over_retry_scenario"]
 [connection signal="start_game" from="StartGame" to="." method="_on_start_game_start_game"]
 [connection signal="new_game" from="WinGame" to="." method="_on_win_game_new_game"]

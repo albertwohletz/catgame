@@ -219,10 +219,27 @@ func test_day_progression_and_game_over_after_max_days() -> void:
 
 	# On Day 25, failing to win triggers GameOver instead of Shop
 	main.day = 25
+	main.tree_size = 9
 	main.current_scene.day = 25
 	main._on_house_switch_scene(false)
 	await wait_frames(2)
 	assert_true(main.get_node("GameOver").visible, "Ending Day 25 without winning triggers GameOver")
+	assert_eq(main.get_node("GameOver").tower_size, 9, "GameOver receives real tree_size instead of hardcoded 8")
+	assert_contains(main.get_node("GameOver/StatsCard/RunStatsText").text, "Tower Size:[/color]  9 slots", "GameOver summary displays actual tower size")
+
+	# Retry Scenario resets to Day 1 with fresh starting deck and same available cats
+	main.cats[0].popularity = 99
+	main.get_node("GameOver/RetryButton").emit_signal("pressed")
+	await wait_frames(2)
+	assert_false(main.get_node("GameOver").visible, "Retry hides GameOver")
+	assert_eq(main.day, 1, "Retry resets to Day 1")
+	assert_eq(main.tree_size, 5, "Retry resets tower size to 5")
+	assert_eq(main.popularity, 0, "Retry resets popularity to 0")
+	assert_eq(main.cash, 0, "Retry resets cash to 0")
+	assert_eq(main.cats.size(), 10, "Retry restores 10-cat starting deck")
+	assert_eq(main.cats[0].popularity, 1, "Retry uses unmutated fresh cat copies")
+	assert_eq(main.available_cat_types.size(), 1, "Retry preserves scenario cat pool")
+	assert_eq(main.current_scene.name, "House", "Retry loads House scene")
 	await free_node(main)
 
 func test_win_game_days_left_matches_leaderboard_score() -> void:
@@ -298,6 +315,8 @@ func test_iou_penalty_on_negative_cash() -> void:
 	main._on_house_switch_scene(false)
 	await wait_frames(1)
 	assert_true(main.get_node("IOUScene").visible, "Negative cash should show IOU scene")
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyTitle").text, "-10 Popularity", "IOU banner explains Popularity penalty")
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyDetail").text, "25 → 15", "IOU detail shows before/after Popularity")
 
 	# Pressing Continue dismisses IOU immediately and applies -10 popularity penalty
 	main.get_node("IOUScene/Button").emit_signal("pressed")
@@ -322,6 +341,8 @@ func test_iou_penalty_on_negative_popularity() -> void:
 	main._on_house_switch_scene(false)
 	await wait_frames(1)
 	assert_true(main.get_node("IOUScene").visible, "Negative popularity should show IOU scene")
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyTitle").text, "-$10 Cash", "IOU banner explains Cash penalty")
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyDetail").text, "$15 → $5", "IOU detail shows before/after Cash")
 
 	main.get_node("IOUScene/Button").emit_signal("pressed")
 	await wait_frames(2)
