@@ -420,6 +420,10 @@ func test_static_cats_get_basic_idle_animation_without_affecting_animated_cats()
 		await wait_frames(1)
 		assert_false(node.has_procedural_idle(), "%s (multi-frame) should not enable procedural idle" % cat_id)
 		assert_false(node.is_processing(), "%s should disable _process overhead" % cat_id)
+		if cat_id == "stretch_cat":
+			var stretch_sp = node.get_node("AnimatedSprite")
+			assert_true(stretch_sp.z_index > 0 and stretch_sp.z_index < 950,
+				"Stretch Cat sprite should render above other cats (z > 0) while staying below labels/VFX/modals (z < 950)")
 		await free_node(node)
 
 	# 3. Every single playable cat in res://cats/*.tres either has multi-frame SpriteFrames or gets procedural idle
