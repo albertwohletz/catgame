@@ -454,28 +454,38 @@ func test_star_swap_preserves_deck_and_handles_no_match() -> void:
 	await free_node(house)
 
 func test_kirby_cat_copies_active_ability_and_resets_on_cleanup() -> void:
+	# 1. Copying an active cat (Witch Cat) adopts BOTH its stats (0 Pop, -1 Cash) AND active ability (BUFF_CAT)
 	var kirby = load_cat_copy("kirby_cat")
-	var witch = load_cat_copy("witch_cat")
+	var kirby2 = load_cat_copy("kirby_cat")
+	var witch = load_cat_copy("witch_cat") # 0 Pop, -1 Cash, BUFF_CAT
 	var chill = load_cat_copy("chill_cat")
-	var deck: Array[Cat] = [kirby, witch, chill]
+	var deck: Array[Cat] = [kirby, kirby2, witch, chill]
 	var house = _spawn_house(deck, 5)
 	await wait_frames(1)
 
 	var kirby_node = _admit_specific_cat(house, kirby)
+	var kirby2_node = _admit_specific_cat(house, kirby2)
 	var witch_node = _admit_specific_cat(house, witch)
 	var chill_node = _admit_specific_cat(house, chill)
 
-	# Clicking Kirby on Chill Cat (passive) should not copy or consume ability
+	# Clicking Kirby on itself or another uncopied Kirby Cat should not copy or consume ability
 	house._on_click_cat(kirby, kirby_node)
 	assert_true(house.targeting_ability)
-	house._on_click_cat(chill, chill_node)
-	assert_eq(kirby.ability_type, Cat.AbilityType.COPY_CAT, "Kirby cannot copy passive cat")
+	house._on_click_cat(kirby, kirby_node)
+	assert_eq(kirby.ability_type, Cat.AbilityType.COPY_CAT, "Kirby cannot copy itself")
 	assert_false(kirby.ability_used)
 
-	# Clicking Kirby on Witch Cat copies BUFF_CAT and leaves Kirby ready to use it
+	house._on_click_cat(kirby, kirby_node)
+	house._on_click_cat(kirby2, kirby2_node)
+	assert_eq(kirby.ability_type, Cat.AbilityType.COPY_CAT, "Kirby cannot copy another uncopied Kirby Cat")
+	assert_false(kirby.ability_used)
+
+	# Clicking Kirby on Witch Cat copies BOTH stats (0 Pop, -1 Cash) AND BUFF_CAT, ready to use
 	house._on_click_cat(kirby, kirby_node)
 	house._on_click_cat(witch, witch_node)
 	assert_eq(kirby.ability_type, Cat.AbilityType.BUFF_CAT, "Kirby should adopt Witch Cat's BUFF_CAT ability")
+	assert_eq(kirby.popularity, 0, "Kirby should adopt Witch Cat's 0 popularity")
+	assert_eq(kirby.cash, -1, "Kirby should adopt Witch Cat's -1 cash")
 	assert_false(kirby.ability_used, "Kirby should be ready to trigger the copied ability")
 
 	# Use Kirby's copied BUFF_CAT on Chill Cat
@@ -484,11 +494,110 @@ func test_kirby_cat_copies_active_ability_and_resets_on_cleanup() -> void:
 	assert_eq(chill.popularity, 2, "Kirby's copied BUFF_CAT should buff Chill Cat")
 	assert_true(kirby.ability_used)
 
-	# Cleanup restores Kirby back to COPY_CAT
+	# Cleanup restores Kirby's original stats & COPY_CAT ability
 	kirby.clean_up()
 	assert_eq(kirby.ability_type, Cat.AbilityType.COPY_CAT)
 	assert_eq(kirby.name, "Kirby Cat")
+	assert_eq(kirby.popularity, 1, "Cleanup restores Kirby Cat's base +1 popularity")
+	assert_eq(kirby.cash, 0, "Cleanup restores Kirby Cat's base 0 cash")
+	assert_false(kirby.star)
 	await free_node(house)
+
+	# 2. Copying a Star Cat (Cowboy Cat: ★ Star, 0 Pop, 0 Cash, FETCH) + passive CatJam synergy + Noise + Schrödinger + EXTRA
+	var k_star = load_cat_copy("kirby_cat")
+	var k_jam = load_cat_copy("kirby_cat")
+	var k_love = load_cat_copy("kirby_cat")
+	var cowboy = load_cat_copy("cowboy_cat") # ★ Star, FETCH
+	var party = load_cat_copy("party_cat") # ★ Star, passive
+	var catjam = load_cat_copy("catjam") # 1+ Pop (+1 per CatJam)
+	var love = load_cat_copy("love_cat") # +3 Pop, EXTRA
+	var extra_spare = load_cat_copy("fat_cat") # +1 Cash
+	var deck2: Array[Cat] = [k_star, k_jam, k_love, cowboy, party, catjam, love, extra_spare]
+	var h2 = _spawn_house(deck2, 8)
+	await wait_frames(1)
+
+	var ks_sp = _admit_specific_cat(h2, k_star)
+	var kj_sp = _admit_specific_cat(h2, k_jam)
+	var kl_sp = _admit_specific_cat(h2, k_love)
+	var cb_sp = _admit_specific_cat(h2, cowboy)
+	var pt_sp = _admit_specific_cat(h2, party)
+	var cj_sp = _admit_specific_cat(h2, catjam)
+	var lv_sp = _admit_specific_cat(h2, love)
+	await wait_frames(3)
+	# Put extra_spare back outside so Love copy can pull it
+	h2.cats_inside.erase(extra_spare)
+	var outside_for_love: Array[Cat] = [extra_spare]
+	h2.cats_outside = outside_for_love
+	h2.display_cats(h2.cats_inside)
+	ks_sp = h2._find_sprite_for_cat(k_star)
+	kj_sp = h2._find_sprite_for_cat(k_jam)
+	kl_sp = h2._find_sprite_for_cat(k_love)
+	cb_sp = h2._find_sprite_for_cat(cowboy)
+	pt_sp = h2._find_sprite_for_cat(party)
+	cj_sp = h2._find_sprite_for_cat(catjam)
+	lv_sp = h2._find_sprite_for_cat(love)
+
+	# Copy Party Cat (passive ★ Star Cat) -> becomes ★ Star, shows StarIcon, loses active blue ability
+	h2._on_click_cat(k_star, ks_sp)
+	h2._on_click_cat(party, pt_sp)
+	assert_true(k_star.star, "Kirby copying Party Cat becomes a ★ Star Cat")
+	assert_eq(k_star.popularity, 0)
+	assert_eq(k_star.ability_type, Cat.AbilityType.NONE)
+	assert_false(k_star.has_active_ability(), "Kirby copying a passive cat no longer has an active ability")
+	assert_true(ks_sp.get_node("StarIcon").visible, "Copying a Star Cat shows StarIcon on Kirby")
+
+	# Copy CatJam -> bidirectional CatJam synergy (both real CatJam and Kirby(CatJam) score 3 Pop each!)
+	h2._on_click_cat(k_jam, kj_sp)
+	h2._on_click_cat(catjam, cj_sp)
+	assert_eq(k_jam.ability_type, Cat.AbilityType.SCORE_POP)
+	assert_eq(catjam.get_popularity(h2.cats_inside, h2.cat_tower_size), 3, "Real CatJam counts Kirby(CatJam) for +1 Pop")
+	assert_eq(k_jam.get_popularity(h2.cats_inside, h2.cat_tower_size), 3, "Kirby(CatJam) scores full CatJam synergy")
+
+	# Copy Love Cat (+3 Pop, EXTRA) -> adopts +3 Pop and immediately draws & links extra_spare!
+	var count_before_love = h2.cats_inside.size()
+	h2._on_click_cat(k_love, kl_sp)
+	h2._on_click_cat(love, lv_sp)
+	assert_eq(k_love.popularity, 3, "Kirby copying Love Cat adopts +3 Pop")
+	assert_eq(k_love.ability_type, Cat.AbilityType.EXTRA)
+	await tree.create_timer(0.12).timeout
+	assert_eq(h2.cats_inside.size(), count_before_love + 1, "Kirby copying Love Cat triggers EXTRA draw")
+
+	# Copy Schrödinger's Cat preserves its current alive/dead state & stats
+	var sch = load_cat_copy("shrodinger_cat")
+	sch.set("alive", true)
+	sch.trouble = 0
+	var k_sch = load_cat_copy("kirby_cat")
+	assert_true(k_sch.copy_from(sch))
+	assert_eq(k_sch.get_popularity([], 5), 4, "Kirby copying alive Schrödinger gets +4 Pop")
+	assert_eq(k_sch.get_cash([]), 0)
+	assert_eq(k_sch.trouble, 0)
+	k_sch.clean_up()
+	sch.set("alive", false)
+	sch.trouble = 1
+	assert_true(k_sch.copy_from(sch))
+	assert_eq(k_sch.get_popularity([], 5), 0)
+	assert_eq(k_sch.get_cash([]), 4, "Kirby copying dead Schrödinger gets +4 Cash")
+	assert_eq(k_sch.trouble, 1, "Kirby copying dead Schrödinger gets 1 Noise")
+
+	# Prior permanent Witch buff on Kirby is preserved after copying and cleaning up
+	var k_buff = load_cat_copy("kirby_cat")
+	k_buff.popularity += 2 # buffed from 1 -> 3
+	assert_true(k_buff.copy_from(party))
+	assert_eq(k_buff.popularity, 0, "While transformed into Party Cat, Kirby adopts Party Cat's 0 Pop")
+	k_buff.clean_up()
+	assert_eq(k_buff.popularity, 3, "Cleanup restores Kirby's prior Witch buff (+3 Pop)")
+
+	# Booting a transformed Kirby still resets it on end_day() via _clean_up_all_day_cats()
+	h2.boot_cat(k_star)
+	assert_true(k_star.star, "Booted Kirby stays transformed until end of day")
+	h2.end_day()
+	await tree.create_timer(0.12).timeout
+	assert_false(k_star.star, "end_day cleans up even booted Kirby back to non-star Kirby Cat")
+	assert_eq(k_star.name, "Kirby Cat")
+	assert_eq(k_star.popularity, 1)
+	assert_eq(k_jam.name, "Kirby Cat")
+	assert_eq(k_love.name, "Kirby Cat")
+	await free_node(h2)
 
 func test_teleport_locks_input_and_moves_all_cats_outside() -> void:
 	var spock = load_cat_copy("spock_cat")

@@ -19,6 +19,9 @@ enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, S
 func is_quantum() -> bool:
 	return ability_type == AbilityType.QUANTUM_CAT
 
+func get_effective_cat() -> Cat:
+	return self
+
 func has_power_bounce() -> bool:
 	return false
 

@@ -2,39 +2,97 @@ extends Cat
 class_name KirbyCat
 
 const BASE_NAME := "Kirby Cat"
-const BASE_DESC := "[color=purple]Copy[/color] another cat's active ability for the day."
+const BASE_DESC := "[color=purple]Copy[/color] another cat on the tree (stats & ability) for the day."
 
 var copied_from_name: String = ""
+var _copied_template: Cat = null
+var _has_copied: bool = false
+var _base_popularity: int = 1
+var _base_cash: int = 0
+var _base_trouble: int = 0
+var _base_star: bool = false
+var _copied_base_popularity: int = 0
 
 static func is_copyable_ability(ab_type: int) -> bool:
-	return ab_type in [
-		AbilityType.STAR_SWAP,
-		AbilityType.SCORE_NEXT_CAT,
-		AbilityType.PEEK,
-		AbilityType.BOOT,
-		AbilityType.FETCH,
-		AbilityType.TELEPORT,
-		AbilityType.SCORE_CAT,
-		AbilityType.REFRESH_CATS,
-		AbilityType.SILENCE_CATS,
-		AbilityType.BUFF_CAT,
-		AbilityType.SUMMON_POKEMON,
-	]
+	return ab_type != AbilityType.COPY_CAT
 
-func copy_from(target: Cat) -> bool:
+func can_copy_target(target: Cat) -> bool:
 	if target == null or target == self:
 		return false
-	if not is_copyable_ability(target.ability_type):
+	return is_copyable_ability(target.ability_type)
+
+func get_effective_cat() -> Cat:
+	return _copied_template if _copied_template != null else self
+
+func copy_from(target: Cat) -> bool:
+	if not can_copy_target(target):
 		return false
-	copied_from_name = target.name
+	if not _has_copied:
+		_base_popularity = popularity
+		_base_cash = cash
+		_base_trouble = trouble
+		_base_star = star
+		_has_copied = true
+
+	var effective_source: Cat = target.get_effective_cat()
+	_copied_template = effective_source.duplicate(true)
+	_copied_template.popularity = target.popularity
+	_copied_template.cash = target.cash
+	_copied_template.trouble = target.trouble
+	_copied_template.star = target.star
+	_copied_template.silenced = false
+	if effective_source.is_quantum():
+		_copied_template.set("alive", effective_source.get("alive"))
+
+	var display_source_name: String = target.copied_from_name if (target is KirbyCat and not target.copied_from_name.is_empty()) else target.name
+	copied_from_name = display_source_name
+	name = "Kirby (" + display_source_name + ")"
+	popularity = target.popularity
+	cash = target.cash
+	trouble = target.trouble
+	star = target.star
+	silenced = false
 	ability_type = target.ability_type
-	name = "Kirby (" + target.name + ")"
 	ability_description = target.ability_description
 	ability_used = false
+	_copied_base_popularity = popularity
 	return true
 
+func get_popularity(cats: Array[Cat], tree_size: int):
+	if _copied_template != null:
+		_copied_template.popularity = popularity
+		_copied_template.silenced = silenced
+		return _copied_template.get_popularity(cats, tree_size)
+	return popularity
+
+func get_cash(cats: Array[Cat]):
+	if _copied_template != null:
+		_copied_template.cash = cash
+		_copied_template.silenced = silenced
+		return _copied_template.get_cash(cats)
+	return cash
+
+func get_synergy_highlight_color(other: Cat) -> Color:
+	if _copied_template != null:
+		return _copied_template.get_synergy_highlight_color(other)
+	return super.get_synergy_highlight_color(other)
+
+func is_quantum() -> bool:
+	return false
+
 func clean_up():
+	if _has_copied:
+		var buff_delta = maxi(0, popularity - _copied_base_popularity)
+		popularity = _base_popularity + buff_delta
+		cash = _base_cash
+		trouble = _base_trouble
+		star = _base_star
+		_has_copied = false
 	copied_from_name = ""
+	_copied_template = null
+	_copied_base_popularity = 0
 	ability_type = Cat.AbilityType.COPY_CAT
 	name = BASE_NAME
 	ability_description = BASE_DESC
+	silenced = false
+	ability_used = false

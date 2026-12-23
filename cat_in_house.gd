@@ -32,6 +32,8 @@ var _enter_scale_tween: Tween
 var _pop_scale_tween: Tween
 var _jitter_tween: Tween
 var _flash_tween: Tween
+var _star_bounce_tween: Tween
+var _star_base_pos: Vector2 = Vector2.ZERO
 var _ability_badge: Panel
 var _idle_style: int = IdleStyle.NONE
 var _idle_time: float = 0.0
@@ -619,11 +621,8 @@ func _ready():
 	if cat != null:
 		animate_cat()
 		
-	if cat.star:
-		$StarIcon.show()
-		bounce($StarIcon, 5, 0.5)
-	else:
-		$StarIcon.hide()
+	_star_base_pos = $StarIcon.position
+	_sync_star_icon()
 		
 	if cat.has_power_bounce():
 		var start_pos = $AnimatedSprite.position
@@ -765,10 +764,28 @@ func animate_cat():
 		placeholder.queue_free()
 		_refresh_idle_animation_state()
 
+func _sync_star_icon() -> void:
+	if cat != null and cat.star:
+		if not $StarIcon.visible:
+			$StarIcon.position = _star_base_pos
+			$StarIcon.show()
+		if _star_bounce_tween == null or not _star_bounce_tween.is_valid():
+			$StarIcon.position = _star_base_pos
+			_star_bounce_tween = create_tween().set_loops()
+			_star_bounce_tween.tween_property($StarIcon, "position:y", _star_base_pos.y - 2.5, 0.5).set_ease(Tween.EASE_IN_OUT)
+			_star_bounce_tween.tween_property($StarIcon, "position:y", _star_base_pos.y + 2.5, 0.5).set_ease(Tween.EASE_IN_OUT)
+	else:
+		if _star_bounce_tween and _star_bounce_tween.is_valid():
+			_star_bounce_tween.kill()
+			_star_bounce_tween = null
+		$StarIcon.position = _star_base_pos
+		$StarIcon.hide()
+
 func refresh_display() -> void:
 	if cat == null:
 		return
 	update_labels()
+	_sync_star_icon()
 	if cat.ability_used:
 		cat.targeting_ability = false
 	

@@ -11,7 +11,7 @@ cost = 5
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "[color=purple]Copy[/color] another cat's active ability for the day."
+ability_description = "[color=purple]Copy[/color] another cat on the tree (stats & ability) for the day."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false

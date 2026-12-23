@@ -571,7 +571,7 @@ func _play_synergy_accent_for(cat_node: Variant, is_cash_phase: bool) -> void:
 	if not is_instance_valid(cat_node) or cat_node.cat == null:
 		return
 	var c: Cat = cat_node.cat
-	var lower = c.name.to_lower()
+	var lower = c.get_effective_cat().name.to_lower()
 	var syn_kind = -1
 	if not is_cash_phase:
 		var eff_pop = c.get_popularity(cats_inside, cat_tower_size)
@@ -632,12 +632,22 @@ func _on_click_cat(cat: Cat, cat_object):
 				else:
 					targeting_cat.ability_used = false
 			Cat.AbilityType.COPY_CAT:
+				var had_noise_before_copy = trouble > 0
 				if targeting_cat.has_method("copy_from") and targeting_cat.copy_from(cat):
 					$Sounds/BuffCat.play()
 					var kirby_sp = _find_sprite_for_cat(targeting_cat)
 					if is_instance_valid(kirby_sp):
 						kirby_sp.update_ability_icon()
 						_play_kirby_copy_animation(kirby_sp, cat_object)
+						if targeting_cat.trouble < 0 and had_noise_before_copy:
+							var hush = CatExtraEffects.create_hush_ring(to_local(kirby_sp.get_sprite_center_global()), 0.58)
+							add_child(hush)
+						if targeting_cat.ability_type == Cat.AbilityType.EXTRA:
+							extra_cat(1, kirby_sp)
+							targeting_cat.ability_used = true
+						elif targeting_cat.ability_type == Cat.AbilityType.EXTRA_2:
+							extra_cat(2, kirby_sp)
+							targeting_cat.ability_used = true
 				else:
 					targeting_cat.ability_used = false
 
@@ -1230,6 +1240,8 @@ func _is_valid_ability_target(source_cat: Cat, candidate: Cat) -> bool:
 				return true
 		return false
 	if source_cat.ability_type == Cat.AbilityType.COPY_CAT:
+		if source_cat.has_method("can_copy_target"):
+			return source_cat.can_copy_target(candidate)
 		return candidate != source_cat and KirbyCat.is_copyable_ability(candidate.ability_type)
 	return true
 
@@ -1497,6 +1509,23 @@ func score_cat(cat_in_house: Variant, animation_duration):
 			return
 	$UI.update_stats(total_pop, total_cash, 0, 0, day)
 	
+func _clean_up_all_day_cats() -> void:
+	var seen: Dictionary = {}
+	var pool: Array[Cat] = []
+	for c in cat_resources:
+		pool.append(c)
+	for c in cats_inside:
+		pool.append(c)
+	for c in cats_outside:
+		pool.append(c)
+	if next_cat != null:
+		pool.append(next_cat)
+	for c in pool:
+		if c != null and not seen.has(c.get_instance_id()):
+			seen[c.get_instance_id()] = true
+			c.silenced = false
+			c.clean_up()
+
 func end_day() -> void:
 	if ending_day or teleporting:
 		return
@@ -1520,9 +1549,7 @@ func end_day() -> void:
 			
 	if trouble < GameConstants.MAX_NOISE and not house_full and not day_over:
 		if star_count >= GameConstants.STARS_TO_WIN:
-			for cat in cats_inside:
-				cat.silenced = false
-				cat.clean_up()
+			_clean_up_all_day_cats()
 			emit_signal("win_game")
 			return
 			
@@ -1532,9 +1559,7 @@ func end_day() -> void:
 		if not is_inside_tree():
 			return
 		
-	for cat in cats_inside:
-		cat.silenced = false
-		cat.clean_up()
+	_clean_up_all_day_cats()
 		
 	emit_signal("scene_ended", trouble >= GameConstants.MAX_NOISE or house_full)
 	

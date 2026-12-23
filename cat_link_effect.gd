@@ -63,11 +63,12 @@ const STYLE_DATA := {
 static func style_for_cat(cat: Cat) -> int:
 	if cat == null:
 		return LinkStyle.LOVE
-	if cat.ability_type == Cat.AbilityType.EXTRA_2 or cat.name == "King Cat":
+	var eff = cat.get_effective_cat()
+	if cat.ability_type == Cat.AbilityType.EXTRA_2 or eff.name == "King Cat":
 		return LinkStyle.KING
-	if cat.ability_type == Cat.AbilityType.SCORE_NEXT_CAT or cat.name == "Bug Catcher":
+	if cat.ability_type == Cat.AbilityType.SCORE_NEXT_CAT or eff.name == "Bug Catcher":
 		return LinkStyle.BUG_CATCHER
-	if cat.name == "Alien Cat":
+	if eff.name == "Alien Cat":
 		return LinkStyle.ALIEN
 	return LinkStyle.LOVE
 
