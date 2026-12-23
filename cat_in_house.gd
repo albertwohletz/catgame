@@ -668,8 +668,9 @@ func update_ability_icon() -> void:
 			$AbilityIcon.texture = load("res://sprites/icons/mute.png")
 		Cat.AbilityType.STAR_SWAP: 
 			$AbilityIcon.texture = load("res://sprites/icons/swap.png")
-		Cat.AbilityType.SCORE_NEXT_CAT: 
-			$AbilityIcon.texture = load("res://sprites/icons/coffee-cup.png")
+		Cat.AbilityType.SCORE_NEXT_CAT:
+			$AbilityIcon.texture = load("res://sprites/icons/bug-net.png")
+			$AbilityIcon.modulate = Color("#5CE1A8")
 		Cat.AbilityType.SCORE_CAT:
 			$AbilityIcon.texture = load("res://sprites/icons/photo-camera.png")
 			$AbilityIcon.modulate = Color("#FFF7E8")
