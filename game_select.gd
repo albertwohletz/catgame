@@ -17,6 +17,8 @@ var _custom_star_lbl: Label = null
 var _custom_empty_prompt: Control = null
 var _copy_code_btn: Button = null
 var _mute_btn: Button = null
+var _how_to_play_btn: Button = null
+var _how_to_play_modal: Control = null
 var meowable = true
 var _user_interacted = false
 
@@ -80,6 +82,10 @@ func _input(event: InputEvent) -> void:
 	if not _user_interacted and (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey):
 		if event.is_pressed():
 			_user_interacted = true
+	if event.is_action_pressed("cancel"):
+		if is_instance_valid(_how_to_play_modal) and _how_to_play_modal.visible:
+			_how_to_play_modal.visible = false
+			get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
 	if _user_interacted and meowable and SaveManager.get_meow_freq() > 0.0:
@@ -156,9 +162,27 @@ func _apply_theme() -> void:
 	# Primary Start Scenario button
 	UIStyle.style_button($Button, "green", 44, 22)
 
-	# Top-right Mute button on Scenario Select
+	# Top-right toolbar (How to Play, future Profile button, Mute) on Scenario Select
+	if has_node("HeaderSubtitle"):
+		$HeaderSubtitle.offset_left = 292.0
+		$HeaderSubtitle.offset_right = 760.0
+		$HeaderSubtitle.add_theme_font_size_override("font_size", 22)
 	if has_node("StatLegend"):
-		$StatLegend.offset_right = 1816.0
+		$StatLegend.offset_left = 758.0
+		$StatLegend.offset_right = 1396.0
+		$StatLegend.add_theme_font_size_override("normal_font_size", 19)
+		$StatLegend.text = "[right][outline_size=4][outline_color=#3B2314][color=%s]Popularity[/color][/outline_color][/outline_size]  •  [outline_size=4][outline_color=#123B22][color=%s]Cash[/color][/outline_color][/outline_size]  •  [color=#6E5442]Hover cats for info[/color][/right]" % [UIStyle.POP_HEX_BRIGHT, UIStyle.CASH_HEX_BRIGHT]
+
+	_how_to_play_btn = Button.new()
+	_how_to_play_btn.name = "HowToPlayButton"
+	_how_to_play_btn.text = "? How to Play"
+	_how_to_play_btn.position = Vector2(1414, 18)
+	_how_to_play_btn.size = Vector2(204, 52)
+	_how_to_play_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_how_to_play_btn, "cream", 22, 16)
+	_how_to_play_btn.pressed.connect(open_how_to_play)
+	add_child(_how_to_play_btn)
+
 	_mute_btn = Button.new()
 	_mute_btn.name = "MuteButton"
 	_mute_btn.toggle_mode = true
@@ -362,6 +386,88 @@ func _setup_custom_scenario_ui() -> void:
 	custom_picker.selection_changed.connect(_on_custom_selection_changed)
 	custom_picker.closed.connect(_update_custom_controls_state)
 	custom_picker.start_requested.connect(_on_button_pressed)
+	_setup_how_to_play_modal()
+
+func _setup_how_to_play_modal() -> void:
+	_how_to_play_modal = Control.new()
+	_how_to_play_modal.name = "HowToPlayModal"
+	_how_to_play_modal.visible = false
+	_how_to_play_modal.z_index = 2500
+	_how_to_play_modal.size = Vector2(1920, 1080)
+	add_child(_how_to_play_modal)
+
+	var dim = Button.new()
+	dim.flat = false
+	dim.focus_mode = Control.FOCUS_NONE
+	dim.size = Vector2(1920, 1080)
+	dim.pressed.connect(func(): _how_to_play_modal.visible = false)
+	var dim_sb = StyleBoxFlat.new()
+	dim_sb.bg_color = Color(0.08, 0.05, 0.03, 0.62)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		dim.add_theme_stylebox_override(st, dim_sb)
+	_how_to_play_modal.add_child(dim)
+
+	var card = Panel.new()
+	card.name = "HowToPlayCard"
+	card.position = Vector2(360, 130)
+	card.size = Vector2(1200, 820)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 24, 5, 16, 0, 0))
+	_how_to_play_modal.add_child(card)
+
+	var title = Label.new()
+	title.text = "How to Play CatGame"
+	title.position = Vector2(32, 22)
+	title.size = Vector2(1136, 62)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	title.add_theme_font_size_override("font_size", 46)
+	card.add_child(title)
+
+	var div = ColorRect.new()
+	div.position = Vector2(44, 96)
+	div.size = Vector2(1112, 3)
+	div.color = Color(0.48, 0.29, 0.16, 0.28)
+	card.add_child(div)
+
+	var body = RichTextLabel.new()
+	body.name = "HowToPlayBody"
+	body.bbcode_enabled = true
+	body.scroll_active = false
+	body.position = Vector2(48, 114)
+	body.size = Vector2(1104, 588)
+	body.add_theme_color_override("default_color", UIStyle.INK_DARK)
+	body.add_theme_font_size_override("normal_font_size", 24)
+	body.add_theme_font_size_override("bold_font_size", 25)
+	body.text = "\n".join([
+		"[b]★ Goal:[/b] Invite [color=%s]4 ★ Star Cats[/color] onto your Cat Tower at the same time before [b]Day 25[/b] runs out, then click [color=%s]★ Win Game! ★[/color]." % [UIStyle.POP_HEX_ON_CREAM, UIStyle.POP_HEX_ON_CREAM],
+		"",
+		"[b]• Push Your Luck Each Day:[/b] Click [b]Next Cat[/b] (or press [b]Space[/b]) to draw a random cat from your deck onto the tower. Click [b]End Day[/b] (or [b]Enter[/b]) anytime to score every cat's [color=%s]Popularity[/color] and [color=%s]Cash[/color]." % [UIStyle.POP_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM],
+		"",
+		"[b]• Don't Bust![/b]  Hitting [color=%s]3 ♫ Noise[/color] wakes the top cat, and overflowing your tower slots collapses the tower — either way you earn [color=%s]0 Pop & $0[/color] for the day! (Quiet cats cancel 1 ♫ Noise.)" % [UIStyle.NOISE_HEX, UIStyle.NOISE_HEX],
+		"",
+		"[b]• Le Chet Shoppe:[/b] Spend [color=%s]Popularity[/color] to recruit new cats into your deck and spend [color=%s]Cash[/color] to add slots to your Cat Tower. Use [b]← Undo[/b] if you misclick!" % [UIStyle.POP_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM],
+		"",
+		"[b]• Active Abilities & I.O.U. Debt:[/b] Cats glowing [b]blue[/b] on your tower have clickable abilities (hover any cat to read its effect). Ending a day below 0 Cash or Popularity triggers a [color=%s]-10 I.O.U. penalty[/color] on the other stat." % UIStyle.NOISE_HEX,
+		"",
+		"[b]• Starting Deck:[/b] Every run begins with 10 cats — 4 Chill Cats (+1 Pop), 4 noisy Roomba Cats (+2 Pop, ♫ Noise), and 2 Fat Cats (+$1 Cash).",
+	])
+	card.add_child(body)
+
+	var close_btn = Button.new()
+	close_btn.name = "CloseHowToPlayButton"
+	close_btn.text = "Got It!"
+	close_btn.position = Vector2(460, 722)
+	close_btn.size = Vector2(280, 68)
+	close_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(close_btn, "green", 34, 18)
+	close_btn.pressed.connect(func(): _how_to_play_modal.visible = false)
+	card.add_child(close_btn)
+
+func open_how_to_play() -> void:
+	if is_instance_valid(_how_to_play_modal):
+		_how_to_play_modal.move_to_front()
+		_how_to_play_modal.visible = true
 
 func _on_copy_code_pressed() -> void:
 	var code = $ScenarioCard/CatCode.text.strip_edges()

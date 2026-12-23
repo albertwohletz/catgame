@@ -90,6 +90,7 @@ func refresh_display() -> void:
 		return
 
 	if num_available > 0:
+		$SoldOut.visible = false
 		_style_buy_button(false)
 		$BuyButton.text = str(cat.cost)
 		$BuyButton/CatRemaining.visible = true
@@ -119,6 +120,18 @@ func _on_buy_button_pressed() -> void:
 	if not cat.star:
 		num_available -= 1
 	refresh_display()
+
+func enable() -> void:
+	if num_available <= 0:
+		disable()
+		return
+	$SoldOut.visible = false
+	$BuyButton.disabled = false
+	$BuyButton.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	$BuyButton/CatRemaining.add_theme_color_override("default_color", UIStyle.CREAM_BG)
+	$BuyButton/LeftLabel.add_theme_color_override("default_color", Color("#E8D3B9"))
+	$BuyButton/CatRemaining.modulate = Color.WHITE
+	$BuyButton/LeftLabel.modulate = Color.WHITE
 
 func disable():
 	$BuyButton.disabled = true

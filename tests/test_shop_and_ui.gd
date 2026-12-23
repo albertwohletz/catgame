@@ -29,6 +29,7 @@ func get_tests() -> Array[String]:
 		"test_bundled_ui_font_covers_all_web_symbols",
 		"test_static_cats_get_basic_idle_animation_without_affecting_animated_cats",
 		"test_view_deck_scrolls_sorts_and_groups_duplicates",
+		"test_shop_undo_restores_cats_sold_out_and_tower_upgrades",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -349,7 +350,7 @@ func test_bundled_ui_font_covers_all_web_symbols() -> void:
 	assert_true(fonts_to_check.size() >= 2, "UI font must bundle base font + symbol fallback for Web")
 
 	# Every non-ASCII symbol rendered across HUD, buttons, tooltips, and picker must exist without OS fallbacks
-	var required_symbols = ["★", "☆", "♫", "♪", "✓", "←", "→", "•", "·", "–", "—", "é", "ö"]
+	var required_symbols = ["★", "☆", "♫", "♪", "✓", "←", "→", "×", "•", "·", "–", "—", "é", "ö"]
 	for sym in required_symbols:
 		var cp = sym.unicode_at(0)
 		var covered = false
@@ -478,3 +479,46 @@ func test_view_deck_scrolls_sorts_and_groups_duplicates() -> void:
 	var badge = grouped_slot.get_node_or_null("CountBadge")
 	assert_not_null(badge, "Duplicate cat stack should display ×N CountBadge")
 	await free_node(vd)
+
+func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:
+	var bongo = load_cat_copy("bongo_cat") # cost 3
+	var avail: Array[Cat] = [bongo]
+	# Already own 3 -> only 1 left so buying triggers SOLD OUT
+	var owned: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("bongo_cat"), load_cat_copy("bongo_cat")]
+	var shop = _spawn_shop(avail, owned, 5, 5, 5, 1)
+	await wait_frames(2)
+
+	var undo_btn: Button = shop.get_node("UndoButton")
+	assert_true(undo_btn.disabled, "Undo starts disabled before any purchase")
+	assert_not_null(shop.get_node_or_null("BuyCatSound"), "Shop has BuyCatSound AudioStreamPlayer")
+
+	var card = shop.cats_in_shop[0]
+	card._on_buy_button_pressed()
+	assert_eq(shop.popularity, 2)
+	assert_eq(shop.current_cats.size(), 4)
+	assert_eq(card.num_available, 0)
+	assert_true(card.get_node("SoldOut").visible, "Buying last copy marks Sold Out")
+	assert_false(undo_btn.disabled, "Undo enables after buying cat")
+	assert_contains(undo_btn.text, "Bongo Cat")
+
+	# Also upgrade tower (cost $2)
+	shop._on_upgrade_tree_button_pressed()
+	assert_eq(shop.cat_tower_size, 6)
+	assert_eq(shop.cash, 3)
+	assert_contains(undo_btn.text, "Tower")
+
+	# Undo #1 reverts tower upgrade
+	assert_true(shop.undo_last_purchase())
+	assert_eq(shop.cat_tower_size, 5, "Undo restores tower size")
+	assert_eq(shop.cash, 5, "Undo refunds tower Cash")
+	assert_contains(undo_btn.text, "Bongo Cat")
+
+	# Undo #2 reverts cat purchase and clears Sold Out!
+	assert_true(shop.undo_last_purchase())
+	assert_eq(shop.popularity, 5, "Undo refunds cat Popularity")
+	assert_eq(shop.current_cats.size(), 3, "Undo removes purchased cat from deck")
+	assert_eq(card.num_available, 1, "Undo restores remaining stock")
+	assert_false(card.get_node("SoldOut").visible, "Undo clears Sold Out badge")
+	assert_false(card.get_node("BuyButton").disabled, "Undo re-enables affordable cat button")
+	assert_true(undo_btn.disabled, "Undo disables again when stack is empty")
+	await free_node(shop)

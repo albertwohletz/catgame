@@ -2,6 +2,7 @@ extends Node2D
 
 const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
+const BuyCatSound = preload("res://sounds/kaching.mp3")
 
 @export var available_cat_types : Array[Cat]
 @export var current_cats: Array[Cat]
@@ -15,6 +16,9 @@ const num_cats_per_row : int = 5
 
 var cats_in_shop : Array[Node]
 var _mute_btn: Button = null
+var _undo_btn: Button = null
+var _buy_sound_player: AudioStreamPlayer = null
+var _undo_stack: Array[Dictionary] = []
 signal scene_ended
 	
 func cat_sorter(a, b):
@@ -86,6 +90,23 @@ func _apply_shop_theme() -> void:
 		_mute_btn.icon = tex_off if pressed else tex_on
 	)
 	add_child(_mute_btn)
+
+	_undo_btn = Button.new()
+	_undo_btn.name = "UndoButton"
+	_undo_btn.text = "← Undo"
+	_undo_btn.disabled = true
+	_undo_btn.position = Vector2(1324, 882)
+	_undo_btn.size = Vector2(376, 60)
+	_undo_btn.clip_text = true
+	UIStyle.style_button(_undo_btn, "amber", 24, 18)
+	_undo_btn.pressed.connect(undo_last_purchase)
+	add_child(_undo_btn)
+
+	_buy_sound_player = AudioStreamPlayer.new()
+	_buy_sound_player.name = "BuyCatSound"
+	_buy_sound_player.stream = BuyCatSound
+	_buy_sound_player.volume_db = -4.0
+	add_child(_buy_sound_player)
 
 	# Cat tower upgrade card (matches CatInShop 3-row layout with emerald Cash buy button)
 	var lvl_lbl: Label = $UpgradeTree/TreeLevelLabel
@@ -159,9 +180,21 @@ func update_labels():
 		plus_lbl.modulate = Color.WHITE
 		slot_lbl.modulate = Color.WHITE
 	
-	for cat_in_shop in cats_in_shop:
-		if cat_in_shop.cat.cost > popularity:
-			cat_in_shop.disable()
+	for cat_in_shop_card in cats_in_shop:
+		if cat_in_shop_card.num_available <= 0 or cat_in_shop_card.cat.cost > popularity:
+			cat_in_shop_card.disable()
+		else:
+			cat_in_shop_card.enable()
+
+	if is_instance_valid(_undo_btn):
+		var can_undo = not _undo_stack.is_empty()
+		_undo_btn.disabled = not can_undo
+		_undo_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_undo else Control.CURSOR_ARROW
+		if can_undo:
+			var top: Dictionary = _undo_stack[_undo_stack.size() - 1]
+			_undo_btn.text = "← Undo: %s" % str(top.get("label", "Purchase"))
+		else:
+			_undo_btn.text = "← Undo"
 	
 func _ready():
 	_apply_shop_theme()
@@ -188,13 +221,55 @@ func _ready():
 		cats_in_shop.append(cat_shop_instance)
 	update_labels()
 
+func _find_shop_card_for_cat(cat: Cat) -> Node:
+	for card in cats_in_shop:
+		if is_instance_valid(card) and card.cat == cat:
+			return card
+	return null
+
 func _on_buy_cat(cat : Cat):
 	print("Buying " + cat.name)
 	if popularity >= cat.cost:
 		popularity -= cat.cost
-		current_cats.append(cat.duplicate())
+		var bought_copy: Cat = cat.duplicate()
+		current_cats.append(bought_copy)
+		_undo_stack.append({
+			"type": "cat",
+			"cat_copy": bought_copy,
+			"cost": cat.cost,
+			"card": _find_shop_card_for_cat(cat),
+			"label": cat.name,
+		})
+		if is_instance_valid(_buy_sound_player):
+			_buy_sound_player.play()
 	
 	update_labels()
+
+func undo_last_purchase() -> bool:
+	if _undo_stack.is_empty():
+		return false
+	var last: Dictionary = _undo_stack.pop_back()
+	if last.get("type") == "cat":
+		popularity += int(last.get("cost", 0))
+		var bought_copy = last.get("cat_copy")
+		if bought_copy != null:
+			current_cats.erase(bought_copy)
+		var card = last.get("card")
+		if card != null and is_instance_valid(card):
+			card.num_owned = max(0, card.num_owned - 1)
+			if not card.cat.star:
+				card.num_available += 1
+			card.refresh_display()
+	elif last.get("type") == "tower":
+		cash += int(last.get("cost", 0))
+		cat_tower_size = int(last.get("prev_size", cat_tower_size - 1))
+	update_labels()
+	return true
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("cancel") and has_node("ViewDeck") and $ViewDeck.visible:
+		$ViewDeck._on_exit_pressed()
+		get_viewport().set_input_as_handled()
 
 func _on_end_day_pressed() -> void:
 	print("_on_end_day_pressed")
@@ -204,8 +279,15 @@ func _on_end_day_pressed() -> void:
 func _on_upgrade_tree_button_pressed() -> void:
 	var cost = get_cat_tower_upgrade_cost(cat_tower_size)
 	if cash >= cost:
+		var prev_size = cat_tower_size
 		cash -= cost
 		cat_tower_size += 1
+		_undo_stack.append({
+			"type": "tower",
+			"cost": cost,
+			"prev_size": prev_size,
+			"label": "Tower +1 Slot",
+		})
 		update_labels()
 		$UpgradeSound.play()
 		$UpgradeSound2.play()
