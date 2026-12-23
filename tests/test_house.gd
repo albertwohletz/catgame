@@ -41,6 +41,7 @@ func get_tests() -> Array[String]:
 		"test_extra_active_cat_animations",
 		"test_passive_entry_and_end_day_synergy_animations",
 		"test_pokemaster_summon_all_pokemon_and_edge_cases",
+		"test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -1142,3 +1143,37 @@ func test_pokemaster_summon_all_pokemon_and_edge_cases() -> void:
 	h3.end_day()
 	assert_true(won[0], "Ending day with 3 stars + summoned Mew Cat wins the game")
 	await free_node(h3)
+
+func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
+	# Rave Cat (+1 base pop, +2/unsilenced noise) & DJ Cat (+0 base cash, +2/unsilenced noise)
+	var librarian = load_cat_copy("therapist_cat") # 0 pop, 0 cash
+	var rave = load_cat_copy("rave_cat") # 1 pop, 0 cash
+	var dj = load_cat_copy("dj_cat") # 0 pop, 0 cash
+	var bongo_silenced = load_cat_copy("bongo_cat") # 5 pop, 0 cash, +1 noise
+	var roomba_active = load_cat_copy("troublemaker_cat") # 2 pop, 0 cash, +1 noise
+	var house = _spawn_house([librarian, rave, dj, bongo_silenced, roomba_active], 6)
+	await wait_frames(1)
+
+	var lib_sp = _admit_specific_cat(house, librarian)
+	_admit_specific_cat(house, rave)
+	_admit_specific_cat(house, dj)
+	_admit_specific_cat(house, bongo_silenced)
+	# Silence Bongo Cat, then admit an unsilenced Roomba Cat
+	house._on_click_cat(librarian, lib_sp)
+	assert_true(bongo_silenced.silenced, "Bongo Cat should be silenced")
+	_admit_specific_cat(house, roomba_active)
+	assert_false(roomba_active.silenced, "Roomba Cat admitted after silence stays noisy")
+
+	# Expected preview & scored values:
+	# Pop: Librarian(0) + Rave(1 + 2*1 = 3) + DJ(0) + Bongo(5) + Roomba(2) = 10 (NOT 12!)
+	# Cash: DJ(0 + 2*1 = 2) = 2 (NOT 4!)
+	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 3)
+	assert_eq(dj.get_cash(house.cats_inside), 2)
+
+	house.end_day()
+	await tree.create_timer(house.score_animation_delay * 2 + 0.08).timeout
+
+	assert_eq(house.total_pop, 10, "End-day scoring for Rave Cat must exclude silenced noisy cats")
+	assert_eq(house.total_cash, 2, "End-day scoring for DJ Cat must exclude silenced noisy cats")
+	assert_false(bongo_silenced.silenced, "Silenced flag resets during cleanup AFTER scoring finishes")
+	await free_node(house)

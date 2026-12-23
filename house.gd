@@ -1225,12 +1225,14 @@ func end_day() -> void:
 	# Check Win
 	var star_count = 0
 	for cat in cats_inside:
-		cat.silenced = false
 		if cat.star:
 			star_count += 1
 			
 	if trouble < GameConstants.MAX_NOISE and not house_full and not day_over:
 		if star_count >= GameConstants.STARS_TO_WIN:
+			for cat in cats_inside:
+				cat.silenced = false
+				cat.clean_up()
 			emit_signal("win_game")
 			return
 			
@@ -1241,6 +1243,7 @@ func end_day() -> void:
 			return
 		
 	for cat in cats_inside:
+		cat.silenced = false
 		cat.clean_up()
 		
 	emit_signal("scene_ended", trouble >= GameConstants.MAX_NOISE or house_full)
