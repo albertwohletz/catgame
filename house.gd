@@ -1496,6 +1496,8 @@ func score_cat(cat_in_house: Variant, animation_duration):
 		await get_tree().create_timer(animation_duration).timeout
 		if not is_inside_tree():
 			return
+		if not day_over and not ending_day:
+			update_stats()
 		
 	if cash != 0:
 		total_cash = min(GameConstants.MAX_CASH, total_cash + cash)
@@ -1507,7 +1509,8 @@ func score_cat(cat_in_house: Variant, animation_duration):
 		await get_tree().create_timer(animation_duration).timeout
 		if not is_inside_tree():
 			return
-	$UI.update_stats(total_pop, total_cash, 0, 0, day)
+	if not day_over and not ending_day:
+		update_stats()
 	
 func _clean_up_all_day_cats() -> void:
 	var seen: Dictionary = {}

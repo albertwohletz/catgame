@@ -396,6 +396,8 @@ func test_bug_catcher_scores_next_cat() -> void:
 	assert_true(bug_catcher.ability_used, "Bug Catcher should consume its ability")
 	assert_true(fortune in house.cats_inside, "Bug Catcher should admit the next cat")
 	assert_eq(house.total_cash, 3, "Bug Catcher should immediately score the admitted cat")
+	assert_contains(house.get_node("UI/Cash").text, "+3", "Mid-day score_cat must preserve pending end-of-day Cash preview")
+	assert_true(house.get_node("UI/CashBarBg/CashBarPending").visible, "Mid-day score_cat must preserve pending Cash bar")
 	await free_node(house)
 
 func test_photographer_cat_scores_target_and_plays_sound() -> void:
@@ -416,6 +418,9 @@ func test_photographer_cat_scores_target_and_plays_sound() -> void:
 	assert_true(photo.ability_used)
 	assert_eq(house.total_pop, 14, "Photographer Cat should score Chef Cat's +4 popularity")
 	assert_eq(house.total_cash, 9, "Photographer Cat should score Chef Cat's -1 cash")
+	assert_contains(house.get_node("UI/Popularity").text, "+5", "Mid-day score_cat must preserve pending end-of-day Popularity preview")
+	assert_true(house.get_node("UI/PopBarBg/PopBarPending").visible, "Mid-day score_cat must preserve pending Popularity bar")
+	assert_contains(house.get_node("UI/Cash").text, "-2", "Mid-day score_cat must preserve pending end-of-day negative Cash preview")
 	await free_node(house)
 
 func test_star_swap_preserves_deck_and_handles_no_match() -> void:
