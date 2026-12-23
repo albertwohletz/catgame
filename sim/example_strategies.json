@@ -1,0 +1,32 @@
+{
+  "trials": 500,
+  "seed": 1337,
+  "strategies": [
+    {
+      "name": "Fortune->Sshhh->Rave (Always Fill)",
+      "buy": "fortune:4, sshhh:4, rave:4",
+      "day_policy": "always_fill",
+      "strict_order": true
+    },
+    {
+      "name": "Fortune->Sshhh->Rave (Stop @ 2 Noise)",
+      "buy": "fortune:4, sshhh:4, rave:4",
+      "day_policy": "stop_at_2_noise",
+      "strict_order": true
+    },
+    {
+      "name": "Classic S1: Fortune->Quiet->CatJam",
+      "scenario": 1,
+      "buy": "fortune:4, quiet:4, catjam:4, party:*",
+      "day_policy": "always_fill",
+      "strict_order": true
+    },
+    {
+      "name": "Classic S1: Bongo->Fortune->Quiet",
+      "scenario": 1,
+      "buy": "bongo:4, fortune:4, quiet:4, party:*",
+      "day_policy": "stop_at_2_noise",
+      "strict_order": true
+    }
+  ]
+}

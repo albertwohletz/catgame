@@ -1,0 +1,866 @@
+extends RefCounted
+class_name GameSimulator
+
+const GameConstants = preload("res://game_constants.gd")
+const SimStrategyScript = preload("res://sim/sim_strategy.gd")
+
+const MAX_EACH_NORMAL_CAT: int = 4
+const STARTING_TOWER_SIZE: int = 5
+const STARTING_DECK_KEYS: Array[String] = [
+	"chill_cat", "chill_cat", "chill_cat", "chill_cat",
+	"troublemaker_cat", "troublemaker_cat", "troublemaker_cat", "troublemaker_cat",
+	"fat_cat", "fat_cat",
+]
+const POKEMON_POOL: Array[String] = [
+	"mew_cat", "pikachu_cat", "bulbasaur_cat", "squirtle_cat", "eevee_cat", "charmander_cat",
+]
+
+# Mirrors GameSelect.scenario_map so simulations match every preset scenario exactly.
+const SCENARIO_MAP: Dictionary = {
+	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "love_cat", "party_cat"],
+	1: ["laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "alien_cat", "box_cat"],
+	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "stonk_cat", "nyan_cat", "hero_cat"],
+	3: ["laser_pointer_cat", "thief_cat", "police_cat", "photographer_cat", "clown_cat", "chef_cat", "coder_cat", "wizard_cat", "witch_cat", "headphone_cat", "spy_cat", "meowth", "ghostbuster_cat"],
+	4: ["knife_cat", "bongo_cat", "trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"],
+	7: ["fisher_cat", "police_cat", "quiet_cat", "coffee_cat", "kirby_cat", "photographer_cat", "shrodinger_cat", "trampoline_cat", "wizard_cat", "witch_cat", "pokemaster_cat", "meowth", "cowboy_cat"],
+	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "shrodinger_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
+	9: ["popcorn_cat", "quiet_cat", "stretch_cat", "thief_cat", "bug_catcher", "clown_cat", "love_cat", "trampoline_cat", "pokemaster_cat", "stonk_cat", "king_cat", "alien_cat", "box_cat"],
+	10: ["laser_pointer_cat", "stretch_cat", "thief_cat", "catjam", "chef_cat", "clown_cat", "photographer_cat", "headphone_cat", "witch_cat", "spy_cat", "stonk_cat", "meowth", "ghostbuster_cat"],
+	11: ["fisher_cat", "bug_catcher", "amogus_cat", "stretch_cat", "chef_cat", "photographer_cat", "coffee_cat", "coder_cat", "witch_cat", "pokemaster_cat", "love_cat", "super_saiyan_cat", "nyan_cat", "meowth"],
+}
+
+var _template_cache: Dictionary = {} # key -> Cat resource
+var _key_by_name: Dictionary = {} # cat.name -> key
+
+func load_cat_template(key: String) -> Cat:
+	var clean = SimStrategyScript.resolve_cat_key(key)
+	if _template_cache.has(clean):
+		return _template_cache[clean]
+	var path = "res://cats/" + clean + ".tres"
+	if not ResourceLoader.exists(path):
+		push_error("GameSimulator: unknown cat key '%s' (%s)" % [key, path])
+		return null
+	var res = ResourceLoader.load(path)
+	if res is Cat:
+		_template_cache[clean] = res
+		_key_by_name[res.name] = clean
+		return res
+	return null
+
+func instantiate_cat(key: String, rng: RandomNumberGenerator) -> Cat:
+	var tmpl = load_cat_template(key)
+	if tmpl == null:
+		return null
+	var copy: Cat = tmpl.duplicate(true)
+	if copy.is_quantum() and "rng" in copy:
+		var q_rng = RandomNumberGenerator.new()
+		q_rng.seed = rng.randi()
+		copy.set("rng", q_rng)
+	return copy
+
+func get_scenario_pool_keys(scenario_id: int) -> Array[String]:
+	var result: Array[String] = []
+	if SCENARIO_MAP.has(scenario_id):
+		for k in SCENARIO_MAP[scenario_id]:
+			result.append(str(k))
+	return result
+
+func build_pool_for_strategy(strategy: SimStrategyScript, scenario_id: int = -1, explicit_pool: Array[String] = []) -> Array[String]:
+	var pool: Array[String] = []
+	var seen: Dictionary = {}
+	if not explicit_pool.is_empty():
+		for k in explicit_pool:
+			var ck = SimStrategyScript.resolve_cat_key(k)
+			if not seen.has(ck) and load_cat_template(ck) != null:
+				seen[ck] = true
+				pool.append(ck)
+	elif scenario_id >= 0 and SCENARIO_MAP.has(scenario_id):
+		for k in SCENARIO_MAP[scenario_id]:
+			if not seen.has(k):
+				seen[k] = true
+				pool.append(str(k))
+	else:
+		# Custom synthetic pool containing all cats referenced in strategy + fallback star cat
+		for step in strategy.buy_plan:
+			var ck = SimStrategyScript.resolve_cat_key(str(step.get("cat", "")))
+			if not seen.has(ck) and load_cat_template(ck) != null:
+				seen[ck] = true
+				pool.append(ck)
+		var has_star = false
+		for k in pool:
+			var t = load_cat_template(k)
+			if t != null and t.star:
+				has_star = true
+				break
+		if not has_star and strategy.auto_star_fallback:
+			var star_key = SimStrategyScript.resolve_cat_key(strategy.fallback_star_cat) if not strategy.fallback_star_cat.is_empty() else "party_cat"
+			if not seen.has(star_key) and load_cat_template(star_key) != null:
+				seen[star_key] = true
+				pool.append(star_key)
+	return pool
+
+func resolve_effective_buy_plan(strategy: SimStrategyScript, pool_keys: Array[String]) -> Dictionary:
+	# Returns { "plan": Array[Dictionary], "warnings": Array[String] }
+	var pool_set: Dictionary = {}
+	var star_templates: Array[Dictionary] = []
+	for k in pool_keys:
+		pool_set[k] = true
+		var tmpl = load_cat_template(k)
+		if tmpl != null and tmpl.star:
+			star_templates.append({"key": k, "cost": tmpl.cost})
+	star_templates.sort_custom(func(a, b): return a["cost"] < b["cost"])
+
+	var resolved: Array[Dictionary] = []
+	var warnings: Array[String] = []
+	var plan_has_star = false
+
+	for step in strategy.buy_plan:
+		var k = SimStrategyScript.resolve_cat_key(str(step.get("cat", "")))
+		var count = int(step.get("count", MAX_EACH_NORMAL_CAT))
+		if not pool_set.has(k):
+			warnings.append("Cat '%s' is not in this scenario's shop pool (skipped)" % k)
+			continue
+		var tmpl = load_cat_template(k)
+		if tmpl == null:
+			warnings.append("Unknown cat '%s' (skipped)" % k)
+			continue
+		if tmpl.star:
+			plan_has_star = true
+		else:
+			count = mini(count, MAX_EACH_NORMAL_CAT)
+		resolved.append({"cat": k, "count": count})
+
+	if not plan_has_star and strategy.auto_star_fallback and not star_templates.is_empty():
+		var chosen_star: String = star_templates[0]["key"]
+		if not strategy.fallback_star_cat.is_empty():
+			var pref = SimStrategyScript.resolve_cat_key(strategy.fallback_star_cat)
+			if pool_set.has(pref):
+				chosen_star = pref
+		resolved.append({"cat": chosen_star, "count": strategy.fallback_star_count})
+
+	return {"plan": resolved, "warnings": warnings}
+
+static func get_tower_upgrade_cost(tower_size: int) -> int:
+	return mini(tower_size - 3, GameConstants.MAX_TOWER_UPGRADE_COST)
+
+func _pick_random_cat(arr: Array[Cat], rng: RandomNumberGenerator) -> Cat:
+	var idx = rng.randi_range(0, arr.size() - 1)
+	var c = arr[idx]
+	arr.remove_at(idx)
+	return c
+
+func _calc_noise(cats_inside: Array[Cat]) -> int:
+	var n = 0
+	for c in cats_inside:
+		if c != null and not c.silenced:
+			n += c.trouble
+	return n
+
+func _calc_stars(cats_inside: Array[Cat]) -> int:
+	var s = 0
+	for c in cats_inside:
+		if c != null and c.star:
+			s += 1
+	return s
+
+func _calc_noisy_outside(cats_outside: Array[Cat]) -> int:
+	var n = 0
+	for c in cats_outside:
+		if c != null and c.trouble > 0 and not c.silenced:
+			n += 1
+	return n
+
+func _score_single_cat(cat: Cat, day_state: Dictionary) -> void:
+	var pop = cat.get_popularity(day_state["cats_inside"], day_state["tower_size"])
+	var cash = cat.get_cash(day_state["cats_inside"])
+	if pop != 0:
+		day_state["total_pop"] = mini(GameConstants.MAX_POPULARITY, day_state["total_pop"] + pop)
+	if cash != 0:
+		day_state["total_cash"] = mini(GameConstants.MAX_CASH, day_state["total_cash"] + cash)
+
+func _admit_next_cat(day_state: Dictionary, rng: RandomNumberGenerator, immediate_score: bool = false) -> Cat:
+	if day_state["trouble"] >= GameConstants.MAX_NOISE or day_state["house_full"] or day_state["day_over"]:
+		return null
+	var cats_inside: Array[Cat] = day_state["cats_inside"]
+	var cats_outside: Array[Cat] = day_state["cats_outside"]
+	if day_state["next_cat"] == null and cats_outside.is_empty():
+		return null
+	if cats_inside.size() >= day_state["tower_size"]:
+		return null
+
+	var cat: Cat
+	if day_state["next_cat"] != null:
+		cat = day_state["next_cat"]
+		day_state["next_cat"] = null
+	else:
+		cat = _pick_random_cat(cats_outside, rng)
+
+	cat.on_enter()
+	cats_inside.append(cat)
+
+	day_state["trouble"] = _calc_noise(cats_inside)
+	if day_state["trouble"] >= GameConstants.MAX_NOISE:
+		day_state["day_over"] = true
+		day_state["lost_noise"] = true
+		return cat
+
+	if immediate_score:
+		_score_single_cat(cat, day_state)
+
+	if cat.ability_type == Cat.AbilityType.EXTRA:
+		cat.ability_used = true
+		_resolve_extra_cat(1, day_state, rng)
+	elif cat.ability_type == Cat.AbilityType.EXTRA_2:
+		cat.ability_used = true
+		_resolve_extra_cat(2, day_state, rng)
+
+	return cat
+
+func _resolve_extra_cat(num_cat: int, day_state: Dictionary, rng: RandomNumberGenerator) -> void:
+	var cats_inside: Array[Cat] = day_state["cats_inside"]
+	var cats_outside: Array[Cat] = day_state["cats_outside"]
+	var avail = cats_outside.size() + (1 if day_state["next_cat"] != null else 0)
+	var to_draw = mini(num_cat, avail)
+	if cats_inside.size() + to_draw > day_state["tower_size"]:
+		day_state["house_full"] = true
+		day_state["day_over"] = true
+		day_state["lost_overflow"] = true
+		return
+	for _i in range(to_draw):
+		if day_state["day_over"] or day_state["house_full"] or day_state["trouble"] >= GameConstants.MAX_NOISE:
+			break
+		_admit_next_cat(day_state, rng, true)
+
+func _cat_marginal_value(cat: Cat, cats_inside: Array[Cat], tower_size: int) -> float:
+	var p = float(cat.get_popularity(cats_inside, tower_size))
+	var c = float(cat.get_cash(cats_inside))
+	var val = p + c * 1.4
+	if cat.star:
+		val += 100.0
+	if cat.trouble > 0 and not cat.silenced:
+		val -= 4.0
+	elif cat.trouble < 0:
+		val += 3.0
+	return val
+
+func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, rng: RandomNumberGenerator) -> bool:
+	# Executes one helpful active ability if available; returns true if state changed.
+	if not strategy.use_abilities or day_state["day_over"] or day_state["house_full"] or day_state["trouble"] >= GameConstants.MAX_NOISE:
+		return false
+
+	var cats_inside: Array[Cat] = day_state["cats_inside"]
+	var cats_outside: Array[Cat] = day_state["cats_outside"]
+	var tower_size: int = day_state["tower_size"]
+	var trouble: int = day_state["trouble"]
+	var stars: int = _calc_stars(cats_inside)
+
+	# Already won — stop using abilities immediately!
+	if stars >= GameConstants.STARS_TO_WIN:
+		return false
+
+	# 1. Kirby Cat: copy Star Cat if we can hit 4 stars or grab a star, else best active/passive cat on tower
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.COPY_CAT and c.has_active_ability() and c.has_method("copy_from"):
+			var best_target: Cat = null
+			var best_score: float = -9999.0
+			for cand in cats_inside:
+				if not c.can_copy_target(cand):
+					continue
+				var sc = _cat_marginal_value(cand, cats_inside, tower_size)
+				if cand.star:
+					sc += 150.0
+				if trouble >= 2 and (cand.ability_type == Cat.AbilityType.SILENCE_CATS or cand.ability_type == Cat.AbilityType.BOOT or cand.trouble < 0):
+					sc += 80.0
+				if trouble >= 2 and cand.trouble > 0:
+					sc -= 500.0 # Don't suicide by copying a noisy cat at 2 noise!
+				if (cand.ability_type == Cat.AbilityType.EXTRA or cand.ability_type == Cat.AbilityType.EXTRA_2) and cats_inside.size() + (2 if cand.ability_type == Cat.AbilityType.EXTRA_2 else 1) > tower_size:
+					sc -= 500.0 # Don't overflow by copying Love/Alien/King on a full tower!
+				if sc > best_score:
+					best_score = sc
+					best_target = cand
+			if best_target != null and best_score > 1.0:
+				c.copy_from(best_target)
+				day_state["trouble"] = _calc_noise(cats_inside)
+				if day_state["trouble"] >= GameConstants.MAX_NOISE:
+					day_state["day_over"] = true
+					day_state["lost_noise"] = true
+					return true
+				if c.ability_type == Cat.AbilityType.EXTRA:
+					c.ability_used = true
+					_resolve_extra_cat(1, day_state, rng)
+				elif c.ability_type == Cat.AbilityType.EXTRA_2:
+					c.ability_used = true
+					_resolve_extra_cat(2, day_state, rng)
+				return true
+
+	# 2. SILENCE_CATS (Librarian): use whenever at least 1 unsilenced noisy cat is inside (prefer waiting until trouble >= 2 or tower full)
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.SILENCE_CATS and c.has_active_ability():
+			var has_noisy = false
+			for other in cats_inside:
+				if other.trouble > 0 and not other.silenced:
+					has_noisy = true
+					break
+			if has_noisy and (trouble >= 2 or cats_inside.size() >= tower_size or cats_outside.is_empty()):
+				for other in cats_inside:
+					if other.trouble > 0:
+						other.silenced = true
+				c.ability_used = true
+				day_state["trouble"] = _calc_noise(cats_inside)
+				return true
+
+	# 3. BOOT (Police / Hero / Knife / Squirtle): boot a noisy cat when trouble >= 1 (especially trouble >= 2)
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.BOOT and c.has_active_ability():
+			if trouble >= 2 or (trouble >= 1 and cats_inside.size() >= tower_size):
+				var victim: Cat = null
+				var worst_val: float = 99999.0
+				for cand in cats_inside:
+					if cand.trouble > 0 and not cand.silenced and not cand.star:
+						var v = float(cand.get_popularity(cats_inside, tower_size)) + float(cand.get_cash(cats_inside))
+						if v < worst_val:
+							worst_val = v
+							victim = cand
+				if victim != null:
+					cats_inside.erase(victim)
+					c.ability_used = true
+					day_state["trouble"] = _calc_noise(cats_inside)
+					return true
+
+	# 4. STAR_SWAP (Trampoline): swap a non-star cat inside for a Star Cat outside!
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.STAR_SWAP and c.has_active_ability():
+			var star_outside: Array[Cat] = []
+			for oc in cats_outside:
+				if oc.star:
+					star_outside.append(oc)
+			if not star_outside.is_empty():
+				var swap_target: Cat = null
+				var lowest_v: float = 99999.0
+				for cand in cats_inside:
+					if not cand.star:
+						var v = _cat_marginal_value(cand, cats_inside, tower_size)
+						if v < lowest_v:
+							lowest_v = v
+							swap_target = cand
+				if swap_target != null:
+					var idx = cats_inside.find(swap_target)
+					var pulled: Cat = star_outside[rng.randi_range(0, star_outside.size() - 1)]
+					cats_outside.erase(pulled)
+					cats_outside.append(swap_target)
+					cats_inside[idx] = pulled
+					pulled.on_enter()
+					c.ability_used = true
+					day_state["trouble"] = _calc_noise(cats_inside)
+					if day_state["trouble"] >= GameConstants.MAX_NOISE:
+						day_state["day_over"] = true
+						day_state["lost_noise"] = true
+					return true
+
+	# 5. FETCH (Fisher / Laser / Cowboy / Bulbasaur): pull Star Cat, Quiet cat (if trouble >= 2), or highest-value safe cat
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.FETCH and c.has_active_ability():
+			if cats_inside.size() < tower_size and not cats_outside.is_empty():
+				var best_fetch: Cat = null
+				var best_sc: float = -9999.0
+				for oc in cats_outside:
+					if trouble >= 2 and oc.trouble > 0:
+						continue
+					if (oc.ability_type == Cat.AbilityType.EXTRA or oc.ability_type == Cat.AbilityType.EXTRA_2):
+						var extra_n = 2 if oc.ability_type == Cat.AbilityType.EXTRA_2 else 1
+						if cats_inside.size() + 1 + extra_n > tower_size:
+							continue
+					var sc = _cat_marginal_value(oc, cats_inside, tower_size)
+					if trouble >= 2 and oc.trouble < 0:
+						sc += 60.0
+					if sc > best_sc:
+						best_sc = sc
+						best_fetch = oc
+				if best_fetch != null:
+					cats_outside.erase(best_fetch)
+					day_state["next_cat"] = best_fetch
+					c.ability_used = true
+					_admit_next_cat(day_state, rng, false)
+					return true
+
+	# 6. PEEK (Sus / Spy): peek next cat; kick if it would bust (trouble == 2 & noisy) or overflow
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.PEEK and c.has_active_ability():
+			if day_state["next_cat"] == null and not cats_outside.is_empty() and cats_inside.size() < tower_size:
+				var peeked = _pick_random_cat(cats_outside, rng)
+				c.ability_used = true
+				var would_bust = trouble >= 2 and peeked.trouble > 0 and not peeked.silenced
+				var would_overflow = false
+				if peeked.ability_type == Cat.AbilityType.EXTRA and cats_inside.size() + 2 > tower_size:
+					would_overflow = true
+				elif peeked.ability_type == Cat.AbilityType.EXTRA_2 and cats_inside.size() + 3 > tower_size:
+					would_overflow = true
+				if would_bust or would_overflow:
+					# Kick peeked cat cleanly (same as DoorButton)
+					return true
+				day_state["next_cat"] = peeked
+				return true
+
+	# 7. BUFF_CAT (Witch): permanently buff a non-noisy, non-star core cat (or highest-uptime cat)
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.BUFF_CAT and c.has_active_ability():
+			var best_buff: Cat = null
+			var best_bscore: float = -9999.0
+			for cand in cats_inside:
+				var bs = 0.0
+				if cand.trouble <= 0:
+					bs += 10.0
+				if not cand.star:
+					bs += 5.0
+				if cand is KirbyCat:
+					bs -= 2.0
+				if bs > best_bscore:
+					best_bscore = bs
+					best_buff = cand
+			if best_buff != null:
+				best_buff.popularity += 1
+				c.ability_used = true
+				return true
+
+	# 8. SCORE_CAT (Photographer): snap the highest Pop+Cash cat once tower is full or near end of draws
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.SCORE_CAT and c.has_active_ability():
+			if cats_inside.size() >= tower_size or cats_outside.is_empty() or trouble >= 2:
+				var best_snap: Cat = null
+				var best_snap_v: float = 0.0
+				for cand in cats_inside:
+					var v = float(cand.get_popularity(cats_inside, tower_size)) + float(cand.get_cash(cats_inside)) * 1.2
+					if v > best_snap_v:
+						best_snap_v = v
+						best_snap = cand
+				if best_snap != null:
+					_score_single_cat(best_snap, day_state)
+					c.ability_used = true
+					return true
+
+	# 9. SCORE_NEXT_CAT (Bug Catcher): use when safe & room on tower
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.SCORE_NEXT_CAT and c.has_active_ability():
+			var has_next = day_state["next_cat"] != null or not cats_outside.is_empty()
+			if has_next and cats_inside.size() < tower_size:
+				if trouble < 2 or _calc_noisy_outside(cats_outside) == 0 or strategy.day_policy == "always_fill":
+					c.ability_used = true
+					_admit_next_cat(day_state, rng, true)
+					return true
+
+	# 10. SUMMON_POKEMON (PokeMaster): summon whenever a slot is free and safe
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.SUMMON_POKEMON and c.has_active_ability():
+			if cats_inside.size() < tower_size and (trouble < 2 or strategy.day_policy == "always_fill"):
+				var pid = POKEMON_POOL[rng.randi_range(0, POKEMON_POOL.size() - 1)]
+				var poke = instantiate_cat(pid, rng)
+				c.ability_used = true
+				if poke != null:
+					poke.on_enter()
+					cats_inside.append(poke)
+					day_state["trouble"] = _calc_noise(cats_inside)
+					if day_state["trouble"] >= GameConstants.MAX_NOISE:
+						day_state["day_over"] = true
+						day_state["lost_noise"] = true
+				return true
+
+	# 11. REFRESH_CATS (Barista): trigger once at least one other active cat has used its ability
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.REFRESH_CATS and c.has_active_ability():
+			var spent_count = 0
+			for other in cats_inside:
+				if other.ability_type != Cat.AbilityType.REFRESH_CATS and other.ability_used:
+					var tmp = other.ability_used
+					other.ability_used = false
+					if other.has_active_ability():
+						spent_count += 1
+					other.ability_used = tmp
+			if spent_count > 0:
+				for other in cats_inside:
+					if other.ability_type != Cat.AbilityType.REFRESH_CATS:
+						other.ability_used = false
+				c.ability_used = true
+				return true
+
+	# 12. TELEPORT (Wizard / Vulcan): emergency reset when at 2 Noise with low value or final-day miss
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.TELEPORT and c.has_active_ability():
+			var should_eject = false
+			if day_state["day"] >= GameConstants.MAX_DAYS and stars < GameConstants.STARS_TO_WIN and cats_inside.size() >= tower_size - 1:
+				should_eject = true
+			elif trouble >= 2 and stars <= 1 and cats_inside.size() <= 4 and _calc_noisy_outside(cats_outside) > 0:
+				should_eject = true
+			if should_eject:
+				c.ability_used = true
+				while not cats_inside.is_empty():
+					var moved = cats_inside.pop_front()
+					cats_outside.append(moved)
+				day_state["trouble"] = 0
+				return true
+
+	return false
+
+func _should_draw_another_cat(day_state: Dictionary, strategy: SimStrategyScript) -> bool:
+	if day_state["day_over"] or day_state["house_full"] or day_state["trouble"] >= GameConstants.MAX_NOISE:
+		return false
+	var cats_inside: Array[Cat] = day_state["cats_inside"]
+	var cats_outside: Array[Cat] = day_state["cats_outside"]
+	if cats_inside.size() >= day_state["tower_size"]:
+		return false
+	if day_state["next_cat"] == null and cats_outside.is_empty():
+		return false
+	# Stop immediately if we already have 4 ★ Stars on the tower (WIN!)
+	if _calc_stars(cats_inside) >= GameConstants.STARS_TO_WIN:
+		return false
+
+	if strategy.custom_should_draw_fn.is_valid():
+		return bool(strategy.custom_should_draw_fn.call(day_state, self))
+
+	# If we peeked a safe cat, always admit it!
+	if day_state["next_cat"] != null:
+		var nc: Cat = day_state["next_cat"]
+		if day_state["trouble"] + (0 if nc.silenced else nc.trouble) < GameConstants.MAX_NOISE:
+			return true
+
+	match strategy.day_policy:
+		"always_fill":
+			return true
+		"stop_at_2_noise":
+			if day_state["trouble"] < GameConstants.MAX_NOISE - 1:
+				return true
+			var noisy_out = _calc_noisy_outside(cats_outside)
+			if noisy_out == 0:
+				return true
+			# On final day (Day 25), push for 4 stars if enough stars remain outside!
+			if day_state["day"] >= GameConstants.MAX_DAYS:
+				var stars_in = _calc_stars(cats_inside)
+				var stars_out = _calc_stars(cats_outside)
+				return stars_in + stars_out >= GameConstants.STARS_TO_WIN and cats_inside.size() + (GameConstants.STARS_TO_WIN - stars_in) <= day_state["tower_size"]
+			return false
+		"risk_threshold":
+			if day_state["trouble"] < GameConstants.MAX_NOISE - 1:
+				return true
+			if cats_outside.is_empty():
+				return false
+			var noisy_out = _calc_noisy_outside(cats_outside)
+			var risk = float(noisy_out) / float(cats_outside.size())
+			if day_state["day"] >= GameConstants.MAX_DAYS:
+				var stars_in = _calc_stars(cats_inside)
+				var stars_out = _calc_stars(cats_outside)
+				if stars_in + stars_out >= GameConstants.STARS_TO_WIN:
+					return true
+			return risk <= strategy.max_bust_risk
+		_:
+			return true
+
+func _run_shop_phase(run_state: Dictionary, effective_plan: Array[Dictionary], pool_keys: Array[String], strategy: SimStrategyScript, rng: RandomNumberGenerator) -> void:
+	if strategy.custom_shop_fn.is_valid():
+		strategy.custom_shop_fn.call(run_state, self)
+		return
+
+	# 1. Tower upgrades with Cash
+	if strategy.upgrade_tower:
+		while run_state["tower_size"] < strategy.max_tower_size:
+			var upg_cost = get_tower_upgrade_cost(run_state["tower_size"])
+			if run_state["cash"] - upg_cost >= strategy.min_cash_reserve:
+				run_state["cash"] -= upg_cost
+				run_state["tower_size"] += 1
+			else:
+				break
+
+	# Helper to buy a cat key if stock & popularity allow
+	var owned_by_key: Dictionary = run_state["owned_by_key"]
+	var try_buy = func(cat_key: String) -> bool:
+		var tmpl = load_cat_template(cat_key)
+		if tmpl == null:
+			return false
+		var owned_n = int(owned_by_key.get(cat_key, 0))
+		if not tmpl.star and owned_n >= MAX_EACH_NORMAL_CAT:
+			return false
+		if run_state["popularity"] < tmpl.cost:
+			return false
+		run_state["popularity"] -= tmpl.cost
+		var new_cat = instantiate_cat(cat_key, rng)
+		run_state["deck"].append(new_cat)
+		owned_by_key[cat_key] = owned_n + 1
+		if tmpl.star:
+			run_state["stars_owned"] += 1
+			if run_state["first_star_day"] < 0:
+				run_state["first_star_day"] = run_state["day"]
+			if run_state["stars_owned"] == GameConstants.STARS_TO_WIN and run_state["fourth_star_day"] < 0:
+				run_state["fourth_star_day"] = run_state["day"]
+		return true
+
+	# Optional: buy cheapest Star Cat in pool immediately whenever affordable
+	if strategy.buy_star_immediately_when_affordable:
+		var star_keys: Array[String] = []
+		for k in pool_keys:
+			var t = load_cat_template(k)
+			if t != null and t.star:
+				star_keys.append(k)
+		star_keys.sort_custom(func(a, b): return load_cat_template(a).cost < load_cat_template(b).cost)
+		if not star_keys.is_empty():
+			while try_buy.call(star_keys[0]):
+				pass
+
+	# 2. Execute buy_plan with Popularity
+	var safety = 0
+	while safety < 64:
+		safety += 1
+		var bought_any = false
+		for step in effective_plan:
+			var k: String = str(step["cat"])
+			var target_count: int = int(step["count"])
+			var tmpl = load_cat_template(k)
+			if tmpl == null:
+				continue
+			var cap = target_count if tmpl.star else mini(target_count, MAX_EACH_NORMAL_CAT)
+			var cur_owned = int(owned_by_key.get(k, 0))
+			if cur_owned >= cap:
+				continue
+			# This is the highest-priority unfinished step!
+			if run_state["popularity"] >= tmpl.cost:
+				if try_buy.call(k):
+					bought_any = true
+					break
+			elif strategy.strict_order:
+				# Strict order: save Popularity for this unfinished step instead of buying later steps
+				return
+		if not bought_any:
+			break
+
+func simulate_single_run(strategy: SimStrategyScript, pool_keys: Array[String], effective_plan: Array[Dictionary], seed_val: int) -> Dictionary:
+	var rng = RandomNumberGenerator.new()
+	rng.seed = seed_val
+
+	var deck: Array[Cat] = []
+	var owned_by_key: Dictionary = {}
+	for k in STARTING_DECK_KEYS:
+		deck.append(instantiate_cat(k, rng))
+		owned_by_key[k] = int(owned_by_key.get(k, 0)) + 1
+
+	var run_state: Dictionary = {
+		"deck": deck,
+		"owned_by_key": owned_by_key,
+		"tower_size": STARTING_TOWER_SIZE,
+		"popularity": 0,
+		"cash": 0,
+		"day": 1,
+		"stars_owned": 0,
+		"first_star_day": -1,
+		"fourth_star_day": -1,
+		"noise_busts": 0,
+		"overflow_busts": 0,
+		"ious": 0,
+	}
+
+	var won = false
+	var final_day = GameConstants.MAX_DAYS
+
+	for day_num in range(1, GameConstants.MAX_DAYS + 1):
+		run_state["day"] = day_num
+		for c in deck:
+			c.ability_used = false
+			c.targeting_ability = false
+			c.silenced = false
+
+		var day_state: Dictionary = {
+			"day": day_num,
+			"tower_size": run_state["tower_size"],
+			"cats_inside": [] as Array[Cat],
+			"cats_outside": deck.duplicate() as Array[Cat],
+			"next_cat": null,
+			"trouble": 0,
+			"house_full": false,
+			"day_over": false,
+			"lost_noise": false,
+			"lost_overflow": false,
+			"total_pop": run_state["popularity"],
+			"total_cash": run_state["cash"],
+		}
+
+		# Day loop: interleave active abilities and drawing cats
+		var step_guard = 0
+		while step_guard < 128 and not day_state["day_over"]:
+			step_guard += 1
+			if _calc_stars(day_state["cats_inside"]) >= GameConstants.STARS_TO_WIN and day_state["trouble"] < GameConstants.MAX_NOISE and not day_state["house_full"]:
+				break
+			if _run_active_abilities(day_state, strategy, rng):
+				continue
+			if _should_draw_another_cat(day_state, strategy):
+				_admit_next_cat(day_state, rng, false)
+				continue
+			break
+
+		# Run any end-of-day helpful abilities (e.g. Photographer / Witch / Barista) before scoring
+		var post_guard = 0
+		while post_guard < 32 and not day_state["day_over"]:
+			post_guard += 1
+			if _calc_stars(day_state["cats_inside"]) >= GameConstants.STARS_TO_WIN:
+				break
+			if not _run_active_abilities(day_state, strategy, rng):
+				break
+
+		var busted = day_state["trouble"] >= GameConstants.MAX_NOISE or day_state["house_full"]
+		if not busted and _calc_stars(day_state["cats_inside"]) >= GameConstants.STARS_TO_WIN:
+			won = true
+			final_day = day_num
+			for c in deck:
+				c.silenced = false
+				c.clean_up()
+			break
+
+		if busted:
+			if day_state["lost_overflow"] or day_state["house_full"]:
+				run_state["overflow_busts"] += 1
+			else:
+				run_state["noise_busts"] += 1
+		else:
+			# End-of-day scoring (exact per-cat cap matching house.gd:1462 & 1476)
+			var inside: Array[Cat] = day_state["cats_inside"]
+			var t_size: int = day_state["tower_size"]
+			for c in inside:
+				var p = c.get_popularity(inside, t_size)
+				if p != 0:
+					day_state["total_pop"] = mini(GameConstants.MAX_POPULARITY, day_state["total_pop"] + p)
+			for c in inside:
+				var ca = c.get_cash(inside)
+				day_state["total_cash"] = mini(GameConstants.MAX_CASH, day_state["total_cash"] + ca)
+
+		for c in deck:
+			c.silenced = false
+			c.clean_up()
+
+		run_state["popularity"] = day_state["total_pop"]
+		run_state["cash"] = day_state["total_cash"]
+
+		# Exact I.O.U. penalty logic matching main.gd:120-141
+		if run_state["cash"] < 0:
+			run_state["ious"] += 1
+			run_state["popularity"] = maxi(run_state["popularity"] - GameConstants.IOU_PENALTY, 0)
+			run_state["cash"] = 0
+		elif run_state["popularity"] < 0:
+			run_state["ious"] += 1
+			run_state["cash"] = maxi(run_state["cash"] - GameConstants.IOU_PENALTY, 0)
+			run_state["popularity"] = 0
+
+		if day_num < GameConstants.MAX_DAYS:
+			_run_shop_phase(run_state, effective_plan, pool_keys, strategy, rng)
+
+	return {
+		"won": won,
+		"days_played": final_day,
+		"noise_busts": run_state["noise_busts"],
+		"overflow_busts": run_state["overflow_busts"],
+		"ious": run_state["ious"],
+		"final_tower": run_state["tower_size"],
+		"final_deck": deck.size(),
+		"stars_owned": run_state["stars_owned"],
+		"first_star_day": run_state["first_star_day"],
+		"fourth_star_day": run_state["fourth_star_day"],
+		"owned_by_key": owned_by_key,
+	}
+
+func run_batch(
+	strategy: SimStrategyScript,
+	trials: int = 1000,
+	scenario_id: int = -1,
+	explicit_pool: Array[String] = [],
+	base_seed: int = 1337
+) -> Dictionary:
+	var t0 = Time.get_ticks_msec()
+	var pool_keys = build_pool_for_strategy(strategy, scenario_id, explicit_pool)
+	var plan_info = resolve_effective_buy_plan(strategy, pool_keys)
+	var effective_plan: Array[Dictionary] = plan_info["plan"]
+	var warnings: Array[String] = plan_info["warnings"]
+
+	var wins: int = 0
+	var win_days: Array[int] = []
+	var total_days: int = 0
+	var total_noise_busts: int = 0
+	var total_overflow_busts: int = 0
+	var total_ious: int = 0
+	var total_final_tower: int = 0
+	var total_final_deck: int = 0
+	var total_stars_owned: int = 0
+	var first_star_days: Array[int] = []
+	var fourth_star_days: Array[int] = []
+	var losses_under_4_stars: int = 0
+	var losses_had_4_stars: int = 0
+
+	for i in range(trials):
+		var r = simulate_single_run(strategy, pool_keys, effective_plan, base_seed + i)
+		total_days += int(r["days_played"])
+		total_noise_busts += int(r["noise_busts"])
+		total_overflow_busts += int(r["overflow_busts"])
+		total_ious += int(r["ious"])
+		total_final_tower += int(r["final_tower"])
+		total_final_deck += int(r["final_deck"])
+		total_stars_owned += int(r["stars_owned"])
+		if int(r["first_star_day"]) > 0:
+			first_star_days.append(int(r["first_star_day"]))
+		if int(r["fourth_star_day"]) > 0:
+			fourth_star_days.append(int(r["fourth_star_day"]))
+		if r["won"]:
+			wins += 1
+			win_days.append(int(r["days_played"]))
+		else:
+			if int(r["stars_owned"]) >= GameConstants.STARS_TO_WIN:
+				losses_had_4_stars += 1
+			else:
+				losses_under_4_stars += 1
+
+	win_days.sort()
+	var p = float(wins) / float(maxi(1, trials))
+	var ci_95 = 1.96 * sqrt(p * (1.0 - p) / float(maxi(1, trials)))
+	var avg_win_day = _avg_int_array(win_days)
+	var median_win_day = float(win_days[win_days.size() / 2]) if not win_days.is_empty() else 0.0
+	var fastest_win = win_days[0] if not win_days.is_empty() else 0
+	var slowest_win = win_days[win_days.size() - 1] if not win_days.is_empty() else 0
+	var total_busts = total_noise_busts + total_overflow_busts
+	var elapsed_ms = Time.get_ticks_msec() - t0
+
+	return {
+		"strategy_name": strategy.name,
+		"scenario_id": scenario_id,
+		"scenario_name": GameConstants.SCENARIO_NAMES.get(scenario_id, "Custom Pool") if scenario_id >= 0 else "Custom Pool",
+		"pool_keys": pool_keys,
+		"effective_plan": effective_plan,
+		"plan_summary": strategy.describe_plan(effective_plan),
+		"day_policy": strategy.day_policy,
+		"strict_order": strategy.strict_order,
+		"use_abilities": strategy.use_abilities,
+		"warnings": warnings,
+		"trials": trials,
+		"wins": wins,
+		"losses": trials - wins,
+		"win_rate": p,
+		"win_rate_pct": p * 100.0,
+		"ci_95_pct": ci_95 * 100.0,
+		"avg_win_day": avg_win_day,
+		"median_win_day": median_win_day,
+		"fastest_win_day": fastest_win,
+		"slowest_win_day": slowest_win,
+		"avg_days_played": float(total_days) / float(maxi(1, trials)),
+		"bust_rate_pct": (float(total_busts) / float(maxi(1, total_days))) * 100.0,
+		"avg_noise_busts": float(total_noise_busts) / float(maxi(1, trials)),
+		"avg_overflow_busts": float(total_overflow_busts) / float(maxi(1, trials)),
+		"avg_ious": float(total_ious) / float(maxi(1, trials)),
+		"avg_final_tower": float(total_final_tower) / float(maxi(1, trials)),
+		"avg_final_deck": float(total_final_deck) / float(maxi(1, trials)),
+		"avg_stars_owned": float(total_stars_owned) / float(maxi(1, trials)),
+		"avg_first_star_day": _avg_int_array(first_star_days),
+		"avg_fourth_star_day": _avg_int_array(fourth_star_days),
+		"pct_reached_4_stars": (float(fourth_star_days.size()) / float(maxi(1, trials))) * 100.0,
+		"losses_under_4_stars": losses_under_4_stars,
+		"losses_had_4_stars": losses_had_4_stars,
+		"elapsed_ms": elapsed_ms,
+	}
+
+static func _avg_int_array(arr: Array[int]) -> float:
+	if arr.is_empty():
+		return 0.0
+	var s = 0
+	for v in arr:
+		s += v
+	return float(s) / float(arr.size())

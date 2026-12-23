@@ -227,6 +227,7 @@ func _run_all() -> void:
 		"res://tests/test_house.gd",
 		"res://tests/test_shop_and_ui.gd",
 		"res://tests/test_game_flow.gd",
+		"res://tests/test_simulator.gd",
 	]
 
 	var total_passed = 0
