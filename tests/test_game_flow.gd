@@ -21,6 +21,7 @@ func get_tests() -> Array[String]:
 		"test_iou_penalty_on_negative_popularity",
 		"test_custom_scenario_picker_validation_and_share_codes",
 		"test_persisted_settings_and_house_restart_controls",
+		"test_scenario_badges_difficulty_tags_and_on_demand_leaderboard",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -361,12 +362,12 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	var sl: ItemList = gs.get_node("ScenarioList")
 	var custom_row = gs.get_list_index_for_scenario_id(GameConstants.CUSTOM_SCENARIO_ID)
 	assert_eq(sl.item_count, 12, "ScenarioList should include 10 preset scenarios + Random + Custom (12 items)")
-	assert_eq(sl.get_item_text(5), "6. Copy Cat")
-	assert_eq(sl.get_item_text(6), "7. Noise Complaint")
-	assert_eq(sl.get_item_text(7), "8. Crowded House")
-	assert_eq(sl.get_item_text(8), "9. Purr-erty Taxes")
-	assert_eq(sl.get_item_text(9), "10. Cat-ageddon")
-	assert_eq(sl.get_item_text(custom_row), "Custom Scenario")
+	assert_contains(sl.get_item_text(5), "6. Copy Cat")
+	assert_contains(sl.get_item_text(6), "7. Noise Complaint")
+	assert_contains(sl.get_item_text(7), "8. Crowded House")
+	assert_contains(sl.get_item_text(8), "9. Purr-erty Taxes")
+	assert_contains(sl.get_item_text(9), "10. Cat-ageddon")
+	assert_contains(sl.get_item_text(custom_row), "Custom Scenario")
 
 	# Select Custom Scenario -> empty state disables Start Scenario and hides Leaderboard Tree
 	sl.select(custom_row)
@@ -518,3 +519,43 @@ func test_persisted_settings_and_house_restart_controls() -> void:
 
 	sm.reset()
 	await free_node(main)
+
+func test_scenario_badges_difficulty_tags_and_on_demand_leaderboard() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	var sw = tree.root.get_node("SilentWolf")
+	sm.reset()
+	sw.Scores.fetched_boards.clear()
+
+	# Scenario 0 cleared once (22 days -> ✓); Scenario 1 cleared fast (16 days -> ★)
+	sm.update_after_game(0, true, 22)
+	sm.update_after_game(1, true, 16)
+
+	var gs = GameSelectScene.instantiate()
+	tree.root.add_child(gs)
+	await wait_frames(2)
+
+	var sl: ItemList = gs.get_node("ScenarioList")
+	assert_eq(sl.tooltip_text, "", "Stale 'Beat scenarios to unlock more!' tooltip must be removed")
+	assert_eq(sl.get_item_text(0), "✓ 1. Classic Cat House  [Easy]", "Cleared scenario displays ✓ badge and difficulty tag")
+	assert_eq(sl.get_item_text(1), "★ 2. Cat-Aclysm  [Normal]", "Fast-cleared scenario displays ★ mastery badge and difficulty tag")
+	assert_eq(sl.get_item_text(9), "10. Cat-ageddon  [Expert]", "Unbeaten scenario shows difficulty tag without completion badge")
+	assert_contains(gs.get_node("ScenarioCard/ScenarioHeader").text, "2 / 10 ✓", "ScenarioHeader tracks cleared preset count")
+
+	# On-demand leaderboard loading: only selected scenario_1 fetched initially (NOT all 11!)
+	assert_eq(sw.Scores.fetched_boards.size(), 1, "Only the initially selected scenario leaderboard should be fetched on open")
+	assert_eq(sw.Scores.fetched_boards[0], "scenario_1")
+
+	# Clicking scenario 10 fetches scenario_12 immediately and shows Loading placeholder before completion
+	gs._on_scenario_list_item_selected(9)
+	assert_eq(gs.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(0), "Loading scores...", "Leaderboard shows Loading placeholder immediately")
+	await wait_frames(2)
+	assert_eq(sw.Scores.fetched_boards.size(), 2, "Selecting scenario 10 fetches its leaderboard immediately")
+	assert_eq(sw.Scores.fetched_boards[1], "scenario_12")
+
+	# Switching back to scenario 0 uses cached scores without triggering another SilentWolf request
+	gs._on_scenario_list_item_selected(0)
+	await wait_frames(2)
+	assert_eq(sw.Scores.fetched_boards.size(), 2, "Cached scenario leaderboard must not re-fetch on re-selection")
+
+	sm.reset()
+	await free_node(gs)

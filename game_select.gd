@@ -59,6 +59,7 @@ var cat_resources = {
 }
 
 var scores = {}
+var _scores_loading: Dictionary = {}
 
 func _get_filepath(filename):
 	return CATS_DIRECTORY.path_join(filename + '.tres')
@@ -565,6 +566,7 @@ func _update_custom_controls_state() -> void:
 func _ready() -> void:
 	_apply_theme()
 	_setup_custom_scenario_ui()
+	refresh_scenario_list_labels()
 	SilentWolf.configure({
 		"api_key": "erQ8FXnIYz9wGcl3GyKk21e0g0r9Nr6I7mQkd8dI",
 		"game_id": "catgame1",
@@ -574,20 +576,44 @@ func _ready() -> void:
 	
 	$ScenarioList.select(0)
 	_on_scenario_list_item_selected(0)
-	
-	var leaderboard_ids = [
-		0, 1, 2, 3, 4,
-		GameConstants.COPY_CAT_SCENARIO_ID,
-		GameConstants.NOISE_COMPLAINT_SCENARIO_ID,
-		GameConstants.CROWDED_HOUSE_SCENARIO_ID,
-		GameConstants.PURR_ERTY_TAXES_SCENARIO_ID,
-		GameConstants.CAT_AGEDDON_SCENARIO_ID,
-		GameConstants.RANDOM_SCENARIO_ID,
-	]
-	for sid in leaderboard_ids:
-		await fetch_scores(sid)
-		if sid == 0:
-			set_leaderboard(0)
+
+func format_scenario_list_entry(scenario_id: int) -> String:
+	var base_name: String = GameConstants.SCENARIO_NAMES.get(scenario_id, "Scenario %d" % (scenario_id + 1))
+	var diff: String = GameConstants.SCENARIO_DIFFICULTY.get(scenario_id, "")
+	var st = SaveManager.get_stats_for_scenario(scenario_id)
+	var wins: int = int(st.get("wins", 0)) if st != null else 0
+	var fastest: int = int(st.get("fastest_clear", -1)) if st != null else -1
+	var best_streak: int = int(st.get("best_streak", 0)) if st != null else 0
+	var badge = ""
+	if wins > 0:
+		if best_streak >= 2 or (fastest > 0 and fastest <= 18):
+			badge = "★ "
+		else:
+			badge = "✓ "
+	if diff.is_empty():
+		return "%s%s" % [badge, base_name]
+	return "%s%s  [%s]" % [badge, base_name, diff]
+
+func refresh_scenario_list_labels() -> void:
+	var sl: ItemList = $ScenarioList
+	sl.tooltip_text = ""
+	var cleared_presets = 0
+	for i in range(sl.item_count):
+		var sid = get_scenario_id_for_list_index(i)
+		sl.set_item_text(i, format_scenario_list_entry(sid))
+		var st = SaveManager.get_stats_for_scenario(sid)
+		var wins: int = int(st.get("wins", 0)) if st != null else 0
+		var fastest: int = int(st.get("fastest_clear", -1)) if st != null else -1
+		var diff: String = GameConstants.SCENARIO_DIFFICULTY.get(sid, "")
+		if sid in GameConstants.PRESET_SCENARIO_IDS and wins > 0:
+			cleared_presets += 1
+		if wins > 0:
+			var clear_txt = "Cleared (%d wins, best: %d days)" % [wins, fastest] if fastest > 0 else "Cleared (%d wins)" % wins
+			sl.set_item_tooltip(i, "%s · %s" % [diff, clear_txt] if not diff.is_empty() else clear_txt)
+		else:
+			sl.set_item_tooltip(i, "Difficulty: %s · Not cleared yet" % diff if not diff.is_empty() else "")
+	if has_node("ScenarioCard/ScenarioHeader"):
+		$ScenarioCard/ScenarioHeader.text = "Scenarios   (%d / %d ✓)" % [cleared_presets, GameConstants.PRESET_SCENARIO_IDS.size()]
 	
 func clear_node_children(target_node: Node):
 	# Basic check to ensure the target node is valid
@@ -707,33 +733,67 @@ func get_scores(scenario_id):
 	else:
 		return []
 
+func _ensure_leaderboard_loaded(scenario_id: int) -> void:
+	if scenario_id == GameConstants.CUSTOM_SCENARIO_ID:
+		return
+	if scores.has(scenario_id):
+		set_leaderboard(scenario_id)
+		return
+	set_leaderboard_loading()
+	if not _scores_loading.get(scenario_id, false):
+		_scores_loading[scenario_id] = true
+		fetch_scores(scenario_id)
+
 func fetch_scores(scenario_id):
-	var sw_result = await SilentWolf.Scores.get_scores(0, "scenario_" + str(scenario_id+1)).sw_get_scores_complete
-	scores[scenario_id] = sw_result.scores
-	print('scores_fetched', scenario_id, sw_result.scores)
+	var sw_result = await SilentWolf.Scores.get_scores(0, "scenario_" + str(scenario_id + 1)).sw_get_scores_complete
+	if not is_instance_valid(self) or not is_inside_tree():
+		return []
+	_scores_loading.erase(scenario_id)
+	var fetched: Array = sw_result.scores if (sw_result is Dictionary and sw_result.has("scores")) else []
+	scores[scenario_id] = fetched
+	print('scores_fetched', scenario_id, fetched)
 	if scenario_id == selected_scenario:
 		set_leaderboard(scenario_id)
-	return sw_result.scores
+	return fetched
 
-			
-func set_leaderboard(scenario_id):
-	var leaderboard = $Leaderboard/Tree
+func _init_leaderboard_columns(leaderboard: Tree) -> TreeItem:
 	leaderboard.clear()
 	leaderboard.set_column_expand(1, false)
 	leaderboard.set_column_expand(2, true)
 	leaderboard.set_column_expand(0, true)
-	
 	leaderboard.set_column_title(0, "Name")
 	leaderboard.set_column_title(1, "Days Left")
 	leaderboard.set_column_title(2, "Date")
-	
-	var root = leaderboard.create_item()
+	var root_item = leaderboard.create_item()
 	leaderboard.hide_root = true
+	return root_item
+
+func set_leaderboard_loading() -> void:
+	var leaderboard: Tree = $Leaderboard/Tree
+	var root_item = _init_leaderboard_columns(leaderboard)
+	var loading_row = leaderboard.create_item(root_item)
+	loading_row.set_text(0, "Loading scores...")
+	loading_row.set_text(1, "...")
+	loading_row.set_text(2, "")
+	loading_row.set_custom_color(0, UIStyle.INK_MUTED)
+	loading_row.set_custom_color(1, UIStyle.INK_MUTED)
+
+func set_leaderboard(scenario_id):
+	var leaderboard: Tree = $Leaderboard/Tree
+	var root_item = _init_leaderboard_columns(leaderboard)
 
 	var highscores = get_scores(scenario_id)
+	if highscores.is_empty():
+		var empty_row = leaderboard.create_item(root_item)
+		empty_row.set_text(0, "No scores yet — be the first!")
+		empty_row.set_text(1, "-")
+		empty_row.set_text(2, "")
+		empty_row.set_custom_color(0, UIStyle.INK_MUTED)
+		empty_row.set_custom_color(1, UIStyle.INK_MUTED)
+		return
 	
 	for score in highscores:
-		var new_score = leaderboard.create_item(root)
+		var new_score = leaderboard.create_item(root_item)
 
 		# Set the text for each column in the new row
 		new_score.set_text(0, score["player_name"]) # Column 0 is 'Name'
@@ -826,7 +886,7 @@ func _on_scenario_list_item_selected(index: int) -> void:
 	load_scenario(scenario_id)
 	set_stats(SaveManager.get_stats_for_scenario(scenario_id))
 	if scenario_id != GameConstants.CUSTOM_SCENARIO_ID:
-		set_leaderboard(scenario_id)
+		_ensure_leaderboard_loaded(scenario_id)
 
 func _on_button_pressed() -> void:
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and not is_custom_selection_valid():

@@ -5,8 +5,10 @@ class MockSilentWolfScores extends Node:
 	signal sw_save_score_complete(result)
 
 	var saved_scores: Array = []
+	var fetched_boards: Array[String] = []
 
-	func get_scores(_maximum: int = 10, _ldboard_name: String = "main"):
+	func get_scores(_maximum: int = 10, ldboard_name: String = "main"):
+		fetched_boards.append(ldboard_name)
 		var result = {"scores": []}
 		call_deferred("emit_signal", "sw_get_scores_complete", result)
 		return self
