@@ -894,14 +894,16 @@ func _setup_bust_banners() -> void:
 	# 1. Noise Bust alert card next to the waking angry cat on top of the tower
 	var trouble_panel = get_node_or_null("TroublePanel")
 	if trouble_panel != null:
+		trouble_panel.size = Vector2(1400, 230)
+		trouble_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var raw_lbl = trouble_panel.get_node_or_null("TroubleLabel")
 		if raw_lbl is Label:
 			raw_lbl.visible = false
 		var t_card = Panel.new()
 		t_card.name = "TroubleCard"
 		t_card.position = Vector2(596, 8)
-		t_card.size = Vector2(760, 186)
-		t_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t_card.size = Vector2(760, 206)
+		t_card.mouse_filter = Control.MOUSE_FILTER_STOP
 		t_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 10, 0, 0))
 		trouble_panel.add_child(t_card)
 
@@ -928,20 +930,18 @@ func _setup_bust_banners() -> void:
 		t_sub.add_theme_font_size_override("font_size", 21)
 		t_card.add_child(t_sub)
 
-		var t_hint = Panel.new()
-		t_hint.position = Vector2(146, 128)
-		t_hint.size = Vector2(468, 42)
-		t_hint.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, UIStyle.WOOD_BORDER, 12, 2, 0, 0, 0))
-		t_card.add_child(t_hint)
-
-		var t_hint_lbl = Label.new()
-		t_hint_lbl.text = "Click Continue → (or press Enter)"
-		t_hint_lbl.size = Vector2(468, 42)
-		t_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t_hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		t_hint_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-		t_hint_lbl.add_theme_font_size_override("font_size", 21)
-		t_hint.add_child(t_hint_lbl)
+		var t_btn = Button.new()
+		t_btn.name = "ContinueButton"
+		t_btn.text = "Continue"
+		t_btn.position = Vector2(250, 130)
+		t_btn.size = Vector2(260, 56)
+		t_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		UIStyle.style_button(t_btn, "coral", 30, 16)
+		t_btn.pressed.connect(func():
+			t_btn.disabled = true
+			_on_end_day_button_pressed()
+		)
+		t_card.add_child(t_btn)
 
 	# 2. Stack Overflow alert card (keeps OverflowLabel visible for tests, renders framed card cleanly)
 	_overflow_card = Panel.new()
@@ -949,8 +949,8 @@ func _setup_bust_banners() -> void:
 	_overflow_card.visible = false
 	_overflow_card.z_index = 1000
 	_overflow_card.position = Vector2(530, 232)
-	_overflow_card.size = Vector2(760, 206)
-	_overflow_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overflow_card.size = Vector2(760, 220)
+	_overflow_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_overflow_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 10, 0, 0))
 	add_child(_overflow_card)
 
@@ -977,20 +977,18 @@ func _setup_bust_banners() -> void:
 	o_sub.add_theme_font_size_override("font_size", 21)
 	_overflow_card.add_child(o_sub)
 
-	var o_hint = Panel.new()
-	o_hint.position = Vector2(146, 142)
-	o_hint.size = Vector2(468, 44)
-	o_hint.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, UIStyle.WOOD_BORDER, 12, 2, 0, 0, 0))
-	_overflow_card.add_child(o_hint)
-
-	var o_hint_lbl = Label.new()
-	o_hint_lbl.text = "Click Continue → (or press Enter)"
-	o_hint_lbl.size = Vector2(468, 44)
-	o_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	o_hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	o_hint_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-	o_hint_lbl.add_theme_font_size_override("font_size", 21)
-	o_hint.add_child(o_hint_lbl)
+	var o_btn = Button.new()
+	o_btn.name = "ContinueButton"
+	o_btn.text = "Continue"
+	o_btn.position = Vector2(250, 142)
+	o_btn.size = Vector2(260, 56)
+	o_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(o_btn, "coral", 30, 16)
+	o_btn.pressed.connect(func():
+		o_btn.disabled = true
+		_on_end_day_button_pressed()
+	)
+	_overflow_card.add_child(o_btn)
 
 	if has_node("OverflowLabel"):
 		$OverflowLabel.modulate = Color(1, 1, 1, 0)

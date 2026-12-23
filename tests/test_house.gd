@@ -135,6 +135,12 @@ func test_trouble_bust_at_three_and_cancellation() -> void:
 	assert_eq(house.trouble, 3)
 	assert_true(house.day_over, "3 noise should trigger lose_day")
 	assert_true(house.get_node("TroublePanel").visible, "TroublePanel should be shown on noise bust")
+	var cont_btn: Button = house.get_node("TroublePanel/TroubleCard/ContinueButton")
+	assert_eq(cont_btn.text, "Continue", "Noise bust dialog has clickable Continue button")
+	var ended := []
+	house.scene_ended.connect(func(lost): ended.append(lost))
+	cont_btn.emit_signal("pressed")
+	assert_eq(ended, [true], "Clicking Continue inside bust dialog ends the busted day")
 	await free_node(house)
 
 func test_peek_and_kick_next_cat() -> void:
