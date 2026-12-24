@@ -484,10 +484,13 @@ func test_view_deck_scrolls_sorts_and_groups_duplicates() -> void:
 	assert_eq(vd.sprites[2].cat.popularity, 3, "Buffed Chill Cat sorts ahead of unbuffed copies")
 	assert_eq(vd.sprites[3].cat.popularity, 1)
 
-	# CountBadge appears on the grouped Chill Cat slot (×2)
+	# CountBadge appears on the grouped Chill Cat slot (×2) with large 2x dimensions
 	var grouped_slot = vd.sprites[3].get_parent()
 	var badge = grouped_slot.get_node_or_null("CountBadge")
 	assert_not_null(badge, "Duplicate cat stack should display ×N CountBadge")
+	assert_eq(badge.size, Vector2(92, 56), "ViewDeck CountBadge should be ~2x original size")
+	var badge_lbl: Label = badge.get_child(0)
+	assert_eq(badge_lbl.get_theme_font_size("font_size"), 34, "ViewDeck CountBadge font should be 2x original size")
 	await free_node(vd)
 
 func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:

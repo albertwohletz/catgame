@@ -125,19 +125,22 @@ func draw_cats(cats : Array[Cat], pick_cat: bool, title_override: String = "") -
 			badge.name = "CountBadge"
 			badge.z_index = 1001
 			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			badge.position = Vector2(146, 102)
-			badge.size = Vector2(50, 30)
-			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.WOOD_DARK, UIStyle.CREAM_BG, 10, 2, 0, 0, 0))
+			badge.position = Vector2(106, 84)
+			badge.size = Vector2(92, 56)
+			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.WOOD_DARK, UIStyle.CREAM_BG, 14, 3, 4, 0, 0))
 			slot.add_child(badge)
 
 			var badge_lbl = Label.new()
 			badge_lbl.text = "×%d" % count
-			badge_lbl.size = Vector2(50, 30)
+			badge_lbl.size = Vector2(92, 56)
 			badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			badge_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-			badge_lbl.add_theme_font_size_override("font_size", 17)
+			badge_lbl.add_theme_font_size_override("font_size", 34)
+			var ui_font = UIStyle.get_font()
+			if ui_font:
+				badge_lbl.add_theme_font_override("font", ui_font)
 			badge.add_child(badge_lbl)
 
 		if cat.is_quantum():
