@@ -243,7 +243,7 @@ func _cat_marginal_value(cat: Cat, cats_inside: Array[Cat], tower_size: int) -> 
 		val += 3.0
 	return val
 
-func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, rng: RandomNumberGenerator) -> bool:
+func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, rng: RandomNumberGenerator, end_of_day_phase: bool = false) -> bool:
 	# Executes one helpful active ability if available; returns true if state changed.
 	if not strategy.use_abilities or day_state["day_over"] or day_state["house_full"] or day_state["trouble"] >= GameConstants.MAX_NOISE:
 		return false
@@ -253,24 +253,30 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 	var tower_size: int = day_state["tower_size"]
 	var trouble: int = day_state["trouble"]
 	var stars: int = _calc_stars(cats_inside)
+	var tower_full_or_done: bool = end_of_day_phase or cats_inside.size() >= tower_size or (day_state["next_cat"] == null and cats_outside.is_empty())
 
 	# Already won — stop using abilities immediately!
 	if stars >= GameConstants.STARS_TO_WIN:
 		return false
 
-	# 1. Kirby Cat: copy Star Cat if we can hit 4 stars or grab a star, else best active/passive cat on tower
+	# 1. Kirby Cat: copy a Star Cat immediately (or noise-saver at 2 Noise), else wait until done drawing to copy the best cat on the tower
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.COPY_CAT and c.has_active_ability() and c.has_method("copy_from"):
 			var best_target: Cat = null
 			var best_score: float = -9999.0
+			var has_urgent_target: bool = false
 			for cand in cats_inside:
 				if not c.can_copy_target(cand):
 					continue
 				var sc = _cat_marginal_value(cand, cats_inside, tower_size)
 				if cand.star:
-					sc += 150.0
+					sc += 180.0
+					has_urgent_target = true
 				if trouble >= 2 and (cand.ability_type == Cat.AbilityType.SILENCE_CATS or cand.ability_type == Cat.AbilityType.BOOT or cand.trouble < 0):
-					sc += 80.0
+					sc += 120.0
+					has_urgent_target = true
+				if cand.ability_type in [Cat.AbilityType.FETCH, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.SUMMON_POKEMON]:
+					sc += 25.0
 				if trouble >= 2 and cand.trouble > 0:
 					sc -= 500.0 # Don't suicide by copying a noisy cat at 2 noise!
 				if (cand.ability_type == Cat.AbilityType.EXTRA or cand.ability_type == Cat.AbilityType.EXTRA_2) and cats_inside.size() + (2 if cand.ability_type == Cat.AbilityType.EXTRA_2 else 1) > tower_size:
@@ -278,7 +284,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				if sc > best_score:
 					best_score = sc
 					best_target = cand
-			if best_target != null and best_score > 1.0:
+			if best_target != null and (has_urgent_target or tower_full_or_done) and best_score > 0.5:
 				c.copy_from(best_target)
 				day_state["trouble"] = _calc_noise(cats_inside)
 				if day_state["trouble"] >= GameConstants.MAX_NOISE:
@@ -293,7 +299,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					_resolve_extra_cat(2, day_state, rng)
 				return true
 
-	# 2. SILENCE_CATS (Librarian): use whenever at least 1 unsilenced noisy cat is inside (prefer waiting until trouble >= 2 or tower full)
+	# 2. SILENCE_CATS (Librarian): use when trouble >= 2 (unlocks safe drawing) or at end of draws if any noise present
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.SILENCE_CATS and c.has_active_ability():
 			var has_noisy = false
@@ -301,7 +307,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				if other.trouble > 0 and not other.silenced:
 					has_noisy = true
 					break
-			if has_noisy and (trouble >= 2 or cats_inside.size() >= tower_size or cats_outside.is_empty()):
+			if has_noisy and (trouble >= 2 or tower_full_or_done):
 				for other in cats_inside:
 					if other.trouble > 0:
 						other.silenced = true
@@ -309,25 +315,34 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				day_state["trouble"] = _calc_noise(cats_inside)
 				return true
 
-	# 3. BOOT (Police / Hero / Knife / Squirtle): boot a noisy cat when trouble >= 1 (especially trouble >= 2)
+	# 3. BOOT (Police / Hero / Knife / Squirtle): boot noisy cats at trouble >= 2 (or >= 1 when tight), or boot filler when hunting 4★ / avoiding I.O.U.
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.BOOT and c.has_active_ability():
-			if trouble >= 2 or (trouble >= 1 and cats_inside.size() >= tower_size):
-				var victim: Cat = null
+			var victim: Cat = null
+			if trouble >= 2 or (trouble >= 1 and tower_full_or_done):
 				var worst_val: float = 99999.0
 				for cand in cats_inside:
 					if cand.trouble > 0 and not cand.silenced and not cand.star:
-						var v = float(cand.get_popularity(cats_inside, tower_size)) + float(cand.get_cash(cats_inside))
+						var v = float(cand.get_popularity(cats_inside, tower_size)) + float(cand.get_cash(cats_inside)) * 1.4
 						if v < worst_val:
 							worst_val = v
 							victim = cand
-				if victim != null:
-					cats_inside.erase(victim)
-					c.ability_used = true
-					day_state["trouble"] = _calc_noise(cats_inside)
-					return true
+			elif cats_inside.size() >= tower_size and _calc_stars(cats_outside) > 0 and not end_of_day_phase:
+				# Free a slot on a full tower to keep hunting Star Cats!
+				var worst_filler: float = 99999.0
+				for cand in cats_inside:
+					if not cand.star and cand != c:
+						var v = _cat_marginal_value(cand, cats_inside, tower_size)
+						if v < worst_filler:
+							worst_filler = v
+							victim = cand
+			if victim != null:
+				cats_inside.erase(victim)
+				c.ability_used = true
+				day_state["trouble"] = _calc_noise(cats_inside)
+				return true
 
-	# 4. STAR_SWAP (Trampoline): swap a non-star cat inside for a Star Cat outside!
+	# 4. STAR_SWAP (Trampoline): swap a non-star cat inside for a Star Cat outside (avoiding Nyan noise bust at trouble == 2)
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.STAR_SWAP and c.has_active_ability():
 			var star_outside: Array[Cat] = []
@@ -335,10 +350,18 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				if oc.star:
 					star_outside.append(oc)
 			if not star_outside.is_empty():
+				var any_noisy_star = false
+				for sc in star_outside:
+					if sc.trouble > 0:
+						any_noisy_star = true
+						break
 				var swap_target: Cat = null
 				var lowest_v: float = 99999.0
 				for cand in cats_inside:
 					if not cand.star:
+						# If at trouble == 2 and a noisy Star (Nyan) could enter, only swap out a noisy cat!
+						if trouble >= 2 and any_noisy_star and (cand.trouble <= 0 or cand.silenced):
+							continue
 						var v = _cat_marginal_value(cand, cats_inside, tower_size)
 						if v < lowest_v:
 							lowest_v = v
@@ -383,7 +406,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					_admit_next_cat(day_state, rng, false)
 					return true
 
-	# 6. PEEK (Sus / Spy): peek next cat; kick if it would bust (trouble == 2 & noisy) or overflow
+	# 6. PEEK (Sus / Spy): peek next cat; kick if it would bust, overflow, add bad noise, or waste a slot during a Star hunt
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.PEEK and c.has_active_ability():
 			if day_state["next_cat"] == null and not cats_outside.is_empty() and cats_inside.size() < tower_size:
@@ -395,13 +418,14 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					would_overflow = true
 				elif peeked.ability_type == Cat.AbilityType.EXTRA_2 and cats_inside.size() + 3 > tower_size:
 					would_overflow = true
-				if would_bust or would_overflow:
-					# Kick peeked cat cleanly (same as DoorButton)
+				var bad_roomba = trouble >= 1 and peeked.trouble > 0 and peeked.cost == 0 and cats_inside.size() + 2 < tower_size
+				var star_hunt_filler = _calc_stars(cats_outside) >= 2 and not peeked.star and peeked.cost == 0 and peeked.trouble >= 0 and cats_outside.size() >= 2
+				if would_bust or would_overflow or bad_roomba or star_hunt_filler:
 					return true
 				day_state["next_cat"] = peeked
 				return true
 
-	# 7. BUFF_CAT (Witch): permanently buff a non-noisy, non-star core cat (or highest-uptime cat)
+	# 7. BUFF_CAT (Witch): permanently buff a non-noisy, non-star core cat (wait for a good target or end of day)
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.BUFF_CAT and c.has_active_ability():
 			var best_buff: Cat = null
@@ -409,27 +433,29 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 			for cand in cats_inside:
 				var bs = 0.0
 				if cand.trouble <= 0:
-					bs += 10.0
+					bs += 12.0
 				if not cand.star:
-					bs += 5.0
+					bs += 6.0
+				if cand.trouble < 0 or cand.cash > 0:
+					bs += 3.0
 				if cand is KirbyCat:
-					bs -= 2.0
+					bs -= 4.0
 				if bs > best_bscore:
 					best_bscore = bs
 					best_buff = cand
-			if best_buff != null:
+			if best_buff != null and (best_bscore >= 15.0 or tower_full_or_done):
 				best_buff.popularity += 1
 				c.ability_used = true
 				return true
 
-	# 8. SCORE_CAT (Photographer): snap the highest Pop+Cash cat once tower is full or near end of draws
+	# 8. SCORE_CAT (Photographer): snap the highest Pop+Cash cat once done drawing so synergies are maximized
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.SCORE_CAT and c.has_active_ability():
-			if cats_inside.size() >= tower_size or cats_outside.is_empty() or trouble >= 2:
+			if tower_full_or_done:
 				var best_snap: Cat = null
 				var best_snap_v: float = 0.0
 				for cand in cats_inside:
-					var v = float(cand.get_popularity(cats_inside, tower_size)) + float(cand.get_cash(cats_inside)) * 1.2
+					var v = float(cand.get_popularity(cats_inside, tower_size)) + float(cand.get_cash(cats_inside)) * 1.4
 					if v > best_snap_v:
 						best_snap_v = v
 						best_snap = cand
@@ -443,15 +469,18 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 		if c.ability_type == Cat.AbilityType.SCORE_NEXT_CAT and c.has_active_ability():
 			var has_next = day_state["next_cat"] != null or not cats_outside.is_empty()
 			if has_next and cats_inside.size() < tower_size:
-				if trouble < 2 or _calc_noisy_outside(cats_outside) == 0 or strategy.day_policy == "always_fill":
+				var safe_next = trouble < 2 or _calc_noisy_outside(cats_outside) == 0 or strategy.day_policy == "always_fill"
+				if not safe_next and day_state["next_cat"] != null and day_state["next_cat"].trouble <= 0:
+					safe_next = true
+				if safe_next:
 					c.ability_used = true
 					_admit_next_cat(day_state, rng, true)
 					return true
 
-	# 10. SUMMON_POKEMON (PokeMaster): summon whenever a slot is free and safe
+	# 10. SUMMON_POKEMON (PokeMaster): summon whenever a slot is free and safe (Charmander has 1/6 chance of +1 Noise)
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.SUMMON_POKEMON and c.has_active_ability():
-			if cats_inside.size() < tower_size and (trouble < 2 or strategy.day_policy == "always_fill"):
+			if cats_inside.size() < tower_size and (trouble < 2 or strategy.day_policy == "always_fill" or (strategy.day_policy == "risk_threshold" and (1.0 / 6.0) <= strategy.max_bust_risk)):
 				var pid = POKEMON_POOL[rng.randi_range(0, POKEMON_POOL.size() - 1)]
 				var poke = instantiate_cat(pid, rng)
 				c.ability_used = true
@@ -464,7 +493,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 						day_state["lost_noise"] = true
 				return true
 
-	# 11. REFRESH_CATS (Barista): trigger once at least one other active cat has used its ability
+	# 11. REFRESH_CATS (Barista): trigger once >= 2 active cats spent, or once done drawing with >= 1 active cat spent
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.REFRESH_CATS and c.has_active_ability():
 			var spent_count = 0
@@ -475,7 +504,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					if other.has_active_ability():
 						spent_count += 1
 					other.ability_used = tmp
-			if spent_count > 0:
+			if spent_count >= 2 or (spent_count >= 1 and tower_full_or_done):
 				for other in cats_inside:
 					if other.ability_type != Cat.AbilityType.REFRESH_CATS:
 						other.ability_used = false
@@ -544,11 +573,13 @@ func _should_draw_another_cat(day_state: Dictionary, strategy: SimStrategyScript
 				return false
 			var noisy_out = _calc_noisy_outside(cats_outside)
 			var risk = float(noisy_out) / float(cats_outside.size())
-			if day_state["day"] >= GameConstants.MAX_DAYS:
+			if day_state["day"] >= GameConstants.MAX_DAYS - 1:
 				var stars_in = _calc_stars(cats_inside)
 				var stars_out = _calc_stars(cats_outside)
-				if stars_in + stars_out >= GameConstants.STARS_TO_WIN:
-					return true
+				var slots_left = day_state["tower_size"] - cats_inside.size()
+				if stars_in + stars_out >= GameConstants.STARS_TO_WIN and slots_left >= GameConstants.STARS_TO_WIN - stars_in:
+					if day_state["day"] >= GameConstants.MAX_DAYS or risk <= 0.45:
+						return true
 			return risk <= strategy.max_bust_risk
 		_:
 			return true
@@ -685,21 +716,15 @@ func simulate_single_run(strategy: SimStrategyScript, pool_keys: Array[String], 
 			step_guard += 1
 			if _calc_stars(day_state["cats_inside"]) >= GameConstants.STARS_TO_WIN and day_state["trouble"] < GameConstants.MAX_NOISE and not day_state["house_full"]:
 				break
-			if _run_active_abilities(day_state, strategy, rng):
+			if _run_active_abilities(day_state, strategy, rng, false):
 				continue
 			if _should_draw_another_cat(day_state, strategy):
 				_admit_next_cat(day_state, rng, false)
 				continue
+			# Done drawing — trigger deferred end-of-draw abilities (Kirby, Photographer, Barista, Witch)
+			if _run_active_abilities(day_state, strategy, rng, true):
+				continue
 			break
-
-		# Run any end-of-day helpful abilities (e.g. Photographer / Witch / Barista) before scoring
-		var post_guard = 0
-		while post_guard < 32 and not day_state["day_over"]:
-			post_guard += 1
-			if _calc_stars(day_state["cats_inside"]) >= GameConstants.STARS_TO_WIN:
-				break
-			if not _run_active_abilities(day_state, strategy, rng):
-				break
 
 		var busted = day_state["trouble"] >= GameConstants.MAX_NOISE or day_state["house_full"]
 		if not busted and _calc_stars(day_state["cats_inside"]) >= GameConstants.STARS_TO_WIN:

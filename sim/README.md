@@ -26,6 +26,10 @@ Headless Monte Carlo simulator that runs real CatGame `.tres` resources and scor
 
 # Run a batch JSON config (see sim/example_strategies.json) and export JSON metrics:
 ./sim/run_sim.sh --config sim/example_strategies.json --json /tmp/balance_report.json
+
+# Run the full parallel balance study (all 36 normal cats, early-cash & tower-cap tests,
+# 3-5 cat combo search, all 9 Star Cats, and all 10 preset scenario optimizers):
+./sim/run_balance_study.sh /tmp/catgame_balance_reports
 ```
 
 ## Custom GDScript Strategies
