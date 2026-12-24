@@ -1519,7 +1519,8 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(m_sp.get_node("CashLabel").text, "3", "Cash label updates immediately after shaking")
 	assert_true(m_sp.get_node("NoiseIcon").visible, "Noise icon appears after shaking Maracas")
 	assert_false(m_sp.get_node("AbilityIcon").visible, "Ability icon hides after shaking Maracas")
-	assert_true(house.get_node("Sounds/MaracasCash").playing, "Maracas plays cash sound on shake")
+	assert_eq(house.get_node("Sounds/MaracasCash").stream.resource_path, "res://sounds/maracas_shake.wav", "Maracas uses dedicated maracas shake SFX")
+	assert_true(house.get_node("Sounds/MaracasCash").playing, "Maracas plays shake sound on trigger")
 	var shake_fx_count = 0
 	for fx in tree.get_nodes_in_group("cat_ability_effects"):
 		if fx.kind == CatAbilityEffects.EffectKind.MARACAS_SHAKE:

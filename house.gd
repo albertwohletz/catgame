@@ -10,7 +10,7 @@ const CatPassiveEffects = preload("res://cat_passive_effects.gd")
 const CatInHouseScript = preload("res://cat_in_house.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
 const TowerCrashSound = preload("res://sounds/hammer_wood.mp3")
-const MaracasCashSound = preload("res://sounds/kaching.mp3")
+const MaracasShakeSound = preload("res://sounds/maracas_shake.wav")
 
 const POKEMON_POOL: Array[String] = [
 	"mew_cat",
@@ -919,8 +919,8 @@ func _ready():
 	$Sounds.add_child(_crash_sound_player)
 	_maracas_sound_player = AudioStreamPlayer.new()
 	_maracas_sound_player.name = "MaracasCash"
-	_maracas_sound_player.stream = MaracasCashSound
-	_maracas_sound_player.volume_db = -4.0
+	_maracas_sound_player.stream = MaracasShakeSound
+	_maracas_sound_player.volume_db = -1.0
 	$Sounds.add_child(_maracas_sound_player)
 	_style_house_controls()
 	_setup_bust_banners()
