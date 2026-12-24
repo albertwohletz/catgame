@@ -240,7 +240,9 @@ func test_day_progression_and_game_over_after_max_days() -> void:
 	await wait_frames(2)
 	assert_true(main.get_node("GameOver").visible, "Ending Day 25 without winning triggers GameOver")
 	assert_eq(main.get_node("GameOver").tower_size, 9, "GameOver receives real tree_size instead of hardcoded 8")
-	assert_contains(main.get_node("GameOver/StatsCard/RunStatsText").text, "Tower Size:[/color]  9 slots", "GameOver summary displays actual tower size")
+	assert_null(main.get_node("GameOver").get_node_or_null("StatsCard"), "GameOver replaces old Run Summary StatsCard with StatsGraphCard")
+	assert_null(main.get_node("GameOver").get_node_or_null("StatsButton"), "GameOver removes Stats toggle button")
+	assert_true(main.get_node("GameOver/StatsGraphCard").visible, "GameOver shows StatsGraphCard directly")
 
 	# Retry Scenario resets to Day 1 with fresh starting deck and same available cats
 	main.cats[0].popularity = 99
@@ -832,26 +834,15 @@ func test_game_over_stats_tab_toggle_and_25_day_graph() -> void:
 
 	var go = main.get_node("GameOver")
 	assert_true(go.visible, "Day 25 triggers GameOver")
-	assert_false(go.is_showing_stats(), "GameOver defaults to Summary + Meme view")
-	assert_true(go.get_node("StatsCard").visible)
-	assert_true(go.get_node("MemeFrame").visible)
-	assert_false(go.get_node("StatsGraphCard").visible)
-	assert_eq(go.get_node("StatsButton").text, "Stats")
-
-	go.get_node("StatsButton").emit_signal("pressed")
-	await wait_frames(1)
-	assert_true(go.is_showing_stats(), "Clicking Stats button swaps Summary + Meme to StatsGraphCard")
-	assert_false(go.get_node("StatsCard").visible)
-	assert_false(go.get_node("MemeFrame").visible)
-	assert_true(go.get_node("StatsGraphCard").visible)
-	assert_eq(go.get_node("StatsButton").text, "← Summary")
+	assert_eq(go.get_node("Subtitle").text, "Your \"owner\" came back before you could host 4 ★ Star Cats!", "GameOver uses updated owner subtext")
+	assert_null(go.get_node_or_null("StatsCard"), "GameOver no longer includes Run Summary StatsCard")
+	assert_null(go.get_node_or_null("StatsButton"), "GameOver no longer includes Stats toggle button")
+	assert_true(go.get_node("StatsGraphCard").visible, "GameOver shows StatsGraphCard immediately")
+	assert_true(go.get_node("MemeFrame").visible, "GameOver keeps MemeFrame visible beside StatsGraphCard")
+	var graph_rect = Rect2(go.get_node("StatsGraphCard").position, go.get_node("StatsGraphCard").size)
+	var meme_rect = Rect2(go.get_node("MemeFrame").position, go.get_node("MemeFrame").size)
+	assert_false(graph_rect.intersects(meme_rect), "StatsGraphCard and MemeFrame must not overlap")
 	assert_eq(go.get_node("StatsGraphCard/StatsView").get_day_count(), 25, "GameOver graph displays all 25 days")
-
-	go.get_node("StatsButton").emit_signal("pressed")
-	await wait_frames(1)
-	assert_false(go.is_showing_stats())
-	assert_true(go.get_node("StatsCard").visible)
-	assert_true(go.get_node("MemeFrame").visible)
 
 	# Retry resets daily_history cleanly
 	go.get_node("RetryButton").emit_signal("pressed")

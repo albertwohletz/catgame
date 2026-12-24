@@ -1,9 +1,8 @@
-[gd_scene load_steps=6 format=3 uid="uid://c61hg3axf8hv"]
+[gd_scene load_steps=5 format=3 uid="uid://c61hg3axf8hv"]
 
 [ext_resource type="Script" uid="uid://bmpmnghom6i5" path="res://game_over.gd" id="1_8u835"]
 [ext_resource type="Texture2D" uid="uid://fkw3xvvy2el6" path="res://sprites/cat_house_inside_no_stairs.png" id="1_ccer4"]
 [ext_resource type="Texture2D" uid="uid://cj7x1kluf1m7i" path="res://sprites/meow_sweats2.png" id="1_y26ei"]
-[ext_resource type="PackedScene" uid="uid://7uhjjmr2wbpt" path="res://cats/cat_tower.tscn" id="2_8u835"]
 [ext_resource type="Texture2D" uid="uid://qmfkwf34ca7f" path="res://sprites/areyawinningson.png" id="5_ftari"]
 
 [node name="GameOver" type="Node2D"]
@@ -21,18 +20,15 @@ offset_bottom = 1080.0
 mouse_filter = 2
 color = Color(0.11, 0.06, 0.04, 0.34)
 
-[node name="CatTower" parent="." instance=ExtResource("2_8u835")]
-position = Vector2(102, 30)
-
 [node name="MeowSweats2" type="Sprite2D" parent="."]
-position = Vector2(94, 55)
+position = Vector2(104, 104)
 texture = ExtResource("1_y26ei")
 
 [node name="GameOver" type="Label" parent="."]
-offset_left = 540.0
-offset_top = 34.0
-offset_right = 1860.0
-offset_bottom = 148.0
+offset_left = 200.0
+offset_top = 30.0
+offset_right = 1720.0
+offset_bottom = 140.0
 theme_override_colors/font_color = Color(0.94902, 0.360784, 0.329412, 1)
 theme_override_font_sizes/font_size = 94
 text = "Game Over"
@@ -40,148 +36,83 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Subtitle" type="Label" parent="."]
-offset_left = 540.0
-offset_top = 144.0
-offset_right = 1860.0
-offset_bottom = 190.0
+offset_left = 200.0
+offset_top = 142.0
+offset_right = 1720.0
+offset_bottom = 192.0
 theme_override_colors/font_color = Color(1, 0.968627, 0.909804, 1)
 theme_override_font_sizes/font_size = 28
-text = "You ran out of days before hosting 4 ★ Star Cats!"
+text = "Your \"owner\" came back before you could host 4 ★ Star Cats!"
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="StatsCard" type="Panel" parent="."]
-offset_left = 584.0
-offset_top = 216.0
-offset_right = 1356.0
-offset_bottom = 860.0
-
-[node name="SummaryHeader" type="Label" parent="StatsCard"]
-layout_mode = 0
-offset_left = 28.0
-offset_top = 18.0
-offset_right = 330.0
-offset_bottom = 68.0
-theme_override_font_sizes/font_size = 36
-text = "Run Summary"
-vertical_alignment = 1
-
-[node name="ScenarioPill" type="Panel" parent="StatsCard"]
-layout_mode = 0
-offset_left = 344.0
-offset_top = 22.0
-offset_right = 744.0
-offset_bottom = 66.0
-
-[node name="ScenarioName" type="Label" parent="StatsCard/ScenarioPill"]
-layout_mode = 0
-offset_left = 10.0
-offset_top = 2.0
-offset_right = 390.0
-offset_bottom = 42.0
-theme_override_font_sizes/font_size = 22
-text = "1. Classic Cat House"
-horizontal_alignment = 1
-vertical_alignment = 1
-clip_text = true
-
-[node name="Divider" type="ColorRect" parent="StatsCard"]
-layout_mode = 0
-offset_left = 28.0
-offset_top = 80.0
-offset_right = 744.0
-offset_bottom = 83.0
-color = Color(0.478431, 0.294118, 0.164706, 0.28)
-
-[node name="RunStatsText" type="RichTextLabel" parent="StatsCard"]
-layout_mode = 0
-offset_left = 32.0
-offset_top = 98.0
-offset_right = 740.0
-offset_bottom = 552.0
-theme_override_font_sizes/normal_font_size = 28
-bbcode_enabled = true
-text = "Days Played: 25 / 25"
-scroll_active = false
-
-[node name="CodeRow" type="Control" parent="StatsCard"]
-visible = false
-layout_mode = 3
-anchors_preset = 0
-offset_left = 28.0
-offset_top = 568.0
-offset_right = 744.0
-offset_bottom = 626.0
-
-[node name="CodeCaption" type="Label" parent="StatsCard/CodeRow"]
-layout_mode = 0
-offset_left = 4.0
-offset_top = 8.0
-offset_right = 152.0
-offset_bottom = 48.0
-theme_override_font_sizes/font_size = 22
-text = "Level Code:"
-vertical_alignment = 1
-
-[node name="CodeValue" type="Label" parent="StatsCard/CodeRow"]
-layout_mode = 0
-offset_left = 160.0
-offset_top = 6.0
-offset_right = 560.0
-offset_bottom = 50.0
-theme_override_font_sizes/font_size = 24
-text = "ABCD-1234"
-vertical_alignment = 1
-
-[node name="CopyCodeButton" type="Button" parent="StatsCard/CodeRow"]
-layout_mode = 0
-offset_left = 594.0
-offset_top = 4.0
-offset_right = 712.0
-offset_bottom = 50.0
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 20
-text = "Copy"
 
 [node name="MemeFrame" type="Panel" parent="."]
-offset_left = 1396.0
+offset_left = 1424.0
 offset_top = 216.0
-offset_right = 1852.0
-offset_bottom = 860.0
+offset_right = 1880.0
+offset_bottom = 868.0
 
 [node name="Areyawinningson" type="Sprite2D" parent="MemeFrame"]
-position = Vector2(228, 322)
+position = Vector2(228, 326)
 scale = Vector2(1.22, 1.22)
 texture = ExtResource("5_ftari")
 
+[node name="CodeRow" type="Panel" parent="."]
+visible = false
+offset_left = 40.0
+offset_top = 924.0
+offset_right = 456.0
+offset_bottom = 992.0
+
+[node name="CodeCaption" type="Label" parent="CodeRow"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 12.0
+offset_right = 92.0
+offset_bottom = 54.0
+theme_override_font_sizes/font_size = 20
+text = "Code:"
+vertical_alignment = 1
+
+[node name="CodeValue" type="Label" parent="CodeRow"]
+layout_mode = 0
+offset_left = 94.0
+offset_top = 10.0
+offset_right = 312.0
+offset_bottom = 56.0
+theme_override_font_sizes/font_size = 22
+text = "ABCD-1234"
+vertical_alignment = 1
+clip_text = true
+
+[node name="CopyCodeButton" type="Button" parent="CodeRow"]
+layout_mode = 0
+offset_left = 318.0
+offset_top = 11.0
+offset_right = 402.0
+offset_bottom = 55.0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "Copy"
+
 [node name="RetryButton" type="Button" parent="."]
-offset_left = 584.0
+offset_left = 486.0
 offset_top = 908.0
-offset_right = 974.0
+offset_right = 936.0
 offset_bottom = 1008.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 38
 text = "Retry Scenario"
 
-[node name="StatsButton" type="Button" parent="."]
-offset_left = 1004.0
-offset_top = 908.0
-offset_right = 1344.0
-offset_bottom = 1008.0
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 38
-text = "Stats"
-
 [node name="NewGameButton" type="Button" parent="."]
-offset_left = 1374.0
+offset_left = 984.0
 offset_top = 908.0
-offset_right = 1852.0
+offset_right = 1434.0
 offset_bottom = 1008.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 38
 text = "Back to Scenarios"
 
-[connection signal="pressed" from="StatsCard/CodeRow/CopyCodeButton" to="." method="_on_copy_code_button_pressed"]
+[connection signal="pressed" from="CodeRow/CopyCodeButton" to="." method="_on_copy_code_button_pressed"]
 [connection signal="pressed" from="RetryButton" to="." method="_on_retry_button_pressed"]
-[connection signal="pressed" from="StatsButton" to="." method="_on_stats_button_pressed"]
 [connection signal="pressed" from="NewGameButton" to="." method="_on_new_game_button_pressed"]

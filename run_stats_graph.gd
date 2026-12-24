@@ -442,6 +442,10 @@ func _rebuild_all() -> void:
 		_subtitle_lbl.text = ""
 	else:
 		var parts: Array[String] = []
+		if _run_stats != null:
+			var sc_name: String = GameConstants.SCENARIO_NAMES.get(_run_stats.scenario, "")
+			if not sc_name.is_empty():
+				parts.append(sc_name)
 		parts.append("%d Day%s" % [_days.size(), "" if _days.size() == 1 else "s"])
 		if bust_count > 0:
 			parts.append("%d Bust%s" % [bust_count, "" if bust_count == 1 else "s"])
