@@ -147,21 +147,22 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	]
 	for s_id in all_preset_ids:
 		gs.load_scenario(s_id)
-		var expected_count = 14 if s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID else 13
+		var expected_count = 14 if s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID else (12 if s_id == GameConstants.COPY_CAT_SCENARIO_ID else 13)
 		assert_eq(gs.cats_out.size(), expected_count, "Scenario %d should contain %d cats" % [s_id, expected_count])
 		var unique_paths: Dictionary = {}
 		for c in gs.cats_out:
 			unique_paths[c.resource_path] = true
 		assert_eq(unique_paths.size(), expected_count, "Scenario %d should have %d unique cats" % [s_id, expected_count])
 
-	# Verify Scenario 6 ("6. Copy Cat") contains Kirby, PokeMaster, Cowboy, Meowth, and no DJ Cat
+	# Verify Scenario 6 ("6. Copy Cat") contains Kirby, PokeMaster, Meowth, and no Cowboy or DJ Cat
 	gs._on_scenario_list_item_selected(5)
 	assert_eq(gs.selected_scenario, GameConstants.COPY_CAT_SCENARIO_ID, "List row 5 maps to Copy Cat scenario_id 7")
 	var copy_names: Array[String] = []
 	for c in gs.cats_out:
 		copy_names.append(c.name)
-	for expected in ["Kirby Cat", "PokeMaster Cat", "Cowboy Cat", "Meowth", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "Wizard Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
+	for expected in ["Kirby Cat", "PokeMaster Cat", "Meowth", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "Wizard Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
 		assert_true(expected in copy_names, "6. Copy Cat should include %s" % expected)
+	assert_false("Cowboy Cat" in copy_names, "6. Copy Cat must not include Cowboy Cat")
 	assert_false("DJ Cat" in copy_names, "6. Copy Cat must not include DJ Cat")
 
 	# Verify Scenarios 7..10 map cleanly and honor their core rules
