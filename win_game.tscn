@@ -1,7 +1,6 @@
-[gd_scene load_steps=60 format=3 uid="uid://cjunag0b5v0kb"]
+[gd_scene load_steps=59 format=3 uid="uid://cjunag0b5v0kb"]
 
 [ext_resource type="Script" uid="uid://bjgyoi24li1es" path="res://win_game.gd" id="1_kf1ky"]
-[ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="2_pslnv"]
 [ext_resource type="PackedScene" uid="uid://3vxk7ocbdxwv" path="res://cats/party_cat.tscn" id="3_ejjhu"]
 [ext_resource type="Texture2D" uid="uid://ckbwkf8h4bjnx" path="res://sprites/cats/meow_glare.png" id="5_bmn5l"]
 [ext_resource type="Texture2D" uid="uid://qc37bsil34g6" path="res://sprites/buttons/CGB02-green_M_btn.png" id="5_hmiuj"]
@@ -270,7 +269,6 @@ animations = [{
 
 [node name="WinGame" type="Node2D"]
 script = ExtResource("1_kf1ky")
-cat_in_house = ExtResource("2_pslnv")
 
 [node name="ColorRect" type="ColorRect" parent="."]
 offset_right = 1920.0
@@ -290,30 +288,11 @@ offset_top = 24.0
 offset_right = 1896.0
 offset_bottom = 924.0
 
-[node name="CatsScroll" type="ScrollContainer" parent="."]
-offset_left = 36.0
-offset_top = 36.0
-offset_right = 1356.0
-offset_bottom = 1044.0
-
-[node name="CatsMargin" type="MarginContainer" parent="CatsScroll"]
-layout_mode = 2
-theme_override_constants/margin_left = 48
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 24
-
-[node name="Cats" type="GridContainer" parent="CatsScroll/CatsMargin"]
-layout_mode = 2
-theme_override_constants/h_separation = 212
-theme_override_constants/v_separation = 160
-columns = 6
-
 [node name="RunStatsText" type="RichTextLabel" parent="."]
 offset_left = 1424.0
 offset_top = 160.0
 offset_right = 1872.0
-offset_bottom = 704.0
+offset_bottom = 660.0
 theme_override_colors/default_color = Color(0.180392, 0.113725, 0.0705882, 1)
 theme_override_font_sizes/normal_font_size = 28
 bbcode_enabled = true
@@ -347,6 +326,7 @@ offset_left = 1392.0
 offset_top = 944.0
 offset_right = 1896.0
 offset_bottom = 1052.0
+mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 44
 text = "Play Again"
 
@@ -505,9 +485,9 @@ stream = ExtResource("7_ticir")
 [node name="CodeLabel" type="Label" parent="."]
 visible = false
 offset_left = 1416.0
-offset_top = 720.0
+offset_top = 696.0
 offset_right = 1872.0
-offset_bottom = 772.0
+offset_bottom = 748.0
 theme_override_colors/font_color = Color(0.290196, 0.172549, 0.101961, 1)
 theme_override_font_sizes/font_size = 32
 text = "Share This Level Code"
@@ -516,19 +496,19 @@ horizontal_alignment = 1
 [node name="Label" type="Label" parent="CodeLabel"]
 layout_mode = 0
 offset_left = 151.0
-offset_top = 94.0
-offset_right = 518.0
-offset_bottom = 144.0
+offset_top = 88.0
+offset_right = 456.0
+offset_bottom = 138.0
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 30
 text = "ABCDEF"
 
 [node name="CopyButton" type="Button" parent="CodeLabel"]
 layout_mode = 0
-offset_left = -2.00003
-offset_top = 59.0
-offset_right = 806.0
-offset_bottom = 867.0
+offset_left = 12.0
+offset_top = 54.0
+offset_right = 820.0
+offset_bottom = 862.0
 scale = Vector2(0.15, 0.15)
 theme_override_styles/focus = SubResource("StyleBoxEmpty_53pen")
 theme_override_styles/disabled_mirrored = SubResource("StyleBoxEmpty_b33id")

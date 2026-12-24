@@ -45,6 +45,7 @@ func get_tests() -> Array[String]:
 		"test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence",
 		"test_score_cat_handles_freed_sprite_mid_animation",
 		"test_ability_and_hotkey_safeguards",
+		"test_maracas_cat_shake_barista_librarian_and_copy_interactions",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -1484,3 +1485,154 @@ func test_ability_and_hotkey_safeguards() -> void:
 	assert_true(h3.handle_end_day_hotkey(), "Enter hotkey wins cleanly")
 	assert_true(won[0], "Pressing Enter with 4 Stars emits win_game")
 	await free_node(h3)
+
+func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
+	# 1. Shake grants +$4 Cash & +1 Noise, updates UI/VFX/Rave/DJ synergy, resists Barista refresh, and cleans up at day end
+	var maracas = load_cat_copy("maracas_cat")
+	var rave = load_cat_copy("rave_cat")
+	var dj = load_cat_copy("dj_cat")
+	var barista = load_cat_copy("coffee_cat")
+	var police = load_cat_copy("police_cat")
+	var house = _spawn_house([maracas, rave, dj, barista, police], 6)
+	await wait_frames(1)
+
+	var m_sp = _admit_specific_cat(house, maracas)
+	_admit_specific_cat(house, rave)
+	_admit_specific_cat(house, dj)
+	var b_sp = _admit_specific_cat(house, barista)
+	_admit_specific_cat(house, police)
+	police.ability_used = true
+
+	assert_eq(house.trouble, 0, "Unshaken Maracas Cat enters with 0 Noise")
+	assert_eq(maracas.cash, 0, "Unshaken Maracas Cat enters with $0 Cash")
+	assert_true(m_sp.get_node("AbilityIcon").visible, "Unshaken Maracas shows shake ability icon")
+	assert_false(m_sp.get_node("NoiseIcon").visible, "Unshaken Maracas hides Noise icon")
+	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 1, "Unshaken Maracas adds 0 bonus to Rave Cat (base 1 Pop)")
+	assert_eq(dj.get_cash(house.cats_inside), 0)
+
+	house._on_click_cat(maracas, m_sp)
+	assert_true(maracas.ability_used, "Clicking Maracas consumes its shake ability")
+	assert_eq(maracas.cash, 4, "Shaking Maracas grants +$4 Cash")
+	assert_eq(maracas.trouble, 1, "Shaking Maracas adds +1 Noise")
+	assert_eq(house.trouble, 1, "House noise increases by 1 after shaking Maracas")
+	assert_eq(m_sp.get_node("CashLabel").text, "4", "Cash label updates immediately after shaking")
+	assert_true(m_sp.get_node("NoiseIcon").visible, "Noise icon appears after shaking Maracas")
+	assert_false(m_sp.get_node("AbilityIcon").visible, "Ability icon hides after shaking Maracas")
+	assert_true(house.get_node("Sounds/MaracasCash").playing, "Maracas plays cash sound on shake")
+	var shake_fx_count = 0
+	for fx in tree.get_nodes_in_group("cat_ability_effects"):
+		if fx.kind == CatAbilityEffects.EffectKind.MARACAS_SHAKE:
+			shake_fx_count += 1
+	assert_eq(shake_fx_count, 1, "Shaking Maracas spawns MARACAS_SHAKE visual effect")
+	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 3, "Shaken Maracas triggers Rave Cat +2 Pop (1 -> 3)")
+	assert_eq(dj.get_cash(house.cats_inside), 2, "Shaken Maracas triggers DJ Cat +$2 Cash")
+
+	# Barista Cat refreshes Police Cat, but MUST NOT refresh Maracas Cat
+	house._on_click_cat(barista, b_sp)
+	assert_false(police.ability_used, "Barista refreshes normal active cats like Police Cat")
+	assert_true(maracas.ability_used, "Barista Cat must NOT refresh Maracas Cat")
+	assert_false(maracas.has_active_ability())
+
+	house.end_day()
+	await tree.create_timer(0.18).timeout
+	assert_eq(house.total_cash, 6, "End of day scores $4 from shaken Maracas + $2 from DJ Cat")
+	assert_eq(maracas.cash, 0, "End-of-day cleanup resets Maracas Cash back to 0")
+	assert_eq(maracas.trouble, 0, "End-of-day cleanup resets Maracas Noise back to 0")
+	await free_node(house)
+
+	# 2. Librarian silences BOTH shaken (keeps +$4, cancels noise) and unshaken (locks shake ability) Maracas Cats
+	var lib = load_cat_copy("therapist_cat")
+	var m_unshaken = load_cat_copy("maracas_cat")
+	var m_shaken = load_cat_copy("maracas_cat")
+	var h2 = _spawn_house([lib, m_unshaken, m_shaken], 5)
+	await wait_frames(1)
+
+	var lib_sp = _admit_specific_cat(h2, lib)
+	var m_un_sp = _admit_specific_cat(h2, m_unshaken)
+	var m_sh_sp = _admit_specific_cat(h2, m_shaken)
+
+	h2._on_click_cat(m_shaken, m_sh_sp)
+	assert_eq(h2.trouble, 1)
+	assert_eq(m_shaken.cash, 4)
+
+	h2._on_click_cat(lib, lib_sp)
+	assert_true(m_shaken.silenced, "Librarian silences already-shaken Maracas Cat")
+	assert_true(m_unshaken.silenced, "Librarian silences unshaken Maracas Cat too")
+	assert_eq(h2.trouble, 0, "Shaken Maracas noise is neutralized by Librarian")
+	assert_eq(m_shaken.cash, 4, "Shaken Maracas keeps its +$4 Cash after being silenced")
+	assert_false(m_unshaken.has_active_ability(), "Silenced unshaken Maracas cannot use its ability")
+	assert_false(m_un_sp.get_node("AbilityIcon").visible, "Ability icon hides when Maracas is silenced")
+	assert_contains(m_un_sp.get_cat_tooltip_text(), "Silenced", "Tooltip indicates silenced state on unshaken Maracas")
+	h2._on_click_cat(m_unshaken, m_un_sp)
+	assert_eq(m_unshaken.cash, 0, "Clicking silenced Maracas grants no cash")
+	assert_eq(m_unshaken.trouble, 0, "Clicking silenced Maracas adds no noise")
+	await free_node(h2)
+
+	# 3. Shaking Maracas at 2 Noise pushes Noise to 3 and busts the day
+	var r1 = load_cat_copy("troublemaker_cat")
+	var r2 = load_cat_copy("troublemaker_cat")
+	var m_bust = load_cat_copy("maracas_cat")
+	var h3 = _spawn_house([r1, r2, m_bust], 5)
+	await wait_frames(1)
+	_admit_specific_cat(h3, r1)
+	_admit_specific_cat(h3, r2)
+	var m_bust_sp = _admit_specific_cat(h3, m_bust)
+	assert_eq(h3.trouble, 2)
+	assert_false(h3.day_over)
+	h3._on_click_cat(m_bust, m_bust_sp)
+	assert_eq(h3.trouble, 3)
+	assert_true(h3.day_over, "Shaking Maracas at 2 Noise must trigger 3-Noise bust")
+	await free_node(h3)
+
+	# 4. Kirby Cat & CopyCat copying Maracas Cat (including already-shaken Maracas!)
+	var m_src = load_cat_copy("maracas_cat")
+	var kirby = load_cat_copy("kirby_cat")
+	var cc = load_cat_copy("copy_cat")
+	var bar2 = load_cat_copy("coffee_cat")
+	var h4 = _spawn_house([m_src, kirby, cc, bar2], 5)
+	await wait_frames(1)
+	var m_src_sp = _admit_specific_cat(h4, m_src)
+	var k_sp = _admit_specific_cat(h4, kirby)
+	var cc_sp = _admit_specific_cat(h4, cc)
+	var bar2_sp = _admit_specific_cat(h4, bar2)
+
+	# Shake source Maracas first, then Kirby & CopyCat copy it
+	h4._on_click_cat(m_src, m_src_sp)
+	assert_eq(m_src.cash, 4)
+	assert_eq(m_src.trouble, 1)
+
+	h4._on_click_cat(kirby, k_sp)
+	h4._on_click_cat(m_src, m_src_sp)
+	assert_eq(kirby.ability_type, Cat.AbilityType.SHAKE_MARACAS, "Kirby copies SHAKE_MARACAS")
+	assert_eq(kirby.cash, 0, "Kirby copying an already-shaken Maracas starts unshaken at $0 Cash")
+	assert_eq(kirby.trouble, 0, "Kirby copying an already-shaken Maracas starts unshaken at 0 Noise")
+	assert_false(kirby.ability_used, "Kirby gets a fresh shake charge")
+
+	h4._on_click_cat(cc, cc_sp)
+	h4._on_click_cat(m_src, m_src_sp)
+	assert_eq(cc.ability_type, Cat.AbilityType.SHAKE_MARACAS, "CopyCat copies SHAKE_MARACAS")
+	assert_eq(cc.cash, 0)
+	assert_eq(cc.trouble, 0)
+
+	# Shake Kirby -> +$4 Cash, +1 Noise (total trouble == 2)
+	h4._on_click_cat(kirby, k_sp)
+	assert_eq(kirby.cash, 4)
+	assert_eq(kirby.trouble, 1)
+	assert_eq(h4.trouble, 2)
+
+	# Barista cannot refresh Kirby-as-Maracas or original Maracas
+	h4._on_click_cat(bar2, bar2_sp)
+	assert_true(m_src.ability_used)
+	assert_true(kirby.ability_used, "Barista cannot refresh Kirby after it shakes Maracas")
+
+	h4.end_day()
+	await tree.create_timer(0.18).timeout
+	assert_eq(m_src.cash, 0)
+	assert_eq(m_src.trouble, 0)
+	assert_eq(kirby.cash, 0, "Kirby resets cash on cleanup")
+	assert_eq(kirby.trouble, 0, "Kirby resets noise on cleanup")
+	assert_eq(kirby.ability_type, Cat.AbilityType.COPY_CAT)
+	assert_eq(cc.cash, 0, "CopyCat resets cash on cleanup")
+	assert_eq(cc.trouble, 0, "CopyCat resets noise on cleanup")
+	assert_eq(cc.ability_type, Cat.AbilityType.COPY_CAT)
+	await free_node(h4)

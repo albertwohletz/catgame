@@ -34,12 +34,20 @@ func copy_from(target: Cat) -> bool:
 		_base_star = star
 		_has_copied = true
 
+	var base_target_cash: int = target.cash
+	var base_target_trouble: int = target.trouble
+	if target.ability_type == AbilityType.SHAKE_MARACAS:
+		base_target_cash -= target._maracas_shaken_cash
+		base_target_trouble -= target._maracas_shaken_trouble
+
 	var effective_star: bool = _base_star or target.star
 	var effective_source: Cat = target.get_effective_cat()
 	_copied_template = effective_source.duplicate(true)
 	_copied_template.popularity = target.popularity
-	_copied_template.cash = target.cash
-	_copied_template.trouble = target.trouble
+	_copied_template.cash = base_target_cash
+	_copied_template.trouble = base_target_trouble
+	_copied_template._maracas_shaken_cash = 0
+	_copied_template._maracas_shaken_trouble = 0
 	_copied_template.star = effective_star
 	_copied_template.silenced = false
 	if effective_source.is_quantum():
@@ -51,8 +59,10 @@ func copy_from(target: Cat) -> bool:
 	copied_from_name = display_source_name
 	name = "Kirby (" + display_source_name + ")"
 	popularity = target.popularity
-	cash = target.cash
-	trouble = target.trouble
+	cash = base_target_cash
+	trouble = base_target_trouble
+	_maracas_shaken_cash = 0
+	_maracas_shaken_trouble = 0
 	star = effective_star
 	silenced = false
 	ability_type = target.ability_type
@@ -84,6 +94,7 @@ func is_quantum() -> bool:
 	return false
 
 func clean_up():
+	super.clean_up()
 	if _has_copied:
 		var buff_delta = maxi(0, popularity - _copied_base_popularity)
 		popularity = _base_popularity + buff_delta

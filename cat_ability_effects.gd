@@ -2,7 +2,7 @@ extends Node2D
 
 const UIStyle = preload("res://ui_style.gd")
 
-enum EffectKind { WITCH_SPELL, PHOTO_FLASH, COFFEE_CUP, COFFEE_STEAM }
+enum EffectKind { WITCH_SPELL, PHOTO_FLASH, COFFEE_CUP, COFFEE_STEAM, MARACAS_SHAKE }
 
 signal impact
 
@@ -72,10 +72,24 @@ static func create_coffee_steam(p_pos: Vector2, p_hold: float = 0.65) -> Node2D:
 	fx.add_to_group("cat_ability_effects")
 	return fx
 
+static func create_maracas_shake(p_pos: Vector2, p_hold: float = 0.78) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.MARACAS_SHAKE
+	fx.from_pos = p_pos
+	fx.to_pos = p_pos
+	fx.travel_duration = 0.01
+	fx.hold_duration = maxf(0.18, p_hold)
+	fx.z_index = 965
+	fx.add_to_group("cat_ability_effects")
+	return fx
+
 func _ready() -> void:
 	_compute_control_point()
 	if kind == EffectKind.COFFEE_STEAM:
 		_spawn_steam_puff(from_pos, 6)
+		_impact_emitted = true
+	elif kind == EffectKind.MARACAS_SHAKE:
+		_spawn_maracas_burst()
 		_impact_emitted = true
 	queue_redraw()
 
@@ -182,6 +196,54 @@ func _spawn_coffee_impact_burst() -> void:
 			"spin": randf_range(-5.0, 5.0),
 			"color": spark_colors[i % spark_colors.size()],
 		})
+
+func _spawn_maracas_burst() -> void:
+	var note_colors = [Color("#EF4444"), Color("#F5C542"), Color("#2ECC71"), Color("#FB7185")]
+	for i in range(6):
+		var angle = -PI * 0.92 + (PI * 0.84) * (float(i) / 5.0) + randf_range(-0.18, 0.18)
+		var speed = randf_range(80.0, 150.0)
+		_particles.append({
+			"kind": "note",
+			"pos": to_pos + Vector2(cos(angle), sin(angle)) * randf_range(16.0, 30.0),
+			"vel": Vector2(cos(angle), sin(angle)) * speed + Vector2(0.0, -34.0),
+			"age": 0.0,
+			"life": randf_range(0.52, 0.82) * (0.65 if hold_duration < 0.35 else 1.0),
+			"size": randf_range(10.0, 15.0),
+			"rot": randf_range(-0.28, 0.28),
+			"spin": randf_range(-2.2, 2.2),
+			"color": note_colors[i % note_colors.size()],
+		})
+
+	var spark_colors = [Color("#2ECC71"), Color("#F5C542"), Color("#FFE066"), Color("#86EFAC")]
+	for i in range(6):
+		var angle = (TAU * float(i) / 6.0) + randf_range(-0.25, 0.25)
+		var speed = randf_range(75.0, 145.0)
+		_particles.append({
+			"kind": "star",
+			"pos": to_pos + Vector2(cos(angle), sin(angle)) * randf_range(12.0, 24.0),
+			"vel": Vector2(cos(angle), sin(angle)) * speed + Vector2(0.0, -20.0),
+			"age": 0.0,
+			"life": randf_range(0.45, 0.72) * (0.65 if hold_duration < 0.35 else 1.0),
+			"size": randf_range(8.0, 13.0),
+			"rot": randf_range(0.0, TAU),
+			"spin": randf_range(-5.0, 5.0),
+			"color": spark_colors[i % spark_colors.size()],
+		})
+
+	_float_label = Label.new()
+	_float_label.text = "+$4"
+	_float_label.z_index = 980
+	_float_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_float_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIStyle.style_cash_label(_float_label, 32, 5)
+	_float_label.position = to_pos + Vector2(-72.0, -58.0)
+	_float_label.size = Vector2(144.0, 42.0)
+	add_child(_float_label)
+
+	var float_dur = maxf(0.28, hold_duration)
+	var tw = create_tween().set_parallel(true)
+	tw.tween_property(_float_label, "position:y", to_pos.y - 122.0, float_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_float_label, "modulate:a", 0.0, float_dur * 0.45).set_delay(float_dur * 0.55)
 
 func _get_polaroid_center(pop_t: float) -> Vector2:
 	var end_offset = Vector2(polaroid_side * 108.0, -24.0)
@@ -482,6 +544,45 @@ func _draw_coffee_cup() -> void:
 			draw_arc(to_pos, rad, 0.0, TAU, 28, Color(0.96, 0.77, 0.26, alpha), 5.0 * (1.0 - rt * 0.4), true)
 			draw_arc(to_pos, rad * 0.82, 0.0, TAU, 28, Color(0.22, 0.88, 1.0, alpha * 0.85), 2.8, true)
 
+func _draw_music_note(center: Vector2, sz: float, fill: Color, outline: Color, alpha: float, rot: float = 0.0) -> void:
+	if sz <= 1.0 or alpha <= 0.01:
+		return
+	var xform = Transform2D(rot, Vector2.ONE, 0.0, center)
+	draw_set_transform_matrix(xform)
+	var out_c = Color(outline.r, outline.g, outline.b, outline.a * alpha)
+	var fill_c = Color(fill.r, fill.g, fill.b, fill.a * alpha)
+	var head_r = sz * 0.42
+	# Oval notehead + dark outline
+	draw_circle(Vector2(-sz * 0.12, sz * 0.30), head_r * 1.28, out_c)
+	draw_circle(Vector2(-sz * 0.12, sz * 0.30), head_r, fill_c)
+	# Stem + upbeat eighth-note flag
+	var stem_x = sz * 0.22
+	var stem_bot = Vector2(stem_x, sz * 0.24)
+	var stem_top = Vector2(stem_x, -sz * 0.78)
+	var flag_pts = PackedVector2Array([
+		stem_top,
+		Vector2(stem_x + sz * 0.44, -sz * 0.48),
+		Vector2(stem_x + sz * 0.52, -sz * 0.12),
+	])
+	draw_line(stem_bot, stem_top, out_c, maxf(3.8, sz * 0.28), true)
+	draw_polyline(flag_pts, out_c, maxf(3.6, sz * 0.26), true)
+	draw_line(stem_bot, stem_top, fill_c, maxf(2.0, sz * 0.15), true)
+	draw_polyline(flag_pts, fill_c, maxf(2.0, sz * 0.15), true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _draw_maracas_shake() -> void:
+	var ring_dur = minf(0.48, hold_duration)
+	if _active_time < ring_dur:
+		var rt = clampf(_active_time / ring_dur, 0.0, 1.0)
+		var rad = lerpf(24.0, 88.0, 1.0 - pow(1.0 - rt, 2.2))
+		var alpha = (1.0 - rt) * 0.88
+		draw_arc(to_pos, rad, 0.0, TAU, 30, Color(0.18, 0.80, 0.44, alpha), 5.0 * (1.0 - rt * 0.4), true)
+		draw_arc(to_pos, rad * 0.80, 0.0, TAU, 28, Color(0.96, 0.77, 0.26, alpha * 0.90), 3.0, true)
+		# Festive acoustic rattle arcs on left and right
+		var wave_r = lerpf(42.0, 96.0, rt)
+		draw_arc(to_pos, wave_r, -0.55, 0.55, 14, Color(0.94, 0.27, 0.27, alpha * 0.85), 3.6, true)
+		draw_arc(to_pos, wave_r, PI - 0.55, PI + 0.55, 14, Color(0.94, 0.27, 0.27, alpha * 0.85), 3.6, true)
+
 func _draw() -> void:
 	if _elapsed < start_delay:
 		return
@@ -493,8 +594,10 @@ func _draw() -> void:
 			_draw_photo_flash()
 		EffectKind.COFFEE_CUP:
 			_draw_coffee_cup()
+		EffectKind.MARACAS_SHAKE:
+			_draw_maracas_shake()
 
-	# Draw shared particles (stars & steam wisps)
+	# Draw shared particles (stars, musical notes & steam wisps)
 	for p in _particles:
 		var lt = clampf(p["age"] / p["life"], 0.0, 1.0)
 		var alpha = 1.0 - pow(lt, 1.6)
@@ -502,6 +605,10 @@ func _draw() -> void:
 			var c: Color = p["color"]
 			draw_circle(p["pos"], p["size"], Color(c.r, c.g, c.b, 0.45 * alpha))
 			draw_circle(p["pos"] + Vector2(-3.0, -2.0), p["size"] * 0.62, Color(1.0, 1.0, 1.0, 0.55 * alpha))
+		elif p["kind"] == "note":
+			var c: Color = p["color"]
+			var sz = p["size"] * (1.0 - 0.18 * lt)
+			_draw_music_note(p["pos"], sz, c, Color("#4A2C1A"), alpha, p["rot"])
 		else:
 			var c: Color = p["color"]
 			var out_c = Color("#4A2C1A") if kind != EffectKind.WITCH_SPELL else Color("#4C1D95")

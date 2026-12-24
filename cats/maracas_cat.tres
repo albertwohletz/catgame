@@ -7,15 +7,15 @@
 resource_local_to_scene = true
 script = ExtResource("2_poul4")
 name = "Maracas Cat"
-cost = 7
+cost = 8
 popularity = 2
-cash = 4
-trouble = 1
-ability_description = "Causes [color=red]Noise[/color]."
+cash = 0
+trouble = 0
+ability_description = "[color=purple]Shake[/color] for [color=green]+$4 Cash[/color] and [color=red]+1 Noise ♫[/color] today. Can't be refreshed by Barista or used if silenced."
 animated_sprite = ExtResource("1_pw3nb")
 ability_used = false
 star = false
 silenced = false
 targeting_ability = false
-ability_type = 0
+ability_type = 19
 metadata/_custom_type_script = "uid://dak7klr482ix0"

@@ -16,6 +16,7 @@ const ACTIVE_COPYABLE := [
 	Cat.AbilityType.SILENCE_CATS,
 	Cat.AbilityType.BUFF_CAT,
 	Cat.AbilityType.SUMMON_POKEMON,
+	Cat.AbilityType.SHAKE_MARACAS,
 ]
 
 var copied_from_name: String = ""
@@ -42,6 +43,7 @@ func copy_from(target: Cat) -> bool:
 	return true
 
 func clean_up():
+	super.clean_up()
 	copied_from_name = ""
 	ability_type = Cat.AbilityType.COPY_CAT
 	name = BASE_NAME

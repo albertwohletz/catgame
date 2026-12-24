@@ -14,6 +14,7 @@ func get_tests() -> Array[String]:
 		"test_simulator_enforces_stock_cap_star_win_and_zero_star_loss",
 		"test_simulator_scenario_pools_match_game_select",
 		"test_simulator_fortune_sshhh_rave_batch_and_policy_comparison",
+		"test_simulator_maracas_rework_rules_and_cash_engine",
 	]
 
 func test_strategy_alias_resolution_and_buy_plan_parsing() -> void:
@@ -91,3 +92,45 @@ func test_simulator_fortune_sshhh_rave_batch_and_policy_comparison() -> void:
 	assert_true(r_fill["avg_final_tower"] > 5.0, "Fortune Cat Cash should fund Cat Tower upgrades")
 	assert_true(r_fill["bust_rate_pct"] >= r_safe["bust_rate_pct"], "Always-fill should bust at least as often as stop-at-2-noise")
 	assert_eq(r_fill["warnings"].size(), 0)
+
+func test_simulator_maracas_rework_rules_and_cash_engine() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 777
+
+	# 1. Verify Barista does not refresh shaken Maracas in simulator
+	var m = sim.instantiate_cat("maracas_cat", rng)
+	var bar = sim.instantiate_cat("coffee_cat", rng)
+	m.apply_maracas_shake()
+	var st = SimStrategyScript.from_buy_spec("MTest", "maracas:4, party:*", "stop_at_2_noise", true, true)
+	var ds: Dictionary = {
+		"day": 1, "tower_size": 5,
+		"cats_inside": [m, bar] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": null, "trouble": 1, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds, st, rng, true), "Barista should not fire solely for an unrefreshable Maracas Cat")
+	assert_true(m.ability_used, "Maracas Cat remains used")
+
+	# 2. Verify Librarian at 2 Noise silences unshaken Maracas Cat and locks its shake
+	var m2 = sim.instantiate_cat("maracas_cat", rng)
+	var lib = sim.instantiate_cat("therapist_cat", rng)
+	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
+	var ds2: Dictionary = {
+		"day": 1, "tower_size": 5,
+		"cats_inside": [r1, r2, m2, lib] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds2, st, rng, true), "Librarian fires at 2 Noise")
+	assert_true(m2.silenced, "Librarian silences unshaken Maracas Cat in simulator")
+	assert_false(m2.has_active_ability(), "Silenced Maracas Cat cannot shake in simulator")
+	assert_eq(m2.cash, 0)
+
+	# 3. Verify Maracas batch funds tower upgrades via SHAKE_MARACAS
+	var res = sim.run_batch(st, 30, -1, [], 2025)
+	assert_eq(res["trials"], 30)
+	assert_true(res["avg_final_tower"] > 5.0, "Reworked Maracas Cat shake should generate Cash to upgrade the Cat Tower")

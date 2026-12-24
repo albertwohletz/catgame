@@ -2,17 +2,37 @@ extends Node2D
 
 const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
+const RunStatsGraphScript = preload("res://run_stats_graph.gd")
 
 @export var tower_size: int = 5
 var run_stats: RunStats = null
+var _stats_graph_card: Panel = null
+var _stats_view: Control = null
+var _showing_stats: bool = false
 
 signal new_game
 signal retry_scenario
 
 func _ready() -> void:
+	_setup_stats_view()
 	_apply_theme()
+	_update_stats_tab_ui()
 	if tower_size > 0:
 		$CatTower.create_tower(mini(tower_size, 12))
+
+func _setup_stats_view() -> void:
+	_stats_graph_card = Panel.new()
+	_stats_graph_card.name = "StatsGraphCard"
+	_stats_graph_card.position = Vector2(584, 216)
+	_stats_graph_card.size = Vector2(1268, 644)
+	_stats_graph_card.visible = false
+	add_child(_stats_graph_card)
+
+	_stats_view = RunStatsGraphScript.new()
+	_stats_view.name = "StatsView"
+	_stats_view.position = Vector2(12, 10)
+	_stats_view.size = Vector2(1244, 624)
+	_stats_graph_card.add_child(_stats_view)
 
 func _apply_theme() -> void:
 	# Dim cozy tint behind cards for crisp legibility
@@ -36,6 +56,8 @@ func _apply_theme() -> void:
 	# Cards
 	$StatsCard.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 10, 22, 18))
 	$MemeFrame.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color.WHITE, UIStyle.WOOD_BORDER, 22, 4, 10, 12, 12))
+	if is_instance_valid(_stats_graph_card):
+		_stats_graph_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 10, 12, 10))
 	$StatsCard/SummaryHeader.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	$StatsCard/SummaryHeader.add_theme_font_size_override("font_size", 36)
 	$StatsCard/ScenarioPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, UIStyle.WOOD_BORDER, 12, 2, 0, 12, 4))
@@ -52,6 +74,7 @@ func _apply_theme() -> void:
 
 	# Action buttons
 	UIStyle.style_button($RetryButton, "green", 38, 22)
+	UIStyle.style_button($StatsButton, "cream", 38, 22)
 	UIStyle.style_button($NewGameButton, "amber", 38, 22)
 
 func format_duration(seconds: int) -> String:
@@ -93,11 +116,41 @@ func set_stats(stats: RunStats) -> void:
 		$StatsCard/CodeRow/CodeValue.text = stats.scenario_code
 		$StatsCard/CodeRow/CopyCodeButton.text = "Copy"
 
+	if is_instance_valid(_stats_view):
+		_stats_view.set_run_stats(run_stats)
+	show_stats_tab(false)
+
+func show_stats_tab(enabled: bool) -> void:
+	_showing_stats = enabled
+	_update_stats_tab_ui()
+
+func is_showing_stats() -> bool:
+	return _showing_stats
+
+func _update_stats_tab_ui() -> void:
+	if has_node("StatsCard"):
+		$StatsCard.visible = not _showing_stats
+	if has_node("MemeFrame"):
+		$MemeFrame.visible = not _showing_stats
+	if is_instance_valid(_stats_graph_card):
+		_stats_graph_card.visible = _showing_stats
+	if is_instance_valid(_stats_view) and not _showing_stats:
+		_stats_view.dismiss_tooltip()
+	if has_node("StatsButton"):
+		$StatsButton.text = "← Summary" if _showing_stats else "Stats"
+
+func _on_stats_button_pressed() -> void:
+	show_stats_tab(not _showing_stats)
+
 func _on_retry_button_pressed() -> void:
+	if is_instance_valid(_stats_view):
+		_stats_view.dismiss_tooltip()
 	visible = false
 	emit_signal("retry_scenario")
 
 func _on_new_game_button_pressed() -> void:
+	if is_instance_valid(_stats_view):
+		_stats_view.dismiss_tooltip()
 	emit_signal("new_game")
 
 func _on_copy_code_button_pressed() -> void:

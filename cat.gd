@@ -13,8 +13,13 @@ class_name Cat
 @export var silenced : bool
 @export var targeting_ability : bool
 
-enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON}
+enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS}
 @export var ability_type : AbilityType
+
+const MARACAS_SHAKE_CASH: int = 4
+const MARACAS_SHAKE_NOISE: int = 1
+var _maracas_shaken_cash: int = 0
+var _maracas_shaken_trouble: int = 0
 
 func is_quantum() -> bool:
 	return ability_type == AbilityType.QUANTUM_CAT
@@ -52,6 +57,8 @@ func get_debug_string() -> String:
 func has_active_ability():
 	if ability_used:
 		return false
+	if ability_type == AbilityType.SHAKE_MARACAS and silenced:
+		return false
 	return ability_type in [
 		AbilityType.STAR_SWAP,
 		AbilityType.SCORE_NEXT_CAT,
@@ -64,7 +71,24 @@ func has_active_ability():
 		AbilityType.SILENCE_CATS, 
 		AbilityType.COPY_CAT, 
 		AbilityType.BUFF_CAT,
-		AbilityType.SUMMON_POKEMON]
+		AbilityType.SUMMON_POKEMON,
+		AbilityType.SHAKE_MARACAS]
+
+func can_be_refreshed() -> bool:
+	return ability_type != AbilityType.REFRESH_CATS and ability_type != AbilityType.SHAKE_MARACAS
+
+func is_silenceable() -> bool:
+	return trouble > 0 or ability_type == AbilityType.SHAKE_MARACAS
+
+func apply_maracas_shake() -> bool:
+	if ability_type != AbilityType.SHAKE_MARACAS or ability_used or silenced:
+		return false
+	cash += MARACAS_SHAKE_CASH
+	trouble += MARACAS_SHAKE_NOISE
+	_maracas_shaken_cash += MARACAS_SHAKE_CASH
+	_maracas_shaken_trouble += MARACAS_SHAKE_NOISE
+	ability_used = true
+	return true
 
 func reset_ability():
 	ability_used = false
@@ -89,5 +113,10 @@ func targeted_ability():
 		
 # Called at end of day
 func clean_up():
-	pass
+	if _maracas_shaken_cash != 0:
+		cash -= _maracas_shaken_cash
+		_maracas_shaken_cash = 0
+	if _maracas_shaken_trouble != 0:
+		trouble -= _maracas_shaken_trouble
+		_maracas_shaken_trouble = 0
 	

@@ -591,7 +591,7 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 	var quiet_cats: Array[String] = []
 	for k in normals:
 		var t = sim.load_cat_template(k)
-		if t.cash > 0 or k in ["dj_cat", "shrodinger_cat"]:
+		if t.cash > 0 or t.ability_type == Cat.AbilityType.SHAKE_MARACAS or k in ["dj_cat", "shrodinger_cat"]:
 			cash_cats.append(k)
 		if t.popularity >= 2 or t.ability_type in [
 			Cat.AbilityType.SCORE_POP, Cat.AbilityType.EXTRA, Cat.AbilityType.EXTRA_2,

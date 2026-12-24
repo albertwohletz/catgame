@@ -214,7 +214,9 @@ func _build_baseline_strategy_for_scenario(sim: GameSimulatorScript, scenario_id
 		var cash_metric = float(t.cash) * 3.0 - float(t.cost) * 0.25 - (2.0 if t.trouble > 0 else 0.0)
 		if t.ability_type == Cat.AbilityType.SCORE_CASH:
 			cash_metric += 6.0
-		if t.cash > 0 or t.ability_type == Cat.AbilityType.SCORE_CASH:
+		elif t.ability_type == Cat.AbilityType.SHAKE_MARACAS:
+			cash_metric += float(Cat.MARACAS_SHAKE_CASH) * 2.6
+		if t.cash > 0 or t.ability_type == Cat.AbilityType.SCORE_CASH or t.ability_type == Cat.AbilityType.SHAKE_MARACAS:
 			if cash_metric > best_cash_score:
 				best_cash_score = cash_metric
 				best_cash_k = k

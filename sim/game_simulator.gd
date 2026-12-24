@@ -236,6 +236,8 @@ func _cat_marginal_value(cat: Cat, cats_inside: Array[Cat], tower_size: int) -> 
 	var p = float(cat.get_popularity(cats_inside, tower_size))
 	var c = float(cat.get_cash(cats_inside))
 	var val = p + c * 1.4
+	if cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.has_active_ability():
+		val += float(Cat.MARACAS_SHAKE_CASH) * 1.1
 	if cat.star:
 		val += 100.0
 	if cat.trouble > 0 and not cat.silenced:
@@ -243,6 +245,330 @@ func _cat_marginal_value(cat: Cat, cats_inside: Array[Cat], tower_size: int) -> 
 	elif cat.trouble < 0:
 		val += 3.0
 	return val
+
+func _count_unshaken_maracas(cats: Array[Cat]) -> int:
+	var cnt = 0
+	for c in cats:
+		if c != null and c.ability_type == Cat.AbilityType.SHAKE_MARACAS and c.has_active_ability():
+			cnt += 1
+	return cnt
+
+func _compute_cash_weight(day_state: Dictionary, cur_cash: int, tower_size: int, deck_size: int, stars_owned: int) -> float:
+	var day: int = int(day_state["day"])
+	var days_left: int = GameConstants.MAX_DAYS - day
+	if days_left <= 0:
+		return 0.0
+	var target_t: int = mini(maxi(deck_size + 1, 16), 20)
+	if stars_owned >= GameConstants.STARS_TO_WIN:
+		target_t = mini(deck_size, 22)
+	var cash_needed: int = 0
+	for t in range(tower_size, target_t):
+		cash_needed += get_tower_upgrade_cost(t)
+	cash_needed -= maxi(0, cur_cash)
+	if cash_needed <= 0:
+		return 0.08
+	var upg_cost: float = float(get_tower_upgrade_cost(tower_size))
+	var horizon: float = minf(float(days_left), 14.0)
+	var raw_w: float = (horizon * 0.95) / upg_cost
+	if tower_size >= deck_size - 3:
+		raw_w *= 0.50
+	elif tower_size >= 16:
+		raw_w *= 0.65
+	return clampf(raw_w, 0.15, 1.85)
+
+func _eval_day_terminal_value(
+	base_total_pop: int,
+	base_total_cash: int,
+	earned_pop: float,
+	earned_cash: float,
+	w_c: float,
+	extra_bonus: float = 0.0
+) -> float:
+	var final_pop: float = minf(float(GameConstants.MAX_POPULARITY), float(base_total_pop) + earned_pop)
+	var final_cash: float = minf(float(GameConstants.MAX_CASH), float(base_total_cash) + earned_cash)
+	var eff_pop: float = final_pop - float(base_total_pop)
+	var eff_cash: float = final_cash - float(base_total_cash)
+	var iou_pen: float = 0.0
+	if final_cash < 0.0:
+		iou_pen = minf(maxf(0.0, final_pop), float(GameConstants.IOU_PENALTY))
+	elif final_pop < 0.0:
+		iou_pen = minf(maxf(0.0, final_cash), float(GameConstants.IOU_PENALTY)) * maxf(w_c, 0.5)
+	return eff_pop + eff_cash * w_c - iou_pen + extra_bonus
+
+func _cat_expected_draw_value(
+	c: Cat,
+	cats_inside: Array[Cat],
+	tower_size: int,
+	star_draw_val: float,
+	rave_cnt: int,
+	dj_cnt: int,
+	catjam_cnt: int,
+	popcorn_cnt: int
+) -> Dictionary:
+	var eff_c = c.get_effective_cat()
+	var p: float = float(c.get_popularity(cats_inside, tower_size))
+	var ca: float = float(c.get_cash(cats_inside))
+	var ex: float = 0.0
+	if eff_c is CatJam:
+		p += float(catjam_cnt) + 1.0
+	elif eff_c.name == "Chill Cat":
+		p += float(popcorn_cnt)
+	if c.trouble > 0 and not c.silenced:
+		p += float(2 * rave_cnt)
+		ca += float(2 * dj_cnt)
+	if c.star:
+		ex += star_draw_val
+	if c.ability_type == Cat.AbilityType.BOOT:
+		ex += 2.2
+	elif c.ability_type == Cat.AbilityType.SILENCE_CATS:
+		ex += 3.0
+	elif c.ability_type == Cat.AbilityType.PEEK:
+		ex += 1.0
+	elif c.ability_type == Cat.AbilityType.FETCH:
+		ex += 2.5 if star_draw_val < 10.0 else star_draw_val * 0.75
+	elif c.ability_type == Cat.AbilityType.STAR_SWAP:
+		ex += 1.5 if star_draw_val < 10.0 else star_draw_val * 0.85
+	elif c.ability_type == Cat.AbilityType.SCORE_CAT:
+		ex += 3.0
+	elif c.ability_type == Cat.AbilityType.BUFF_CAT:
+		ex += 2.5
+	elif c.ability_type == Cat.AbilityType.EXTRA:
+		ex += 2.0
+	return {"pop": p, "cash": ca, "extra_val": ex}
+
+func _should_stop_and_shake_maracas(day_state: Dictionary) -> bool:
+	var cats_inside: Array[Cat] = day_state["cats_inside"]
+	var cats_outside: Array[Cat] = day_state["cats_outside"]
+	var tower_size: int = int(day_state["tower_size"])
+	var trouble: int = int(day_state["trouble"])
+	var m0: int = _count_unshaken_maracas(cats_inside)
+	if m0 <= 0 or trouble >= GameConstants.MAX_NOISE - 1:
+		return false
+	if trouble + m0 < GameConstants.MAX_NOISE - 1:
+		return false
+	var slots_left: int = tower_size - cats_inside.size()
+	if slots_left <= 0 or cats_outside.is_empty():
+		return false
+	if day_state["next_cat"] != null:
+		var nc: Cat = day_state["next_cat"]
+		if nc.trouble <= 0 or nc.silenced:
+			return false
+
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.SILENCE_CATS and c.has_active_ability():
+			return false
+		if c.ability_type == Cat.AbilityType.BOOT and c.has_active_ability():
+			return false
+
+	var stars_in: int = _calc_stars(cats_inside)
+	var stars_out: int = _calc_stars(cats_outside)
+	var can_win_today: bool = (stars_in + stars_out >= GameConstants.STARS_TO_WIN) and (slots_left >= GameConstants.STARS_TO_WIN - stars_in)
+
+	var day: int = int(day_state["day"])
+	var total_pop: int = int(day_state["total_pop"])
+	var total_cash: int = int(day_state["total_cash"])
+	var earned_pop: int = 0
+	var earned_cash: int = 0
+	var rave_cnt: int = 0
+	var dj_cnt: int = 0
+	var catjam_cnt: int = 0
+	var popcorn_cnt: int = 0
+	var photo_unused: int = 0
+	for c in cats_inside:
+		earned_pop += c.get_popularity(cats_inside, tower_size)
+		earned_cash += c.get_cash(cats_inside)
+		var eff = c.get_effective_cat()
+		if eff.name == "Rave Cat":
+			rave_cnt += 1
+		elif eff is DjCat:
+			dj_cnt += 1
+		elif eff is CatJam:
+			catjam_cnt += 1
+		elif eff.name == "Popcorn Cat":
+			popcorn_cnt += 1
+		if c.ability_type == Cat.AbilityType.SCORE_CAT and c.has_active_ability():
+			photo_unused += 1
+
+	var deck_size: int = cats_inside.size() + cats_outside.size()
+	var stars_owned: int = stars_in + stars_out
+	var w_c: float = _compute_cash_weight(day_state, total_cash + earned_cash, tower_size, deck_size, stars_owned)
+
+	var star_draw_val: float = 0.0
+	if can_win_today:
+		var stars_needed: int = GameConstants.STARS_TO_WIN - stars_in
+		if day >= GameConstants.MAX_DAYS:
+			star_draw_val = 400.0
+		elif day >= GameConstants.MAX_DAYS - 1:
+			star_draw_val = 140.0
+		elif stars_needed == 1:
+			star_draw_val = 160.0
+		elif stars_needed == 2:
+			star_draw_val = 32.0
+		else:
+			star_draw_val = 10.0
+
+	var n_plus: int = 0
+	var n_schrod: int = 0
+	var n_minus: int = 0
+	var n_M: int = 0
+	var n_zero: int = 0
+
+	var sum_pop_plus: float = 0.0
+	var sum_cash_plus: float = 0.0
+	var sum_ex_plus: float = 0.0
+	var sum_pop_minus: float = 0.0
+	var sum_cash_minus: float = 0.0
+	var sum_ex_minus: float = 0.0
+	var sum_pop_zero: float = 0.0
+	var sum_cash_zero: float = 0.0
+	var sum_ex_zero: float = 0.0
+	var sum_pop_M: float = 0.0
+
+	for oc in cats_outside:
+		if oc.is_quantum():
+			n_schrod += 1
+			sum_pop_plus += 0.5 * float(2 * rave_cnt)
+			sum_cash_plus += 0.5 * (4.0 + float(2 * dj_cnt))
+			sum_pop_zero += 0.5 * 4.0
+		elif oc.trouble > 0 and not oc.silenced:
+			n_plus += 1
+			var ev = _cat_expected_draw_value(oc, cats_inside, tower_size, star_draw_val, rave_cnt, dj_cnt, catjam_cnt, popcorn_cnt)
+			sum_pop_plus += ev["pop"]
+			sum_cash_plus += ev["cash"]
+			sum_ex_plus += ev["extra_val"]
+		elif oc.trouble < 0:
+			n_minus += 1
+			var ev = _cat_expected_draw_value(oc, cats_inside, tower_size, star_draw_val, rave_cnt, dj_cnt, catjam_cnt, popcorn_cnt)
+			sum_pop_minus += ev["pop"]
+			sum_cash_minus += ev["cash"]
+			sum_ex_minus += ev["extra_val"]
+		elif oc.ability_type == Cat.AbilityType.SHAKE_MARACAS and oc.has_active_ability():
+			n_M += 1
+			sum_pop_M += float(oc.popularity)
+		else:
+			n_zero += 1
+			var ev = _cat_expected_draw_value(oc, cats_inside, tower_size, star_draw_val, rave_cnt, dj_cnt, catjam_cnt, popcorn_cnt)
+			sum_pop_zero += ev["pop"]
+			sum_cash_zero += ev["cash"]
+			sum_ex_zero += ev["extra_val"]
+
+	if n_plus == 0 and n_schrod == 0:
+		return false
+
+	var eff_n_plus: float = float(n_plus) + 0.5 * float(n_schrod)
+	var eff_n_zero: float = float(n_zero) + 0.5 * float(n_schrod)
+
+	var avg_pop_plus: float = sum_pop_plus / maxf(1.0, eff_n_plus)
+	var avg_cash_plus: float = sum_cash_plus / maxf(1.0, eff_n_plus)
+	var avg_ex_plus: float = sum_ex_plus / maxf(1.0, eff_n_plus)
+
+	var avg_pop_minus: float = sum_pop_minus / maxf(1.0, float(n_minus))
+	var avg_cash_minus: float = sum_cash_minus / maxf(1.0, float(n_minus))
+	var avg_ex_minus: float = sum_ex_minus / maxf(1.0, float(n_minus))
+
+	var avg_pop_zero: float = sum_pop_zero / maxf(1.0, eff_n_zero)
+	var avg_cash_zero: float = sum_cash_zero / maxf(1.0, eff_n_zero)
+	var avg_ex_zero: float = sum_ex_zero / maxf(1.0, eff_n_zero)
+	var avg_pop_M: float = sum_pop_M / maxf(1.0, float(n_M)) if n_M > 0 else 2.0
+
+	var shake_pop_per: float = float(2 * rave_cnt)
+	var shake_cash_per: float = float(Cat.MARACAS_SHAKE_CASH) + float(2 * dj_cnt)
+	var photo_shake_bonus: float = 0.0
+	if photo_unused > 0:
+		var best_non_m: float = 0.0
+		var best_shaken_m: float = 0.0
+		for x in cats_inside:
+			if x.ability_type == Cat.AbilityType.SHAKE_MARACAS and x.has_active_ability():
+				var mv = float(x.popularity) + float(x.cash + Cat.MARACAS_SHAKE_CASH) * w_c
+				best_shaken_m = maxf(best_shaken_m, mv)
+			else:
+				var xv = float(x.get_popularity(cats_inside, tower_size)) + float(x.get_cash(cats_inside)) * w_c
+				best_non_m = maxf(best_non_m, xv)
+		if best_shaken_m > best_non_m:
+			photo_shake_bonus = float(photo_unused) * (best_shaken_m - best_non_m)
+
+	var N: int = cats_outside.size()
+	var max_draws: int = mini(mini(slots_left, N), 7)
+	var max_kp: int = mini(max_draws, n_plus + n_schrod)
+	var max_km: int = mini(max_draws, n_minus)
+	var max_kM: int = mini(max_draws, n_M)
+
+	var stride_M: int = max_kM + 1
+	var stride_m: int = (max_km + 1) * stride_M
+	var layer_size: int = (max_kp + 1) * stride_m
+
+	var next_layer: PackedFloat64Array = PackedFloat64Array()
+	next_layer.resize(layer_size)
+	var cur_layer: PackedFloat64Array = PackedFloat64Array()
+	cur_layer.resize(layer_size)
+
+	var v_stop_root: float = 0.0
+	var v_draw_root: float = 0.0
+
+	for d in range(max_draws, -1, -1):
+		var rem_total: float = float(N - d)
+		var kp_hi: int = mini(max_kp, d)
+		for kp in range(kp_hi + 1):
+			var km_hi: int = mini(max_km, d - kp)
+			for km in range(km_hi + 1):
+				var tau: int = trouble + kp - km
+				var kM_hi: int = mini(max_kM, d - kp - km)
+				var base_idx: int = (kp * (max_km + 1) + km) * stride_M
+				if tau >= GameConstants.MAX_NOISE:
+					for kM in range(kM_hi + 1):
+						cur_layer[base_idx + kM] = 0.0
+					continue
+				for kM in range(kM_hi + 1):
+					var kz: int = d - kp - km - kM
+					if kz < 0 or kz > n_zero + n_schrod:
+						cur_layer[base_idx + kM] = 0.0
+						continue
+
+					var acc_pop: float = float(earned_pop) + float(kp) * avg_pop_plus + float(km) * avg_pop_minus + float(kM) * avg_pop_M + float(kz) * avg_pop_zero
+					var acc_cash: float = float(earned_cash) + float(kp) * avg_cash_plus + float(km) * avg_cash_minus + float(kz) * avg_cash_zero
+					var acc_ex: float = float(kp) * avg_ex_plus + float(km) * avg_ex_minus + float(kz) * avg_ex_zero
+
+					var avail_m: int = m0 + kM
+					var shakes: int = mini(avail_m, maxi(0, GameConstants.MAX_NOISE - 1 - tau))
+					var stop_pop: float = acc_pop + float(shakes) * shake_pop_per
+					var stop_cash: float = acc_cash + float(shakes) * shake_cash_per
+					var stop_ex: float = acc_ex + (photo_shake_bonus if shakes > 0 else 0.0)
+					var v_stop: float = _eval_day_terminal_value(total_pop, total_cash, stop_pop, stop_cash, w_c, stop_ex)
+
+					var best_v: float = v_stop
+					if d < max_draws and rem_total > 0.0:
+						var rem_minus: float = maxf(0.0, float(n_minus - km))
+						var rem_M: float = maxf(0.0, float(n_M - kM))
+						var rem_nz: float = maxf(0.0, rem_total - rem_minus - rem_M)
+						var rem_plus: float = clampf(eff_n_plus - float(kp), 0.0, rem_nz)
+						var rem_zero: float = maxf(0.0, rem_nz - rem_plus)
+
+						var v_draw: float = 0.0
+						if rem_plus > 0.0:
+							var p_plus: float = rem_plus / rem_total
+							if tau + 1 < GameConstants.MAX_NOISE and kp + 1 <= max_kp:
+								v_draw += p_plus * next_layer[((kp + 1) * (max_km + 1) + km) * stride_M + kM]
+						if rem_minus > 0.0 and km + 1 <= max_km:
+							v_draw += (rem_minus / rem_total) * next_layer[(kp * (max_km + 1) + (km + 1)) * stride_M + kM]
+						if rem_M > 0.0 and kM + 1 <= max_kM:
+							v_draw += (rem_M / rem_total) * next_layer[base_idx + (kM + 1)]
+						if rem_zero > 0.0:
+							v_draw += (rem_zero / rem_total) * next_layer[base_idx + kM]
+
+						if d == 0 and kp == 0 and km == 0 and kM == 0:
+							v_stop_root = v_stop
+							v_draw_root = v_draw
+
+						if v_draw > best_v:
+							best_v = v_draw
+
+					cur_layer[base_idx + kM] = best_v
+
+		var tmp_arr = next_layer
+		next_layer = cur_layer
+		cur_layer = tmp_arr
+
+	return v_stop_root >= v_draw_root
 
 func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, rng: RandomNumberGenerator, end_of_day_phase: bool = false) -> bool:
 	# Executes one helpful active ability if available; returns true if state changed.
@@ -278,7 +604,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 						break
 				var spent_active_cc := 0
 				for x in cats_inside:
-					if x.ability_type != Cat.AbilityType.REFRESH_CATS and x.ability_used:
+					if x.can_be_refreshed() and x.ability_used:
 						spent_active_cc += 1
 				for cand in cats_inside:
 					if not c.can_copy_target(cand):
@@ -335,6 +661,14 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 							if has_space_cc and (trouble < 2 or _calc_noisy_outside(cats_outside) == 0):
 								sc_cc = 52.0
 								urg = true
+						Cat.AbilityType.SHAKE_MARACAS:
+							var has_unused_lib_cc := false
+							for x in cats_inside:
+								if x.ability_type == Cat.AbilityType.SILENCE_CATS and x.has_active_ability():
+									has_unused_lib_cc = true
+									break
+							if trouble < GameConstants.MAX_NOISE - 1 or has_unused_lib_cc:
+								sc_cc = 68.0 if tower_size < 17 else 22.0
 						Cat.AbilityType.TELEPORT:
 							if (day_state["day"] >= GameConstants.MAX_DAYS and stars < GameConstants.STARS_TO_WIN and cats_inside.size() >= tower_size - 1) or (trouble >= 2 and stars <= 1 and cats_inside.size() <= 4):
 								sc_cc = 130.0
@@ -371,7 +705,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					if c.star and cand.ability_type in [Cat.AbilityType.FETCH, Cat.AbilityType.STAR_SWAP] and _calc_stars(cats_outside) > 0:
 						sc += 60.0
 						has_urgent_target = true
-				if trouble >= 2 and cand.trouble > 0:
+				if trouble >= 2 and cand.trouble > 0 and cand.ability_type != Cat.AbilityType.SHAKE_MARACAS:
 					sc -= 500.0 # Don't suicide by copying a noisy cat at 2 noise!
 				if (cand.ability_type == Cat.AbilityType.EXTRA or cand.ability_type == Cat.AbilityType.EXTRA_2) and cats_inside.size() + (2 if cand.ability_type == Cat.AbilityType.EXTRA_2 else 1) > tower_size:
 					sc -= 500.0 # Don't overflow by copying Love/Alien/King on a full tower!
@@ -393,7 +727,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					_resolve_extra_cat(2, day_state, rng)
 				return true
 
-	# 2. SILENCE_CATS (Librarian): use when trouble >= 2 (unlocks safe drawing) or at end of draws if any noise present
+	# 2. SILENCE_CATS (Librarian): shake Maracas first if safe so Librarian silences the +1 Noise while keeping +$4 Cash!
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.SILENCE_CATS and c.has_active_ability():
 			var has_noisy = false
@@ -401,9 +735,16 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				if other.trouble > 0 and not other.silenced:
 					has_noisy = true
 					break
-			if has_noisy and (trouble >= 2 or tower_full_or_done):
+			var has_unshaken_m = _count_unshaken_maracas(cats_inside) > 0
+			if (has_noisy and (trouble >= 2 or tower_full_or_done)) or (has_unshaken_m and tower_full_or_done):
+				if trouble < GameConstants.MAX_NOISE - 1:
+					for other in cats_inside:
+						if other.ability_type == Cat.AbilityType.SHAKE_MARACAS and other.has_active_ability():
+							other.apply_maracas_shake()
+							day_state["trouble"] = _calc_noise(cats_inside)
+							return true
 				for other in cats_inside:
-					if other.trouble > 0:
+					if other.is_silenceable():
 						other.silenced = true
 				c.ability_used = true
 				day_state["trouble"] = _calc_noise(cats_inside)
@@ -542,6 +883,14 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				c.ability_used = true
 				return true
 
+	# 7b. SHAKE_MARACAS (Maracas Cat): once done drawing, safely shake before Photographer so +$4 and Rave/DJ synergy score!
+	if tower_full_or_done and trouble < GameConstants.MAX_NOISE - 1:
+		for c in cats_inside:
+			if c.ability_type == Cat.AbilityType.SHAKE_MARACAS and c.has_active_ability():
+				c.apply_maracas_shake()
+				day_state["trouble"] = _calc_noise(cats_inside)
+				return true
+
 	# 8. SCORE_CAT (Photographer): snap the highest-value cat once done drawing, balancing Cash (IOU & tower growth) vs Pop
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.SCORE_CAT and c.has_active_ability():
@@ -610,7 +959,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 			if c.ability_type == Cat.AbilityType.REFRESH_CATS and c.has_active_ability():
 				var spent_count = 0
 				for other in cats_inside:
-					if other.ability_type != Cat.AbilityType.REFRESH_CATS and other.ability_used:
+					if other.can_be_refreshed() and other.ability_used:
 						var tmp = other.ability_used
 						other.ability_used = false
 						if other.has_active_ability():
@@ -618,7 +967,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 						other.ability_used = tmp
 				if spent_count >= 2 or (spent_count >= 1 and tower_full_or_done):
 					for other in cats_inside:
-						if other.ability_type != Cat.AbilityType.REFRESH_CATS:
+						if other.can_be_refreshed():
 							other.ability_used = false
 					c.ability_used = true
 					return true
@@ -662,6 +1011,10 @@ func _should_draw_another_cat(day_state: Dictionary, strategy: SimStrategyScript
 		var nc: Cat = day_state["next_cat"]
 		if day_state["trouble"] + (0 if nc.silenced else nc.trouble) < GameConstants.MAX_NOISE:
 			return true
+
+	# Optimal stopping check: decide whether shaking Maracas Cat to 2 Noise beats drawing another cat
+	if strategy.use_abilities and strategy.day_policy != "always_fill" and _should_stop_and_shake_maracas(day_state):
+		return false
 
 	match strategy.day_policy:
 		"always_fill":

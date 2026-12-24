@@ -4,6 +4,7 @@ const MainScene = preload("res://main.tscn")
 const GameSelectScene = preload("res://game_select.tscn")
 const SaveManagerScript = preload("res://save_manager.gd")
 const GameConstants = preload("res://game_constants.gd")
+const RunStatsGraphScript = preload("res://run_stats_graph.gd")
 
 func get_suite_name() -> String:
 	return "GameFlowTests"
@@ -23,6 +24,8 @@ func get_tests() -> Array[String]:
 		"test_persisted_settings_and_house_restart_controls",
 		"test_scenario_badges_difficulty_tags_and_on_demand_leaderboard",
 		"test_profile_modal_editable_names_and_catalogue_tracking",
+		"test_run_stats_daily_history_shop_undo_and_winning_board",
+		"test_game_over_stats_tab_toggle_and_25_day_graph",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -633,3 +636,190 @@ func test_profile_modal_editable_names_and_catalogue_tracking() -> void:
 	assert_false(pm.visible)
 	sm.reset()
 	await free_node(gs)
+
+func test_run_stats_daily_history_shop_undo_and_winning_board() -> void:
+	# 1. Dual Y-axis scaling math (positive, dual independent scales, and aligned negative 0-baseline)
+	var sc_low = RunStatsGraphScript.compute_dual_axis_scale([3, 6], [1, 4], 5)
+	assert_eq(sc_low["pop_max"], 10, "Low Pop auto-scales to minimum ceiling 10")
+	assert_eq(sc_low["cash_max"], 10, "Low Cash auto-scales to minimum ceiling 10")
+	assert_eq(sc_low["neg_intervals"], 0)
+
+	var sc_dual = RunStatsGraphScript.compute_dual_axis_scale([12, 42, 35], [2, 8, 6], 5)
+	assert_eq(sc_dual["pop_max"], 50, "Peak Pop 42 scales left axis to 50 (step 10)")
+	assert_eq(sc_dual["cash_max"], 10, "Peak Cash 8 keeps right axis at 10 (step 2)")
+
+	var sc_neg = RunStatsGraphScript.compute_dual_axis_scale([5, 22], [4, -5], 5)
+	assert_true(sc_neg["neg_intervals"] >= 3, "Negative cash -5 extends below zero")
+	assert_eq(sc_neg["pop_min"], -sc_neg["pop_step"] * sc_neg["neg_intervals"], "Left axis aligns 0-baseline with right axis")
+	assert_eq(sc_neg["cash_min"], -sc_neg["cash_step"] * sc_neg["neg_intervals"], "Right axis aligns 0-baseline with left axis")
+
+	# 2. Cat icon extraction works cleanly for diverse cats
+	for cid in ["bongo_cat", "party_cat", "copy_cat", "shrodinger_cat", "alien_cat", "pokemaster_cat"]:
+		var cat_res = load_cat_copy(cid)
+		assert_not_null(RunStatsGraphScript.get_cat_icon_texture(cat_res), "Icon texture should extract for %s" % cid)
+
+	# 3. Full run tracking: normal day + shop buys/undos + bust + IOU + winning board capture
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+
+	var bongo = load_cat_copy("bongo_cat")
+	var fortune = load_cat_copy("fortune_cat")
+	var party = load_cat_copy("party_cat")
+	var avail: Array[Cat] = [bongo, fortune, party]
+	main._on_start_game_start_game(avail)
+	await wait_frames(2)
+
+	# Day 1 House -> earn 14 Pop, $6 Cash
+	main.current_scene.scored_pop = 14
+	main.current_scene.scored_cash = 6
+	main.current_scene.total_pop = 20
+	main.current_scene.total_cash = 10
+	main._on_house_switch_scene(false)
+	await wait_frames(2)
+
+	var d1 = main.run_stats.get_day_entry(1)
+	assert_eq(d1["pop_earned"], 14)
+	assert_eq(d1["cash_earned"], 6)
+	assert_false(d1["busted"])
+	assert_false(d1["won"])
+
+	# Day 1 Shop -> buy 2x Bongo, 1x Fortune (then undo Fortune), 2x Tower (then undo 1 Tower)
+	var shop = main.current_scene
+	assert_eq(shop.name, "Shop")
+	shop._on_buy_cat(bongo)
+	shop._on_buy_cat(bongo)
+	shop._on_buy_cat(fortune)
+	assert_true(shop.undo_last_purchase(), "Undo should revert Fortune Cat purchase")
+	shop._on_upgrade_tree_button_pressed()
+	shop._on_upgrade_tree_button_pressed()
+	assert_true(shop.undo_last_purchase(), "Undo should revert second Tower upgrade")
+	main._on_shop_switch_scene()
+	await wait_frames(2)
+
+	d1 = main.run_stats.get_day_entry(1)
+	assert_eq(d1["cats_bought"].size(), 2, "Net bought cats on Day 1 should exclude undone Fortune Cat")
+	assert_eq(d1["cats_bought"][0].name, "Bongo Cat")
+	assert_eq(d1["cats_bought"][1].name, "Bongo Cat")
+	assert_eq(d1["tower_upgrades"], 1, "Net tower upgrades on Day 1 should exclude undone upgrade")
+
+	# Day 2 House -> Busted day (0 Pop, $0)
+	main.current_scene.scored_pop = 0
+	main.current_scene.scored_cash = 0
+	main._on_house_switch_scene(true)
+	await wait_frames(2)
+	var d2 = main.run_stats.get_day_entry(2)
+	assert_true(d2["busted"], "Day 2 should be marked busted")
+	assert_eq(d2["pop_earned"], 0)
+	main._on_shop_switch_scene()
+	await wait_frames(2)
+
+	# Day 3 House -> Negative cash triggers IOU
+	main.current_scene.scored_pop = 6
+	main.current_scene.scored_cash = -5
+	main.current_scene.total_pop = 18
+	main.current_scene.total_cash = -5
+	main._on_house_switch_scene(false)
+	await wait_frames(1)
+	var d3 = main.run_stats.get_day_entry(3)
+	assert_eq(d3["cash_earned"], -5, "Negative day cash should be recorded")
+	assert_eq(d3["iou_type"], "cash", "Negative cash IOU should be recorded on Day 3")
+	main.get_node("IOUScene/Button").emit_signal("pressed")
+	await wait_frames(2)
+	main._on_shop_switch_scene()
+	await wait_frames(2)
+
+	# Day 4 House -> 4 Star Cats + 1 Chill Cat win the run!
+	var house = main.current_scene
+	assert_eq(house.day, 4)
+	house.cats_inside.clear()
+	for _i in range(4):
+		house.cats_inside.append(load_cat_copy("party_cat"))
+	house.cats_inside.append(load_cat_copy("chill_cat"))
+	var expected_board = house.get_current_board_score()
+	assert_true(expected_board["pop"] > 0, "Winning board with 4 Party Cats + Chill Cat has positive Pop")
+	house.end_day()
+	await wait_frames(2)
+
+	var d4 = main.run_stats.get_day_entry(4)
+	assert_true(d4["won"], "Day 4 should be marked as winning day")
+	assert_eq(d4["pop_earned"], expected_board["pop"], "Winning day plots board's Pop instead of 0")
+	assert_eq(d4["cash_earned"], expected_board["cash"], "Winning day plots board's Cash")
+	assert_eq(main.run_stats.daily_history.size(), 4)
+
+	# 4. Victory screen directly shows StatsView (no CatsScroll or StatsButton)
+	var wg = main.get_node("WinGame")
+	assert_true(wg.visible)
+	assert_null(wg.get_node_or_null("StatsButton"), "Victory screen no longer needs a Stats button")
+	assert_null(wg.get_node_or_null("CatsScroll"), "Victory screen replaces old CatsScroll with StatsView")
+	assert_true(wg.get_node("StatsView").visible, "Victory screen displays StatsView directly by default")
+
+	var sv = wg.get_node("StatsView")
+	assert_eq(sv.get_day_count(), 4)
+	assert_true(sv.get_axis_scale()["neg_intervals"] > 0, "Negative cash on Day 3 extends Y-axis below zero")
+	var purch_content = sv.get_node("PurchasesFrame/PurchasesScroll/PurchasesContent")
+	assert_not_null(purch_content.get_node_or_null("BoughtCat_D1_Bongo_Cat"), "Grouped Bongo Cat tile exists under Day 1")
+	assert_not_null(purch_content.get_node_or_null("BoughtTower_D1"), "Tower +1 tile exists under Day 1")
+	var d1_tip = sv.build_day_tooltip_text(0)
+	assert_contains(d1_tip, "Bongo Cat ×2", "Day 1 tooltip groups duplicate buys with ×2")
+	assert_contains(d1_tip, "Tower +1", "Day 1 tooltip includes Tower upgrade")
+	var d3_tip = sv.build_day_tooltip_text(2)
+	assert_contains(d3_tip, "IOU Penalty", "Day 3 tooltip notes IOU penalty")
+	var d4_tip = sv.build_day_tooltip_text(3)
+	assert_contains(d4_tip, "VICTORY", "Day 4 tooltip marks Victory")
+
+	await free_node(main)
+
+func test_game_over_stats_tab_toggle_and_25_day_graph() -> void:
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+
+	var bongo = load_cat_copy("bongo_cat")
+	var party = load_cat_copy("party_cat")
+	var avail: Array[Cat] = [bongo, party]
+	main._on_start_game_start_game(avail)
+	await wait_frames(2)
+
+	# Populate 24 prior days and finish Day 25 to trigger GameOver
+	for d in range(1, 25):
+		var busted = (d % 7 == 0)
+		main.run_stats.record_day_house(d, 0 if busted else d + 3, 0 if busted else (d % 6), busted, false, "")
+		if d % 4 == 0:
+			main.run_stats.record_day_shop(d, [bongo, party if d >= 16 else bongo], 1)
+
+	main.day = 25
+	main.current_scene.day = 25
+	main.current_scene.scored_pop = 24
+	main.current_scene.scored_cash = 5
+	main._on_house_switch_scene(false)
+	await wait_frames(2)
+
+	var go = main.get_node("GameOver")
+	assert_true(go.visible, "Day 25 triggers GameOver")
+	assert_false(go.is_showing_stats(), "GameOver defaults to Summary + Meme view")
+	assert_true(go.get_node("StatsCard").visible)
+	assert_true(go.get_node("MemeFrame").visible)
+	assert_false(go.get_node("StatsGraphCard").visible)
+	assert_eq(go.get_node("StatsButton").text, "Stats")
+
+	go.get_node("StatsButton").emit_signal("pressed")
+	await wait_frames(1)
+	assert_true(go.is_showing_stats(), "Clicking Stats button swaps Summary + Meme to StatsGraphCard")
+	assert_false(go.get_node("StatsCard").visible)
+	assert_false(go.get_node("MemeFrame").visible)
+	assert_true(go.get_node("StatsGraphCard").visible)
+	assert_eq(go.get_node("StatsButton").text, "← Summary")
+	assert_eq(go.get_node("StatsGraphCard/StatsView").get_day_count(), 25, "GameOver graph displays all 25 days")
+
+	go.get_node("StatsButton").emit_signal("pressed")
+	await wait_frames(1)
+	assert_false(go.is_showing_stats())
+	assert_true(go.get_node("StatsCard").visible)
+	assert_true(go.get_node("MemeFrame").visible)
+
+	# Retry resets daily_history cleanly
+	go.get_node("RetryButton").emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(main.run_stats.daily_history.size(), 0, "Retry Scenario resets daily_history")
+	await free_node(main)

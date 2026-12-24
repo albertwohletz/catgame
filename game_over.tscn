@@ -155,18 +155,27 @@ scale = Vector2(1.22, 1.22)
 texture = ExtResource("5_ftari")
 
 [node name="RetryButton" type="Button" parent="."]
-offset_left = 684.0
+offset_left = 584.0
 offset_top = 908.0
-offset_right = 1154.0
+offset_right = 974.0
 offset_bottom = 1008.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 38
 text = "Retry Scenario"
 
-[node name="NewGameButton" type="Button" parent="."]
-offset_left = 1216.0
+[node name="StatsButton" type="Button" parent="."]
+offset_left = 1004.0
 offset_top = 908.0
-offset_right = 1716.0
+offset_right = 1344.0
+offset_bottom = 1008.0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 38
+text = "Stats"
+
+[node name="NewGameButton" type="Button" parent="."]
+offset_left = 1374.0
+offset_top = 908.0
+offset_right = 1852.0
 offset_bottom = 1008.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 38
@@ -174,4 +183,5 @@ text = "Back to Scenarios"
 
 [connection signal="pressed" from="StatsCard/CodeRow/CopyCodeButton" to="." method="_on_copy_code_button_pressed"]
 [connection signal="pressed" from="RetryButton" to="." method="_on_retry_button_pressed"]
+[connection signal="pressed" from="StatsButton" to="." method="_on_stats_button_pressed"]
 [connection signal="pressed" from="NewGameButton" to="." method="_on_new_game_button_pressed"]

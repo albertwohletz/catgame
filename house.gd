@@ -10,6 +10,7 @@ const CatPassiveEffects = preload("res://cat_passive_effects.gd")
 const CatInHouseScript = preload("res://cat_in_house.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
 const TowerCrashSound = preload("res://sounds/hammer_wood.mp3")
+const MaracasCashSound = preload("res://sounds/kaching.mp3")
 
 const POKEMON_POOL: Array[String] = [
 	"mew_cat",
@@ -68,9 +69,13 @@ var _extra_cat_delay: float = 0.45
 var _link_travel_duration: float = 0.35
 var _active_extra_chains: int = 0
 var _link_chime_player: AudioStreamPlayer = null
+var _maracas_sound_player: AudioStreamPlayer = null
 
 var scored_pop = 0 # How much pop was scored today (used for stats)
 var scored_cash = 0 # How much cash was scored today (used for stats)
+var winning_day_pop: int = 0
+var winning_day_cash: int = 0
+var _has_winning_day_score: bool = false
 var day_over : bool = false
 var ending_day : bool = false
 
@@ -439,6 +444,16 @@ func _play_silence_animation(source_node: Node, silenced_sprites: Array[Node]) -
 	var fx = CatExtraEffects.create_silence_wave(origin, pts, 0.82)
 	add_child(fx)
 
+func _play_maracas_shake_animation(source_node: Node) -> void:
+	if not is_instance_valid(source_node):
+		return
+	var pos = to_local(source_node.get_sprite_center_global())
+	if source_node.has_method("play_caffeine_jitter"):
+		source_node.play_caffeine_jitter(Color("#2ECC71"), 0.50)
+	var hold = maxf(0.24, minf(0.82, score_animation_delay * 0.65))
+	var fx = CatAbilityEffects.create_maracas_shake(pos, hold)
+	add_child(fx)
+
 func _play_fetch_animation(source_cat: Cat, source_node: Node, admitted_node: Node) -> void:
 	if not is_instance_valid(admitted_node):
 		return
@@ -734,8 +749,8 @@ func _on_click_cat(cat: Cat, cat_object):
 			var refreshed_sprites: Array[Node] = []
 			for sprite in cat_sprites:
 				var c: Cat = sprite.cat
-				# Can't refresh themselves.
-				if c.ability_type != Cat.AbilityType.REFRESH_CATS:
+				# Can't refresh Barista Cats or Maracas Cats.
+				if c.can_be_refreshed():
 					var was_used = c.ability_used
 					c.ability_used = false
 					if was_used and c.has_active_ability():
@@ -746,7 +761,7 @@ func _on_click_cat(cat: Cat, cat_object):
 			var silenced_sprites: Array[Node] = []
 			for sprite in cat_sprites:
 				var c: Cat = sprite.cat
-				if c.trouble > 0:
+				if c.is_silenceable():
 					if not c.silenced:
 						silenced_sprites.append(sprite)
 					c.silenced = true
@@ -761,6 +776,17 @@ func _on_click_cat(cat: Cat, cat_object):
 				_reject_ability_click(cat_object)
 				return
 			summon_pokemon_cat(cat_object)
+		Cat.AbilityType.SHAKE_MARACAS:
+			var starting_trouble = trouble
+			if not cat.apply_maracas_shake():
+				_reject_ability_click(cat_object)
+				return
+			if is_instance_valid(_maracas_sound_player):
+				_maracas_sound_player.play()
+			if starting_trouble == 1 and cat.trouble > 0 and not cat.silenced:
+				$Sounds/Alert.play()
+				$CatTower.show_trouble_exclamation()
+			_play_maracas_shake_animation(cat_object)
 		_:
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	cat.ability_used = true
@@ -868,6 +894,11 @@ func _ready():
 	_crash_sound_player.pitch_scale = 0.72
 	_crash_sound_player.volume_db = 2.0
 	$Sounds.add_child(_crash_sound_player)
+	_maracas_sound_player = AudioStreamPlayer.new()
+	_maracas_sound_player.name = "MaracasCash"
+	_maracas_sound_player.stream = MaracasCashSound
+	_maracas_sound_player.volume_db = -4.0
+	$Sounds.add_child(_maracas_sound_player)
 	_style_house_controls()
 	_setup_bust_banners()
 	_setup_peek_card()
@@ -1531,6 +1562,24 @@ func _clean_up_all_day_cats() -> void:
 			c.silenced = false
 			c.clean_up()
 
+func get_current_board_score() -> Dictionary:
+	var board_pop: int = 0
+	var board_cash: int = 0
+	for cat in cats_inside:
+		if cat != null:
+			board_pop += cat.get_popularity(cats_inside, cat_tower_size)
+			board_cash += cat.get_cash(cats_inside)
+	return {"pop": board_pop, "cash": board_cash}
+
+func get_winning_day_score() -> Dictionary:
+	if _has_winning_day_score:
+		return {"pop": winning_day_pop, "cash": winning_day_cash}
+	var board = get_current_board_score()
+	return {
+		"pop": scored_pop + int(board.get("pop", 0)),
+		"cash": scored_cash + int(board.get("cash", 0)),
+	}
+
 func end_day() -> void:
 	if ending_day or teleporting:
 		return
@@ -1554,6 +1603,10 @@ func end_day() -> void:
 			
 	if trouble < GameConstants.MAX_NOISE and not house_full and not day_over:
 		if star_count >= GameConstants.STARS_TO_WIN:
+			var board_score = get_current_board_score()
+			winning_day_pop = scored_pop + int(board_score.get("pop", 0))
+			winning_day_cash = scored_cash + int(board_score.get("cash", 0))
+			_has_winning_day_score = true
 			_clean_up_all_day_cats()
 			emit_signal("win_game")
 			return

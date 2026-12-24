@@ -315,6 +315,22 @@ func undo_last_purchase() -> bool:
 	update_labels()
 	return true
 
+func get_purchased_summary() -> Dictionary:
+	var cats_bought: Array[Cat] = []
+	var tower_upgrades: int = 0
+	for item in _undo_stack:
+		var item_type = str(item.get("type", ""))
+		if item_type == "cat":
+			var bought_copy = item.get("cat_copy")
+			if bought_copy is Cat:
+				cats_bought.append(bought_copy)
+		elif item_type == "tower":
+			tower_upgrades += 1
+	return {
+		"cats": cats_bought,
+		"tower_upgrades": tower_upgrades,
+	}
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cancel") and has_node("ViewDeck") and $ViewDeck.visible:
 		$ViewDeck._on_exit_pressed()

@@ -93,7 +93,20 @@ func load_shop():
 	add_child(current_scene)
 
 func win_game():
-	current_scene.queue_free()
+	var win_pop: int = 0
+	var win_cash: int = 0
+	if current_scene and is_instance_valid(current_scene):
+		if current_scene.has_method("get_winning_day_score"):
+			var ws: Dictionary = current_scene.get_winning_day_score()
+			win_pop = int(ws.get("pop", 0))
+			win_cash = int(ws.get("cash", 0))
+		current_scene.queue_free()
+		current_scene = null
+	run_stats.record_day_house(day, win_pop, win_cash, false, true, "")
+	run_stats.total_popularity += win_pop
+	run_stats.total_cash += win_cash
+	run_stats.best_pop_day = max(run_stats.best_pop_day, win_pop)
+	run_stats.best_cash_day = max(run_stats.best_cash_day, win_cash)
 	run_stats.days = day
 	run_stats.cats = cats
 	run_stats.time_seconds = int(Time.get_unix_time_from_system() - start_time)
@@ -112,10 +125,18 @@ func _on_house_switch_scene(lost: bool):
 	cash = current_scene.total_cash
 	popularity = current_scene.total_pop
 	
-	run_stats.total_popularity += current_scene.scored_pop
-	run_stats.total_cash += current_scene.scored_cash
-	run_stats.best_pop_day = max(run_stats.best_pop_day, current_scene.scored_pop)
-	run_stats.best_cash_day = max(run_stats.best_cash_day, current_scene.scored_cash)
+	var day_scored_pop: int = current_scene.scored_pop
+	var day_scored_cash: int = current_scene.scored_cash
+	run_stats.total_popularity += day_scored_pop
+	run_stats.total_cash += day_scored_cash
+	run_stats.best_pop_day = max(run_stats.best_pop_day, day_scored_pop)
+	run_stats.best_cash_day = max(run_stats.best_cash_day, day_scored_cash)
+	var iou_type: String = ""
+	if cash < 0:
+		iou_type = "cash"
+	elif popularity < 0:
+		iou_type = "pop"
+	run_stats.record_day_house(day, day_scored_pop, day_scored_cash, lost, false, iou_type)
 	
 	if cash < 0:
 		current_scene.queue_free()
@@ -154,6 +175,9 @@ func _on_house_switch_scene(lost: bool):
 		SaveManager.update_after_game(run_stats.scenario, false, 0)
 	
 func _on_shop_switch_scene():
+	if current_scene and is_instance_valid(current_scene) and current_scene.has_method("get_purchased_summary"):
+		var summary: Dictionary = current_scene.get_purchased_summary()
+		run_stats.record_day_shop(day, summary.get("cats", []), int(summary.get("tower_upgrades", 0)))
 	cash = current_scene.cash
 	popularity = current_scene.popularity
 	tree_size = current_scene.cat_tower_size

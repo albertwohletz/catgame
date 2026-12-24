@@ -21,6 +21,7 @@ func get_tests() -> Array[String]:
 		"test_targeted_abilities_classification",
 		"test_pokemaster_and_pokemon_cat_stats",
 		"test_copy_cat_stats_and_copyable_abilities",
+		"test_maracas_cat_stats_and_shake_rules",
 	]
 
 func test_all_cat_resources_load_cleanly() -> void:
@@ -284,3 +285,36 @@ func test_copy_cat_stats_and_copyable_abilities() -> void:
 	assert_eq(charmander.popularity, 6)
 	assert_eq(charmander.cash, 0)
 	assert_eq(charmander.trouble, 1)
+
+func test_maracas_cat_stats_and_shake_rules() -> void:
+	var m = load_cat_copy("maracas_cat")
+	assert_eq(m.name, "Maracas Cat")
+	assert_eq(m.cost, 8)
+	assert_eq(m.popularity, 2)
+	assert_eq(m.cash, 0)
+	assert_eq(m.trouble, 0)
+	assert_eq(m.ability_type, Cat.AbilityType.SHAKE_MARACAS)
+	assert_true(m.has_active_ability(), "Unshaken unsilenced Maracas Cat has active ability")
+	assert_false(m.targeted_ability(), "SHAKE_MARACAS is a direct click ability")
+	assert_false(m.can_be_refreshed(), "Maracas Cat cannot be refreshed by Barista Cat")
+	assert_true(m.is_silenceable(), "Maracas Cat can be silenced by Librarian Cat even before shaking")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SHAKE_MARACAS), "CopyCat can copy SHAKE_MARACAS")
+	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.SHAKE_MARACAS), "Kirby Cat can copy SHAKE_MARACAS")
+
+	assert_true(m.apply_maracas_shake(), "First shake succeeds")
+	assert_eq(m.cash, 4)
+	assert_eq(m.trouble, 1)
+	assert_true(m.ability_used)
+	assert_false(m.has_active_ability())
+	assert_false(m.apply_maracas_shake(), "Cannot shake twice")
+
+	m.clean_up()
+	assert_eq(m.cash, 0, "clean_up reverts shaken cash")
+	assert_eq(m.trouble, 0, "clean_up reverts shaken noise")
+
+	var m2 = load_cat_copy("maracas_cat")
+	m2.silenced = true
+	assert_false(m2.has_active_ability(), "Silenced Maracas Cat cannot use shake ability")
+	assert_false(m2.apply_maracas_shake(), "Silenced Maracas Cat rejects shake")
+	assert_eq(m2.cash, 0)
+	assert_eq(m2.trouble, 0)

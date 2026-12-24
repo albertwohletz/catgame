@@ -3,14 +3,26 @@ extends Node2D
 const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
 const CatInHouseScript = preload("res://cat_in_house.gd")
+const RunStatsGraphScript = preload("res://run_stats_graph.gd")
 
-@export var cat_in_house: PackedScene
 var run_stats
+var _stats_view: Control = null
 
 signal new_game
 
 func _ready() -> void:
+	_setup_stats_view()
 	_apply_theme()
+
+func _setup_stats_view() -> void:
+	_stats_view = RunStatsGraphScript.new()
+	_stats_view.name = "StatsView"
+	_stats_view.position = Vector2(36, 36)
+	_stats_view.size = Vector2(1320, 1008)
+	_stats_view.visible = true
+	add_child(_stats_view)
+	if has_node("CatsCard"):
+		move_child(_stats_view, $CatsCard.get_index() + 1)
 
 func _apply_theme() -> void:
 	for card_name in ["CatsCard", "StatsCard"]:
@@ -61,20 +73,6 @@ func set_stats(stats: RunStats):
 	
 	$RunStatsText.text = str
 
-	run_stats.cats.sort_custom(_sort_cats_by_cost)
-	var cats_grid = $CatsScroll/CatsMargin/Cats
-	cats_grid.add_theme_constant_override("h_separation", 32)
-	cats_grid.add_theme_constant_override("v_separation", 20)
-	for child in cats_grid.get_children():
-		child.queue_free()
-	
-	for cat in run_stats.cats:
-		var cat_node = cat_in_house.instantiate()
-		cat_node.cat = cat
-		cat_node.custom_minimum_size = Vector2(180, 140)
-		cat_node.mouse_filter = Control.MOUSE_FILTER_PASS
-		cats_grid.add_child(cat_node)
-		
 	if run_stats.scenario != GameConstants.CUSTOM_SCENARIO_ID:
 		var username = SaveManager.get_username()
 		if username:
@@ -90,15 +88,15 @@ func set_stats(stats: RunStats):
 	else:
 		$CodeLabel.hide()
 
-func _sort_cats_by_cost(cat_a: Cat, cat_b: Cat):
-	if cat_a.cost == cat_b.cost:
-		return cat_a.name < cat_b.name
-	else:
-		return cat_a.cost < cat_b.cost 
+	if is_instance_valid(_stats_view):
+		_stats_view.set_run_stats(run_stats)
+		_stats_view.visible = true
 
 
 func _on_new_game_button_pressed() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	if is_instance_valid(_stats_view):
+		_stats_view.dismiss_tooltip()
 	emit_signal("new_game")
 
 

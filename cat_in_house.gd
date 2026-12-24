@@ -46,6 +46,7 @@ var _hover_scale_mult: float = 1.0:
 		if _idle_style != IdleStyle.NONE and not _is_override_anim_active():
 			_apply_idle_transform()
 static var _pokeball_icon_cache: ImageTexture = null
+static var _maracas_icon_cache: ImageTexture = null
 static var _pinned_tooltip_ref: WeakRef = null
 var _tooltip_pinned: bool = false
 var _long_press_timer: Timer = null
@@ -523,7 +524,7 @@ func update_labels():
 	else:
 		$CatLabel.visible = false
 		
-	if cat.ability_used:
+	if cat.ability_used or (cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced):
 		$AbilityIcon.visible = false
 		if is_instance_valid(_ability_badge):
 			_ability_badge.visible = false
@@ -664,6 +665,62 @@ static func _get_pokeball_icon_texture() -> ImageTexture:
 	_pokeball_icon_cache = ImageTexture.create_from_image(img)
 	return _pokeball_icon_cache
 
+static func _get_maracas_icon_texture() -> ImageTexture:
+	if _maracas_icon_cache != null:
+		return _maracas_icon_cache
+	var sz = 64
+	var img = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var center = Vector2(31.5, 32.5)
+	var outline_c = Color("#231815")
+	var wood_c = Color("#E5A95E")
+	var wood_shade = Color("#C2813B")
+	var gold_c = Color("#F5C542")
+	var green_c = Color("#2ECC71")
+	var glint_c = Color("#FFFBF2")
+
+	# Draw back maraca (+angle) then front maraca (-angle) as festive crossed maracas
+	for side_idx in range(2):
+		var angle = 0.56 if side_idx == 0 else -0.56
+		var head_col = Color("#F97316") if side_idx == 0 else Color("#EF4444")
+		var cos_a = cos(-angle)
+		var sin_a = sin(-angle)
+		for y in range(sz):
+			for x in range(sz):
+				var dx = float(x) - center.x
+				var dy = float(y) - center.y
+				var lx = dx * cos_a - dy * sin_a
+				var ly = dx * sin_a + dy * cos_a
+
+				# Oval gourd head centered at (0, -11)
+				var hx = lx / 11.2
+				var hy = (ly + 11.0) / 13.8
+				var head_d2 = hx * hx + hy * hy
+				var in_head_out = head_d2 <= 1.24
+				var in_head_in = head_d2 <= 0.83
+
+				# Tapered wooden handle from y=1..24 with rounded pommel
+				var handle_hw = lerpf(2.8, 3.6, clampf((ly - 1.0) / 23.0, 0.0, 1.0))
+				var in_handle_out = ly >= 0.0 and ly <= 25.0 and absf(lx) <= handle_hw + 2.2
+				var in_handle_in = ly >= 1.0 and ly <= 22.8 and absf(lx) <= handle_hw
+
+				if in_head_in:
+					var col = head_col
+					if absf(ly + 11.0) <= 2.4:
+						col = gold_c
+					elif absf(ly + 5.8) <= 1.5:
+						col = green_c
+					elif Vector2(lx + 3.8, ly + 16.0).length() <= 2.6:
+						col = glint_c
+					img.set_pixel(x, y, col)
+				elif in_handle_in and not in_head_out:
+					img.set_pixel(x, y, wood_shade if lx > 0.8 else wood_c)
+				elif in_head_out or in_handle_out:
+					img.set_pixel(x, y, outline_c)
+
+	_maracas_icon_cache = ImageTexture.create_from_image(img)
+	return _maracas_icon_cache
+
 func update_ability_icon() -> void:
 	$AbilityIcon.modulate = Color(1.0, 0.98, 0.92, 1.0)
 	$AbilityIcon.scale = Vector2(0.065, 0.065)
@@ -706,6 +763,10 @@ func update_ability_icon() -> void:
 		Cat.AbilityType.SUMMON_POKEMON:
 			$AbilityIcon.texture = _get_pokeball_icon_texture()
 			$AbilityIcon.scale = Vector2(0.42, 0.42)
+			$AbilityIcon.modulate = Color.WHITE
+		Cat.AbilityType.SHAKE_MARACAS:
+			$AbilityIcon.texture = _get_maracas_icon_texture()
+			$AbilityIcon.scale = Vector2(0.44, 0.44)
 			$AbilityIcon.modulate = Color.WHITE
 		
 func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector2:
@@ -950,6 +1011,8 @@ func _build_tooltip_text() -> String:
 		chips.append("[color=%s]%s[/color]" % [UIStyle.NOISE_HEX, noise_txt])
 	elif cat.trouble < 0:
 		chips.append("[color=%s]Quiet (-1 ♫)[/color]" % UIStyle.CASH_HEX_ON_CREAM)
+	elif cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced:
+		chips.append("[color=%s]Silenced[/color]" % UIStyle.NOISE_HEX)
 
 	var lines: Array[String] = [header]
 	if not chips.is_empty():
