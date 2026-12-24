@@ -1016,6 +1016,8 @@ func build_cat_tooltip_text(cat: Cat, count: int, day_num: int) -> String:
 		chips.append("[color=%s]♫ Noise[/color]" % UIStyle.NOISE_HEX)
 	elif cat.trouble < 0:
 		chips.append("[color=%s]Quiet (-1 ♫)[/color]" % UIStyle.CASH_HEX_ON_CREAM)
+	elif cat.ability_type == Cat.AbilityType.SET_NOISE_TWO:
+		chips.append("[color=%s]♫ Sets Noise to 2[/color]" % UIStyle.NOISE_HEX)
 
 	var lines: Array[String] = [header]
 	lines.append("[font_size=18][color=#6E5442]Bought %s on Day %d[/color][/font_size]" % [("×%d" % count if count > 1 else "1×"), day_num])

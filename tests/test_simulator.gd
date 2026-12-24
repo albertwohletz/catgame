@@ -15,6 +15,7 @@ func get_tests() -> Array[String]:
 		"test_simulator_scenario_pools_match_game_select",
 		"test_simulator_fortune_sshhh_rave_batch_and_policy_comparison",
 		"test_simulator_maracas_rework_rules_and_cash_engine",
+		"test_simulator_bongo_set_noise_to_two_mechanics",
 	]
 
 func test_strategy_alias_resolution_and_buy_plan_parsing() -> void:
@@ -134,3 +135,44 @@ func test_simulator_maracas_rework_rules_and_cash_engine() -> void:
 	var res = sim.run_batch(st, 30, -1, [], 2025)
 	assert_eq(res["trials"], 30)
 	assert_true(res["avg_final_tower"] > 5.0, "Reworked Maracas Cat shake should generate Cash to upgrade the Cat Tower")
+
+func test_simulator_bongo_set_noise_to_two_mechanics() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 4242
+
+	# 1. Negative noise (-1 from Headphone) -> Bongo adds +2 (capped) -> house trouble = 1
+	var hp = sim.instantiate_cat("headphone_cat", rng)
+	var b1 = sim.instantiate_cat("bongo_cat", rng)
+	var b2 = sim.instantiate_cat("bongo_cat", rng)
+	var b3 = sim.instantiate_cat("bongo_cat", rng)
+	var ds: Dictionary = {
+		"day": 1, "tower_size": 6,
+		"cats_inside": [hp] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": b1, "trouble": -1, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	sim._admit_next_cat(ds, rng, false)
+	assert_eq(b1.trouble, 2, "Simulator: Bongo entering at -1 Noise adds +2")
+	assert_eq(ds["trouble"], 1, "Simulator: -1 + 2 = 1 Noise")
+
+	# 2. Entering at 1 Noise -> Bongo adds +1 -> house trouble = 2
+	ds["next_cat"] = b2
+	sim._admit_next_cat(ds, rng, false)
+	assert_eq(b2.trouble, 1, "Simulator: Bongo entering at 1 Noise adds +1")
+	assert_eq(ds["trouble"], 2)
+
+	# 3. Entering at 2 Noise -> Bongo adds +0 -> stays 2 Noise, no bust!
+	ds["next_cat"] = b3
+	sim._admit_next_cat(ds, rng, false)
+	assert_eq(b3.trouble, 0, "Simulator: Bongo entering at 2 Noise adds +0")
+	assert_eq(ds["trouble"], 2)
+	assert_false(ds["day_over"], "Simulator: Bongo entering at 2 Noise must not bust")
+
+	b1.clean_up()
+	b2.clean_up()
+	b3.clean_up()
+	assert_eq(b1.trouble, 0)
+	assert_eq(b2.trouble, 0)
+	assert_eq(b3.trouble, 0)

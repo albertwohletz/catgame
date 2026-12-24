@@ -7,15 +7,15 @@
 resource_local_to_scene = true
 script = ExtResource("2_8ptmu")
 name = "Bongo Cat"
-cost = 3
-popularity = 5
+cost = 5
+popularity = 6
 cash = 0
-trouble = 1
-ability_description = "Causes [color=red]Noise[/color]."
+trouble = 0
+ability_description = "On enter, set [color=red]Noise ♫[/color] to 2 (or [color=red]+2 Noise[/color] if Noise < 0)."
 animated_sprite = ExtResource("1_uyefq")
 ability_used = false
 star = false
 silenced = false
 targeting_ability = false
-ability_type = 0
+ability_type = 20
 metadata/_custom_type_script = "uid://dak7klr482ix0"

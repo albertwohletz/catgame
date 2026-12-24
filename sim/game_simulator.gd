@@ -196,7 +196,10 @@ func _admit_next_cat(day_state: Dictionary, rng: RandomNumberGenerator, immediat
 	else:
 		cat = _pick_random_cat(cats_outside, rng)
 
+	var starting_trouble: int = int(day_state["trouble"])
 	cat.on_enter()
+	if cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not cat.silenced:
+		cat.apply_bongo_enter_noise(starting_trouble)
 	cats_inside.append(cat)
 
 	day_state["trouble"] = _calc_noise(cats_inside)
@@ -430,7 +433,7 @@ func _should_stop_and_shake_maracas(day_state: Dictionary) -> bool:
 			sum_pop_plus += 0.5 * float(2 * rave_cnt)
 			sum_cash_plus += 0.5 * (4.0 + float(2 * dj_cnt))
 			sum_pop_zero += 0.5 * 4.0
-		elif oc.trouble > 0 and not oc.silenced:
+		elif oc.get_enter_noise_delta(trouble) > 0:
 			n_plus += 1
 			var ev = _cat_expected_draw_value(oc, cats_inside, tower_size, star_draw_val, rave_cnt, dj_cnt, catjam_cnt, popcorn_cnt)
 			sum_pop_plus += ev["pop"]
@@ -705,7 +708,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					if c.star and cand.ability_type in [Cat.AbilityType.FETCH, Cat.AbilityType.STAR_SWAP] and _calc_stars(cats_outside) > 0:
 						sc += 60.0
 						has_urgent_target = true
-				if trouble >= 2 and cand.trouble > 0 and cand.ability_type != Cat.AbilityType.SHAKE_MARACAS:
+				if trouble >= 2 and cand.trouble > 0 and cand.ability_type != Cat.AbilityType.SHAKE_MARACAS and cand.ability_type != Cat.AbilityType.SET_NOISE_TWO:
 					sc -= 500.0 # Don't suicide by copying a noisy cat at 2 noise!
 				if (cand.ability_type == Cat.AbilityType.EXTRA or cand.ability_type == Cat.AbilityType.EXTRA_2) and cats_inside.size() + (2 if cand.ability_type == Cat.AbilityType.EXTRA_2 else 1) > tower_size:
 					sc -= 500.0 # Don't overflow by copying Love/Alien/King on a full tower!
@@ -714,6 +717,8 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					best_target = cand
 			if best_target != null and (has_urgent_target or tower_full_or_done) and best_score > 0.5:
 				c.copy_from(best_target)
+				if c.ability_type == Cat.AbilityType.SET_NOISE_TWO and not c.silenced:
+					c.apply_bongo_enter_noise(int(day_state["trouble"]))
 				day_state["trouble"] = _calc_noise(cats_inside)
 				if day_state["trouble"] >= GameConstants.MAX_NOISE:
 					day_state["day_over"] = true
@@ -804,10 +809,17 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				if swap_target != null:
 					var idx = cats_inside.find(swap_target)
 					var pulled: Cat = star_outside[rng.randi_range(0, star_outside.size() - 1)]
+					var noise_without_target: int = 0
+					for x in cats_inside:
+						if x != null and x != swap_target and not x.silenced:
+							noise_without_target += x.trouble
+					swap_target.reset_bongo_noise()
 					cats_outside.erase(pulled)
 					cats_outside.append(swap_target)
 					cats_inside[idx] = pulled
 					pulled.on_enter()
+					if pulled.ability_type == Cat.AbilityType.SET_NOISE_TWO and not pulled.silenced:
+						pulled.apply_bongo_enter_noise(noise_without_target)
 					c.ability_used = true
 					day_state["trouble"] = _calc_noise(cats_inside)
 					if day_state["trouble"] >= GameConstants.MAX_NOISE:
@@ -847,7 +859,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 			if day_state["next_cat"] == null and not cats_outside.is_empty() and cats_inside.size() < tower_size:
 				var peeked = _pick_random_cat(cats_outside, rng)
 				c.ability_used = true
-				var would_bust = trouble >= 2 and peeked.trouble > 0 and not peeked.silenced
+				var would_bust = trouble + peeked.get_enter_noise_delta(trouble) >= GameConstants.MAX_NOISE
 				var would_overflow = false
 				if peeked.ability_type == Cat.AbilityType.EXTRA and cats_inside.size() + 2 > tower_size:
 					would_overflow = true
@@ -984,6 +996,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				c.ability_used = true
 				while not cats_inside.is_empty():
 					var moved = cats_inside.pop_front()
+					moved.reset_bongo_noise()
 					cats_outside.append(moved)
 				day_state["trouble"] = 0
 				return true
@@ -1009,7 +1022,7 @@ func _should_draw_another_cat(day_state: Dictionary, strategy: SimStrategyScript
 	# If we peeked a safe cat, always admit it!
 	if day_state["next_cat"] != null:
 		var nc: Cat = day_state["next_cat"]
-		if day_state["trouble"] + (0 if nc.silenced else nc.trouble) < GameConstants.MAX_NOISE:
+		if int(day_state["trouble"]) + nc.get_enter_noise_delta(int(day_state["trouble"])) < GameConstants.MAX_NOISE:
 			return true
 
 	# Optimal stopping check: decide whether shaking Maracas Cat to 2 Noise beats drawing another cat

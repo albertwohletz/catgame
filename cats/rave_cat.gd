@@ -6,7 +6,7 @@ func get_popularity(cats : Array[Cat], tree_size : int):
 	var trouble_count = 0
 	for cat in cats:
 		if not cat.silenced and cat.trouble > 0:
-			trouble_count += 1
+			trouble_count += cat.trouble
 	return popularity + 2 * trouble_count
 
 func get_synergy_highlight_color(other: Cat) -> Color:

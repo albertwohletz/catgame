@@ -220,7 +220,7 @@ func _build_baseline_strategy_for_scenario(sim: GameSimulatorScript, scenario_id
 			if cash_metric > best_cash_score:
 				best_cash_score = cash_metric
 				best_cash_k = k
-		var pop_metric = float(t.popularity) * 2.0 - float(t.cost) * 0.2 + (float(t.cash) * 0.5) - (1.8 if t.trouble > 0 else 0.0)
+		var pop_metric = float(t.popularity) * 2.0 - float(t.cost) * 0.2 + (float(t.cash) * 0.5) - (1.8 if (t.trouble > 0 or t.ability_type == Cat.AbilityType.SET_NOISE_TWO) else 0.0)
 		if t.ability_type == Cat.AbilityType.SCORE_POP:
 			pop_metric += 5.5
 		if pop_metric > best_pop_score:

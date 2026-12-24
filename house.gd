@@ -139,6 +139,8 @@ func open_door():
 	clear_next_cat()
 	
 	cat.on_enter()
+	if cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not cat.silenced:
+		cat.apply_bongo_enter_noise(starting_trouble)
 		
 	cats_inside.append(cat)
 	
@@ -148,7 +150,7 @@ func open_door():
 	var enter_sound = animated_sprite.get_node_or_null("Enter") if animated_sprite else null
 	if enter_sound:
 		enter_sound.play()
-	elif starting_trouble == 1 and cat.trouble == 1:
+	elif starting_trouble < GameConstants.MAX_NOISE - 1 and starting_trouble + (0 if cat.silenced else cat.trouble) == GameConstants.MAX_NOISE - 1:
 		$Sounds/Alert.play()
 		$CatTower.show_trouble_exclamation()
 	else:
@@ -178,6 +180,7 @@ func display_cats(cat_resources : Array[Cat]):
 func display_cat_new(cat : Cat, cat_index : int):
 	var cat_in_house_instance = cat_in_house.instantiate()
 	cat_in_house_instance.interactive_in_house = true
+	cat_in_house_instance.placed_in_house = true
 	cat_in_house_instance.connect("click_cat", _on_click_cat)
 	cat_in_house_instance.connect("hover_changed", _on_cat_hover_changed)
 	cat_in_house_instance.cat = cat
@@ -189,6 +192,7 @@ func display_cat_new(cat : Cat, cat_index : int):
 	return cat_in_house_instance
 
 func boot_cat(cat: Cat):
+	cat.reset_bongo_noise()
 	cats_inside.erase(cat)
 	display_cats(cats_inside)
 	refresh_ui()
@@ -285,10 +289,17 @@ func star_swap(cat: Cat) -> bool:
 		return false
 
 	var outside_cat: Cat = candidates.pick_random()
+	var noise_without_swapped: int = 0
+	for c in cats_inside:
+		if c != null and c != cat and not c.silenced:
+			noise_without_swapped += c.trouble
+	cat.reset_bongo_noise()
 	cats_outside.erase(outside_cat)
 	cats_outside.append(cat)
 	cats_inside[index] = outside_cat
 	outside_cat.on_enter()
+	if outside_cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not outside_cat.silenced:
+		outside_cat.apply_bongo_enter_noise(noise_without_swapped)
 	display_cats(cats_inside)
 	return true
 	
@@ -583,6 +594,11 @@ func _play_entry_passive_animations(cat: Cat, cat_node: Node, had_active_noise: 
 		add_child(dbz_fx)
 		if cat_node.has_method("play_link_pop"):
 			cat_node.play_link_pop(Color("#F5C542"), 0.45)
+	if cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and cat.trouble > 0 and not cat.silenced:
+		if cat.trouble >= 2 and cat_node.has_method("play_caffeine_jitter"):
+			cat_node.play_caffeine_jitter(Color("#EF4444"), 0.48)
+		elif cat_node.has_method("play_link_pop"):
+			cat_node.play_link_pop(Color("#EF4444"), 0.40)
 
 func _play_synergy_accent_for(cat_node: Variant, is_cash_phase: bool) -> void:
 	if not is_instance_valid(cat_node) or cat_node.cat == null:
@@ -650,8 +666,14 @@ func _on_click_cat(cat: Cat, cat_object):
 					targeting_cat.ability_used = false
 			Cat.AbilityType.COPY_CAT:
 				var had_noise_before_copy = trouble > 0
+				var trouble_before_copy = trouble
 				if targeting_cat.has_method("copy_from") and targeting_cat.copy_from(cat):
 					$Sounds/BuffCat.play()
+					if targeting_cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not targeting_cat.silenced:
+						targeting_cat.apply_bongo_enter_noise(trouble_before_copy)
+						if trouble_before_copy < GameConstants.MAX_NOISE - 1 and trouble_before_copy + targeting_cat.trouble == GameConstants.MAX_NOISE - 1:
+							$Sounds/Alert.play()
+							$CatTower.show_trouble_exclamation()
 					var kirby_sp = _find_sprite_for_cat(targeting_cat)
 					if is_instance_valid(kirby_sp):
 						kirby_sp.update_ability_icon()
@@ -728,6 +750,7 @@ func _on_click_cat(cat: Cat, cat_object):
 			_update_next_cat_button()
 			while not cats_inside.is_empty():
 				var c = cats_inside.front()
+				c.reset_bongo_noise()
 				cats_outside.append(c)
 				cats_inside.erase(c)
 			
@@ -799,7 +822,7 @@ func _reject_ability_click(cat_object: Node) -> void:
 func calculate_trouble_chance():
 	var trouble_count = 0
 	for cat in cats_outside:
-		if cat.trouble > 0 and not cat.silenced:
+		if cat.get_enter_noise_delta(trouble) > 0:
 			trouble_count += 1
 	return trouble_count
 	

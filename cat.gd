@@ -13,13 +13,16 @@ class_name Cat
 @export var silenced : bool
 @export var targeting_ability : bool
 
-enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS}
+enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS, SET_NOISE_TWO}
 @export var ability_type : AbilityType
 
 const MARACAS_SHAKE_CASH: int = 4
 const MARACAS_SHAKE_NOISE: int = 1
+const BONGO_TARGET_NOISE: int = 2
+const BONGO_MAX_ENTER_NOISE: int = 2
 var _maracas_shaken_cash: int = 0
 var _maracas_shaken_trouble: int = 0
+var _bongo_entered_trouble: int = 0
 
 func is_quantum() -> bool:
 	return ability_type == AbilityType.QUANTUM_CAT
@@ -90,6 +93,27 @@ func apply_maracas_shake() -> bool:
 	ability_used = true
 	return true
 
+func get_enter_noise_delta(current_trouble: int) -> int:
+	if silenced:
+		return 0
+	if ability_type == AbilityType.SET_NOISE_TWO:
+		return clampi(BONGO_TARGET_NOISE - current_trouble, 0, BONGO_MAX_ENTER_NOISE)
+	return trouble
+
+func apply_bongo_enter_noise(current_trouble: int) -> int:
+	if ability_type != AbilityType.SET_NOISE_TWO:
+		return 0
+	reset_bongo_noise()
+	var added: int = clampi(BONGO_TARGET_NOISE - current_trouble, 0, BONGO_MAX_ENTER_NOISE)
+	trouble += added
+	_bongo_entered_trouble = added
+	return added
+
+func reset_bongo_noise() -> void:
+	if _bongo_entered_trouble != 0:
+		trouble -= _bongo_entered_trouble
+		_bongo_entered_trouble = 0
+
 func reset_ability():
 	ability_used = false
 
@@ -119,4 +143,5 @@ func clean_up():
 	if _maracas_shaken_trouble != 0:
 		trouble -= _maracas_shaken_trouble
 		_maracas_shaken_trouble = 0
+	reset_bongo_noise()
 	

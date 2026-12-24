@@ -13,6 +13,7 @@ enum IdleStyle { NONE = 0, BREATHE = 1, CALM = 2, PEPPY = 3, FLOAT = 4 }
 @export var cat: Cat
 @export var show_name: bool = false
 @export var interactive_in_house: bool = false
+@export var placed_in_house: bool = false
 @export var click_action_enabled: bool = false
 
 signal click_cat(cat_resource, object)
@@ -36,6 +37,7 @@ var _flash_tween: Tween
 var _star_bounce_tween: Tween
 var _star_base_pos: Vector2 = Vector2.ZERO
 var _ability_badge: Panel
+var _noise_count_label: Label
 var _idle_style: int = IdleStyle.NONE
 var _idle_time: float = 0.0
 var _idle_blend: float = 1.0
@@ -509,15 +511,29 @@ func remove_button_styling():
 
 func update_labels():
 	$AbilityLabel.text = ""
+	var is_in_house = placed_in_house or interactive_in_house
 	if cat.trouble > 0 and not cat.silenced:
 		$NoiseIcon.show()
 		$NoiseIcon2.hide()
+		if is_instance_valid(_noise_count_label):
+			_noise_count_label.visible = cat.trouble > 1
+			_noise_count_label.text = "×%d" % cat.trouble
 	elif cat.trouble < 0:
 		$NoiseIcon2.show()
 		$NoiseIcon.hide()
+		if is_instance_valid(_noise_count_label):
+			_noise_count_label.visible = false
+	elif not is_in_house and cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not cat.silenced:
+		$NoiseIcon.show()
+		$NoiseIcon2.hide()
+		if is_instance_valid(_noise_count_label):
+			_noise_count_label.visible = true
+			_noise_count_label.text = "→2"
 	else:
 		$NoiseIcon.hide()
 		$NoiseIcon2.hide()
+		if is_instance_valid(_noise_count_label):
+			_noise_count_label.visible = false
 		
 	if cat != null and show_name:
 		$CatLabel.text = cat.name
@@ -619,6 +635,22 @@ func _ready():
 	badge_sb.set_corner_radius_all(18)
 	_ability_badge.add_theme_stylebox_override("panel", badge_sb)
 	add_child(_ability_badge)
+
+	_noise_count_label = Label.new()
+	_noise_count_label.name = "NoiseCountLabel"
+	_noise_count_label.visible = false
+	_noise_count_label.z_index = 1000
+	_noise_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_noise_count_label.position = $NoiseIcon.position + Vector2(20, -14)
+	_noise_count_label.size = Vector2(52, 28)
+	_noise_count_label.add_theme_color_override("font_color", Color("#FF5252"))
+	_noise_count_label.add_theme_color_override("font_outline_color", Color("#3B0D0D"))
+	_noise_count_label.add_theme_constant_override("outline_size", 5)
+	_noise_count_label.add_theme_font_size_override("font_size", 24)
+	var badge_font = UIStyle.get_font()
+	if badge_font:
+		_noise_count_label.add_theme_font_override("font", badge_font)
+	add_child(_noise_count_label)
 		
 	if cat != null:
 		animate_cat()
@@ -1007,10 +1039,13 @@ func _build_tooltip_text() -> String:
 			cash_txt += "+"
 		chips.append("[color=%s]%s[/color]" % [UIStyle.CASH_HEX_ON_CREAM, cash_txt])
 	if cat.trouble > 0:
-		var noise_txt = "♫ Noise (Silenced)" if cat.silenced else "♫ Noise"
+		var noise_prefix = "♫ ×%d Noise" % cat.trouble if cat.trouble > 1 else "♫ Noise"
+		var noise_txt = "%s (Silenced)" % noise_prefix if cat.silenced else noise_prefix
 		chips.append("[color=%s]%s[/color]" % [UIStyle.NOISE_HEX, noise_txt])
 	elif cat.trouble < 0:
 		chips.append("[color=%s]Quiet (-1 ♫)[/color]" % UIStyle.CASH_HEX_ON_CREAM)
+	elif cat.ability_type == Cat.AbilityType.SET_NOISE_TWO:
+		chips.append("[color=%s]♫ Sets Noise to 2[/color]" % UIStyle.NOISE_HEX)
 	elif cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced:
 		chips.append("[color=%s]Silenced[/color]" % UIStyle.NOISE_HEX)
 

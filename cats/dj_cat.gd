@@ -6,7 +6,7 @@ func get_cash(cats : Array[Cat]):
 	var trouble_count = 0
 	for cat in cats:
 		if not cat.silenced and cat.trouble > 0:
-				trouble_count += 2
+			trouble_count += 2 * cat.trouble
 	return cash + trouble_count
 
 func get_synergy_highlight_color(other: Cat) -> Color:

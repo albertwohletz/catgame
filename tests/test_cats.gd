@@ -22,6 +22,7 @@ func get_tests() -> Array[String]:
 		"test_pokemaster_and_pokemon_cat_stats",
 		"test_copy_cat_stats_and_copyable_abilities",
 		"test_maracas_cat_stats_and_shake_rules",
+		"test_bongo_cat_stats_and_set_noise_to_two_rules",
 	]
 
 func test_all_cat_resources_load_cleanly() -> void:
@@ -124,7 +125,7 @@ func test_clown_cat_scoring() -> void:
 func test_dj_cat_scoring_and_silence() -> void:
 	var dj = load_cat_copy("dj_cat")
 	var noisy1 = load_cat_copy("troublemaker_cat")
-	var noisy2 = load_cat_copy("bongo_cat")
+	var noisy2 = load_cat_copy("cookie_cat")
 	var quiet = load_cat_copy("quiet_cat")
 	assert_eq(dj.get_cash(_cats([dj, noisy1, noisy2, quiet])), 4, "DJ Cat gives +2 cash per active noise cat, ignoring negative trouble")
 	noisy1.silenced = true
@@ -318,3 +319,44 @@ func test_maracas_cat_stats_and_shake_rules() -> void:
 	assert_false(m2.apply_maracas_shake(), "Silenced Maracas Cat rejects shake")
 	assert_eq(m2.cash, 0)
 	assert_eq(m2.trouble, 0)
+
+func test_bongo_cat_stats_and_set_noise_to_two_rules() -> void:
+	var b = load_cat_copy("bongo_cat")
+	assert_eq(b.name, "Bongo Cat")
+	assert_eq(b.cost, 5)
+	assert_eq(b.popularity, 6)
+	assert_eq(b.cash, 0)
+	assert_eq(b.trouble, 0)
+	assert_eq(b.ability_type, Cat.AbilityType.SET_NOISE_TWO)
+	assert_false(b.has_active_ability(), "SET_NOISE_TWO is a passive on-enter trigger")
+	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.SET_NOISE_TWO), "CopyCat cannot copy passive SET_NOISE_TWO")
+	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.SET_NOISE_TWO), "Kirby Cat can copy SET_NOISE_TWO")
+
+	# Check exact delta & enter noise across all starting noise states (-2..2)
+	assert_eq(b.get_enter_noise_delta(-2), 2, "Negative noise (-2) caps Bongo enter noise at +2")
+	assert_eq(b.get_enter_noise_delta(-1), 2, "Negative noise (-1) caps Bongo enter noise at +2")
+	assert_eq(b.get_enter_noise_delta(0), 2, "At 0 noise, Bongo adds +2")
+	assert_eq(b.get_enter_noise_delta(1), 1, "At 1 noise, Bongo adds +1")
+	assert_eq(b.get_enter_noise_delta(2), 0, "At 2 noise, Bongo adds +0")
+
+	assert_eq(b.apply_bongo_enter_noise(0), 2)
+	assert_eq(b.trouble, 2)
+	# Rave & DJ scale with total positive noise (2 -> +4)
+	var rave = load_cat_copy("rave_cat")
+	var dj = load_cat_copy("dj_cat")
+	assert_eq(rave.get_popularity(_cats([rave, b]), 5), 5, "Rave Cat gains +4 Pop from 2-Noise Bongo Cat (1 + 4)")
+	assert_eq(dj.get_cash(_cats([dj, b])), 4, "DJ Cat gains +$4 Cash from 2-Noise Bongo Cat")
+	b.silenced = true
+	assert_eq(rave.get_popularity(_cats([rave, b]), 5), 1, "Rave Cat ignores silenced Bongo Cat")
+	assert_eq(dj.get_cash(_cats([dj, b])), 0, "DJ Cat ignores silenced Bongo Cat")
+	b.silenced = false
+
+	assert_eq(b.apply_bongo_enter_noise(1), 1)
+	assert_eq(b.trouble, 1)
+	assert_eq(b.apply_bongo_enter_noise(2), 0)
+	assert_eq(b.trouble, 0)
+	assert_eq(b.apply_bongo_enter_noise(-1), 2)
+	assert_eq(b.trouble, 2)
+
+	b.clean_up()
+	assert_eq(b.trouble, 0, "clean_up resets Bongo entered noise to 0")

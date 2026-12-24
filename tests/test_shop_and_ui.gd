@@ -46,7 +46,7 @@ func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, 
 	return shop
 
 func test_shop_sorts_cats_and_initializes_stock() -> void:
-	var cheap = load_cat_copy("bongo_cat") # cost 3
+	var cheap = load_cat_copy("fisher_cat") # cost 3
 	var mid = load_cat_copy("chef_cat") # cost 5
 	var star = load_cat_copy("party_cat") # cost 40
 	var owned: Array[Cat] = [load_cat_copy("chef_cat"), load_cat_copy("party_cat")]
@@ -56,7 +56,7 @@ func test_shop_sorts_cats_and_initializes_stock() -> void:
 	await wait_frames(2)
 
 	assert_eq(shop.cats_in_shop.size(), 3)
-	assert_eq(shop.cats_in_shop[0].cat.name, "Bongo Cat", "Cheapest cat should be first")
+	assert_eq(shop.cats_in_shop[0].cat.name, "Fisher Cat", "Cheapest cat should be first")
 	assert_eq(shop.cats_in_shop[1].cat.name, "Chef Cat")
 	assert_eq(shop.cats_in_shop[2].cat.name, "Party Cat", "Most expensive cat should be last")
 	assert_eq(shop.cats_in_shop[1].num_available, 3, "Owning 1 Chef Cat leaves 3 available")
@@ -65,7 +65,7 @@ func test_shop_sorts_cats_and_initializes_stock() -> void:
 	await free_node(shop)
 
 func test_shop_buy_regular_cat_and_sold_out() -> void:
-	var bongo = load_cat_copy("bongo_cat") # cost 3
+	var bongo = load_cat_copy("bongo_cat") # cost 5
 	var owned: Array[Cat] = [
 		load_cat_copy("bongo_cat"),
 		load_cat_copy("bongo_cat"),
@@ -80,7 +80,7 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 	item._on_buy_button_pressed()
 	await wait_frames(2)
 
-	assert_eq(shop.popularity, 7, "Buying cost-3 cat deducts 3 popularity")
+	assert_eq(shop.popularity, 5, "Buying cost-5 cat deducts 5 popularity")
 	assert_eq(shop.current_cats.size(), 4, "Purchased cat added to deck")
 	assert_ne(shop.current_cats[3], bongo, "Purchased cat should be duplicated, not shared template")
 	assert_eq(item.num_available, 0)
@@ -494,7 +494,7 @@ func test_view_deck_scrolls_sorts_and_groups_duplicates() -> void:
 	await free_node(vd)
 
 func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:
-	var bongo = load_cat_copy("bongo_cat") # cost 3
+	var bongo = load_cat_copy("bongo_cat") # cost 5
 	var avail: Array[Cat] = [bongo]
 	# Already own 3 -> only 1 left so buying triggers SOLD OUT
 	var owned: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("bongo_cat"), load_cat_copy("bongo_cat")]
@@ -507,7 +507,7 @@ func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:
 
 	var card = shop.cats_in_shop[0]
 	card._on_buy_button_pressed()
-	assert_eq(shop.popularity, 2)
+	assert_eq(shop.popularity, 0)
 	assert_eq(shop.current_cats.size(), 4)
 	assert_eq(card.num_available, 0)
 	assert_true(card.get_node("SoldOut").visible, "Buying last copy marks Sold Out")
@@ -629,7 +629,7 @@ func test_tap_to_inspect_tooltips_and_long_press_on_touch() -> void:
 	assert_eq(shop.popularity, 10, "Tapping cat sprite in Shop must not buy the cat")
 	shop.cats_in_shop[0]._on_buy_button_pressed()
 	assert_false(shop_cat_node.is_tooltip_pinned(), "Buying cat dismisses pinned tooltip")
-	assert_eq(shop.popularity, 7)
+	assert_eq(shop.popularity, 5)
 	await free_node(shop)
 
 	# 3. ViewDeck: browse mode taps inspect; fetch mode short tap picks, long-press inspects without picking

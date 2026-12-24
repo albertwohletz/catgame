@@ -46,6 +46,7 @@ func get_tests() -> Array[String]:
 		"test_score_cat_handles_freed_sprite_mid_animation",
 		"test_ability_and_hotkey_safeguards",
 		"test_maracas_cat_shake_barista_librarian_and_copy_interactions",
+		"test_bongo_cat_set_noise_to_two_all_levels_and_interactions",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -1341,7 +1342,7 @@ func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	var librarian = load_cat_copy("therapist_cat") # -1 pop, -1 cash
 	var rave = load_cat_copy("rave_cat") # 1 pop, 0 cash
 	var dj = load_cat_copy("dj_cat") # 0 pop, 0 cash
-	var bongo_silenced = load_cat_copy("bongo_cat") # 5 pop, 0 cash, +1 noise
+	var bongo_silenced = load_cat_copy("bongo_cat") # 6 pop, 0 cash, sets noise to 2 on enter
 	var roomba_active = load_cat_copy("troublemaker_cat") # 2 pop, 0 cash, +1 noise
 	var house = _spawn_house([librarian, rave, dj, bongo_silenced, roomba_active], 6)
 	await wait_frames(1)
@@ -1357,7 +1358,7 @@ func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	assert_false(roomba_active.silenced, "Roomba Cat admitted after silence stays noisy")
 
 	# Expected preview & scored values:
-	# Pop: Librarian(-1) + Rave(1 + 2*1 = 3) + DJ(0) + Bongo(5) + Roomba(2) = 9 (NOT 11!)
+	# Pop: Librarian(-1) + Rave(1 + 2*1 = 3) + DJ(0) + Bongo(6) + Roomba(2) = 10
 	# Cash: Librarian(-1) + DJ(0 + 2*1 = 2) = 1 (NOT 3!)
 	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 3)
 	assert_eq(dj.get_cash(house.cats_inside), 2)
@@ -1365,7 +1366,7 @@ func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	house.end_day()
 	await tree.create_timer(house.score_animation_delay * 2 + 0.08).timeout
 
-	assert_eq(house.total_pop, 9, "End-day scoring for Rave Cat must exclude silenced noisy cats")
+	assert_eq(house.total_pop, 10, "End-day scoring for Rave Cat must exclude silenced noisy cats")
 	assert_eq(house.total_cash, 1, "End-day scoring for DJ Cat must exclude silenced noisy cats")
 	assert_false(bongo_silenced.silenced, "Silenced flag resets during cleanup AFTER scoring finishes")
 	await free_node(house)
@@ -1636,3 +1637,144 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(cc.trouble, 0, "CopyCat resets noise on cleanup")
 	assert_eq(cc.ability_type, Cat.AbilityType.COPY_CAT)
 	await free_node(h4)
+
+func test_bongo_cat_set_noise_to_two_all_levels_and_interactions() -> void:
+	# 1. Entering at 0 -> +2 Noise, second Bongo at 2 -> +0 Noise (no bust!), dynamic Noise Chance, Rave/DJ synergy, UI badges
+	var b1 = load_cat_copy("bongo_cat")
+	var b2 = load_cat_copy("bongo_cat")
+	var rave = load_cat_copy("rave_cat")
+	var dj = load_cat_copy("dj_cat")
+	var chill = load_cat_copy("chill_cat")
+	var house = _spawn_house([b1, b2, rave, dj, chill], 6)
+	await wait_frames(1)
+
+	# Before any Bongo enters (trouble == 0), both outside Bongos count in calculate_trouble_chance()
+	assert_eq(house.calculate_trouble_chance(), 2, "At 0 Noise, outside Bongo Cats count as noise-adding draws")
+
+	_admit_specific_cat(house, rave)
+	_admit_specific_cat(house, dj)
+	var speaker_tex = preload("res://sprites/icons/speaker.png")
+
+	var b1_sp = _admit_specific_cat(house, b1)
+	assert_eq(b1.trouble, 2, "Bongo entering at 0 Noise adds +2 Noise")
+	assert_eq(house.trouble, 2, "House noise jumps 0 -> 2")
+	assert_false(house.day_over, "Jumping 0 -> 2 must NOT bust")
+	assert_true(house.get_node("Sounds/Alert").playing, "Jumping 0 -> 2 triggers 2-Noise warning alert")
+	assert_true(b1_sp.get_node("NoiseIcon").visible)
+	assert_eq(b1_sp.get_node("NoiseIcon").texture, speaker_tex, "Bongo Cat uses standard speaker Noise icon in House")
+	assert_true(b1_sp.get_node("NoiseCountLabel").visible, "2-Noise Bongo displays x2 badge")
+	assert_eq(b1_sp.get_node("NoiseCountLabel").text, "×2")
+	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 5, "Rave Cat gains +4 Pop from 2-Noise Bongo (1 + 4)")
+	assert_eq(dj.get_cash(house.cats_inside), 4, "DJ Cat gains +$4 Cash from 2-Noise Bongo")
+
+	# Now at 2 Noise, the remaining outside Bongo Cat adds +0 Noise -> Noise Chance drops to 0!
+	assert_eq(house.calculate_trouble_chance(), 0, "At 2 Noise, outside Bongo Cat cannot bust and counts as 0 in Noise Chance")
+
+	var b2_sp = _admit_specific_cat(house, b2)
+	assert_eq(b2.trouble, 0, "Bongo entering at 2 Noise adds +0 Noise")
+	assert_eq(house.trouble, 2, "House noise stays at 2 (no bust!)")
+	assert_false(house.day_over, "Second Bongo entering at 2 Noise must NOT bust")
+	assert_false(b2_sp.get_node("NoiseIcon").visible, "0-Noise Bongo hides Noise icon in house")
+	assert_false(b2_sp.get_node("NoiseCountLabel").visible)
+
+	house.end_day()
+	assert_false(b2_sp.get_node("NoiseIcon").visible, "0-Noise Bongo keeps Noise icon hidden during end-of-day scoring")
+	await tree.create_timer(0.18).timeout
+	assert_eq(b1.trouble, 0, "End-of-day cleanup resets Bongo entered noise back to 0")
+	assert_eq(b2.trouble, 0)
+	await free_node(house)
+
+	# 2. Entering at 1 Noise -> +1 Noise, and entering at negative noise (-1 and -2) caps at +2 Noise!
+	var r1 = load_cat_copy("troublemaker_cat")
+	var b_from_1 = load_cat_copy("bongo_cat")
+	var h2 = _spawn_house([r1, b_from_1], 5)
+	await wait_frames(1)
+	var r1_sp = _admit_specific_cat(h2, r1)
+	assert_eq(h2.trouble, 1)
+	assert_eq(r1_sp.get_node("NoiseIcon").texture, speaker_tex, "Regular noisy cats use standard speaker icon")
+	var bf1_sp = _admit_specific_cat(h2, b_from_1)
+	assert_eq(b_from_1.trouble, 1, "Bongo entering at 1 Noise adds +1 Noise")
+	assert_eq(h2.trouble, 2)
+	assert_true(bf1_sp.get_node("NoiseIcon").visible)
+	assert_eq(bf1_sp.get_node("NoiseIcon").texture, speaker_tex, "1-Noise Bongo displays standard speaker icon")
+	assert_false(bf1_sp.get_node("NoiseCountLabel").visible, "1-Noise Bongo shows speaker without x2 badge")
+	h2.boot_cat(b_from_1)
+	assert_eq(b_from_1.trouble, 0, "Booting Bongo Cat resets its entered noise immediately")
+	await free_node(h2)
+
+	var hp1 = load_cat_copy("headphone_cat")
+	var hp2 = load_cat_copy("headphone_cat")
+	var b_neg1 = load_cat_copy("bongo_cat")
+	var h3 = _spawn_house([hp1, b_neg1], 5)
+	await wait_frames(1)
+	_admit_specific_cat(h3, hp1)
+	assert_eq(h3.trouble, -1)
+	_admit_specific_cat(h3, b_neg1)
+	assert_eq(b_neg1.trouble, 2, "Bongo entering at -1 Noise caps at +2 Noise")
+	assert_eq(h3.trouble, 1, "-1 + 2 = 1 Noise")
+	await free_node(h3)
+
+	var b_neg2 = load_cat_copy("bongo_cat")
+	var h4 = _spawn_house([hp1.duplicate(true), hp2, b_neg2], 5)
+	await wait_frames(1)
+	_admit_specific_cat(h4, h4.cats_outside[0])
+	_admit_specific_cat(h4, hp2)
+	assert_eq(h4.trouble, -2)
+	_admit_specific_cat(h4, b_neg2)
+	assert_eq(b_neg2.trouble, 2, "Bongo entering at -2 Noise caps at +2 Noise")
+	assert_eq(h4.trouble, 0, "-2 + 2 = 0 Noise")
+	await free_node(h4)
+
+	# 3. Kirby copying Bongo at 2 Noise adds +0 Noise (safe!); copying after Librarian silence at 0 Noise sets noise to 2!
+	var b_src = load_cat_copy("bongo_cat")
+	var k1 = load_cat_copy("kirby_cat")
+	var k2 = load_cat_copy("kirby_cat")
+	var lib = load_cat_copy("therapist_cat")
+	var h5 = _spawn_house([b_src, k1, k2, lib], 6)
+	await wait_frames(1)
+	var bs_sp = _admit_specific_cat(h5, b_src)
+	var k1_sp = _admit_specific_cat(h5, k1)
+	var k2_sp = _admit_specific_cat(h5, k2)
+	var lib_sp = _admit_specific_cat(h5, lib)
+	assert_eq(h5.trouble, 2)
+
+	# Kirby 1 copies Bongo while house is at 2 Noise -> +0 Noise, no bust!
+	h5._on_click_cat(k1, k1_sp)
+	h5._on_click_cat(b_src, bs_sp)
+	assert_eq(k1.ability_type, Cat.AbilityType.SET_NOISE_TWO)
+	assert_eq(k1.popularity, 6)
+	assert_eq(k1.trouble, 0, "Kirby copying Bongo at 2 Noise adds +0 Noise")
+	assert_eq(h5.trouble, 2)
+	assert_false(h5.day_over, "Kirby copying Bongo at 2 Noise must NOT bust")
+
+	# Librarian silences Bongo -> house drops to 0 Noise; Kirby 2 copies Bongo -> jumps 0 -> 2!
+	h5._on_click_cat(lib, lib_sp)
+	assert_eq(h5.trouble, 0)
+	h5._on_click_cat(k2, k2_sp)
+	h5._on_click_cat(b_src, bs_sp)
+	assert_eq(k2.trouble, 2, "Kirby copying Bongo at 0 Noise sets noise to 2 (+2)")
+	assert_eq(h5.trouble, 2)
+	assert_eq(k2_sp.get_node("NoiseIcon").texture, speaker_tex, "Kirby copying Bongo uses standard speaker Noise icon")
+
+	h5.end_day()
+	await tree.create_timer(0.18).timeout
+	assert_eq(b_src.trouble, 0)
+	assert_eq(k1.trouble, 0)
+	assert_eq(k2.trouble, 0)
+	assert_eq(k2.ability_type, Cat.AbilityType.COPY_CAT)
+	await free_node(h5)
+
+	# 4. Non-house card (Shop / Deck / Peek) shows red speaker + "→2" badge and tooltip
+	var CatInHouseScene = preload("res://cat_in_house.tscn")
+	var card = CatInHouseScene.instantiate()
+	card.cat = load_cat_copy("bongo_cat")
+	card.interactive_in_house = false
+	tree.root.add_child(card)
+	await wait_frames(1)
+	assert_true(card.get_node("NoiseIcon").visible, "Shop/Deck Bongo shows Noise speaker icon")
+	assert_eq(card.get_node("NoiseIcon").texture, speaker_tex, "Shop/Deck Bongo uses standard speaker texture")
+	assert_true(card.get_node("NoiseCountLabel").visible, "Shop/Deck Bongo shows ->2 badge")
+	assert_eq(card.get_node("NoiseCountLabel").text, "→2")
+	assert_contains(card.get_cat_tooltip_text(), "Sets Noise to 2")
+	assert_contains(card.get_cat_tooltip_text(), "Noise < 0")
+	await free_node(card)
