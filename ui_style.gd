@@ -48,6 +48,35 @@ const BTN_CREAM_PRESSED := Color("#EBD0A0")
 const BTN_DISABLED_BG := Color("#B8ACA0")
 const BTN_DISABLED_BORDER := Color("#7D7369")
 
+# -1 = auto-detect, 0 = force desktop, 1 = force mobile web (for tests/previews)
+static var _mobile_web_override: int = -1
+
+static func set_mobile_web_override(mode: int) -> void:
+	_mobile_web_override = mode
+
+static func is_mobile_web() -> bool:
+	if _mobile_web_override >= 0:
+		return _mobile_web_override == 1
+	if not OS.has_feature("web"):
+		return false
+	if OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		return true
+	if Engine.has_singleton("JavaScriptBridge"):
+		var js = Engine.get_singleton("JavaScriptBridge")
+		if js != null:
+			var detected = js.eval(
+				"(function(){ try {" +
+				" var ua = navigator.userAgent || '';" +
+				" if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;" +
+				" if (navigator.maxTouchPoints > 1 && /MacIntel|Macintosh/i.test(ua)) return true;" +
+				" if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.matchMedia('(hover: none)').matches) return true;" +
+				" return false; } catch(e){ return false; } })()",
+				true
+			)
+			if bool(detected):
+				return true
+	return false
+
 static func get_font() -> Font:
 	return ResourceLoader.load(FONT_PATH)
 

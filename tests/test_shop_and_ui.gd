@@ -31,6 +31,7 @@ func get_tests() -> Array[String]:
 		"test_view_deck_scrolls_sorts_and_groups_duplicates",
 		"test_shop_undo_restores_cats_sold_out_and_tower_upgrades",
 		"test_tap_to_inspect_tooltips_and_long_press_on_touch",
+		"test_mobile_web_only_larger_house_and_shop_buttons",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -686,3 +687,109 @@ func test_tap_to_inspect_tooltips_and_long_press_on_touch() -> void:
 	assert_true(house.targeting_ability, "Short tap on active cat triggers its ability normally")
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	await free_node(house)
+
+func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
+	var HouseScene = preload("res://house.tscn")
+
+	# 1. Desktop (default) must NOT enlarge buttons
+	UIStyle.set_mobile_web_override(-1)
+	assert_false(UIStyle.is_mobile_web(), "Desktop headless/native must not be detected as mobile web")
+
+	var desktop_house = HouseScene.instantiate()
+	var d_cats: Array[Cat] = [load_cat_copy("chill_cat"), load_cat_copy("bongo_cat")]
+	desktop_house.cat_resources = d_cats
+	desktop_house.cat_tower_size = 5
+	tree.root.add_child(desktop_house)
+	await wait_frames(2)
+
+	var d_end: Button = desktop_house.get_node("EndDayButton")
+	var d_next: Button = desktop_house.get_node("NextCatButton")
+	var d_view: Button = desktop_house.get_node("ViewDeckButton")
+	var d_end_size = d_end.size
+	var d_next_size = d_next.size
+	var d_view_size = d_view.size
+	assert_eq(d_end.position, Vector2(1350, 352), "Desktop End Day keeps original position")
+	assert_eq(d_end_size.x, 320.0, "Desktop End Day button keeps original width")
+	assert_eq(d_next.position, Vector2(1324, 892), "Desktop Next Cat keeps original position")
+	assert_eq(d_next_size.x, 372.0, "Desktop Next Cat button keeps original width")
+	assert_eq(d_view.position, Vector2(1324, 986), "Desktop View Cats keeps original position")
+	assert_eq(d_view_size.x, 372.0, "Desktop View Cats button keeps original width")
+	var d_end_font = d_end.get_theme_font_size("font_size")
+	var d_next_font = d_next.get_theme_font_size("font_size")
+	var d_view_font = d_view.get_theme_font_size("font_size")
+	await free_node(desktop_house)
+
+	var desktop_shop = _spawn_shop([load_cat_copy("bongo_cat")], d_cats.duplicate(), 20, 10)
+	await wait_frames(2)
+	var d_shop_view: Button = desktop_shop.get_node("ViewDeckBtn")
+	var d_shop_end: Button = desktop_shop.get_node("EndDay")
+	var d_shop_view_size = d_shop_view.size
+	var d_shop_end_size = d_shop_end.size
+	assert_eq(d_shop_view_size, Vector2(226, 88), "Desktop Shop View Cats button keeps original size")
+	assert_eq(d_shop_end_size, Vector2(236, 88), "Desktop Shop Next Day button keeps original size")
+	await free_node(desktop_shop)
+
+	# 2. Mobile Web mode enlarges End Day, Next Cat, and View Cats without overlaps
+	UIStyle.set_mobile_web_override(1)
+	assert_true(UIStyle.is_mobile_web())
+
+	var mobile_house = HouseScene.instantiate()
+	var m_cats: Array[Cat] = [
+		load_cat_copy("party_cat"),
+		load_cat_copy("party_cat"),
+		load_cat_copy("party_cat"),
+		load_cat_copy("party_cat"),
+		load_cat_copy("chill_cat"),
+	]
+	mobile_house.cat_resources = m_cats
+	mobile_house.cat_tower_size = 6
+	tree.root.add_child(mobile_house)
+	await wait_frames(2)
+
+	var m_end: Button = mobile_house.get_node("EndDayButton")
+	var m_next: Button = mobile_house.get_node("NextCatButton")
+	var m_view: Button = mobile_house.get_node("ViewDeckButton")
+	var m_settings: Button = mobile_house.get_node("SettingsButton")
+
+	assert_true(m_end.size.x > d_end_size.x and m_end.size.y > d_end_size.y, "Mobile web End Day button is larger")
+	assert_true(m_next.size.x > d_next_size.x and m_next.size.y > d_next_size.y, "Mobile web Next Cat button is larger")
+	assert_true(m_view.size.x > d_view_size.x and m_view.size.y > d_view_size.y, "Mobile web View Cats button is larger")
+	assert_true(m_end.get_theme_font_size("font_size") > d_end_font, "Mobile web End Day uses larger font")
+	assert_true(m_next.get_theme_font_size("font_size") > d_next_font, "Mobile web Next Cat uses larger font")
+	assert_true(m_view.get_theme_font_size("font_size") > d_view_font, "Mobile web View Cats uses larger font")
+
+	# Non-overlap checks: UI card, Peek card, Next Cat, View Cats, Settings button
+	var end_rect = Rect2(m_end.position, m_end.size)
+	var next_rect = Rect2(m_next.position, m_next.size)
+	var view_rect = Rect2(m_view.position, m_view.size)
+	var settings_rect = Rect2(m_settings.position, m_settings.size)
+	var ui_rect = Rect2(mobile_house.get_node("UI").position + Vector2(0, 8), Vector2(568, 300))
+	var peek_card: Control = mobile_house.get_node("Door/PeekCard")
+	var peek_rect = Rect2(mobile_house.get_node("Door").position + peek_card.position, peek_card.size)
+
+	assert_false(end_rect.intersects(ui_rect), "Mobile End Day must not overlap UI HUD card")
+	assert_false(end_rect.intersects(peek_rect), "Mobile End Day must not overlap Peek card")
+	assert_false(next_rect.intersects(peek_rect), "Mobile Next Cat must not overlap Peek card")
+	assert_false(next_rect.intersects(view_rect), "Mobile Next Cat must not overlap View Cats")
+	assert_false(view_rect.intersects(settings_rect), "Mobile View Cats must not overlap Settings button")
+
+	# Dynamic restyling (4★ Win state & Bust state) must preserve the larger mobile font size
+	mobile_house._update_end_day_button(4)
+	assert_eq(m_end.text, "★ Win Game! ★")
+	assert_eq(m_end.get_theme_font_size("font_size"), 50, "Win state preserves mobile web End Day font size")
+	mobile_house._update_end_day_button(0)
+	assert_eq(m_end.get_theme_font_size("font_size"), 50, "Returning to normal preserves mobile web End Day font size")
+	mobile_house.lose_day(true)
+	assert_eq(m_end.get_theme_font_size("font_size"), 50, "Bust Continue state preserves mobile web End Day font size")
+	await free_node(mobile_house)
+
+	var mobile_shop = _spawn_shop([load_cat_copy("bongo_cat")], d_cats.duplicate(), 20, 10)
+	await wait_frames(2)
+	var m_shop_view: Button = mobile_shop.get_node("ViewDeckBtn")
+	var m_shop_end: Button = mobile_shop.get_node("EndDay")
+	assert_true(m_shop_view.size.y > 88.0, "Mobile web Shop View Cats button is taller")
+	assert_true(m_shop_end.size.y > 88.0, "Mobile web Shop Next Day button is taller")
+	assert_false(Rect2(m_shop_view.position, m_shop_view.size).intersects(Rect2(m_shop_end.position, m_shop_end.size)))
+	await free_node(mobile_shop)
+
+	UIStyle.set_mobile_web_override(-1)

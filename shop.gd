@@ -66,12 +66,21 @@ func _apply_shop_theme() -> void:
 	$DayLabel.add_theme_font_size_override("font_size", 54)
 
 	# Action buttons + bottom-right Mute button (consistent with House)
-	UIStyle.style_button($ViewDeckBtn, "cream", 30, 22)
-	$ViewDeckBtn.position = Vector2(1324, 956)
-	$ViewDeckBtn.size = Vector2(226, 88)
-	UIStyle.style_button($EndDay, "green", 34, 22)
-	$EndDay.position = Vector2(1564, 956)
-	$EndDay.size = Vector2(236, 88)
+	var mobile = UIStyle.is_mobile_web()
+	UIStyle.style_button($ViewDeckBtn, "cream", 36 if mobile else 30, 24 if mobile else 22)
+	if mobile:
+		$ViewDeckBtn.position = Vector2(1310, 944)
+		$ViewDeckBtn.size = Vector2(238, 112)
+	else:
+		$ViewDeckBtn.position = Vector2(1324, 956)
+		$ViewDeckBtn.size = Vector2(226, 88)
+	UIStyle.style_button($EndDay, "green", 38 if mobile else 34, 24 if mobile else 22)
+	if mobile:
+		$EndDay.position = Vector2(1560, 944)
+		$EndDay.size = Vector2(244, 112)
+	else:
+		$EndDay.position = Vector2(1564, 956)
+		$EndDay.size = Vector2(236, 88)
 
 	_mute_btn = Button.new()
 	_mute_btn.name = "MuteButton"
@@ -99,8 +108,8 @@ func _apply_shop_theme() -> void:
 	_undo_btn.name = "UndoButton"
 	_undo_btn.text = "← Undo"
 	_undo_btn.disabled = true
-	_undo_btn.position = Vector2(1324, 882)
-	_undo_btn.size = Vector2(376, 60)
+	_undo_btn.position = Vector2(1310, 868) if mobile else Vector2(1324, 882)
+	_undo_btn.size = Vector2(390, 62) if mobile else Vector2(376, 60)
 	_undo_btn.clip_text = true
 	UIStyle.style_button(_undo_btn, "amber", 24, 18)
 	_undo_btn.pressed.connect(undo_last_purchase)

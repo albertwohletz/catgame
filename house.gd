@@ -844,7 +844,7 @@ func lose_day(trouble: bool):
 			sp.refresh_display()
 	$UI.visible = false
 	$EndDayButton.text = "Continue →"
-	UIStyle.style_button($EndDayButton, "coral", 34, 22)
+	UIStyle.style_button($EndDayButton, "coral", _get_end_day_font_size(34), _get_end_day_radius())
 	_end_day_win_styled = false
 	if trouble:
 		$TroublePanel.show()
@@ -908,33 +908,56 @@ func _ready():
 	refresh_ui()
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 
+func _get_end_day_font_size(desktop_size: int = 34) -> int:
+	return 50 if UIStyle.is_mobile_web() else desktop_size
+
+func _get_end_day_radius() -> int:
+	return 28 if UIStyle.is_mobile_web() else 22
+
 func _style_house_controls() -> void:
+	var mobile = UIStyle.is_mobile_web()
 	# Clean, non-overlapping cozy hierarchy centered around the painted door (door x=1370..1650, y=472..875)
-	UIStyle.style_button($EndDayButton, "amber", 34, 22)
+	UIStyle.style_button($EndDayButton, "amber", _get_end_day_font_size(34), _get_end_day_radius())
 	$EndDayButton.scale = Vector2.ONE
-	$EndDayButton.position = Vector2(1350, 352)
-	$EndDayButton.size = Vector2(320, 76)
+	if mobile:
+		$EndDayButton.position = Vector2(1328, 340)
+		$EndDayButton.size = Vector2(568, 124)
+	else:
+		$EndDayButton.position = Vector2(1350, 352)
+		$EndDayButton.size = Vector2(320, 76)
 	_end_day_win_styled = false
 
-	UIStyle.style_button($NextCatButton, "green", 34, 22)
+	UIStyle.style_button($NextCatButton, "green", 50 if mobile else 34, 28 if mobile else 22)
 	$NextCatButton.scale = Vector2.ONE
-	$NextCatButton.position = Vector2(1324, 892)
-	$NextCatButton.size = Vector2(372, 80)
+	if mobile:
+		$NextCatButton.position = Vector2(1328, 814)
+		$NextCatButton.size = Vector2(568, 126)
+	else:
+		$NextCatButton.position = Vector2(1324, 892)
+		$NextCatButton.size = Vector2(372, 80)
 
-	UIStyle.style_button($ViewDeckButton, "cream", 30, 18)
+	UIStyle.style_button($ViewDeckButton, "cream", 44 if mobile else 30, 24 if mobile else 18)
 	$ViewDeckButton.scale = Vector2.ONE
-	$ViewDeckButton.position = Vector2(1324, 986)
-	$ViewDeckButton.size = Vector2(372, 66)
+	if mobile:
+		$ViewDeckButton.position = Vector2(1328, 956)
+		$ViewDeckButton.size = Vector2(468, 102)
+	else:
+		$ViewDeckButton.position = Vector2(1324, 986)
+		$ViewDeckButton.size = Vector2(372, 66)
 
 	$SettingsButton.modulate = Color.WHITE
 	$SettingsButton.scale = Vector2.ONE
 	$SettingsButton.expand_icon = true
-	UIStyle.style_button($SettingsButton, "icon_cream", 0, 40)
+	UIStyle.style_button($SettingsButton, "icon_cream", 0, 42 if mobile else 40)
 	$SettingsButton.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
 	$SettingsButton.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	$SettingsButton.add_theme_color_override("icon_pressed_color", UIStyle.WOOD_DARK)
-	$SettingsButton.position = Vector2(1812, 972)
-	$SettingsButton.size = Vector2(80, 80)
+	if mobile:
+		$SettingsButton.position = Vector2(1812, 965)
+		$SettingsButton.size = Vector2(84, 84)
+	else:
+		$SettingsButton.position = Vector2(1812, 972)
+		$SettingsButton.size = Vector2(80, 80)
 
 func _setup_bust_banners() -> void:
 	# 1. Noise Bust alert card next to the waking angry cat on top of the tower
@@ -1040,10 +1063,11 @@ func _setup_bust_banners() -> void:
 		$OverflowLabel.modulate = Color(1, 1, 1, 0)
 
 func _setup_peek_card() -> void:
+	var peek_y_shift: float = -70.0 if UIStyle.is_mobile_web() else 0.0
 	_peek_card = Panel.new()
 	_peek_card.name = "PeekCard"
 	_peek_card.visible = false
-	_peek_card.position = Vector2(236, 200)
+	_peek_card.position = Vector2(236, 200 + peek_y_shift)
 	_peek_card.size = Vector2(310, 286)
 	_peek_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 18, 4, 8, 0, 0))
 	$Door.add_child(_peek_card)
@@ -1059,9 +1083,9 @@ func _setup_peek_card() -> void:
 	title.add_theme_font_size_override("font_size", 26)
 	_peek_card.add_child(title)
 
-	$Door/DoorCat.position = Vector2(314, 252)
+	$Door/DoorCat.position = Vector2(314, 252 + peek_y_shift)
 	var kick_btn: Button = $Door/DoorButton
-	kick_btn.position = Vector2(304, 416)
+	kick_btn.position = Vector2(304, 416 + peek_y_shift)
 	kick_btn.size = Vector2(174, 54)
 	kick_btn.text = "Kick"
 	kick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1072,12 +1096,12 @@ func _update_end_day_button(stars: int) -> void:
 	if can_win:
 		$EndDayButton.text = "★ Win Game! ★"
 		if not _end_day_win_styled:
-			UIStyle.style_button($EndDayButton, "gold_win", 34, 22)
+			UIStyle.style_button($EndDayButton, "gold_win", _get_end_day_font_size(34), _get_end_day_radius())
 			_end_day_win_styled = true
 	else:
 		$EndDayButton.text = "End Day"
 		if _end_day_win_styled:
-			UIStyle.style_button($EndDayButton, "amber", 36, 22)
+			UIStyle.style_button($EndDayButton, "amber", _get_end_day_font_size(36), _get_end_day_radius())
 			_end_day_win_styled = false
 
 func set_audio_muted(muted: bool) -> void:
