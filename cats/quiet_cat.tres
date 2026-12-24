@@ -7,8 +7,8 @@
 resource_local_to_scene = true
 script = ExtResource("2_poul4")
 name = "Sshhh Cat"
-cost = 4
-popularity = 1
+cost = 5
+popularity = 0
 cash = 0
 trouble = -1
 ability_description = "Cancels one [color=red]♫ Noise[/color]."

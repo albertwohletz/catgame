@@ -8,8 +8,8 @@ resource_local_to_scene = true
 script = ExtResource("2_poul4")
 name = "Librarian Cat"
 cost = 7
-popularity = 0
-cash = 0
+popularity = -1
+cash = -1
 trouble = 0
 ability_description = "Silences all causes [color=red]Noise[/color] from all cats in the house."
 animated_sprite = ExtResource("1_stofa")

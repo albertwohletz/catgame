@@ -7,7 +7,7 @@
 resource_local_to_scene = true
 script = ExtResource("1_soedx")
 name = "DBZ Cat"
-cost = 12
+cost = 9
 popularity = 0
 cash = 0
 trouble = 0

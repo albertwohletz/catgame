@@ -7,8 +7,8 @@
 resource_local_to_scene = true
 script = ExtResource("2_poul4")
 name = "King Cat"
-cost = 11
-popularity = 1
+cost = 8
+popularity = 2
 cash = 2
 trouble = 0
 ability_description = "Adds two extra cats from outside to the tree and scores them."

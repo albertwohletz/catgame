@@ -1337,7 +1337,7 @@ func test_pokemaster_summon_all_pokemon_and_edge_cases() -> void:
 
 func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	# Rave Cat (+1 base pop, +2/unsilenced noise) & DJ Cat (+0 base cash, +2/unsilenced noise)
-	var librarian = load_cat_copy("therapist_cat") # 0 pop, 0 cash
+	var librarian = load_cat_copy("therapist_cat") # -1 pop, -1 cash
 	var rave = load_cat_copy("rave_cat") # 1 pop, 0 cash
 	var dj = load_cat_copy("dj_cat") # 0 pop, 0 cash
 	var bongo_silenced = load_cat_copy("bongo_cat") # 5 pop, 0 cash, +1 noise
@@ -1356,16 +1356,16 @@ func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	assert_false(roomba_active.silenced, "Roomba Cat admitted after silence stays noisy")
 
 	# Expected preview & scored values:
-	# Pop: Librarian(0) + Rave(1 + 2*1 = 3) + DJ(0) + Bongo(5) + Roomba(2) = 10 (NOT 12!)
-	# Cash: DJ(0 + 2*1 = 2) = 2 (NOT 4!)
+	# Pop: Librarian(-1) + Rave(1 + 2*1 = 3) + DJ(0) + Bongo(5) + Roomba(2) = 9 (NOT 11!)
+	# Cash: Librarian(-1) + DJ(0 + 2*1 = 2) = 1 (NOT 3!)
 	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 3)
 	assert_eq(dj.get_cash(house.cats_inside), 2)
 
 	house.end_day()
 	await tree.create_timer(house.score_animation_delay * 2 + 0.08).timeout
 
-	assert_eq(house.total_pop, 10, "End-day scoring for Rave Cat must exclude silenced noisy cats")
-	assert_eq(house.total_cash, 2, "End-day scoring for DJ Cat must exclude silenced noisy cats")
+	assert_eq(house.total_pop, 9, "End-day scoring for Rave Cat must exclude silenced noisy cats")
+	assert_eq(house.total_cash, 1, "End-day scoring for DJ Cat must exclude silenced noisy cats")
 	assert_false(bongo_silenced.silenced, "Silenced flag resets during cleanup AFTER scoring finishes")
 	await free_node(house)
 
