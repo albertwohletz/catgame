@@ -34,6 +34,8 @@ func has_power_bounce() -> bool:
 	return false
 
 func get_animation_state() -> String:
+	if ability_type == AbilityType.SHAKE_MARACAS:
+		return "shake" if (_maracas_shaken_cash > 0 and not silenced) else "default"
 	return ""
 
 func get_synergy_highlight_color(_other: Cat) -> Color:

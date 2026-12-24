@@ -1511,8 +1511,18 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 1, "Unshaken Maracas adds 0 bonus to Rave Cat (base 1 Pop)")
 	assert_eq(dj.get_cash(house.cats_inside), 0)
 
+	var m_anim: AnimatedSprite2D = m_sp.get_node("AnimatedSprite")
+	assert_eq(m_anim.animation, &"default", "Unshaken Maracas Cat stays on default idle pose")
+	assert_eq(m_anim.sprite_frames.get_frame_count(&"default"), 1, "Unshaken default pose is static (1 frame)")
+	assert_eq(m_anim.sprite_frames.get_frame_count(&"shake"), 80, "Shake animation preserves all 80 maracas frames")
+	assert_eq(m_anim.sprite_frames.get_animation_speed(&"shake"), 60.0, "Shake animation runs at 4x speed (60 FPS)")
+	assert_true(m_sp.has_procedural_idle(), "Unshaken Maracas Cat uses gentle procedural idle")
+
 	house._on_click_cat(maracas, m_sp)
 	assert_true(maracas.ability_used, "Clicking Maracas consumes its shake ability")
+	assert_eq(m_anim.animation, &"shake", "Triggering Maracas plays the shake animation")
+	assert_true(m_anim.is_playing(), "Maracas shake animation is actively playing")
+	assert_false(m_sp.has_procedural_idle(), "Shaking Maracas disables procedural idle")
 	assert_eq(maracas.cash, 3, "Shaking Maracas grants +$3 Cash")
 	assert_eq(maracas.trouble, 1, "Shaking Maracas adds +1 Noise")
 	assert_eq(house.trouble, 1, "House noise increases by 1 after shaking Maracas")
@@ -1521,6 +1531,12 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_false(m_sp.get_node("AbilityIcon").visible, "Ability icon hides after shaking Maracas")
 	assert_eq(house.get_node("Sounds/MaracasCash").stream.resource_path, "res://sounds/maracas_shake.wav", "Maracas uses dedicated maracas shake SFX")
 	assert_true(house.get_node("Sounds/MaracasCash").playing, "Maracas plays shake sound on trigger")
+	# Rebuilding cat sprites mid-day must preserve the active shake animation
+	house.display_cats(house.cats_inside)
+	await wait_frames(1)
+	var m_rebuilt_sp = house.cat_sprites[house.cats_inside.find(maracas)]
+	assert_eq(m_rebuilt_sp.get_node("AnimatedSprite").animation, &"shake", "Rebuilt sprite keeps playing shake animation while shaken")
+	b_sp = house.cat_sprites[house.cats_inside.find(barista)]
 	var shake_fx_count = 0
 	for fx in tree.get_nodes_in_group("cat_ability_effects"):
 		if fx.kind == CatAbilityEffects.EffectKind.MARACAS_SHAKE:
@@ -1556,10 +1572,12 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	h2._on_click_cat(m_shaken, m_sh_sp)
 	assert_eq(h2.trouble, 1)
 	assert_eq(m_shaken.cash, 3)
+	assert_eq(m_sh_sp.get_node("AnimatedSprite").animation, &"shake", "Shaken Maracas plays shake before Librarian")
 
 	h2._on_click_cat(lib, lib_sp)
 	assert_true(m_shaken.silenced, "Librarian silences already-shaken Maracas Cat")
 	assert_true(m_unshaken.silenced, "Librarian silences unshaken Maracas Cat too")
+	assert_eq(m_sh_sp.get_node("AnimatedSprite").animation, &"default", "Silencing shaken Maracas stops shaking animation")
 	assert_eq(h2.trouble, 0, "Shaken Maracas noise is neutralized by Librarian")
 	assert_eq(m_shaken.cash, 3, "Shaken Maracas keeps its +$3 Cash after being silenced")
 	assert_false(m_unshaken.has_active_ability(), "Silenced unshaken Maracas cannot use its ability")
@@ -1616,11 +1634,12 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(cc.cash, 0)
 	assert_eq(cc.trouble, 0)
 
-	# Shake Kirby -> +$3 Cash, +1 Noise (total trouble == 2)
+	# Shake Kirby -> +$3 Cash, +1 Noise (total trouble == 2), keeps Kirby's default animation cleanly
 	h4._on_click_cat(kirby, k_sp)
 	assert_eq(kirby.cash, 3)
 	assert_eq(kirby.trouble, 1)
 	assert_eq(h4.trouble, 2)
+	assert_eq(k_sp.get_node("AnimatedSprite").animation, &"default", "Kirby keeps its default sprite animation when shaking copied Maracas")
 
 	# Barista cannot refresh Kirby-as-Maracas or original Maracas
 	h4._on_click_cat(bar2, bar2_sp)

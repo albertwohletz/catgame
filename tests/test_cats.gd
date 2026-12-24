@@ -302,16 +302,24 @@ func test_maracas_cat_stats_and_shake_rules() -> void:
 	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SHAKE_MARACAS), "CopyCat can copy SHAKE_MARACAS")
 	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.SHAKE_MARACAS), "Kirby Cat can copy SHAKE_MARACAS")
 
+	assert_eq(m.get_animation_state(), "default", "Unshaken Maracas Cat starts in static default animation")
 	assert_true(m.apply_maracas_shake(), "First shake succeeds")
+	assert_eq(m.get_animation_state(), "shake", "Shaken Maracas Cat switches to shake animation")
 	assert_eq(m.cash, 3)
 	assert_eq(m.trouble, 1)
 	assert_true(m.ability_used)
 	assert_false(m.has_active_ability())
 	assert_false(m.apply_maracas_shake(), "Cannot shake twice")
 
+	m.silenced = true
+	assert_eq(m.get_animation_state(), "default", "Silencing shaken Maracas Cat stops shake animation")
+	m.silenced = false
+	assert_eq(m.get_animation_state(), "shake")
+
 	m.clean_up()
 	assert_eq(m.cash, 0, "clean_up reverts shaken cash")
 	assert_eq(m.trouble, 0, "clean_up reverts shaken noise")
+	assert_eq(m.get_animation_state(), "default", "clean_up returns Maracas Cat to default animation")
 
 	var m2 = load_cat_copy("maracas_cat")
 	m2.silenced = true

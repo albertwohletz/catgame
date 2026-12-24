@@ -853,7 +853,11 @@ func animate_cat():
 		_idle_time = randf() * TAU * 4.0
 		_idle_blend = 1.0
 				
-		cat_sprite_instance.play()
+		var anim_state = cat.get_animation_state()
+		if cat_sprite_instance is AnimatedSprite2D and not anim_state.is_empty() and cat_sprite_instance.sprite_frames and cat_sprite_instance.sprite_frames.has_animation(anim_state):
+			cat_sprite_instance.play(anim_state)
+		else:
+			cat_sprite_instance.play()
 		remove_child(placeholder)
 		placeholder.queue_free()
 		_refresh_idle_animation_state()
@@ -890,8 +894,9 @@ func refresh_display() -> void:
 	var anim_state = cat.get_animation_state()
 	if not anim_state.is_empty():
 		var sp = get_node_or_null("AnimatedSprite")
-		if sp and sp.animation != anim_state:
-			sp.play(anim_state)
+		if sp is AnimatedSprite2D and sp.sprite_frames and sp.sprite_frames.has_animation(anim_state):
+			if sp.animation != anim_state or not sp.is_playing():
+				sp.play(anim_state)
 
 	_refresh_idle_animation_state()
 	_update_visual_highlight()

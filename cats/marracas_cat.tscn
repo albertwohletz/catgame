@@ -327,6 +327,14 @@ animations = [{
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_6k3k2")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6k3k2")
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_kengh")
@@ -566,10 +574,9 @@ animations = [{
 "texture": SubResource("AtlasTexture_6rgrr")
 }],
 "loop": true,
-"name": &"default",
-"speed": 15.0
+"name": &"shake",
+"speed": 60.0
 }]
 
 [node name="Marracas Cat" type="AnimatedSprite2D"]
 sprite_frames = SubResource("SpriteFrames_jinxf")
-frame_progress = 0.1304
