@@ -454,18 +454,29 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				c.ability_used = true
 				return true
 
-	# 8. SCORE_CAT (Photographer): snap the highest Pop+Cash cat once done drawing so synergies are maximized
+	# 8. SCORE_CAT (Photographer): snap the highest-value cat once done drawing, balancing Cash (IOU & tower growth) vs Pop
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.SCORE_CAT and c.has_active_ability():
 			if tower_full_or_done:
+				var projected_cash: int = day_state["total_cash"]
+				for x in cats_inside:
+					projected_cash += x.get_cash(cats_inside)
+				var need_cash_for_iou: bool = projected_cash < 0
+				var want_tower_cash: bool = tower_size < 17 and projected_cash < 20
+				var cash_weight: float = 4.0 if need_cash_for_iou else (1.5 if want_tower_cash else 0.15)
+				var pop_weight: float = 0.2 if need_cash_for_iou else 1.0
 				var best_snap: Cat = null
-				var best_snap_v: float = 0.0
+				var best_snap_v: float = -9999.0
 				for cand in cats_inside:
-					var v = float(cand.get_popularity(cats_inside, tower_size)) + float(cand.get_cash(cats_inside)) * 1.4
+					var p = cand.get_popularity(cats_inside, tower_size)
+					var ca = cand.get_cash(cats_inside)
+					var v = float(p) * pop_weight + float(ca) * cash_weight
+					if p < 0 and not want_tower_cash and not need_cash_for_iou:
+						v -= 50.0 # Never spam negative-Pop snaps (e.g. Stonk) once tower is already large
 					if v > best_snap_v:
 						best_snap_v = v
 						best_snap = cand
-				if best_snap != null:
+				if best_snap != null and best_snap_v > 0.0:
 					_score_single_cat(best_snap, day_state)
 					c.ability_used = true
 					return true
@@ -499,23 +510,30 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 						day_state["lost_noise"] = true
 				return true
 
-	# 11. REFRESH_CATS (Barista): trigger once >= 2 active cats spent, or once done drawing with >= 1 active cat spent
-	for c in cats_inside:
-		if c.ability_type == Cat.AbilityType.REFRESH_CATS and c.has_active_ability():
-			var spent_count = 0
-			for other in cats_inside:
-				if other.ability_type != Cat.AbilityType.REFRESH_CATS and other.ability_used:
-					var tmp = other.ability_used
-					other.ability_used = false
-					if other.has_active_ability():
-						spent_count += 1
-					other.ability_used = tmp
-			if spent_count >= 2 or (spent_count >= 1 and tower_full_or_done):
+	# 11. REFRESH_CATS (Barista): wait if unspent deferred Photographers are waiting; trigger once >= 2 active cats spent or done drawing
+	var has_waiting_photo := false
+	if not tower_full_or_done:
+		for other in cats_inside:
+			if other.ability_type == Cat.AbilityType.SCORE_CAT and other.has_active_ability():
+				has_waiting_photo = true
+				break
+	if not has_waiting_photo:
+		for c in cats_inside:
+			if c.ability_type == Cat.AbilityType.REFRESH_CATS and c.has_active_ability():
+				var spent_count = 0
 				for other in cats_inside:
-					if other.ability_type != Cat.AbilityType.REFRESH_CATS:
+					if other.ability_type != Cat.AbilityType.REFRESH_CATS and other.ability_used:
+						var tmp = other.ability_used
 						other.ability_used = false
-				c.ability_used = true
-				return true
+						if other.has_active_ability():
+							spent_count += 1
+						other.ability_used = tmp
+				if spent_count >= 2 or (spent_count >= 1 and tower_full_or_done):
+					for other in cats_inside:
+						if other.ability_type != Cat.AbilityType.REFRESH_CATS:
+							other.ability_used = false
+					c.ability_used = true
+					return true
 
 	# 12. TELEPORT (Wizard / Vulcan): emergency reset when at 2 Noise with low value or final-day miss
 	for c in cats_inside:
