@@ -513,7 +513,27 @@ func test_persisted_settings_and_house_restart_controls() -> void:
 
 	main._on_house_switch_scene(false)
 	await wait_frames(2)
-	assert_not_null(main.current_scene.get_node_or_null("MuteButton"), "Shop should expose MuteButton")
+	var shop_scene = main.current_scene
+	assert_eq(shop_scene.name, "Shop")
+	assert_not_null(shop_scene.get_node_or_null("MuteButton"), "Shop should expose MuteButton")
+	var shop_settings_btn: Button = shop_scene.get_node_or_null("SettingsButton")
+	assert_not_null(shop_settings_btn, "Shop should expose SettingsButton")
+	var shop_settings: Panel = shop_scene.get_node_or_null("Settings")
+	assert_not_null(shop_settings, "Shop should expose Settings modal")
+	assert_false(shop_settings.visible, "Shop Settings starts hidden")
+
+	# Open Settings in Shop -> verifies synced MeowFreq/Volume/Mute and closes cleanly
+	shop_settings_btn.emit_signal("pressed")
+	assert_true(shop_settings.visible, "SettingsButton opens Shop Settings modal")
+	assert_eq(shop_settings.get_node("MeowFreq").value, 0.0, "Shop Settings reflects persisted MeowFreq")
+	shop_settings.get_node("MuteButton").button_pressed = true
+	assert_true(sm.is_audio_muted(), "Shop Settings MuteButton mutes audio")
+	assert_true(shop_scene.get_node("MuteButton").button_pressed, "Shop outer MuteButton stays synced with Settings")
+	shop_scene.get_node("MuteButton").button_pressed = false
+	assert_false(sm.is_audio_muted(), "Shop outer MuteButton unmutes audio")
+	assert_false(shop_settings.get_node("MuteButton").button_pressed, "Shop Settings MuteButton stays synced with outer MuteButton")
+	shop_settings.get_node("ExitSettings").emit_signal("pressed")
+	assert_false(shop_settings.visible, "Close button hides Shop Settings modal")
 
 	main._on_shop_switch_scene()
 	await wait_frames(2)
@@ -521,7 +541,7 @@ func test_persisted_settings_and_house_restart_controls() -> void:
 	assert_eq(main.current_scene.get_node("Settings/MeowFreq").value, 0.0, "MeowFreq persists across days")
 	assert_eq(main.current_scene.get_node("MeowPlayer").meow_delay, 9999.0, "Persisted MeowFreq=0 silences MeowPlayer on Day 2")
 
-	# Two-click confirm Restart Run inside Settings restarts back to Day 1 cleanly
+	# Two-click confirm Restart Run inside House Settings restarts back to Day 1 cleanly
 	var restart_btn: Button = main.current_scene.get_node("Settings/RestartRunButton")
 	assert_eq(restart_btn.text, "Restart Run")
 	restart_btn.emit_signal("pressed")
@@ -531,6 +551,21 @@ func test_persisted_settings_and_house_restart_controls() -> void:
 	await wait_frames(2)
 	assert_eq(main.day, 1, "Second click restarts run back to Day 1")
 	assert_eq(main.current_scene.name, "House")
+
+	# Two-click confirm Restart Run from Shop Settings also restarts cleanly to Day 1 House
+	main.day = 3
+	main._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_eq(main.current_scene.name, "Shop")
+	main.current_scene.get_node("SettingsButton").emit_signal("pressed")
+	var shop_restart: Button = main.current_scene.get_node("Settings/RestartRunButton")
+	shop_restart.emit_signal("pressed")
+	assert_eq(shop_restart.text, "Confirm Restart?")
+	assert_eq(main.day, 3)
+	shop_restart.emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(main.day, 1, "Second click on Shop Restart Run resets to Day 1")
+	assert_eq(main.current_scene.name, "House", "Shop Restart Run loads fresh House")
 
 	sm.reset()
 	await free_node(main)

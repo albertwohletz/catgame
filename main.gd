@@ -90,6 +90,8 @@ func load_shop():
 	current_scene.available_cat_types = available_cat_types
 	current_scene.day = day
 	current_scene.connect("scene_ended", _on_shop_switch_scene) # Connect the signal.
+	current_scene.connect("restart_run", restart_current_run)
+	current_scene.connect("return_to_scenarios", return_to_scenarios)
 	add_child(current_scene)
 
 func win_game():

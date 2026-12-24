@@ -4,6 +4,7 @@ const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
 const CatInHouseScript = preload("res://cat_in_house.gd")
 const BuyCatSound = preload("res://sounds/kaching.mp3")
+const CogIconTexture = preload("res://sprites/icons/cog.png")
 
 @export var available_cat_types : Array[Cat]
 @export var current_cats: Array[Cat]
@@ -17,6 +18,15 @@ const num_cats_per_row : int = 5
 
 var cats_in_shop : Array[Node]
 var _mute_btn: Button = null
+var _settings_btn: Button = null
+var _settings_panel: Panel = null
+var _settings_mute_btn: Button = null
+var _vol_slider: HSlider = null
+var _meow_slider: HSlider = null
+var _restart_btn: Button = null
+var _exit_scenarios_btn: Button = null
+var _restart_armed: bool = false
+var _exit_armed: bool = false
 var _undo_btn: Button = null
 var _upgrade_card_btn: Button = null
 var _upgrade_hovered: bool = false
@@ -24,6 +34,8 @@ var _upgrade_pressed: bool = false
 var _buy_sound_player: AudioStreamPlayer = null
 var _undo_stack: Array[Dictionary] = []
 signal scene_ended
+signal restart_run
+signal return_to_scenarios
 	
 func cat_sorter(a, b):
 	# Sorts by ascending cost
@@ -82,6 +94,26 @@ func _apply_shop_theme() -> void:
 		$EndDay.position = Vector2(1564, 956)
 		$EndDay.size = Vector2(236, 88)
 
+	_settings_btn = Button.new()
+	_settings_btn.name = "SettingsButton"
+	_settings_btn.icon = CogIconTexture
+	_settings_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_settings_btn.expand_icon = true
+	_settings_btn.tooltip_text = "Settings"
+	_settings_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_settings_btn, "icon_cream", 0, 42 if mobile else 40)
+	_settings_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
+	_settings_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
+	_settings_btn.add_theme_color_override("icon_pressed_color", UIStyle.WOOD_DARK)
+	if mobile:
+		_settings_btn.position = Vector2(1812, 958)
+		_settings_btn.size = Vector2(84, 84)
+	else:
+		_settings_btn.position = Vector2(1812, 962)
+		_settings_btn.size = Vector2(80, 80)
+	_settings_btn.pressed.connect(_on_settings_button_pressed)
+	add_child(_settings_btn)
+
 	_mute_btn = Button.new()
 	_mute_btn.name = "MuteButton"
 	_mute_btn.toggle_mode = true
@@ -92,17 +124,18 @@ func _apply_shop_theme() -> void:
 	var tex_on = load("res://sprites/icons/speaker.png")
 	var tex_off = load("res://sprites/icons/speaker-off.png")
 	_mute_btn.icon = tex_off if _mute_btn.button_pressed else tex_on
-	UIStyle.style_button(_mute_btn, "icon_cream", 0, 38)
+	UIStyle.style_button(_mute_btn, "icon_cream", 0, 39)
 	_mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
 	_mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	_mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
-	_mute_btn.position = Vector2(1816, 962)
-	_mute_btn.size = Vector2(76, 76)
+	_mute_btn.position = Vector2(1814, 196)
+	_mute_btn.size = Vector2(78, 78)
 	_mute_btn.toggled.connect(func(pressed: bool):
-		SaveManager.set_audio_muted(pressed)
-		_mute_btn.icon = tex_off if pressed else tex_on
+		set_audio_muted(pressed)
 	)
 	add_child(_mute_btn)
+
+	_setup_settings_controls()
 
 	_undo_btn = Button.new()
 	_undo_btn.name = "UndoButton"
@@ -340,10 +373,215 @@ func get_purchased_summary() -> Dictionary:
 		"tower_upgrades": tower_upgrades,
 	}
 
+func _sync_audio_controls() -> void:
+	var is_muted = SaveManager.is_audio_muted()
+	var tex_on = load("res://sprites/icons/speaker.png")
+	var tex_off = load("res://sprites/icons/speaker-off.png")
+	if is_instance_valid(_mute_btn):
+		_mute_btn.set_pressed_no_signal(is_muted)
+		_mute_btn.icon = tex_off if is_muted else tex_on
+	if is_instance_valid(_settings_mute_btn):
+		_settings_mute_btn.set_pressed_no_signal(is_muted)
+		_settings_mute_btn.icon = tex_off if is_muted else tex_on
+	if is_instance_valid(_vol_slider):
+		_vol_slider.set_value_no_signal(0.0 if is_muted else SaveManager.get_master_volume())
+
+func set_audio_muted(muted: bool) -> void:
+	SaveManager.set_audio_muted(muted)
+	_sync_audio_controls()
+
+func set_master_volume(linear: float) -> void:
+	SaveManager.set_master_volume(linear)
+	_sync_audio_controls()
+
+func _reset_run_control_confirmations() -> void:
+	_restart_armed = false
+	_exit_armed = false
+	if is_instance_valid(_restart_btn):
+		_restart_btn.text = "Restart Run"
+	if is_instance_valid(_exit_scenarios_btn):
+		_exit_scenarios_btn.text = "Back to Scenarios"
+
+func _setup_settings_controls() -> void:
+	_settings_panel = Panel.new()
+	_settings_panel.name = "Settings"
+	_settings_panel.visible = false
+	_settings_panel.z_index = 3500
+	_settings_panel.position = Vector2(560, 228)
+	_settings_panel.size = Vector2(800, 608)
+	_settings_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 14, 0, 0))
+	add_child(_settings_panel)
+
+	var title_lbl = Label.new()
+	title_lbl.name = "Label"
+	title_lbl.text = "Settings"
+	title_lbl.position = Vector2(24, 22)
+	title_lbl.size = Vector2(752, 74)
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	title_lbl.add_theme_font_size_override("font_size", 54)
+	_settings_panel.add_child(title_lbl)
+
+	var divider = ColorRect.new()
+	divider.position = Vector2(36, 108)
+	divider.size = Vector2(728, 3)
+	divider.color = Color(0.48, 0.29, 0.16, 0.28)
+	_settings_panel.add_child(divider)
+
+	var meow_lbl = Label.new()
+	meow_lbl.name = "Label2"
+	meow_lbl.text = "Meow Frequency"
+	meow_lbl.position = Vector2(52, 148)
+	meow_lbl.size = Vector2(368, 52)
+	meow_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	meow_lbl.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	meow_lbl.add_theme_font_size_override("font_size", 34)
+	_settings_panel.add_child(meow_lbl)
+
+	_meow_slider = HSlider.new()
+	_meow_slider.name = "MeowFreq"
+	_meow_slider.min_value = 0.0
+	_meow_slider.max_value = 10.0
+	_meow_slider.step = 1.0
+	_meow_slider.value = SaveManager.get_meow_freq()
+	_meow_slider.position = Vector2(448, 156)
+	_meow_slider.size = Vector2(296, 36)
+	_meow_slider.value_changed.connect(_on_meow_freq_value_changed)
+	_settings_panel.add_child(_meow_slider)
+
+	var vol_label = Label.new()
+	vol_label.text = "Master Volume"
+	vol_label.position = Vector2(52, 246)
+	vol_label.size = Vector2(368, 52)
+	vol_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	vol_label.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	vol_label.add_theme_font_size_override("font_size", 34)
+	_settings_panel.add_child(vol_label)
+
+	_vol_slider = HSlider.new()
+	_vol_slider.name = "MasterVolumeSlider"
+	_vol_slider.min_value = 0.0
+	_vol_slider.max_value = 1.0
+	_vol_slider.step = 0.05
+	_vol_slider.value = 0.0 if SaveManager.is_audio_muted() else SaveManager.get_master_volume()
+	_vol_slider.position = Vector2(448, 256)
+	_vol_slider.size = Vector2(220, 32)
+	_vol_slider.value_changed.connect(set_master_volume)
+	_settings_panel.add_child(_vol_slider)
+
+	_settings_mute_btn = Button.new()
+	_settings_mute_btn.name = "MuteButton"
+	_settings_mute_btn.toggle_mode = true
+	_settings_mute_btn.button_pressed = SaveManager.is_audio_muted()
+	_settings_mute_btn.expand_icon = true
+	var tex_on = load("res://sprites/icons/speaker.png")
+	var tex_off = load("res://sprites/icons/speaker-off.png")
+	_settings_mute_btn.icon = tex_off if _settings_mute_btn.button_pressed else tex_on
+	UIStyle.style_button(_settings_mute_btn, "icon_cream", 0, 12)
+	_settings_mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
+	_settings_mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
+	_settings_mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
+	_settings_mute_btn.position = Vector2(684, 244)
+	_settings_mute_btn.size = Vector2(60, 52)
+	_settings_mute_btn.toggled.connect(func(pressed: bool):
+		set_audio_muted(pressed)
+	)
+	_settings_panel.add_child(_settings_mute_btn)
+
+	var controls_label = Label.new()
+	controls_label.name = "ControlsHint"
+	controls_label.text = "Space: Next Cat  ·  Enter: End Day  ·  Esc / Right-Click: Cancel"
+	controls_label.position = Vector2(36, 336)
+	controls_label.size = Vector2(728, 38)
+	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	controls_label.add_theme_font_size_override("font_size", 21)
+	_settings_panel.add_child(controls_label)
+
+	var run_divider = ColorRect.new()
+	run_divider.position = Vector2(36, 394)
+	run_divider.size = Vector2(728, 3)
+	run_divider.color = Color(0.48, 0.29, 0.16, 0.22)
+	_settings_panel.add_child(run_divider)
+
+	_restart_btn = Button.new()
+	_restart_btn.name = "RestartRunButton"
+	_restart_btn.text = "Restart Run"
+	_restart_btn.position = Vector2(48, 418)
+	_restart_btn.size = Vector2(334, 68)
+	_restart_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_restart_btn, "amber", 28, 16)
+	_restart_btn.pressed.connect(func():
+		if not _restart_armed:
+			_restart_armed = true
+			_exit_armed = false
+			_restart_btn.text = "Confirm Restart?"
+			if is_instance_valid(_exit_scenarios_btn):
+				_exit_scenarios_btn.text = "Back to Scenarios"
+		else:
+			_reset_run_control_confirmations()
+			_settings_panel.hide()
+			emit_signal("restart_run")
+	)
+	_settings_panel.add_child(_restart_btn)
+
+	_exit_scenarios_btn = Button.new()
+	_exit_scenarios_btn.name = "BackToScenariosButton"
+	_exit_scenarios_btn.text = "Back to Scenarios"
+	_exit_scenarios_btn.position = Vector2(418, 418)
+	_exit_scenarios_btn.size = Vector2(334, 68)
+	_exit_scenarios_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_exit_scenarios_btn, "coral", 28, 16)
+	_exit_scenarios_btn.pressed.connect(func():
+		if not _exit_armed:
+			_exit_armed = true
+			_restart_armed = false
+			_exit_scenarios_btn.text = "Confirm Exit?"
+			if is_instance_valid(_restart_btn):
+				_restart_btn.text = "Restart Run"
+		else:
+			_reset_run_control_confirmations()
+			_settings_panel.hide()
+			emit_signal("return_to_scenarios")
+	)
+	_settings_panel.add_child(_exit_scenarios_btn)
+
+	var exit_btn = Button.new()
+	exit_btn.name = "ExitSettings"
+	exit_btn.text = "Close"
+	exit_btn.position = Vector2(592, 518)
+	exit_btn.size = Vector2(160, 62)
+	exit_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(exit_btn, "green", 30, 16)
+	exit_btn.pressed.connect(_on_exit_settings_pressed)
+	_settings_panel.add_child(exit_btn)
+
+func _on_settings_button_pressed() -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
+	_reset_run_control_confirmations()
+	if is_instance_valid(_meow_slider):
+		_meow_slider.set_value_no_signal(SaveManager.get_meow_freq())
+	_sync_audio_controls()
+	if is_instance_valid(_settings_panel):
+		_settings_panel.visible = not _settings_panel.visible
+
+func _on_exit_settings_pressed() -> void:
+	_reset_run_control_confirmations()
+	if is_instance_valid(_settings_panel):
+		_settings_panel.hide()
+
+func _on_meow_freq_value_changed(value: float) -> void:
+	SaveManager.set_meow_freq(value)
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("cancel") and has_node("ViewDeck") and $ViewDeck.visible:
-		$ViewDeck._on_exit_pressed()
-		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("cancel"):
+		if is_instance_valid(_settings_panel) and _settings_panel.visible:
+			_on_exit_settings_pressed()
+			get_viewport().set_input_as_handled()
+		elif has_node("ViewDeck") and $ViewDeck.visible:
+			$ViewDeck._on_exit_pressed()
+			get_viewport().set_input_as_handled()
 
 func _on_end_day_pressed() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
@@ -370,6 +608,7 @@ func _on_upgrade_tree_button_pressed() -> void:
 
 func _on_view_deck_btn_pressed() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	_on_exit_settings_pressed()
 	$ViewDeck.visible = true
 	$ViewDeck.draw_cats(current_cats, false, "Your Deck (%d)" % current_cats.size())
 
