@@ -1488,7 +1488,7 @@ func test_ability_and_hotkey_safeguards() -> void:
 	await free_node(h3)
 
 func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
-	# 1. Shake grants +$4 Cash & +1 Noise, updates UI/VFX/Rave/DJ synergy, resists Barista refresh, and cleans up at day end
+	# 1. Shake grants +$3 Cash & +1 Noise, updates UI/VFX/Rave/DJ synergy, resists Barista refresh, and cleans up at day end
 	var maracas = load_cat_copy("maracas_cat")
 	var rave = load_cat_copy("rave_cat")
 	var dj = load_cat_copy("dj_cat")
@@ -1513,10 +1513,10 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 
 	house._on_click_cat(maracas, m_sp)
 	assert_true(maracas.ability_used, "Clicking Maracas consumes its shake ability")
-	assert_eq(maracas.cash, 4, "Shaking Maracas grants +$4 Cash")
+	assert_eq(maracas.cash, 3, "Shaking Maracas grants +$3 Cash")
 	assert_eq(maracas.trouble, 1, "Shaking Maracas adds +1 Noise")
 	assert_eq(house.trouble, 1, "House noise increases by 1 after shaking Maracas")
-	assert_eq(m_sp.get_node("CashLabel").text, "4", "Cash label updates immediately after shaking")
+	assert_eq(m_sp.get_node("CashLabel").text, "3", "Cash label updates immediately after shaking")
 	assert_true(m_sp.get_node("NoiseIcon").visible, "Noise icon appears after shaking Maracas")
 	assert_false(m_sp.get_node("AbilityIcon").visible, "Ability icon hides after shaking Maracas")
 	assert_true(house.get_node("Sounds/MaracasCash").playing, "Maracas plays cash sound on shake")
@@ -1536,12 +1536,12 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 
 	house.end_day()
 	await tree.create_timer(0.18).timeout
-	assert_eq(house.total_cash, 6, "End of day scores $4 from shaken Maracas + $2 from DJ Cat")
+	assert_eq(house.total_cash, 5, "End of day scores $3 from shaken Maracas + $2 from DJ Cat")
 	assert_eq(maracas.cash, 0, "End-of-day cleanup resets Maracas Cash back to 0")
 	assert_eq(maracas.trouble, 0, "End-of-day cleanup resets Maracas Noise back to 0")
 	await free_node(house)
 
-	# 2. Librarian silences BOTH shaken (keeps +$4, cancels noise) and unshaken (locks shake ability) Maracas Cats
+	# 2. Librarian silences BOTH shaken (keeps +$3, cancels noise) and unshaken (locks shake ability) Maracas Cats
 	var lib = load_cat_copy("therapist_cat")
 	var m_unshaken = load_cat_copy("maracas_cat")
 	var m_shaken = load_cat_copy("maracas_cat")
@@ -1554,13 +1554,13 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 
 	h2._on_click_cat(m_shaken, m_sh_sp)
 	assert_eq(h2.trouble, 1)
-	assert_eq(m_shaken.cash, 4)
+	assert_eq(m_shaken.cash, 3)
 
 	h2._on_click_cat(lib, lib_sp)
 	assert_true(m_shaken.silenced, "Librarian silences already-shaken Maracas Cat")
 	assert_true(m_unshaken.silenced, "Librarian silences unshaken Maracas Cat too")
 	assert_eq(h2.trouble, 0, "Shaken Maracas noise is neutralized by Librarian")
-	assert_eq(m_shaken.cash, 4, "Shaken Maracas keeps its +$4 Cash after being silenced")
+	assert_eq(m_shaken.cash, 3, "Shaken Maracas keeps its +$3 Cash after being silenced")
 	assert_false(m_unshaken.has_active_ability(), "Silenced unshaken Maracas cannot use its ability")
 	assert_false(m_un_sp.get_node("AbilityIcon").visible, "Ability icon hides when Maracas is silenced")
 	assert_contains(m_un_sp.get_cat_tooltip_text(), "Silenced", "Tooltip indicates silenced state on unshaken Maracas")
@@ -1599,7 +1599,7 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 
 	# Shake source Maracas first, then Kirby & CopyCat copy it
 	h4._on_click_cat(m_src, m_src_sp)
-	assert_eq(m_src.cash, 4)
+	assert_eq(m_src.cash, 3)
 	assert_eq(m_src.trouble, 1)
 
 	h4._on_click_cat(kirby, k_sp)
@@ -1615,9 +1615,9 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(cc.cash, 0)
 	assert_eq(cc.trouble, 0)
 
-	# Shake Kirby -> +$4 Cash, +1 Noise (total trouble == 2)
+	# Shake Kirby -> +$3 Cash, +1 Noise (total trouble == 2)
 	h4._on_click_cat(kirby, k_sp)
-	assert_eq(kirby.cash, 4)
+	assert_eq(kirby.cash, 3)
 	assert_eq(kirby.trouble, 1)
 	assert_eq(h4.trouble, 2)
 

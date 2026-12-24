@@ -231,7 +231,7 @@ func _spawn_maracas_burst() -> void:
 		})
 
 	_float_label = Label.new()
-	_float_label.text = "+$4"
+	_float_label.text = "+$%d" % Cat.MARACAS_SHAKE_CASH
 	_float_label.z_index = 980
 	_float_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_float_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

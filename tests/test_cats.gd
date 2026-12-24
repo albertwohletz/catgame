@@ -303,7 +303,7 @@ func test_maracas_cat_stats_and_shake_rules() -> void:
 	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.SHAKE_MARACAS), "Kirby Cat can copy SHAKE_MARACAS")
 
 	assert_true(m.apply_maracas_shake(), "First shake succeeds")
-	assert_eq(m.cash, 4)
+	assert_eq(m.cash, 3)
 	assert_eq(m.trouble, 1)
 	assert_true(m.ability_used)
 	assert_false(m.has_active_ability())

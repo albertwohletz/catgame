@@ -732,7 +732,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					_resolve_extra_cat(2, day_state, rng)
 				return true
 
-	# 2. SILENCE_CATS (Librarian): shake Maracas first if safe so Librarian silences the +1 Noise while keeping +$4 Cash!
+	# 2. SILENCE_CATS (Librarian): shake Maracas first if safe so Librarian silences the +1 Noise while keeping +$3 Cash!
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.SILENCE_CATS and c.has_active_ability():
 			var has_noisy = false
@@ -895,7 +895,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				c.ability_used = true
 				return true
 
-	# 7b. SHAKE_MARACAS (Maracas Cat): once done drawing, safely shake before Photographer so +$4 and Rave/DJ synergy score!
+	# 7b. SHAKE_MARACAS (Maracas Cat): once done drawing, safely shake before Photographer so +$3 and Rave/DJ synergy score!
 	if tower_full_or_done and trouble < GameConstants.MAX_NOISE - 1:
 		for c in cats_inside:
 			if c.ability_type == Cat.AbilityType.SHAKE_MARACAS and c.has_active_ability():
