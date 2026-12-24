@@ -533,8 +533,42 @@ func _run_study_stars(base_seed: int) -> Dictionary:
 	}
 
 # =====================================================================
-# STUDY 5: Per-Scenario Buy-Order Optimizer (for 1 scenario 1..10)
+# STUDY 5: Per-Scenario Buy-Order Optimizer (Role-Seeded + Diverse Beam)
 # =====================================================================
+func _arch_key(plan: Array[Dictionary], star_k: String) -> String:
+	var seen_c: Dictionary = {}
+	var cnames: Array[String] = []
+	for st in plan:
+		var ck := str(st["cat"])
+		if not seen_c.has(ck):
+			seen_c[ck] = true
+			cnames.append(ck)
+	cnames.sort()
+	return "%s|%s" % [",".join(cnames), star_k]
+
+func _top_distinct_archetypes(pool_list: Array[Dictionary], limit: int) -> Array[Dictionary]:
+	var sorted: Array[Dictionary] = []
+	sorted.append_array(pool_list)
+	sorted.sort_custom(func(a, b): return _score_candidate(a) > _score_candidate(b))
+	var out: Array[Dictionary] = []
+	var seen_a: Dictionary = {}
+	for item in sorted:
+		var ak = _arch_key(_clone_plan(item["plan"]), str(item["star_cat"]))
+		if seen_a.has(ak):
+			continue
+		seen_a[ak] = true
+		out.append(item)
+		if out.size() >= limit:
+			break
+	return out
+
+func _default_copies_for_cat(cat_key: String, role: String = "") -> int:
+	if cat_key in ["catjam", "amogus_cat", "knife_cat"]:
+		return 4
+	if role == "add":
+		return 2
+	return 3
+
 func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 	var t0 = Time.get_ticks_msec()
 	var sid: int = GameConstants.PRESET_SCENARIO_IDS[scenario_num - 1]
@@ -550,6 +584,29 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 			normals.append(k)
 	stars.sort_custom(func(a, b): return sim.load_cat_template(a).cost < sim.load_cat_template(b).cost)
 
+	# Classify normal cats by tactical role so 3-piece Cash + Pop + Control engines are seeded directly
+	var cash_cats: Array[String] = []
+	var pop_cats: Array[String] = []
+	var ctrl_cats: Array[String] = []
+	var quiet_cats: Array[String] = []
+	for k in normals:
+		var t = sim.load_cat_template(k)
+		if t.cash > 0 or k in ["dj_cat", "shrodinger_cat"]:
+			cash_cats.append(k)
+		if t.popularity >= 2 or t.ability_type in [
+			Cat.AbilityType.SCORE_POP, Cat.AbilityType.EXTRA, Cat.AbilityType.EXTRA_2,
+			Cat.AbilityType.SCORE_CAT, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.SUMMON_POKEMON
+		] or k in ["shrodinger_cat", "copy_cat"]:
+			pop_cats.append(k)
+		if t.trouble < 0 or t.ability_type in [
+			Cat.AbilityType.SILENCE_CATS, Cat.AbilityType.BOOT, Cat.AbilityType.PEEK,
+			Cat.AbilityType.FETCH, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.TELEPORT,
+			Cat.AbilityType.REFRESH_CATS, Cat.AbilityType.COPY_CAT
+		]:
+			ctrl_cats.append(k)
+		if t.trouble < 0:
+			quiet_cats.append(k)
+
 	var seen: Dictionary = {}
 	var eval_counter: Array[int] = [0]
 
@@ -561,159 +618,237 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 		eval_counter[0] += 1
 		return _eval_candidate(plan, trials, sid, strict, star_k, buy_early, min_cash, base_seed + sid * 10000 + s_offset)
 
-	# Round 1: Screen every solo cat (×3, ×4) against each Star Cat in the scenario (80 trials)
-	var solo_ranked: Array[Dictionary] = []
 	var best_overall: Array[Dictionary] = []
-	var default_star = stars[0]
-	for i in range(normals.size()):
-		var k = normals[i]
-		for sk in stars:
-			for cnt in [3, 4]:
-				var r = eval_unique.call(_plan_from_pairs([[k, cnt]]), 80, false, sk, false, 0, eval_counter[0] * 7)
-				if not r.is_empty():
-					best_overall.append(r)
-					if sk == default_star and cnt == 3:
-						solo_ranked.append({"cat": k, "score": _score_candidate(r)})
-	solo_ranked.sort_custom(func(a, b): return float(a["score"]) > float(b["score"]))
+	print("SCEN %d: cash=%d pop=%d ctrl=%d stars=%d" % [scenario_num, cash_cats.size(), pop_cats.size(), ctrl_cats.size(), stars.size()])
 
-	# Round 2: All ordered pairs of top 9 normal cats (plus any cash/quiet cats) at 80 trials
-	var top_cats: Array[String] = []
-	for entry in solo_ranked.slice(0, mini(8, solo_ranked.size())):
-		top_cats.append(str(entry["cat"]))
+	# Stage 1A: Screen compact 2-cat cores (top pairs for lean engines like Cookie+Knife, DBZ+Knife, etc.)
+	var core_2_pool: Array[String] = []
 	for k in normals:
-		var t = sim.load_cat_template(k)
-		if not (k in top_cats) and (t.cash > 0 or t.trouble < 0 or t.ability_type in [Cat.AbilityType.SCORE_CASH, Cat.AbilityType.FETCH, Cat.AbilityType.SILENCE_CATS, Cat.AbilityType.COPY_CAT, Cat.AbilityType.STAR_SWAP]):
-			top_cats.append(k)
-
-	var pair_beam: Array[Dictionary] = []
-	for a in top_cats:
-		for b in top_cats:
-			if a == b:
-				continue
+		if k in cash_cats or k in quiet_cats or k in ["knife_cat", "therapist_cat", "pokemaster_cat", "super_saiyan_cat", "catjam", "love_cat", "king_cat", "coffee_cat", "photographer_cat"]:
+			if not (k in core_2_pool):
+				core_2_pool.append(k)
+	for i in range(core_2_pool.size()):
+		for j in range(i + 1, core_2_pool.size()):
+			var a = core_2_pool[i]
+			var b = core_2_pool[j]
+			var ta = sim.load_cat_template(a)
+			var tb = sim.load_cat_template(b)
+			var first_k = a if (ta.cash > tb.cash or (ta.cash == tb.cash and ta.cost <= tb.cost)) else b
+			var second_k = b if first_k == a else a
 			for sk in stars:
-				var r = eval_unique.call(_plan_from_pairs([[a, 3], [b, 3]]), 80, false, sk, false, 0, eval_counter[0] * 11)
+				var r = eval_unique.call(_plan_from_pairs([[first_k, _default_copies_for_cat(first_k)], [second_k, _default_copies_for_cat(second_k)]]), 50, false, sk, false, 0, eval_counter[0] * 7)
 				if not r.is_empty():
-					pair_beam.append(r)
 					best_overall.append(r)
-	pair_beam.sort_custom(func(a, b): return _score_candidate(a) > _score_candidate(b))
 
-	# Round 3: Expand top 10 pairs into 3-cat plans (100 trials), trying all remaining normal cats at every position
-	var tri_beam: Array[Dictionary] = []
-	for seed_r in pair_beam.slice(0, mini(10, pair_beam.size())):
+	# Stage 1B: Direct 3-Cat Role Triples (Cash + Pop + Control) — eliminates greedy 2-cat pruning blind spot!
+	var tri_pool: Array[Dictionary] = []
+	var seen_tri_sets: Dictionary = {}
+	for ca in cash_cats:
+		for po in pop_cats:
+			if po == ca:
+				continue
+			for ct in ctrl_cats:
+				if ct == ca or ct == po:
+					continue
+				var tnames: Array[String] = [ca, po, ct]
+				tnames.sort()
+				var tkey = ",".join(tnames)
+				if seen_tri_sets.has(tkey):
+					continue
+				seen_tri_sets[tkey] = true
+
+				var ca_cnt = _default_copies_for_cat(ca)
+				var po_cnt = _default_copies_for_cat(po)
+				var ct_cnt = _default_copies_for_cat(ct)
+				for sk in stars:
+					# Interleaved DJ + Quiet order (2 Quiet -> 3 DJ -> 4 Quiet -> Pop) when applicable
+					if ca == "dj_cat" and ct in quiet_cats:
+						var r_dj = eval_unique.call(_plan_from_pairs([[ct, 2], ["dj_cat", 3], [ct, 4], [po, po_cnt]]), 50, true, sk, false, 0, eval_counter[0] * 11)
+						if not r_dj.is_empty():
+							tri_pool.append(r_dj)
+							best_overall.append(r_dj)
+					# Standard strict economy-first order: Cash -> Pop -> Control (prevents cheap utility from blocking Fortune/Stonk!)
+					var r1 = eval_unique.call(_plan_from_pairs([[ca, ca_cnt], [po, po_cnt], [ct, ct_cnt]]), 50, true, sk, false, 0, eval_counter[0] * 11)
+					if not r1.is_empty():
+						tri_pool.append(r1)
+						best_overall.append(r1)
+					# Also test opportunistic Cash -> Control -> Pop (helps Cookie/Spy/Stonk + Quiet/Librarian openers)
+					var r2 = eval_unique.call(_plan_from_pairs([[ca, ca_cnt], [ct, ct_cnt], [po, po_cnt]]), 50, false, sk, false, 0, eval_counter[0] * 11)
+					if not r2.is_empty():
+						tri_pool.append(r2)
+						best_overall.append(r2)
+
+	# Stage 1C: Seed dedicated Active-Combo Triples (Barista + Photographer/PokeMaster/Witch + Cash/Control)
+	if "coffee_cat" in normals:
+		for act_k in ["photographer_cat", "pokemaster_cat", "witch_cat"]:
+			if not (act_k in normals):
+				continue
+			for sup_k in normals:
+				if sup_k == "coffee_cat" or sup_k == act_k:
+					continue
+				if not (sup_k in cash_cats or sup_k in ctrl_cats):
+					continue
+				for sk in stars:
+					var r_ac = eval_unique.call(_plan_from_pairs([[sup_k, 3], [act_k, 3], ["coffee_cat", 2]]), 50, false, sk, false, 0, eval_counter[0] * 13)
+					if not r_ac.is_empty():
+						tri_pool.append(r_ac)
+						best_overall.append(r_ac)
+
+	# Stage 2A: Expand Top 10 DISTINCT 3-cat archetypes (+ top 4 2-cat cores) into 4-cat plans (75 trials)
+	print("SCEN %d: Stage 1 done (evals=%d, ms=%d)" % [scenario_num, eval_counter[0], Time.get_ticks_msec() - t0])
+	var expand_3_seeds = _top_distinct_archetypes(tri_pool, 10)
+	var top_2_seeds = _top_distinct_archetypes(best_overall, 4)
+	for s2 in top_2_seeds:
+		if _clone_plan(s2["plan"]).size() == 2:
+			expand_3_seeds.append(s2)
+
+	var quad_pool: Array[Dictionary] = []
+	for seed_r in expand_3_seeds:
 		var bp: Array[Dictionary] = _clone_plan(seed_r["plan"])
 		var sk: String = str(seed_r["star_cat"])
+		var b_strict: bool = bool(seed_r["strict"])
 		var used := {}
 		for st in bp:
 			used[str(st["cat"])] = true
 		for add_k in normals:
 			if used.has(add_k):
 				continue
-			# Insert at end, and also try inserting at front if add_k is a cheap/cash/quiet opener
+			var add_cnt = _default_copies_for_cat(add_k, "add")
 			var np_end := _clone_plan(bp)
-			np_end.append({"cat": add_k, "count": 2})
-			var r_end = eval_unique.call(np_end, 100, false, sk, false, 0, eval_counter[0] * 13)
-			if not r_end.is_empty():
-				tri_beam.append(r_end)
-				best_overall.append(r_end)
+			np_end.append({"cat": add_k, "count": add_cnt})
+			var rq1 = eval_unique.call(np_end, 75, b_strict, sk, false, 0, eval_counter[0] * 17)
+			if not rq1.is_empty():
+				quad_pool.append(rq1)
+				best_overall.append(rq1)
+			# Also test opportunistic mode (especially useful when adding cheap utility/scalers)
+			if b_strict:
+				var rq2 = eval_unique.call(np_end, 75, false, sk, false, 0, eval_counter[0] * 17)
+				if not rq2.is_empty():
+					quad_pool.append(rq2)
+					best_overall.append(rq2)
 
-			var ta = sim.load_cat_template(add_k)
-			if ta.cost <= 6 or ta.cash > 0:
-				var np_front: Array[Dictionary] = [{"cat": add_k, "count": 2}]
-				for st in bp:
-					np_front.append({"cat": str(st["cat"]), "count": int(st["count"])})
-				var r_front = eval_unique.call(np_front, 100, false, sk, false, 0, eval_counter[0] * 13)
-				if not r_front.is_empty():
-					tri_beam.append(r_front)
-					best_overall.append(r_front)
-	tri_beam.sort_custom(func(a, b): return _score_candidate(a) > _score_candidate(b))
-
-	# Round 4: Expand top 6 triples into 4-cat plans (120 trials) + hill-climb top 8 overall (copy counts, order, strict, buy_star_early, min_cash, star choice)
-	best_overall.sort_custom(func(a, b): return _score_candidate(a) > _score_candidate(b))
-	var quad_beam: Array[Dictionary] = []
-	for seed_r in tri_beam.slice(0, mini(6, tri_beam.size())):
+	# Stage 2B: Expand Top 5 DISTINCT 4-cat builds into 5-cat builds (including post-Star Fisher/Trampoline/Police!)
+	var expand_4_seeds = _top_distinct_archetypes(quad_pool, 5)
+	for seed_r in expand_4_seeds:
 		var bp: Array[Dictionary] = _clone_plan(seed_r["plan"])
 		var sk: String = str(seed_r["star_cat"])
+		var b_strict: bool = bool(seed_r["strict"])
 		var used := {}
 		for st in bp:
 			used[str(st["cat"])] = true
 		for add_k in normals:
 			if used.has(add_k):
 				continue
-			var np := _clone_plan(bp)
-			np.append({"cat": add_k, "count": 2})
-			var rq = eval_unique.call(np, 120, false, sk, false, 0, eval_counter[0] * 17)
-			if not rq.is_empty():
-				quad_beam.append(rq)
-				best_overall.append(rq)
+			if not (add_k in ctrl_cats or add_k in pop_cats):
+				continue
+			var np5 := _clone_plan(bp)
+			np5.append({"cat": add_k, "count": 2})
+			var r5 = eval_unique.call(np5, 75, b_strict, sk, false, 0, eval_counter[0] * 19)
+			if not r5.is_empty():
+				best_overall.append(r5)
+			# Also test adding Star-hunting utility AFTER buying 4 Stars (e.g. ... -> Party×4 -> Fisher×2 -> Party×∞)
+			if add_k in ["fisher_cat", "trampoline_cat", "police_cat", "knife_cat", "laser_pointer_cat"]:
+				var np_post := _clone_plan(bp)
+				np_post.append({"cat": sk, "count": 4})
+				np_post.append({"cat": add_k, "count": 2})
+				np_post.append({"cat": sk, "count": 99})
+				var r_post = eval_unique.call(np_post, 75, true, sk, false, 0, eval_counter[0] * 19)
+				if not r_post.is_empty():
+					best_overall.append(r_post)
 
-	best_overall.sort_custom(func(a, b): return _score_candidate(a) > _score_candidate(b))
+	# Stage 3: Hill-climb Top 8 DISTINCT archetypes (strict, buy_star_early, min_cash, alt Star, copy counts 1..4, swaps, pruning)
+	print("SCEN %d: Stage 2 done (evals=%d, ms=%d)" % [scenario_num, eval_counter[0], Time.get_ticks_msec() - t0])
 	var hill_pool: Array[Dictionary] = []
-	var hill_seeds = best_overall.slice(0, mini(8, best_overall.size()))
+	var hill_seeds = _top_distinct_archetypes(best_overall, 8)
 	for hs in hill_seeds:
 		var bp: Array[Dictionary] = _clone_plan(hs["plan"])
 		var sk: String = str(hs["star_cat"])
-		# 1. Tweak strict, buy_star_early, min_cash (for Meowth/Chef/Witch IOU protection), and alt Star Cat
+		var best_local: Dictionary = hs
+		var best_local_score: float = _score_candidate(hs)
+
+		# 1. Tweak strict × buy_star_early
 		for strict_opt in [false, true]:
 			for early_opt in [false, true]:
-				var r1 = eval_unique.call(bp, 220, strict_opt, sk, early_opt, 0, eval_counter[0] * 19)
+				var r1 = eval_unique.call(bp, 140, strict_opt, sk, early_opt, 0, eval_counter[0] * 23)
 				if not r1.is_empty():
 					hill_pool.append(r1)
+					if _score_candidate(r1) > best_local_score:
+						best_local_score = _score_candidate(r1)
+						best_local = r1
+
+		var l_strict: bool = bool(best_local["strict"])
+		var l_early: bool = bool(best_local["buy_star_early"])
+
+		# 2. Cash reserve for negative-cash cats (Meowth/Librarian/Witch/Chef)
 		if "meowth" in stars or "chef_cat" in normals or "witch_cat" in normals or "therapist_cat" in normals:
 			for mc in [3, 5]:
-				var r_cash = eval_unique.call(bp, 220, false, sk, false, mc, eval_counter[0] * 19)
+				var r_cash = eval_unique.call(bp, 140, l_strict, sk, l_early, mc, eval_counter[0] * 23)
 				if not r_cash.is_empty():
 					hill_pool.append(r_cash)
+
+		# 3. Alternate Star Cat in pool
 		for alt_sk in stars:
 			if alt_sk != sk:
-				var r_alt = eval_unique.call(bp, 220, false, alt_sk, false, 0, eval_counter[0] * 19)
+				var r_alt = eval_unique.call(bp, 140, l_strict, alt_sk, l_early, 0, eval_counter[0] * 23)
 				if not r_alt.is_empty():
 					hill_pool.append(r_alt)
-		# 2. Tweak each step's copy count (1..4)
+
+		# 4. Tweak each normal step's copy count (1..4) using best local strict/early flags
 		for pos in range(bp.size()):
+			var ck = str(bp[pos]["cat"])
+			if sim.load_cat_template(ck).star:
+				continue
 			for cnt in [1, 2, 3, 4]:
 				if cnt == int(bp[pos]["count"]):
 					continue
 				var np := _clone_plan(bp)
 				np[pos]["count"] = cnt
-				var rc = eval_unique.call(np, 220, false, sk, false, 0, eval_counter[0] * 19)
+				var rc = eval_unique.call(np, 140, l_strict, sk, l_early, 0, eval_counter[0] * 23)
 				if not rc.is_empty():
 					hill_pool.append(rc)
-		# 3. Swap adjacent steps in order
+
+		# 5. Swap adjacent steps in order (testing both strict and best local flags)
 		for pos in range(bp.size() - 1):
+			if sim.load_cat_template(str(bp[pos]["cat"])).star or sim.load_cat_template(str(bp[pos + 1]["cat"])).star:
+				continue
 			var np := _clone_plan(bp)
 			var tmp = np[pos]
 			np[pos] = np[pos + 1]
 			np[pos + 1] = tmp
-			var rs = eval_unique.call(np, 220, true, sk, false, 0, eval_counter[0] * 19)
+			var rs = eval_unique.call(np, 140, true, sk, l_early, 0, eval_counter[0] * 23)
 			if not rs.is_empty():
 				hill_pool.append(rs)
 
-	# Round 5: Re-evaluate top 6 DISTINCT cat-set builds (best order & copy-count per archetype) at 1,000 trials!
+		# 6. Try interleaving a cheap early opener (e.g. Sus×2 or Sshhh×2 before expensive Cash cat)
+		if bp.size() >= 3 and sim.load_cat_template(str(bp[0]["cat"])).cost >= 8:
+			for pos in range(1, bp.size()):
+				var ck = str(bp[pos]["cat"])
+				var ct = sim.load_cat_template(ck)
+				if not ct.star and ct.cost <= 5 and int(bp[pos]["count"]) >= 3:
+					var np_int: Array[Dictionary] = [{"cat": ck, "count": 2}]
+					for st in bp:
+						np_int.append({"cat": str(st["cat"]), "count": int(st["count"])})
+					var ri = eval_unique.call(np_int, 140, true, sk, l_early, 0, eval_counter[0] * 23)
+					if not ri.is_empty():
+						hill_pool.append(ri)
+					break
+
+	# Stage 4: Re-evaluate top 6 DISTINCT cat-set archetypes at 1,000 trials for rock-solid CIs!
+	print("SCEN %d: Stage 3 done (evals=%d, ms=%d)" % [scenario_num, eval_counter[0], Time.get_ticks_msec() - t0])
 	var finalists_pool: Array[Dictionary] = []
 	finalists_pool.append_array(best_overall)
 	finalists_pool.append_array(hill_pool)
-	finalists_pool.sort_custom(func(a, b): return _score_candidate(a) > _score_candidate(b))
+	var top_distinct = _top_distinct_archetypes(finalists_pool, 6)
 
 	var confirmed: Array[Dictionary] = []
-	var seen_archetypes: Dictionary = {}
-	for cand in finalists_pool:
+	for cand in top_distinct:
 		var cplan := _clone_plan(cand["plan"])
-		var cnames: Array[String] = []
-		for st in cplan:
-			cnames.append(str(st["cat"]))
-		cnames.sort()
-		var arch_key = "%s|%s" % [",".join(cnames), str(cand["star_cat"])]
-		if seen_archetypes.has(arch_key):
-			continue
-		seen_archetypes[arch_key] = true
 		var cr = _eval_candidate(
 			cplan, 1000, sid,
 			bool(cand["strict"]), str(cand["star_cat"]), bool(cand["buy_star_early"]), int(cand["min_cash"]),
 			base_seed + 500000 + sid * 1000 + confirmed.size() * 31
 		)
 		confirmed.append(cr)
-		if confirmed.size() >= 6:
-			break
 	confirmed.sort_custom(func(a, b): return _score_candidate(a) > _score_candidate(b))
 
 	return {
