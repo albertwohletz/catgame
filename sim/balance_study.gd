@@ -658,10 +658,11 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 				var r1 = eval_unique.call(bp, 220, strict_opt, sk, early_opt, 0, eval_counter[0] * 19)
 				if not r1.is_empty():
 					hill_pool.append(r1)
-		if "meowth" in stars or "chef_cat" in normals or "witch_cat" in normals:
-			var r_cash = eval_unique.call(bp, 220, false, sk, false, 3, eval_counter[0] * 19)
-			if not r_cash.is_empty():
-				hill_pool.append(r_cash)
+		if "meowth" in stars or "chef_cat" in normals or "witch_cat" in normals or "therapist_cat" in normals:
+			for mc in [3, 5]:
+				var r_cash = eval_unique.call(bp, 220, false, sk, false, mc, eval_counter[0] * 19)
+				if not r_cash.is_empty():
+					hill_pool.append(r_cash)
 		for alt_sk in stars:
 			if alt_sk != sk:
 				var r_alt = eval_unique.call(bp, 220, false, alt_sk, false, 0, eval_counter[0] * 19)
@@ -687,20 +688,24 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 			if not rs.is_empty():
 				hill_pool.append(rs)
 
-	# Round 5: Re-evaluate top 6 distinct candidates at 1,000 trials for rock-solid confidence intervals!
+	# Round 5: Re-evaluate top 6 DISTINCT cat-set builds (best order & copy-count per archetype) at 1,000 trials!
 	var finalists_pool: Array[Dictionary] = []
 	finalists_pool.append_array(best_overall)
 	finalists_pool.append_array(hill_pool)
 	finalists_pool.sort_custom(func(a, b): return _score_candidate(a) > _score_candidate(b))
 
 	var confirmed: Array[Dictionary] = []
-	var seen_final: Dictionary = {}
+	var seen_archetypes: Dictionary = {}
 	for cand in finalists_pool:
 		var cplan := _clone_plan(cand["plan"])
-		var fkey = _plan_key(cplan, bool(cand["strict"]), str(cand["star_cat"]), bool(cand["buy_star_early"]), int(cand["min_cash"]))
-		if seen_final.has(fkey):
+		var cnames: Array[String] = []
+		for st in cplan:
+			cnames.append(str(st["cat"]))
+		cnames.sort()
+		var arch_key = "%s|%s" % [",".join(cnames), str(cand["star_cat"])]
+		if seen_archetypes.has(arch_key):
 			continue
-		seen_final[fkey] = true
+		seen_archetypes[arch_key] = true
 		var cr = _eval_candidate(
 			cplan, 1000, sid,
 			bool(cand["strict"]), str(cand["star_cat"]), bool(cand["buy_star_early"]), int(cand["min_cash"]),
