@@ -459,8 +459,10 @@ func test_star_swap_preserves_deck_and_handles_no_match() -> void:
 	await free_node(house)
 
 func test_kirby_cat_copies_active_ability_and_resets_on_cleanup() -> void:
-	# 1. Copying an active cat (Witch Cat) adopts BOTH its stats (0 Pop, -1 Cash) AND active ability (BUFF_CAT)
+	# 1. Kirby Cat is a 50-Pop ★ Star Cat; copying an active cat (Witch Cat) adopts BOTH its stats & ability while staying ★ Star
 	var kirby = load_cat_copy("kirby_cat")
+	assert_true(kirby.star, "Kirby Cat should be a ★ Star Cat")
+	assert_eq(kirby.cost, 50, "Kirby Cat should cost 50 Popularity")
 	var kirby2 = load_cat_copy("kirby_cat")
 	var witch = load_cat_copy("witch_cat") # 0 Pop, -1 Cash, BUFF_CAT
 	var chill = load_cat_copy("chill_cat")
@@ -485,12 +487,13 @@ func test_kirby_cat_copies_active_ability_and_resets_on_cleanup() -> void:
 	assert_eq(kirby.ability_type, Cat.AbilityType.COPY_CAT, "Kirby cannot copy another uncopied Kirby Cat")
 	assert_false(kirby.ability_used)
 
-	# Clicking Kirby on Witch Cat copies BOTH stats (0 Pop, -1 Cash) AND BUFF_CAT, ready to use
+	# Clicking Kirby on Witch Cat copies BOTH stats (0 Pop, -1 Cash) AND BUFF_CAT, ready to use, while keeping ★ Star status
 	house._on_click_cat(kirby, kirby_node)
 	house._on_click_cat(witch, witch_node)
 	assert_eq(kirby.ability_type, Cat.AbilityType.BUFF_CAT, "Kirby should adopt Witch Cat's BUFF_CAT ability")
 	assert_eq(kirby.popularity, 0, "Kirby should adopt Witch Cat's 0 popularity")
 	assert_eq(kirby.cash, -1, "Kirby should adopt Witch Cat's -1 cash")
+	assert_true(kirby.star, "Star Kirby should remain a ★ Star Cat even after copying a non-star cat")
 	assert_false(kirby.ability_used, "Kirby should be ready to trigger the copied ability")
 
 	# Use Kirby's copied BUFF_CAT on Chill Cat
@@ -499,13 +502,13 @@ func test_kirby_cat_copies_active_ability_and_resets_on_cleanup() -> void:
 	assert_eq(chill.popularity, 2, "Kirby's copied BUFF_CAT should buff Chill Cat")
 	assert_true(kirby.ability_used)
 
-	# Cleanup restores Kirby's original stats & COPY_CAT ability
+	# Cleanup restores Kirby's original stats & COPY_CAT ability (and preserves ★ Star)
 	kirby.clean_up()
 	assert_eq(kirby.ability_type, Cat.AbilityType.COPY_CAT)
 	assert_eq(kirby.name, "Kirby Cat")
 	assert_eq(kirby.popularity, 1, "Cleanup restores Kirby Cat's base +1 popularity")
 	assert_eq(kirby.cash, 0, "Cleanup restores Kirby Cat's base 0 cash")
-	assert_false(kirby.star)
+	assert_true(kirby.star, "Cleanup preserves Kirby Cat's ★ Star status")
 	await free_node(house)
 
 	# 2. Copying a Star Cat (Cowboy Cat: ★ Star, 0 Pop, 0 Cash, FETCH) + passive CatJam synergy + Noise + Schrödinger + EXTRA
@@ -597,11 +600,13 @@ func test_kirby_cat_copies_active_ability_and_resets_on_cleanup() -> void:
 	assert_true(k_star.star, "Booted Kirby stays transformed until end of day")
 	h2.end_day()
 	await tree.create_timer(0.12).timeout
-	assert_false(k_star.star, "end_day cleans up even booted Kirby back to non-star Kirby Cat")
+	assert_true(k_star.star, "end_day cleans up even booted Kirby while preserving ★ Star status")
 	assert_eq(k_star.name, "Kirby Cat")
 	assert_eq(k_star.popularity, 1)
 	assert_eq(k_jam.name, "Kirby Cat")
+	assert_eq(k_jam.star, true)
 	assert_eq(k_love.name, "Kirby Cat")
+	assert_eq(k_love.star, true)
 	await free_node(h2)
 
 func test_teleport_locks_input_and_moves_all_cats_outside() -> void:

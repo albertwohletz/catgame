@@ -42,7 +42,8 @@ var scenario_map = {
 	10: ["laser_pointer_cat", "stretch_cat", "thief_cat", "catjam", "chef_cat", "clown_cat", "photographer_cat", "headphone_cat", "witch_cat", "spy_cat", "stonk_cat", "meowth", "ghostbuster_cat"],
 	11: ["fisher_cat", "bug_catcher", "amogus_cat", "stretch_cat", "chef_cat", "photographer_cat", "coffee_cat", "coder_cat", "witch_cat", "pokemaster_cat", "love_cat", "super_saiyan_cat", "nyan_cat", "meowth"],
 }
-var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat"]
+var _legacy_star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat"]
+var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat", "kirby_cat"]
 
 var _legacy_basic_cats : Array[String] = ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", 
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", 
@@ -54,10 +55,10 @@ var basic_cats : Array[String] = ["chef_cat", "fortune_cat", "thief_cat", "clown
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", 
 	"maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "photographer_cat", 
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", 
-	"trampoline_cat", "bug_catcher", "shrodinger_cat", "kirby_cat", "stonk_cat", "pokemaster_cat"]
+	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat"]
 
 # Append newly enabled cats at the end so existing share-code bitmasks remain backwards-compatible.
-var all_cats = _legacy_basic_cats + star_cats + ["kirby_cat", "stonk_cat", "pokemaster_cat"]
+var all_cats = _legacy_basic_cats + _legacy_star_cats + ["kirby_cat", "stonk_cat", "pokemaster_cat"]
 
 var cat_resources = {
 }

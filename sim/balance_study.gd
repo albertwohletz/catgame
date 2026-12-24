@@ -9,11 +9,11 @@ const ALL_NORMAL_CATS: Array[String] = [
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat",
 	"maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "photographer_cat",
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat",
-	"trampoline_cat", "bug_catcher", "shrodinger_cat", "kirby_cat", "stonk_cat", "pokemaster_cat",
+	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat",
 ]
 
 const ALL_STAR_CATS: Array[String] = [
-	"nyan_cat", "meowth", "alien_cat", "party_cat", "astronaut_cat", "hero_cat", "box_cat", "ghostbuster_cat", "cowboy_cat",
+	"nyan_cat", "meowth", "alien_cat", "party_cat", "astronaut_cat", "hero_cat", "box_cat", "ghostbuster_cat", "kirby_cat", "cowboy_cat",
 ]
 
 var sim: GameSimulatorScript
@@ -326,7 +326,6 @@ func _run_study_combos(base_seed: int) -> Dictionary:
 		[["thief_cat", 3], ["bongo_cat", 3], ["quiet_cat", 3]],
 		[["stonk_cat", 3], ["quiet_cat", 2], ["rave_cat", 3]],
 		[["stonk_cat", 3], ["bongo_cat", 3], ["quiet_cat", 3]],
-		[["cookie_cat", 4], ["kirby_cat", 2], ["quiet_cat", 2]],
 		[["cookie_cat", 4], ["trampoline_cat", 2], ["quiet_cat", 2]],
 		[["cookie_cat", 4], ["pokemaster_cat", 2], ["quiet_cat", 2]],
 		[["cookie_cat", 4], ["photographer_cat", 2], ["quiet_cat", 2]],
@@ -339,24 +338,17 @@ func _run_study_combos(base_seed: int) -> Dictionary:
 		[["clown_cat", 3], ["cookie_cat", 3], ["quiet_cat", 2]],
 		[["popcorn_cat", 3], ["cookie_cat", 3], ["quiet_cat", 2]],
 		# 4-cat archetypes
-		[["cookie_cat", 4], ["quiet_cat", 2], ["love_cat", 3], ["kirby_cat", 2]],
 		[["cookie_cat", 4], ["quiet_cat", 2], ["love_cat", 3], ["fisher_cat", 2]],
 		[["cookie_cat", 4], ["quiet_cat", 2], ["love_cat", 3], ["trampoline_cat", 2]],
 		[["cookie_cat", 4], ["quiet_cat", 2], ["catjam", 4], ["fisher_cat", 2]],
 		[["cookie_cat", 3], ["coder_cat", 3], ["quiet_cat", 3], ["love_cat", 3]],
 		[["cookie_cat", 4], ["quiet_cat", 3], ["rave_cat", 3], ["dj_cat", 2]],
-		[["bongo_cat", 2], ["cookie_cat", 4], ["quiet_cat", 2], ["kirby_cat", 2]],
 		[["bongo_cat", 2], ["coder_cat", 3], ["quiet_cat", 3], ["love_cat", 3]],
 		[["stretch_cat", 2], ["cookie_cat", 4], ["quiet_cat", 2], ["trampoline_cat", 2]],
 		[["maracas_cat", 3], ["cookie_cat", 3], ["quiet_cat", 3], ["king_cat", 2]],
-		[["cookie_cat", 4], ["quiet_cat", 2], ["bug_catcher", 3], ["kirby_cat", 2]],
 		[["coder_cat", 3], ["quiet_cat", 2], ["king_cat", 2], ["trampoline_cat", 2]],
-		[["cookie_cat", 4], ["headphone_cat", 2], ["amogus_cat", 2], ["kirby_cat", 2]],
 		# 5-cat archetypes
-		[["cookie_cat", 4], ["quiet_cat", 2], ["love_cat", 2], ["fisher_cat", 2], ["kirby_cat", 2]],
 		[["cookie_cat", 3], ["coder_cat", 2], ["quiet_cat", 3], ["love_cat", 2], ["trampoline_cat", 2]],
-		[["bongo_cat", 2], ["cookie_cat", 3], ["quiet_cat", 2], ["love_cat", 2], ["kirby_cat", 2]],
-		[["cookie_cat", 3], ["maracas_cat", 2], ["quiet_cat", 3], ["rave_cat", 2], ["kirby_cat", 2]],
 		[["stretch_cat", 2], ["cookie_cat", 3], ["quiet_cat", 2], ["fisher_cat", 2], ["trampoline_cat", 2]],
 	]
 

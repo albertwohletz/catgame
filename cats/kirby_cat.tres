@@ -7,14 +7,14 @@
 resource_local_to_scene = true
 script = ExtResource("2_d8r54")
 name = "Kirby Cat"
-cost = 8
+cost = 50
 popularity = 1
 cash = 0
 trouble = 0
-ability_description = "[color=purple]Copy[/color] another cat on the tree (stats & ability) for the day."
+ability_description = "Have 4 star cats on your cat tree to win the game! [color=purple]Copy[/color] another cat on the tree (stats & ability) for the day."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
-star = false
+star = true
 silenced = false
 targeting_ability = false
 ability_type = 16

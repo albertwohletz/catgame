@@ -269,14 +269,20 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				if not c.can_copy_target(cand):
 					continue
 				var sc = _cat_marginal_value(cand, cats_inside, tower_size)
-				if cand.star:
+				if cand.star and not c.star:
 					sc += 180.0
 					has_urgent_target = true
+				elif cand.star and c.star:
+					# Kirby is already a ★ Star Cat, so subtract Star weight and value only the copied stats/ability
+					sc -= 80.0
 				if trouble >= 2 and (cand.ability_type == Cat.AbilityType.SILENCE_CATS or cand.ability_type == Cat.AbilityType.BOOT or cand.trouble < 0):
 					sc += 120.0
 					has_urgent_target = true
 				if cand.ability_type in [Cat.AbilityType.FETCH, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.SUMMON_POKEMON]:
 					sc += 25.0
+					if c.star and cand.ability_type in [Cat.AbilityType.FETCH, Cat.AbilityType.STAR_SWAP] and _calc_stars(cats_outside) > 0:
+						sc += 60.0
+						has_urgent_target = true
 				if trouble >= 2 and cand.trouble > 0:
 					sc -= 500.0 # Don't suicide by copying a noisy cat at 2 noise!
 				if (cand.ability_type == Cat.AbilityType.EXTRA or cand.ability_type == Cat.AbilityType.EXTRA_2) and cats_inside.size() + (2 if cand.ability_type == Cat.AbilityType.EXTRA_2 else 1) > tower_size:

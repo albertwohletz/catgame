@@ -2,7 +2,7 @@ extends Cat
 class_name KirbyCat
 
 const BASE_NAME := "Kirby Cat"
-const BASE_DESC := "[color=purple]Copy[/color] another cat on the tree (stats & ability) for the day."
+const BASE_DESC := "Have 4 star cats on your cat tree to win the game! [color=purple]Copy[/color] another cat on the tree (stats & ability) for the day."
 
 var copied_from_name: String = ""
 var _copied_template: Cat = null
@@ -10,7 +10,7 @@ var _has_copied: bool = false
 var _base_popularity: int = 1
 var _base_cash: int = 0
 var _base_trouble: int = 0
-var _base_star: bool = false
+var _base_star: bool = true
 var _copied_base_popularity: int = 0
 
 static func is_copyable_ability(ab_type: int) -> bool:
@@ -34,12 +34,13 @@ func copy_from(target: Cat) -> bool:
 		_base_star = star
 		_has_copied = true
 
+	var effective_star: bool = _base_star or target.star
 	var effective_source: Cat = target.get_effective_cat()
 	_copied_template = effective_source.duplicate(true)
 	_copied_template.popularity = target.popularity
 	_copied_template.cash = target.cash
 	_copied_template.trouble = target.trouble
-	_copied_template.star = target.star
+	_copied_template.star = effective_star
 	_copied_template.silenced = false
 	if effective_source.is_quantum():
 		_copied_template.set("alive", effective_source.get("alive"))
@@ -50,7 +51,7 @@ func copy_from(target: Cat) -> bool:
 	popularity = target.popularity
 	cash = target.cash
 	trouble = target.trouble
-	star = target.star
+	star = effective_star
 	silenced = false
 	ability_type = target.ability_type
 	ability_description = target.ability_description
