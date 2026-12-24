@@ -9,7 +9,7 @@ const ALL_NORMAL_CATS: Array[String] = [
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat",
 	"maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "photographer_cat",
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat",
-	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat",
+	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat", "copy_cat",
 ]
 
 const ALL_STAR_CATS: Array[String] = [

@@ -45,7 +45,9 @@ func copy_from(target: Cat) -> bool:
 	if effective_source.is_quantum():
 		_copied_template.set("alive", effective_source.get("alive"))
 
-	var display_source_name: String = target.copied_from_name if (target is KirbyCat and not target.copied_from_name.is_empty()) else target.name
+	var display_source_name: String = target.name
+	if "copied_from_name" in target and not str(target.get("copied_from_name")).is_empty():
+		display_source_name = str(target.get("copied_from_name"))
 	copied_from_name = display_source_name
 	name = "Kirby (" + display_source_name + ")"
 	popularity = target.popularity

@@ -5,6 +5,7 @@ const UIStyle = preload("res://ui_style.gd")
 const CatLinkEffect = preload("res://cat_link_effect.gd")
 const CatAbilityEffects = preload("res://cat_ability_effects.gd")
 const CatExtraEffects = preload("res://cat_extra_effects.gd")
+const CopyCatScript = preload("res://cats/copy_cat.gd")
 const CatPassiveEffects = preload("res://cat_passive_effects.gd")
 const CatInHouseScript = preload("res://cat_in_house.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
@@ -406,7 +407,8 @@ func _play_kirby_copy_animation(kirby_sprite: Node, target_sprite: Node) -> void
 			_link_chime_player.play()
 		var live_kirby = kirby_ref.get_ref()
 		if live_kirby != null and is_instance_valid(live_kirby) and live_kirby.has_method("play_link_pop"):
-			live_kirby.play_link_pop(Color("#FF85C0"), 0.45)
+			var pop_col = Color("#C78BE8") if (live_kirby.cat is CopyCatScript) else Color("#FF85C0")
+			live_kirby.play_link_pop(pop_col, 0.45)
 	)
 
 func _play_trampoline_swap_animation(caster_cat: Cat, slot_idx: int, slot_pos: Vector2, old_tex: Texture2D) -> void:

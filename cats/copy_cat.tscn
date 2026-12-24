@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://sprites/cats/copy_cat.png" id="1_copy"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_copycat"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_copy")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="CopyCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_copycat")

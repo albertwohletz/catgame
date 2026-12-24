@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CopyCat" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cats/copy_cat.tscn" id="1_copy_scene"]
+[ext_resource type="Script" path="res://cats/copy_cat.gd" id="2_copy_script"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_copy_script")
+name = "CopyCat"
+cost = 8
+popularity = 3
+cash = 0
+trouble = 0
+ability_description = "[color=purple]Copy[/color] another cat's active ability for the day."
+animated_sprite = ExtResource("1_copy_scene")
+ability_used = false
+star = false
+silenced = false
+targeting_ability = false
+ability_type = 16

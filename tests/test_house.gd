@@ -29,6 +29,7 @@ func get_tests() -> Array[String]:
 		"test_photographer_cat_scores_target_and_plays_sound",
 		"test_star_swap_preserves_deck_and_handles_no_match",
 		"test_kirby_cat_copies_active_ability_and_resets_on_cleanup",
+		"test_copy_cat_copies_active_ability_only_and_keeps_own_stats",
 		"test_teleport_locks_input_and_moves_all_cats_outside",
 		"test_scoring_caps_popularity_and_cash",
 		"test_win_game_triggers_with_four_star_cats",
@@ -608,6 +609,69 @@ func test_kirby_cat_copies_active_ability_and_resets_on_cleanup() -> void:
 	assert_eq(k_love.name, "Kirby Cat")
 	assert_eq(k_love.star, true)
 	await free_node(h2)
+
+func test_copy_cat_copies_active_ability_only_and_keeps_own_stats() -> void:
+	var cc = load_cat_copy("copy_cat")
+	var cc2 = load_cat_copy("copy_cat")
+	var witch = load_cat_copy("witch_cat") # 0 Pop, -1 Cash, BUFF_CAT
+	var hero = load_cat_copy("hero_cat") # ★ Star, 0 Pop, 0 Cash, BOOT
+	var chill = load_cat_copy("chill_cat") # Passive 1 Pop
+	var deck: Array[Cat] = [cc, cc2, witch, hero, chill]
+	var house = _spawn_house(deck, 6)
+	await wait_frames(1)
+
+	var cc_sp = _admit_specific_cat(house, cc)
+	var cc2_sp = _admit_specific_cat(house, cc2)
+	var witch_sp = _admit_specific_cat(house, witch)
+	var hero_sp = _admit_specific_cat(house, hero)
+	var chill_sp = _admit_specific_cat(house, chill)
+
+	# CopyCat cannot copy passive cats, itself, or another uncopied CopyCat
+	house._on_click_cat(cc, cc_sp)
+	assert_true(house.targeting_ability)
+	house._on_click_cat(chill, chill_sp)
+	assert_eq(cc.ability_type, Cat.AbilityType.COPY_CAT, "CopyCat cannot copy passive Chill Cat")
+	assert_false(cc.ability_used)
+
+	house._on_click_cat(cc, cc_sp)
+	house._on_click_cat(cc2, cc2_sp)
+	assert_eq(cc.ability_type, Cat.AbilityType.COPY_CAT, "CopyCat cannot copy another uncopied CopyCat")
+	assert_false(cc.ability_used)
+
+	# Copying Witch Cat adopts BUFF_CAT ONLY — keeps CopyCat's 3 Pop, 0 Cash, non-star!
+	house._on_click_cat(cc, cc_sp)
+	house._on_click_cat(witch, witch_sp)
+	assert_eq(cc.ability_type, Cat.AbilityType.BUFF_CAT, "CopyCat should copy Witch Cat's BUFF_CAT ability")
+	assert_eq(cc.name, "CopyCat (Witch Cat)")
+	assert_eq(cc.popularity, 3, "CopyCat must keep its own 3 Popularity")
+	assert_eq(cc.cash, 0, "CopyCat must keep its own 0 Cash (not Witch's -1)")
+	assert_false(cc.star, "CopyCat remains non-star")
+	assert_false(cc.ability_used, "CopyCat can immediately trigger the copied ability")
+
+	# Cast copied BUFF_CAT on itself (permanent +1 Pop -> 4 Pop)
+	house._on_click_cat(cc, cc_sp)
+	house._on_click_cat(cc, cc_sp)
+	assert_eq(cc.popularity, 4, "Witch buff increases CopyCat popularity to 4")
+	assert_true(cc.ability_used)
+
+	# Second CopyCat copies Hero Cat (★ Star, 0 Pop, BOOT) -> gains BOOT, stays non-star with 3 Pop!
+	house._on_click_cat(cc2, cc2_sp)
+	house._on_click_cat(hero, hero_sp)
+	assert_eq(cc2.ability_type, Cat.AbilityType.BOOT, "CopyCat should copy Hero Cat's BOOT ability")
+	assert_eq(cc2.popularity, 3, "CopyCat keeps its own 3 Popularity when copying Hero Cat")
+	assert_false(cc2.star, "CopyCat must NOT become a ★ Star Cat when copying Hero Cat")
+
+	# End-of-day cleanup restores CopyCat's COPY_CAT ability while keeping permanent Witch buffs
+	house.end_day()
+	await tree.create_timer(0.12).timeout
+	assert_eq(cc.ability_type, Cat.AbilityType.COPY_CAT)
+	assert_eq(cc.name, "CopyCat")
+	assert_eq(cc.popularity, 4, "Permanent Witch buff on CopyCat persists after end_day cleanup")
+	assert_eq(cc2.ability_type, Cat.AbilityType.COPY_CAT)
+	assert_eq(cc2.name, "CopyCat")
+	assert_eq(cc2.popularity, 3)
+	assert_false(cc2.star)
+	await free_node(house)
 
 func test_teleport_locks_input_and_moves_all_cats_outside() -> void:
 	var spock = load_cat_copy("spock_cat")

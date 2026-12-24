@@ -20,6 +20,7 @@ func get_tests() -> Array[String]:
 		"test_polymorphic_cat_hooks",
 		"test_targeted_abilities_classification",
 		"test_pokemaster_and_pokemon_cat_stats",
+		"test_copy_cat_stats_and_copyable_abilities",
 	]
 
 func test_all_cat_resources_load_cleanly() -> void:
@@ -258,6 +259,26 @@ func test_pokemaster_and_pokemon_cat_stats() -> void:
 	assert_eq(eevee.popularity, 3)
 	assert_eq(eevee.cash, 0)
 	assert_eq(eevee.trouble, -1)
+
+func test_copy_cat_stats_and_copyable_abilities() -> void:
+	var cc = load_cat_copy("copy_cat")
+	assert_eq(cc.name, "CopyCat")
+	assert_eq(cc.cost, 8)
+	assert_eq(cc.popularity, 3)
+	assert_eq(cc.cash, 0)
+	assert_eq(cc.trouble, 0)
+	assert_false(cc.star, "CopyCat is a normal (non-star) cat")
+	assert_eq(cc.ability_type, Cat.AbilityType.COPY_CAT)
+	assert_true(cc.has_active_ability(), "CopyCat has an active ability")
+	assert_true(cc.targeted_ability(), "CopyCat uses a targeted ability")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.BOOT))
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.FETCH))
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SCORE_CAT))
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SUMMON_POKEMON))
+	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.NONE), "CopyCat cannot copy passive cats")
+	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.EXTRA), "CopyCat cannot copy passive EXTRA cats")
+	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.SCORE_POP), "CopyCat cannot copy passive SCORE_POP cats")
+	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.COPY_CAT), "CopyCat cannot copy another uncopied copy cat")
 
 	var charmander = load_cat_copy("charmander_cat")
 	assert_eq(charmander.popularity, 6)

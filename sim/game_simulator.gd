@@ -3,6 +3,7 @@ class_name GameSimulator
 
 const GameConstants = preload("res://game_constants.gd")
 const SimStrategyScript = preload("res://sim/sim_strategy.gd")
+const CopyCatScript = preload("res://cats/copy_cat.gd")
 
 const MAX_EACH_NORMAL_CAT: int = 4
 const STARTING_TOWER_SIZE: int = 5
@@ -259,9 +260,96 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 	if stars >= GameConstants.STARS_TO_WIN:
 		return false
 
-	# 1. Kirby Cat: copy a Star Cat immediately (or noise-saver at 2 Noise), else wait until done drawing to copy the best cat on the tower
+	# 1. Kirby Cat & CopyCat:
+	#    - CopyCat copies only an active ability (prioritize best active ability right away or Photographer/Barista at end-of-draw)
+	#    - Kirby Cat copies full stats & ability (while staying a ★ Star Cat)
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.COPY_CAT and c.has_active_ability() and c.has_method("copy_from"):
+			if c is CopyCatScript:
+				var best_cc_target: Cat = null
+				var best_cc_score: float = -9999.0
+				var cc_urgent: bool = false
+				var stars_out_cc: int = _calc_stars(cats_outside)
+				var has_space_cc: bool = cats_inside.size() < tower_size
+				var has_noisy_cc := false
+				for x in cats_inside:
+					if x.trouble > 0 and not x.silenced:
+						has_noisy_cc = true
+						break
+				var spent_active_cc := 0
+				for x in cats_inside:
+					if x.ability_type != Cat.AbilityType.REFRESH_CATS and x.ability_used:
+						spent_active_cc += 1
+				for cand in cats_inside:
+					if not c.can_copy_target(cand):
+						continue
+					var sc_cc := 0.0
+					var urg := false
+					match cand.ability_type:
+						Cat.AbilityType.SILENCE_CATS:
+							if has_noisy_cc and trouble >= 2:
+								sc_cc = 220.0
+								urg = true
+							elif has_noisy_cc:
+								sc_cc = 40.0
+						Cat.AbilityType.BOOT:
+							if has_noisy_cc and trouble >= 2:
+								sc_cc = 200.0
+								urg = true
+							elif not has_space_cc and stars_out_cc > 0 and not end_of_day_phase:
+								sc_cc = 110.0
+								urg = true
+							elif has_noisy_cc:
+								sc_cc = 35.0
+						Cat.AbilityType.STAR_SWAP:
+							if stars_out_cc > 0:
+								sc_cc = 170.0
+								urg = true
+						Cat.AbilityType.FETCH:
+							if has_space_cc and not cats_outside.is_empty():
+								sc_cc = 160.0 if stars_out_cc > 0 else 85.0
+								urg = true
+						Cat.AbilityType.SUMMON_POKEMON:
+							if has_space_cc and (trouble < 2 or (1.0 / 6.0) <= strategy.max_bust_risk):
+								sc_cc = 105.0
+								urg = true
+						Cat.AbilityType.REFRESH_CATS:
+							if spent_active_cc >= 2:
+								sc_cc = 125.0
+								urg = true
+							elif spent_active_cc >= 1:
+								sc_cc = 60.0
+						Cat.AbilityType.SCORE_CAT:
+							var max_cat_v = 0.0
+							for x in cats_inside:
+								max_cat_v = maxf(max_cat_v, float(x.get_popularity(cats_inside, tower_size)) + float(x.get_cash(cats_inside)) * 1.4)
+							sc_cc = 30.0 + max_cat_v * 12.0
+						Cat.AbilityType.BUFF_CAT:
+							sc_cc = 58.0
+						Cat.AbilityType.PEEK:
+							if has_space_cc and day_state["next_cat"] == null and not cats_outside.is_empty():
+								sc_cc = 55.0 if trouble >= 1 else 30.0
+								if trouble >= 2:
+									urg = true
+						Cat.AbilityType.SCORE_NEXT_CAT:
+							if has_space_cc and (trouble < 2 or _calc_noisy_outside(cats_outside) == 0):
+								sc_cc = 52.0
+								urg = true
+						Cat.AbilityType.TELEPORT:
+							if (day_state["day"] >= GameConstants.MAX_DAYS and stars < GameConstants.STARS_TO_WIN and cats_inside.size() >= tower_size - 1) or (trouble >= 2 and stars <= 1 and cats_inside.size() <= 4):
+								sc_cc = 130.0
+								urg = true
+							else:
+								sc_cc = -50.0
+					if sc_cc > best_cc_score:
+						best_cc_score = sc_cc
+						best_cc_target = cand
+						cc_urgent = urg
+				if best_cc_target != null and best_cc_score > 10.0 and (cc_urgent or tower_full_or_done):
+					c.copy_from(best_cc_target)
+					return true
+				continue
+
 			var best_target: Cat = null
 			var best_score: float = -9999.0
 			var has_urgent_target: bool = false

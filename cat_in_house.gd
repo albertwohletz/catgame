@@ -3,6 +3,7 @@ extends Button
 const OutlineShader = preload("res://cat_outline.gdshader")
 const PopularityBingSound = preload("res://sounds/popularity_bing.mp3")
 const UIStyle = preload("res://ui_style.gd")
+const CopyCatScript = preload("res://cats/copy_cat.gd")
 const LONG_PRESS_DURATION: float = 0.35
 const DRAG_CANCEL_THRESHOLD: float = 16.0
 
@@ -701,7 +702,7 @@ func update_ability_icon() -> void:
 			$AbilityIcon.texture = load("res://sprites/icons/coffee-cup.png")
 		Cat.AbilityType.COPY_CAT:
 			$AbilityIcon.texture = load("res://sprites/icons/swap.png")
-			$AbilityIcon.modulate = Color.HOT_PINK
+			$AbilityIcon.modulate = Color("#D896FF") if (cat is CopyCatScript) else Color.HOT_PINK
 		Cat.AbilityType.SUMMON_POKEMON:
 			$AbilityIcon.texture = _get_pokeball_icon_texture()
 			$AbilityIcon.scale = Vector2(0.42, 0.42)
