@@ -20,6 +20,7 @@ extends Resource
 #   "busted": bool,
 #   "won": bool,
 #   "iou_type": String, # "", "cash", or "pop"
+#   "iou_penalty": int,
 #   "cats_bought": Array[Cat],
 #   "tower_upgrades": int,
 # }
@@ -31,7 +32,7 @@ func _find_day_index(day_num: int) -> int:
 			return i
 	return -1
 
-func record_day_house(day_num: int, pop_earned: int, cash_earned: int, busted: bool, won: bool = false, iou_type: String = "") -> Dictionary:
+func record_day_house(day_num: int, pop_earned: int, cash_earned: int, busted: bool, won: bool = false, iou_type: String = "", iou_penalty: int = 0) -> Dictionary:
 	var idx = _find_day_index(day_num)
 	var existing_cats: Array[Cat] = []
 	var existing_upgrades: int = 0
@@ -49,6 +50,7 @@ func record_day_house(day_num: int, pop_earned: int, cash_earned: int, busted: b
 		"busted": busted,
 		"won": won,
 		"iou_type": iou_type,
+		"iou_penalty": iou_penalty,
 		"cats_bought": existing_cats,
 		"tower_upgrades": existing_upgrades,
 	}

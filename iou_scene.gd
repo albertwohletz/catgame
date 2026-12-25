@@ -22,15 +22,18 @@ func _apply_theme() -> void:
 
 	UIStyle.style_button($Button, "green", 40, 20)
 
-func set_penalty(is_cash_debt: bool, current_pop: int, current_cash: int, penalty: int = GameConstants.IOU_PENALTY) -> void:
+func set_penalty(is_cash_debt: bool, current_pop: int, current_cash: int, penalty: int = -1) -> void:
 	if is_cash_debt:
+		if penalty < 0:
+			penalty = GameConstants.get_cash_iou_penalty(current_cash)
 		var new_pop = max(current_pop - penalty, 0)
 		var actual_loss = current_pop - new_pop
 		$PenaltyCard/PenaltyTitle.text = "I.O.U. Cash Debt!  (-%d Popularity)" % penalty
-		$PenaltyCard/PenaltyDetail.text = "[center]Your [color=%s]Cash[/color] dropped to [color=%s]-$%d[/color]!  Debt wiped to [color=%s]$0[/color]  →  [color=%s]-%d Popularity[/color] ([color=%s]%d → %d[/color])[/center]" % [
+		$PenaltyCard/PenaltyDetail.text = "[center]Your [color=%s]Cash[/color] dropped to [color=%s]-$%d[/color] (-%d Pop/$1)!  Wiped to [color=%s]$0[/color]  →  [color=%s]-%d Popularity[/color] ([color=%s]%d → %d[/color])[/center]" % [
 			UIStyle.CASH_HEX_ON_CREAM,
 			UIStyle.NOISE_HEX,
 			abs(current_cash),
+			GameConstants.IOU_CASH_SHORTFALL_POP_PENALTY,
 			UIStyle.CASH_HEX_ON_CREAM,
 			UIStyle.NOISE_HEX,
 			actual_loss if actual_loss > 0 else penalty,
@@ -39,6 +42,8 @@ func set_penalty(is_cash_debt: bool, current_pop: int, current_cash: int, penalt
 			new_pop,
 		]
 	else:
+		if penalty < 0:
+			penalty = GameConstants.IOU_PENALTY
 		var new_cash = max(current_cash - penalty, 0)
 		var actual_loss = current_cash - new_cash
 		$PenaltyCard/PenaltyTitle.text = "I.O.U. Popularity Debt!  (-$%d Cash)" % penalty

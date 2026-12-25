@@ -142,33 +142,36 @@ func _on_house_switch_scene(lost: bool):
 	run_stats.best_pop_day = max(run_stats.best_pop_day, day_scored_pop)
 	run_stats.best_cash_day = max(run_stats.best_cash_day, day_scored_cash)
 	var iou_type: String = ""
+	var iou_penalty: int = 0
 	if cash < 0:
 		iou_type = "cash"
+		iou_penalty = GameConstants.get_cash_iou_penalty(cash)
 	elif popularity < 0:
 		iou_type = "pop"
-	run_stats.record_day_house(day, day_scored_pop, day_scored_cash, lost, false, iou_type)
+		iou_penalty = GameConstants.IOU_PENALTY
+	run_stats.record_day_house(day, day_scored_pop, day_scored_cash, lost, false, iou_type, iou_penalty)
 	
 	if cash < 0:
 		current_scene.queue_free()
 		current_scene = null
-		$IOUScene.set_penalty(true, popularity, cash, GameConstants.IOU_PENALTY)
+		$IOUScene.set_penalty(true, popularity, cash, iou_penalty)
 		$IOUScene.show()
 		await _wait_for_iou_or_timeout(5.0)
 		if not is_inside_tree():
 			return
 		$IOUScene.hide()
-		popularity = max(popularity - GameConstants.IOU_PENALTY, 0)
+		popularity = max(popularity - iou_penalty, 0)
 		cash = 0
 	elif popularity < 0:
 		current_scene.queue_free()
 		current_scene = null
-		$IOUScene.set_penalty(false, popularity, cash, GameConstants.IOU_PENALTY)
+		$IOUScene.set_penalty(false, popularity, cash, iou_penalty)
 		$IOUScene.show()
 		await _wait_for_iou_or_timeout(5.0)
 		if not is_inside_tree():
 			return
 		$IOUScene.hide()
-		cash = max(cash - GameConstants.IOU_PENALTY, 0)
+		cash = max(cash - iou_penalty, 0)
 		popularity = 0
 	
 	if day < max_days:

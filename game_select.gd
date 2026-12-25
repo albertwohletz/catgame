@@ -495,7 +495,7 @@ func _setup_how_to_play_modal() -> void:
 		"",
 		"[b]• Le Chet Shoppe:[/b] Spend [color=%s]Popularity[/color] to recruit new cats into your deck and spend [color=%s]Cash[/color] to add slots to your Cat Tower. Use [b]← Undo[/b] if you misclick!" % [UIStyle.POP_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM],
 		"",
-		"[b]• Active Abilities & I.O.U. Debt:[/b] Cats glowing [b]blue[/b] on your tower have clickable abilities (tap or hover any cat — or hold an active cat — to read its effect). Ending a day below 0 Cash or Popularity triggers a [color=%s]-10 I.O.U. penalty[/color] on the other stat." % UIStyle.NOISE_HEX,
+		"[b]• Active Abilities & I.O.U. Debt:[/b] Cats glowing [b]blue[/b] on your tower have clickable abilities (tap or hover any cat — or hold an active cat — to read its effect). Ending a day below 0 Cash costs [color=%s]-%d Popularity per -$1 Cash[/color] shortfall (below 0 Popularity costs [color=%s]-$%d Cash[/color])." % [UIStyle.NOISE_HEX, GameConstants.IOU_CASH_SHORTFALL_POP_PENALTY, UIStyle.NOISE_HEX, GameConstants.IOU_PENALTY],
 		"",
 		"[b]• Starting Deck:[/b] Every run begins with 10 cats — 4 Chill Cats (+1 Pop), 4 noisy Roomba Cats (+2 Pop, ♫ Noise), and 2 Fat Cats (+$1 Cash).",
 	])

@@ -293,7 +293,8 @@ func _eval_day_terminal_value(
 	var eff_cash: float = final_cash - float(base_total_cash)
 	var iou_pen: float = 0.0
 	if final_cash < 0.0:
-		iou_pen = minf(maxf(0.0, final_pop), float(GameConstants.IOU_PENALTY))
+		var cash_iou_pen: float = (-final_cash) * float(GameConstants.IOU_CASH_SHORTFALL_POP_PENALTY)
+		iou_pen = minf(maxf(0.0, final_pop), cash_iou_pen)
 	elif final_pop < 0.0:
 		iou_pen = minf(maxf(0.0, final_cash), float(GameConstants.IOU_PENALTY)) * maxf(w_c, 0.5)
 	return eff_pop + eff_cash * w_c - iou_pen + extra_bonus
@@ -1473,10 +1474,11 @@ func simulate_single_run(strategy: SimStrategyScript, pool_keys: Array[String], 
 		run_state["popularity"] = day_state["total_pop"]
 		run_state["cash"] = day_state["total_cash"]
 
-		# Exact I.O.U. penalty logic matching main.gd:120-141
+		# Exact I.O.U. penalty logic matching main.gd
 		if run_state["cash"] < 0:
 			run_state["ious"] += 1
-			run_state["popularity"] = maxi(run_state["popularity"] - GameConstants.IOU_PENALTY, 0)
+			var cash_iou_pen: int = GameConstants.get_cash_iou_penalty(run_state["cash"])
+			run_state["popularity"] = maxi(run_state["popularity"] - cash_iou_pen, 0)
 			run_state["cash"] = 0
 		elif run_state["popularity"] < 0:
 			run_state["ious"] += 1

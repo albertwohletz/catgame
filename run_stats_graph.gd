@@ -974,10 +974,13 @@ func build_day_tooltip_text(day_idx: int) -> String:
 		score_line += "  [font_size=17][color=#6E5442](winning board)[/color][/font_size]"
 
 	var lines: Array[String] = [header, score_line]
+	var iou_pen = int(d.get("iou_penalty", 0))
 	if iou_type == "cash":
-		lines.append("[font_size=18][color=%s]IOU Penalty: -%d Pop (negative cash)[/color][/font_size]" % [UIStyle.NOISE_HEX, GameConstants.IOU_PENALTY])
+		var pen_val = iou_pen if iou_pen > 0 else GameConstants.get_cash_iou_penalty(cash_val)
+		lines.append("[font_size=18][color=%s]IOU Penalty: -%d Pop (negative cash)[/color][/font_size]" % [UIStyle.NOISE_HEX, pen_val])
 	elif iou_type == "pop":
-		lines.append("[font_size=18][color=%s]IOU Penalty: -$%d Cash (negative pop)[/color][/font_size]" % [UIStyle.NOISE_HEX, GameConstants.IOU_PENALTY])
+		var pen_val = iou_pen if iou_pen > 0 else GameConstants.IOU_PENALTY
+		lines.append("[font_size=18][color=%s]IOU Penalty: -$%d Cash (negative pop)[/color][/font_size]" % [UIStyle.NOISE_HEX, pen_val])
 
 	var cats_bought = d.get("cats_bought", [])
 	var grouped = group_purchased_cats(cats_bought if cats_bought is Array else [])

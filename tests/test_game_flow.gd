@@ -343,16 +343,43 @@ func test_iou_penalty_on_negative_cash() -> void:
 	main._on_house_switch_scene(false)
 	await wait_frames(1)
 	assert_true(main.get_node("IOUScene").visible, "Negative cash should show IOU scene")
-	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyTitle").text, "-10 Popularity", "IOU banner explains Popularity penalty")
-	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyDetail").text, "25 → 15", "IOU detail shows before/after Popularity")
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyTitle").text, "-21 Popularity", "IOU banner explains -7 Popularity per -$1 cash shortfall (-3 -> -21)")
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyDetail").text, "25 → 4", "IOU detail shows before/after Popularity")
 
-	# Pressing Continue dismisses IOU immediately and applies -10 popularity penalty
+	# Pressing Continue dismisses IOU immediately and applies -21 popularity penalty (-7 per -$1)
 	main.get_node("IOUScene/Button").emit_signal("pressed")
 	await wait_frames(2)
 	assert_false(main.get_node("IOUScene").visible, "Continue button dismisses IOU scene")
-	assert_eq(main.popularity, 15, "Negative cash deducts 10 popularity")
+	assert_eq(main.popularity, 4, "Negative cash of -$3 deducts 21 popularity")
 	assert_eq(main.cash, 0, "Negative cash resets to 0 after IOU")
 	assert_eq(main.current_scene.name, "Shop", "Advances to Shop after IOU")
+
+	# Verify -$1 shortfall deducts 7 popularity, and large shortfall clamps popularity at 0
+	main._on_shop_switch_scene()
+	await wait_frames(2)
+	main.current_scene.total_pop = 12
+	main.current_scene.total_cash = -1
+	main._on_house_switch_scene(false)
+	await wait_frames(1)
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyTitle").text, "-7 Popularity", "-$1 cash shortfall costs -7 Popularity")
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyDetail").text, "12 → 5", "IOU detail shows 12 -> 5 for -$1 cash shortfall")
+	main.get_node("IOUScene/Button").emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(main.popularity, 5, "-$1 cash shortfall leaves 5 popularity")
+	assert_eq(main.cash, 0, "Negative cash resets to 0")
+
+	main._on_shop_switch_scene()
+	await wait_frames(2)
+	main.current_scene.total_pop = 10
+	main.current_scene.total_cash = -4
+	main._on_house_switch_scene(false)
+	await wait_frames(1)
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyTitle").text, "-28 Popularity", "-$4 cash shortfall calculates -28 Popularity")
+	assert_contains(main.get_node("IOUScene/PenaltyCard/PenaltyDetail").text, "10 → 0", "IOU detail clamps Popularity at 0")
+	main.get_node("IOUScene/Button").emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(main.popularity, 0, "Excessive cash shortfall clamps popularity at 0")
+	assert_eq(main.cash, 0, "Negative cash resets to 0")
 	await free_node(main)
 
 func test_iou_penalty_on_negative_popularity() -> void:
@@ -816,7 +843,7 @@ func test_run_stats_daily_history_shop_undo_and_winning_board() -> void:
 	assert_contains(d1_tip, "Bongo Cat ×2", "Day 1 tooltip groups duplicate buys with ×2")
 	assert_contains(d1_tip, "Tower +1", "Day 1 tooltip includes Tower upgrade")
 	var d3_tip = sv.build_day_tooltip_text(2)
-	assert_contains(d3_tip, "IOU Penalty", "Day 3 tooltip notes IOU penalty")
+	assert_contains(d3_tip, "IOU Penalty: -35 Pop", "Day 3 tooltip notes -35 Pop IOU penalty for -$5 shortfall")
 	var d4_tip = sv.build_day_tooltip_text(3)
 	assert_contains(d4_tip, "VICTORY", "Day 4 tooltip marks Victory")
 

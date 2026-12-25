@@ -6,6 +6,12 @@ const MAX_DAYS: int = 25
 const MAX_NOISE: int = 3
 const STARS_TO_WIN: int = 4
 const IOU_PENALTY: int = 10
+const IOU_CASH_SHORTFALL_POP_PENALTY: int = 7
+
+static func get_cash_iou_penalty(cash_balance: int) -> int:
+	if cash_balance >= 0:
+		return 0
+	return abs(cash_balance) * IOU_CASH_SHORTFALL_POP_PENALTY
 const MAX_TOWER_UPGRADE_COST: int = 12
 const CUSTOM_SCENARIO_ID: int = 6
 const COPY_CAT_SCENARIO_ID: int = 7
