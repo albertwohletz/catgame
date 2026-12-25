@@ -14,37 +14,37 @@ const CROWDED_HOUSE_SCENARIO_ID: int = 9
 const PURR_ERTY_TAXES_SCENARIO_ID: int = 10
 const CAT_AGEDDON_SCENARIO_ID: int = 11
 const MAX_SCENARIO_ID: int = 11
-const SCENARIO_LIST_IDS: Array[int] = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 6]
+const SCENARIO_LIST_IDS: Array[int] = [0, 3, 1, 2, 4, 7, 8, 10, 9, 11, 6]
 const CUSTOM_NORMAL_COUNT: int = 12
 const CUSTOM_MIN_STAR_COUNT: int = 1
 const CUSTOM_MAX_STAR_COUNT: int = 2
 
 const SCENARIO_NAMES: Dictionary = {
 	0: "1. Classic Cat House",
-	1: "2. Cat-Aclysm",
-	2: "3. Magic & Quantum",
-	3: "4. Cat Heist",
+	3: "2. Cat Heist",
+	1: "3. Cat-Aclysm",
+	2: "4. Magic & Quantum",
 	4: "5. Cat-astrophe",
 	6: "Custom Scenario",
 	7: "6. Copy Cat",
 	8: "7. Noise Complaint",
-	9: "8. Crowded House",
-	10: "9. Purr-erty Taxes",
+	10: "8. Purr-erty Taxes",
+	9: "9. Crowded House",
 	11: "10. Cat-ageddon",
 }
 
 const SCENARIO_DIFFICULTY: Dictionary = {
 	0: "Easy",
+	3: "Normal",
 	1: "Normal",
 	2: "Normal",
-	3: "Normal",
 	4: "Hard",
 	7: "Hard",
 	8: "Hard",
-	9: "Hard",
-	10: "Expert",
+	10: "Hard",
+	9: "Expert",
 	11: "Expert",
 	6: "Custom",
 }
 
-const PRESET_SCENARIO_IDS: Array[int] = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11]
+const PRESET_SCENARIO_IDS: Array[int] = [0, 3, 1, 2, 4, 7, 8, 10, 9, 11]

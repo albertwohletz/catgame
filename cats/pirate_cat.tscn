@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" uid="uid://c5edv0knbj5qa" path="res://sprites/cats/pirate_cat.png" id="1_pirate"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_piratecat"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_pirate")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="PirateCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_piratecat")

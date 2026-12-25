@@ -19,6 +19,7 @@ enum EffectKind {
 	PEEK_SPY,
 	DOOR_KICK,
 	POKEBALL_SUMMON,
+	TNR_RELEASE,
 }
 
 signal impact
@@ -187,6 +188,18 @@ static func create_pokeball_summon(p_from: Vector2, p_to: Vector2, p_accent: Col
 	fx.add_to_group("cat_extra_effects")
 	return fx
 
+static func create_tnr_release(p_from: Vector2, p_to: Vector2, p_ghost_tex: Texture2D, p_duration: float = 0.72) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.TNR_RELEASE
+	fx.from_pos = p_from
+	fx.to_pos = p_to
+	fx.ghost_texture = p_ghost_tex
+	fx.travel_duration = 0.22
+	fx.hold_duration = maxf(0.24, p_duration)
+	fx.z_index = 975
+	fx.add_to_group("cat_extra_effects")
+	return fx
+
 func _ready() -> void:
 	match kind:
 		EffectKind.BOOT_POLICE, EffectKind.BOOT_KNIFE, EffectKind.BOOT_HERO, EffectKind.BOOT_WATERGUN, EffectKind.BOOT_GENERIC:
@@ -207,6 +220,8 @@ func _ready() -> void:
 			_setup_door_kick()
 		EffectKind.POKEBALL_SUMMON:
 			_setup_pokeball()
+		EffectKind.TNR_RELEASE:
+			_setup_tnr_release()
 	queue_redraw()
 
 func _setup_boot() -> void:
@@ -294,6 +309,14 @@ func _setup_pokeball() -> void:
 	var lift = clampf(dist * 0.42 + 85.0, 105.0, 210.0)
 	var side_x = clampf(dist * 0.65, 115.0, 175.0) if absf(delta.x) < 64.0 else 0.0
 	_ctrl_pos = mid + Vector2(side_x, -lift)
+
+func _setup_tnr_release() -> void:
+	var dir_x = 1.0 if to_pos.x >= from_pos.x else -1.0
+	_ghost_vel = Vector2(dir_x * 260.0, -340.0)
+	_ghost_spin = dir_x * 3.0
+	_spawn_shh_label(to_pos + Vector2(0, -68), "Released!", Color("#6EE7B7"))
+	_spawn_burst(to_pos, [Color("#34D399"), Color("#A7F3D0"), Color("#CBD5E1"), Color("#FFFFFF")], 12, "star", 80.0, 190.0)
+	_impact_emitted = true
 
 func _spawn_burst(center: Vector2, colors: Array, count: int, shape: String, min_spd: float, max_spd: float) -> void:
 	for i in range(count):
@@ -841,6 +864,34 @@ func _draw_pokeball_summon() -> void:
 		draw_arc(to_pos, 18.0 + ht * 58.0, 0.0, TAU, 26, Color(1.0, 1.0, 1.0, a * 0.88), 4.0 * a + 1.0, true)
 	_draw_particles()
 
+func _draw_tnr_release() -> void:
+	var total = travel_duration + hold_duration
+	var t = clampf(_elapsed / maxf(0.05, total), 0.0, 1.0)
+	var release_t = clampf((_elapsed - travel_duration) / maxf(0.05, hold_duration), 0.0, 1.0)
+
+	# 1. Trapped cat gently lifts & hops away cleanly after brief cage capture flash
+	if _elapsed < travel_duration:
+		var ct = clampf(_elapsed / maxf(0.01, travel_duration), 0.0, 1.0)
+		_draw_ghost_sprite(to_pos, sin(ct * PI * 3.0) * 0.08, 1.0 - 0.08 * ct, 1.0)
+		var half_w = 54.0
+		var half_h = 46.0
+		var cage_rect = Rect2(to_pos - Vector2(half_w, half_h), Vector2(half_w * 2.0, half_h * 2.0))
+		var bar_a = clampf(ct * 1.8, 0.0, 0.95)
+		draw_rect(cage_rect, Color("#CBD5E1", bar_a), false, 5.0)
+		for bi in range(1, 5):
+			var bx = cage_rect.position.x + cage_rect.size.x * float(bi) / 5.0
+			draw_line(Vector2(bx, cage_rect.position.y), Vector2(bx, cage_rect.end.y), Color("#94A3B8", bar_a), 4.0, true)
+	else:
+		var pos = to_pos + _ghost_vel * (release_t * 0.55) + Vector2(0.0, 320.0 * release_t * release_t * 0.35)
+		var alpha = clampf(1.0 - release_t * 1.15, 0.0, 1.0)
+		var sc = maxf(0.25, 0.92 * (1.0 - release_t * 0.65))
+		_draw_ghost_sprite(pos, _ghost_spin * release_t * 0.25, sc, alpha)
+		# Expanding emerald release ring
+		var ring_a = (1.0 - release_t) * 0.85
+		draw_arc(to_pos, 32.0 + release_t * 72.0, 0.0, TAU, 28, Color("#34D399", ring_a), 5.0 * (1.0 - release_t) + 1.5, true)
+
+	_draw_particles()
+
 func _draw() -> void:
 	match kind:
 		EffectKind.BOOT_POLICE, EffectKind.BOOT_KNIFE, EffectKind.BOOT_HERO, EffectKind.BOOT_WATERGUN, EffectKind.BOOT_GENERIC:
@@ -865,3 +916,5 @@ func _draw() -> void:
 			_draw_door_kick()
 		EffectKind.POKEBALL_SUMMON:
 			_draw_pokeball_summon()
+		EffectKind.TNR_RELEASE:
+			_draw_tnr_release()

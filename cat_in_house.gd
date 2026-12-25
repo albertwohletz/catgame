@@ -49,6 +49,7 @@ var _hover_scale_mult: float = 1.0:
 			_apply_idle_transform()
 static var _pokeball_icon_cache: ImageTexture = null
 static var _maracas_icon_cache: ImageTexture = null
+static var _tnr_icon_cache: ImageTexture = null
 static var _pinned_tooltip_ref: WeakRef = null
 var _tooltip_pinned: bool = false
 var _long_press_timer: Timer = null
@@ -753,6 +754,44 @@ static func _get_maracas_icon_texture() -> ImageTexture:
 	_maracas_icon_cache = ImageTexture.create_from_image(img)
 	return _maracas_icon_cache
 
+static func _get_tnr_icon_texture() -> ImageTexture:
+	if _tnr_icon_cache != null:
+		return _tnr_icon_cache
+	var sz = 64
+	var img = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var outline_c = Color("#231815")
+	var steel_c = Color("#CBD5E1")
+	var steel_dark = Color("#64748B")
+	var bg_c = Color("#1E293B", 0.55)
+	var mint_c = Color("#34D399")
+	var mint_hi = Color("#A7F3D0")
+
+	# Compact rectangular wire trap-cage (x: 10..53, y: 18..51) with open angled top-left release flap
+	for y in range(18, 52):
+		for x in range(10, 54):
+			var on_border = x <= 14 or x >= 49 or y <= 22 or y >= 47
+			var on_bar = (x >= 22 and x <= 25) or (x >= 32 and x <= 35) or (x >= 42 and x <= 45)
+			if on_border or on_bar:
+				var is_edge = x == 10 or x == 53 or y == 18 or y == 51
+				img.set_pixel(x, y, outline_c if is_edge else (steel_c if (x + y) % 3 != 0 else steel_dark))
+			else:
+				img.set_pixel(x, y, bg_c)
+
+	# Little emerald upward-right release arrow above the open trap door
+	for y in range(6, 20):
+		for x in range(18, 46):
+			var dx = float(x) - 32.0
+			var dy = float(y) - 13.0
+			var in_shaft = absf(dx) <= 3.5 and dy >= -1.0 and dy <= 6.0
+			var in_head = dy >= -7.0 and dy <= 0.0 and absf(dx) <= (dy + 7.5) * 1.15
+			if in_shaft or in_head:
+				var edge = (in_head and absf(absf(dx) - (dy + 7.5) * 1.15) < 1.6) or dy < -5.8
+				img.set_pixel(x, y, outline_c if edge else (mint_hi if dy < -2.0 else mint_c))
+
+	_tnr_icon_cache = ImageTexture.create_from_image(img)
+	return _tnr_icon_cache
+
 func update_ability_icon() -> void:
 	$AbilityIcon.modulate = Color(1.0, 0.98, 0.92, 1.0)
 	$AbilityIcon.scale = Vector2(0.065, 0.065)
@@ -799,6 +838,10 @@ func update_ability_icon() -> void:
 		Cat.AbilityType.SHAKE_MARACAS:
 			$AbilityIcon.texture = _get_maracas_icon_texture()
 			$AbilityIcon.scale = Vector2(0.44, 0.44)
+			$AbilityIcon.modulate = Color.WHITE
+		Cat.AbilityType.REMOVE_CAT:
+			$AbilityIcon.texture = _get_tnr_icon_texture()
+			$AbilityIcon.scale = Vector2(0.45, 0.45)
 			$AbilityIcon.modulate = Color.WHITE
 		
 func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector2:

@@ -11,7 +11,7 @@ cost = 8
 popularity = 3
 cash = 0
 trouble = 0
-ability_description = "[color=purple]Copy[/color] another cat's active ability for the day."
+ability_description = "[color=purple]Copy[/color] another cat's ability (active, passive, or noise) for the day."
 animated_sprite = ExtResource("1_copy_scene")
 ability_used = false
 star = false

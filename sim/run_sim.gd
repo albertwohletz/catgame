@@ -12,7 +12,7 @@ const ALL_CATS_FOR_CODE: Array[String] = [
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat",
 	"trampoline_cat", "bug_catcher", "shrodinger_cat",
 	"cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat",
-	"kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat",
+	"kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut",
 ]
 
 func _initialize() -> void:

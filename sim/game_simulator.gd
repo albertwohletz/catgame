@@ -18,16 +18,16 @@ const POKEMON_POOL: Array[String] = [
 
 # Mirrors GameSelect.scenario_map so simulations match every preset scenario exactly.
 const SCENARIO_MAP: Dictionary = {
-	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "love_cat", "party_cat"],
-	1: ["laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "alien_cat", "box_cat"],
-	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "stonk_cat", "nyan_cat", "hero_cat"],
-	3: ["laser_pointer_cat", "thief_cat", "police_cat", "photographer_cat", "clown_cat", "chef_cat", "coder_cat", "wizard_cat", "witch_cat", "headphone_cat", "spy_cat", "meowth", "ghostbuster_cat"],
-	4: ["knife_cat", "bongo_cat", "trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"],
-	7: ["fisher_cat", "police_cat", "quiet_cat", "coffee_cat", "kirby_cat", "photographer_cat", "shrodinger_cat", "trampoline_cat", "wizard_cat", "witch_cat", "pokemaster_cat", "meowth"],
-	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "shrodinger_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
-	9: ["popcorn_cat", "quiet_cat", "stretch_cat", "thief_cat", "bug_catcher", "clown_cat", "love_cat", "trampoline_cat", "pokemaster_cat", "stonk_cat", "king_cat", "alien_cat", "box_cat"],
-	10: ["laser_pointer_cat", "stretch_cat", "thief_cat", "catjam", "chef_cat", "clown_cat", "photographer_cat", "headphone_cat", "witch_cat", "spy_cat", "stonk_cat", "meowth", "ghostbuster_cat"],
-	11: ["fisher_cat", "bug_catcher", "amogus_cat", "stretch_cat", "chef_cat", "photographer_cat", "coffee_cat", "coder_cat", "witch_cat", "pokemaster_cat", "love_cat", "super_saiyan_cat", "nyan_cat", "meowth"],
+	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "popcorn_cat", "love_cat", "party_cat"],
+	3: ["pirate_cat", "princess_donut", "thief_cat", "stonk_cat", "chef_cat", "spy_cat", "police_cat", "laser_pointer_cat", "headphone_cat", "stretch_cat", "bug_catcher", "meowth", "ghostbuster_cat"],
+	1: ["bongo_cat", "maracas_cat", "rave_cat", "dj_cat", "super_saiyan_cat", "coder_cat", "knife_cat", "spock_cat", "popcorn_cat", "stretch_cat", "headphone_cat", "alien_cat", "box_cat"],
+	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "maracas_cat", "nyan_cat", "hero_cat"],
+	4: ["copy_cat", "tnr_cat", "pokemaster_cat", "trampoline_cat", "bongo_cat", "catjam", "super_saiyan_cat", "knife_cat", "amogus_cat", "fortune_cat", "king_cat", "astronaut_cat", "kirby_cat"],
+	7: ["copy_cat", "fisher_cat", "police_cat", "quiet_cat", "coffee_cat", "photographer_cat", "shrodinger_cat", "trampoline_cat", "wizard_cat", "witch_cat", "pokemaster_cat", "kirby_cat", "cowboy_cat"],
+	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "copy_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
+	10: ["pirate_cat", "princess_donut", "stonk_cat", "thief_cat", "chef_cat", "clown_cat", "catjam", "tnr_cat", "copy_cat", "laser_pointer_cat", "headphone_cat", "meowth", "ghostbuster_cat"],
+	9: ["tnr_cat", "trampoline_cat", "popcorn_cat", "stretch_cat", "clown_cat", "love_cat", "king_cat", "spock_cat", "pirate_cat", "quiet_cat", "pokemaster_cat", "alien_cat", "cowboy_cat"],
+	11: ["tnr_cat", "copy_cat", "princess_donut", "pirate_cat", "coffee_cat", "photographer_cat", "witch_cat", "coder_cat", "super_saiyan_cat", "bug_catcher", "fisher_cat", "bongo_cat", "nyan_cat", "meowth"],
 }
 
 var _template_cache: Dictionary = {} # key -> Cat resource
@@ -335,6 +335,8 @@ func _cat_expected_draw_value(
 		ex += 3.0
 	elif c.ability_type == Cat.AbilityType.BUFF_CAT:
 		ex += 2.5
+	elif c.ability_type == Cat.AbilityType.REMOVE_CAT:
+		ex += 2.2
 	elif c.ability_type == Cat.AbilityType.EXTRA:
 		ex += 2.0
 	return {"pop": p, "cash": ca, "extra_val": ex}
@@ -590,7 +592,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 		return false
 
 	# 1. Kirby Cat & CopyCat:
-	#    - CopyCat copies only an active ability (prioritize best active ability right away or Photographer/Barista at end-of-draw)
+	#    - CopyCat copies active/passive abilities & noise (keeps its own 3 Pop / $0 Cash / non-star)
 	#    - Kirby Cat copies full stats & ability (while staying a ★ Star Cat)
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.COPY_CAT and c.has_active_ability() and c.has_method("copy_from"):
@@ -601,10 +603,16 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				var stars_out_cc: int = _calc_stars(cats_outside)
 				var has_space_cc: bool = cats_inside.size() < tower_size
 				var has_noisy_cc := false
+				var active_noise_cc := 0
+				var dj_rave_synergy_cc := 0.0
 				for x in cats_inside:
 					if x.trouble > 0 and not x.silenced:
 						has_noisy_cc = true
-						break
+						active_noise_cc += x.trouble
+					if x.ability_type == Cat.AbilityType.SCORE_CASH:
+						dj_rave_synergy_cc += 2.8
+					elif x.get_effective_cat().name == "Rave Cat":
+						dj_rave_synergy_cc += 2.0
 				var spent_active_cc := 0
 				for x in cats_inside:
 					if x.can_be_refreshed() and x.ability_used:
@@ -614,6 +622,22 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 						continue
 					var sc_cc := 0.0
 					var urg := false
+					if cand.trouble < 0:
+						if trouble >= 2:
+							sc_cc = 215.0
+							urg = true
+						elif trouble >= 1:
+							sc_cc = 42.0
+						else:
+							sc_cc = 14.0
+					elif cand.ability_type == Cat.AbilityType.NONE and cand.trouble > 0:
+						# Copying +1 Noise is only useful if safe and feeding DJ/Rave cats
+						if trouble + cand.trouble >= GameConstants.MAX_NOISE:
+							sc_cc = -500.0
+						elif dj_rave_synergy_cc > 0.0 and trouble == 0:
+							sc_cc = 18.0 + dj_rave_synergy_cc * 10.0
+						else:
+							sc_cc = -20.0
 					match cand.ability_type:
 						Cat.AbilityType.SILENCE_CATS:
 							if has_noisy_cc and trouble >= 2:
@@ -655,6 +679,8 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 							sc_cc = 30.0 + max_cat_v * 12.0
 						Cat.AbilityType.BUFF_CAT:
 							sc_cc = 58.0
+						Cat.AbilityType.REMOVE_CAT:
+							sc_cc = 48.0
 						Cat.AbilityType.PEEK:
 							if has_space_cc and day_state["next_cat"] == null and not cats_outside.is_empty():
 								sc_cc = 55.0 if trouble >= 1 else 30.0
@@ -678,12 +704,61 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 								urg = true
 							else:
 								sc_cc = -50.0
+						Cat.AbilityType.SCORE_CASH:
+							var bonus_cash = maxi(0, cand.get_cash(cats_inside) - cand.cash)
+							sc_cc = 15.0 + float(bonus_cash) * (16.0 if tower_size < 17 else 8.0)
+						Cat.AbilityType.SCORE_POP:
+							var bonus_pop = maxi(0, cand.get_popularity(cats_inside, tower_size) - cand.popularity)
+							if cand.get_effective_cat() is CatJam:
+								var cj_count = 0
+								for x in cats_inside:
+									if x.get_effective_cat() is CatJam:
+										cj_count += 1
+								bonus_pop = cj_count * 2 + 1
+							elif cand.get_effective_cat().has_power_bounce() or cand.get_effective_cat().name == "DBZ Cat":
+								bonus_pop = 3
+							sc_cc = 14.0 + float(bonus_pop) * 11.0
+						Cat.AbilityType.QUANTUM_CAT:
+							var q_eff = cand.get_effective_cat()
+							var q_alive = bool(q_eff.get("alive")) if ("alive" in q_eff) else true
+							if q_alive:
+								sc_cc = 54.0
+							elif trouble < GameConstants.MAX_NOISE - 1:
+								sc_cc = 60.0 if tower_size < 17 else 24.0
+							else:
+								sc_cc = -500.0
+						Cat.AbilityType.EXTRA, Cat.AbilityType.EXTRA_2:
+							var need_slots = 2 if cand.ability_type == Cat.AbilityType.EXTRA_2 else 1
+							if cats_inside.size() + need_slots > tower_size:
+								sc_cc = -500.0
+							elif trouble < 2 or _calc_noisy_outside(cats_outside) == 0:
+								sc_cc = 62.0 if need_slots == 2 else 46.0
+								urg = true
+						Cat.AbilityType.SET_NOISE_TWO:
+							if dj_rave_synergy_cc > 0.0 and trouble <= 2:
+								var added_n = clampi(Cat.BONGO_TARGET_NOISE - trouble, 0, Cat.BONGO_MAX_ENTER_NOISE)
+								sc_cc = 12.0 + float(added_n) * dj_rave_synergy_cc * 9.0 if added_n > 0 else -10.0
+							else:
+								sc_cc = -30.0
 					if sc_cc > best_cc_score:
 						best_cc_score = sc_cc
 						best_cc_target = cand
 						cc_urgent = urg
 				if best_cc_target != null and best_cc_score > 10.0 and (cc_urgent or tower_full_or_done):
 					c.copy_from(best_cc_target)
+					if c.ability_type == Cat.AbilityType.SET_NOISE_TWO and not c.silenced:
+						c.apply_bongo_enter_noise(int(day_state["trouble"]))
+					day_state["trouble"] = _calc_noise(cats_inside)
+					if day_state["trouble"] >= GameConstants.MAX_NOISE:
+						day_state["day_over"] = true
+						day_state["lost_noise"] = true
+						return true
+					if c.ability_type == Cat.AbilityType.EXTRA:
+						c.ability_used = true
+						_resolve_extra_cat(1, day_state, rng)
+					elif c.ability_type == Cat.AbilityType.EXTRA_2:
+						c.ability_used = true
+						_resolve_extra_cat(2, day_state, rng)
 					return true
 				continue
 
@@ -959,6 +1034,20 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 						day_state["lost_noise"] = true
 				return true
 
+	# 10b. REMOVE_CAT (TNRCat): permanently remove weak quiet starters / obsolete econ (or clutter at 4★) before Barista refreshes
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.REMOVE_CAT and c.has_active_ability():
+			var pick_rm := _find_best_tnr_target(c, day_state, end_of_day_phase)
+			if not pick_rm.is_empty():
+				var victim_rm: Cat = pick_rm["target"]
+				victim_rm.reset_bongo_noise()
+				cats_inside.erase(victim_rm)
+				if day_state.has("deck") and day_state["deck"] is Array:
+					day_state["deck"].erase(victim_rm)
+				c.ability_used = true
+				day_state["trouble"] = _calc_noise(cats_inside)
+				return true
+
 	# 11. REFRESH_CATS (Barista): wait if unspent deferred Photographers are waiting; trigger once >= 2 active cats spent or done drawing
 	var has_waiting_photo := false
 	if not tower_full_or_done:
@@ -1002,6 +1091,152 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				return true
 
 	return false
+
+func _tnr_is_protected_utility(c: Cat) -> bool:
+	if c.trouble < 0:
+		return true
+	return c.ability_type in [
+		Cat.AbilityType.SILENCE_CATS, Cat.AbilityType.BOOT, Cat.AbilityType.PEEK,
+		Cat.AbilityType.FETCH, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.SCORE_CAT,
+		Cat.AbilityType.REFRESH_CATS, Cat.AbilityType.SUMMON_POKEMON, Cat.AbilityType.COPY_CAT,
+		Cat.AbilityType.TELEPORT, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.EXTRA, Cat.AbilityType.EXTRA_2,
+	]
+
+func _find_best_tnr_target(caster: Cat, day_state: Dictionary, end_of_day_phase: bool) -> Dictionary:
+	var cats_inside: Array[Cat] = day_state["cats_inside"]
+	var cats_outside: Array[Cat] = day_state["cats_outside"]
+	var tower_size: int = int(day_state["tower_size"])
+	var day_num: int = int(day_state["day"])
+	var tower_full_or_done: bool = end_of_day_phase or cats_inside.size() >= tower_size or (day_state["next_cat"] == null and cats_outside.is_empty())
+
+	var deck_list: Array = day_state["deck"] if (day_state.has("deck") and day_state["deck"] is Array) else []
+	var has_deck_ref: bool = not deck_list.is_empty()
+	var all_deck: Array[Cat] = []
+	if has_deck_ref:
+		for x in deck_list:
+			if x is Cat:
+				all_deck.append(x)
+	else:
+		for x in cats_inside:
+			all_deck.append(x)
+		for x in cats_outside:
+			all_deck.append(x)
+
+	var n_quiet := 0
+	var n_anti := 0
+	var stars_in_deck := 0
+	var starters_left := 0
+	var total_pop := 0
+	var total_cash := 0
+	var tax_cash := 0
+	var shop_pop_cats := 0
+	var has_popcorn := false
+	for x in all_deck:
+		var eff = x.get_effective_cat()
+		if x.trouble < 0:
+			n_quiet += 1
+		if x.ability_type == Cat.AbilityType.SILENCE_CATS or x.ability_type == Cat.AbilityType.BOOT:
+			n_anti += 1
+		if x.star:
+			stars_in_deck += 1
+		if x.cost == 0 and x.trouble <= 0:
+			starters_left += 1
+		if eff.name == "Popcorn Cat":
+			has_popcorn = true
+		var ep := maxi(0, int(x.popularity))
+		if eff is ClownCat or eff is CatJam or eff.is_quantum() or eff.name in ["Rave Cat", "Stretch Cat", "Popcorn Cat", "DBZ Cat", "Photographer Cat", "Witch Cat", "CopyCat", "Laser Pointer Cat", "Pokemaster Cat", "Love Cat", "Spock Cat"]:
+			ep = maxi(ep, 3)
+		var ec := maxi(0, int(x.cash))
+		if eff is DjCat:
+			ec = maxi(ec, 4)
+		elif eff.ability_type == Cat.AbilityType.SHAKE_MARACAS:
+			ec = maxi(ec, 3)
+		elif eff.is_quantum() or eff.name in ["Chef Cat", "Thief Cat"]:
+			ec = maxi(ec, 2)
+		total_pop += ep
+		total_cash += ec
+		if x.cash < 0:
+			tax_cash += -x.cash
+		if x.cost > 0 and not x.star and ep >= 2:
+			shop_pop_cats += 1
+
+	# Guard Clown Cat: don't break a full tree at end-of-day when < 4 stars
+	if end_of_day_phase and stars_in_deck < GameConstants.STARS_TO_WIN and cats_inside.size() == tower_size:
+		for x in cats_inside:
+			if x.get_effective_cat() is ClownCat:
+				return {}
+
+	var has_strong_anti: bool = n_quiet >= 2 or (n_quiet + n_anti >= 2)
+	var cash_floor: int = 3 + tax_cash
+	var deck_size: int = all_deck.size()
+	var best_target: Cat = null
+	var best_score: float = -9999.0
+	var best_urgent: bool = false
+
+	for cand in cats_inside:
+		if not Cat.is_removable_quiet_target(caster, cand):
+			continue
+		if has_deck_ref and not deck_list.has(cand):
+			continue
+		var eff = cand.get_effective_cat()
+		var ep := maxi(0, int(cand.popularity))
+		if eff is ClownCat or eff is CatJam or eff.is_quantum() or eff.name in ["Rave Cat", "Stretch Cat", "Popcorn Cat", "DBZ Cat", "Photographer Cat", "Witch Cat", "CopyCat", "Laser Pointer Cat", "Pokemaster Cat", "Love Cat", "Spock Cat"]:
+			ep = maxi(ep, 3)
+		var ec := maxi(0, int(cand.cash))
+		if eff is DjCat:
+			ec = maxi(ec, 4)
+		elif eff.ability_type == Cat.AbilityType.SHAKE_MARACAS:
+			ec = maxi(ec, 3)
+		elif eff.is_quantum() or eff.name in ["Chef Cat", "Thief Cat"]:
+			ec = maxi(ec, 2)
+		var rem_pop: int = total_pop - ep
+		var rem_cash: int = total_cash - ec
+		var sc: float = -9999.0
+		var urgent: bool = false
+
+		if cats_inside.size() >= tower_size and _calc_stars(cats_outside) > 0 and not end_of_day_phase:
+			if stars_in_deck >= GameConstants.STARS_TO_WIN and not _tnr_is_protected_utility(cand):
+				sc = 180.0 + (20.0 if cand.cost == 0 else 0.0)
+				urgent = true
+			elif cand.cost == 0 and (rem_pop >= 4 or stars_in_deck >= 3) and not (has_popcorn and cand.name == "Chill Cat"):
+				sc = 140.0 + (10.0 if cand.cash > 0 else 0.0)
+				urgent = true
+
+		if sc < 0.0:
+			if stars_in_deck >= GameConstants.STARS_TO_WIN:
+				if not _tnr_is_protected_utility(cand):
+					if cand.ability_type == Cat.AbilityType.REMOVE_CAT:
+						sc = 145.0
+					elif cand.cost == 0:
+						sc = 150.0 + (5.0 if cand.cash > 0 else 0.0)
+					else:
+						sc = 135.0
+			else:
+				if cand.ability_type == Cat.AbilityType.REMOVE_CAT:
+					if starters_left == 0 and (stars_in_deck >= 2 or day_num >= 14):
+						sc = 95.0
+				elif _tnr_is_protected_utility(cand):
+					continue
+				elif cand.cost == 0:
+					if cand.cash > 0 and cand.popularity <= 0:
+						if rem_cash >= cash_floor:
+							sc = 105.0
+					elif cand.popularity > 0 and cand.cash <= 0 and not has_popcorn:
+						var pop_floor := 5 if has_strong_anti else 7
+						if rem_pop >= pop_floor or stars_in_deck >= 3 or (rem_pop >= 4 and shop_pop_cats >= 2 and day_num >= 9):
+							sc = 96.0
+				elif ep == 0 and ec > 0:
+					if (stars_in_deck >= 3 and tower_size >= 12 and rem_cash >= tax_cash) or ((tower_size >= deck_size - 1 or tower_size >= 16) and day_num >= 13 and rem_cash >= cash_floor):
+						sc = 84.0 - float(ec) * 1.5
+
+		if sc > best_score:
+			best_score = sc
+			best_target = cand
+			best_urgent = urgent
+
+	if best_target != null and best_score > 0.5 and (best_urgent or tower_full_or_done):
+		return {"target": best_target, "score": best_score}
+	return {}
 
 func _should_draw_another_cat(day_state: Dictionary, strategy: SimStrategyScript) -> bool:
 	if day_state["day_over"] or day_state["house_full"] or day_state["trouble"] >= GameConstants.MAX_NOISE:
@@ -1176,6 +1411,7 @@ func simulate_single_run(strategy: SimStrategyScript, pool_keys: Array[String], 
 		var day_state: Dictionary = {
 			"day": day_num,
 			"tower_size": run_state["tower_size"],
+			"deck": deck,
 			"cats_inside": [] as Array[Cat],
 			"cats_outside": deck.duplicate() as Array[Cat],
 			"next_cat": null,

@@ -29,18 +29,18 @@ var _user_interacted = false
 signal start_game(cats)
 		
 var scenario_map = {
-	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "love_cat", "party_cat"], 
-	# Update
-	1: ["laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", "maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "alien_cat", "box_cat"], 
-	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "stonk_cat", "nyan_cat", "hero_cat"], 
-	3: ["laser_pointer_cat", "thief_cat", "police_cat", "photographer_cat", "clown_cat", "chef_cat", "coder_cat", "wizard_cat", "witch_cat", "headphone_cat", "spy_cat", "meowth", "ghostbuster_cat"], 
-	4: ["knife_cat","bongo_cat",
-		"trampoline_cat", "stretch_cat", "amogus_cat", "bug_catcher", "maracas_cat", "catjam", "fortune_cat", "king_cat", "super_saiyan_cat", "astronaut_cat", "hero_cat"],
-	7: ["fisher_cat", "police_cat", "quiet_cat", "coffee_cat", "kirby_cat", "photographer_cat", "shrodinger_cat", "trampoline_cat", "wizard_cat", "witch_cat", "pokemaster_cat", "meowth"],
-	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "shrodinger_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
-	9: ["popcorn_cat", "quiet_cat", "stretch_cat", "thief_cat", "bug_catcher", "clown_cat", "love_cat", "trampoline_cat", "pokemaster_cat", "stonk_cat", "king_cat", "alien_cat", "box_cat"],
-	10: ["laser_pointer_cat", "stretch_cat", "thief_cat", "catjam", "chef_cat", "clown_cat", "photographer_cat", "headphone_cat", "witch_cat", "spy_cat", "stonk_cat", "meowth", "ghostbuster_cat"],
-	11: ["fisher_cat", "bug_catcher", "amogus_cat", "stretch_cat", "chef_cat", "photographer_cat", "coffee_cat", "coder_cat", "witch_cat", "pokemaster_cat", "love_cat", "super_saiyan_cat", "nyan_cat", "meowth"],
+	# Act I: Increasing Cat Complexity (1 -> 5)
+	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "popcorn_cat", "love_cat", "party_cat"],
+	3: ["pirate_cat", "princess_donut", "thief_cat", "stonk_cat", "chef_cat", "spy_cat", "police_cat", "laser_pointer_cat", "headphone_cat", "stretch_cat", "bug_catcher", "meowth", "ghostbuster_cat"],
+	1: ["bongo_cat", "maracas_cat", "rave_cat", "dj_cat", "super_saiyan_cat", "coder_cat", "knife_cat", "spock_cat", "popcorn_cat", "stretch_cat", "headphone_cat", "alien_cat", "box_cat"],
+	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "maracas_cat", "nyan_cat", "hero_cat"],
+	4: ["copy_cat", "tnr_cat", "pokemaster_cat", "trampoline_cat", "bongo_cat", "catjam", "super_saiyan_cat", "knife_cat", "amogus_cat", "fortune_cat", "king_cat", "astronaut_cat", "kirby_cat"],
+	# Act II: Increasing Combo-Assembly Difficulty (6 -> 10)
+	7: ["copy_cat", "fisher_cat", "police_cat", "quiet_cat", "coffee_cat", "photographer_cat", "shrodinger_cat", "trampoline_cat", "wizard_cat", "witch_cat", "pokemaster_cat", "kirby_cat", "cowboy_cat"],
+	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "copy_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
+	10: ["pirate_cat", "princess_donut", "stonk_cat", "thief_cat", "chef_cat", "clown_cat", "catjam", "tnr_cat", "copy_cat", "laser_pointer_cat", "headphone_cat", "meowth", "ghostbuster_cat"],
+	9: ["tnr_cat", "trampoline_cat", "popcorn_cat", "stretch_cat", "clown_cat", "love_cat", "king_cat", "spock_cat", "pirate_cat", "quiet_cat", "pokemaster_cat", "alien_cat", "cowboy_cat"],
+	11: ["tnr_cat", "copy_cat", "princess_donut", "pirate_cat", "coffee_cat", "photographer_cat", "witch_cat", "coder_cat", "super_saiyan_cat", "bug_catcher", "fisher_cat", "bongo_cat", "nyan_cat", "meowth"],
 }
 var _legacy_star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat"]
 var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat", "kirby_cat"]
@@ -55,10 +55,10 @@ var basic_cats : Array[String] = ["chef_cat", "fortune_cat", "thief_cat", "clown
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", 
 	"maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "photographer_cat", 
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", 
-	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat", "copy_cat"]
+	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut"]
 
 # Append newly enabled cats at the end so existing share-code bitmasks remain backwards-compatible.
-var all_cats = _legacy_basic_cats + _legacy_star_cats + ["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat"]
+var all_cats = _legacy_basic_cats + _legacy_star_cats + ["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut"]
 
 var cat_resources = {
 }

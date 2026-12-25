@@ -47,6 +47,7 @@ func get_tests() -> Array[String]:
 		"test_ability_and_hotkey_safeguards",
 		"test_maracas_cat_shake_barista_librarian_and_copy_interactions",
 		"test_bongo_cat_set_noise_to_two_all_levels_and_interactions",
+		"test_tnr_cat_permanently_removes_quiet_cat_and_respects_restrictions",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -674,6 +675,92 @@ func test_copy_cat_copies_active_ability_only_and_keeps_own_stats() -> void:
 	assert_eq(cc2.popularity, 3)
 	assert_false(cc2.star)
 	await free_node(house)
+
+	# 2. CopyCat can copy passive scoring (DJ Cat, CatJam), quiet (-1 Noise Headphone Cat), and noisy (+1 Noise Roomba Cat) while keeping its own 3 Pop / $0 base
+	var cc_dj = load_cat_copy("copy_cat")
+	var cc_roomba = load_cat_copy("copy_cat")
+	var cc_hp = load_cat_copy("copy_cat")
+	var dj = load_cat_copy("dj_cat") # 0 Pop, 0+ Cash (+2/noise)
+	var roomba = load_cat_copy("troublemaker_cat") # 2 Pop, +1 Noise
+	var hp = load_cat_copy("headphone_cat") # 2 Pop, -1 Noise
+	var h2 = _spawn_house([cc_dj, cc_roomba, cc_hp, dj, roomba, hp], 7)
+	await wait_frames(1)
+
+	var cc_dj_sp = _admit_specific_cat(h2, cc_dj)
+	var cc_roomba_sp = _admit_specific_cat(h2, cc_roomba)
+	var cc_hp_sp = _admit_specific_cat(h2, cc_hp)
+	var dj_sp = _admit_specific_cat(h2, dj)
+	var roomba_sp = _admit_specific_cat(h2, roomba)
+	var hp_sp = _admit_specific_cat(h2, hp)
+	# Roomba (+1) + Headphone (-1) => net trouble 0, active positive noise = 1
+	assert_eq(h2.trouble, 0)
+
+	# CopyCat #1 copies DJ Cat -> keeps 3 Pop, gains +2 Cash per positive noise!
+	h2._on_click_cat(cc_dj, cc_dj_sp)
+	h2._on_click_cat(dj, dj_sp)
+	assert_eq(cc_dj.name, "CopyCat (DJ Cat)")
+	assert_eq(cc_dj.ability_type, Cat.AbilityType.SCORE_CASH)
+	assert_eq(cc_dj.get_popularity(h2.cats_inside, h2.cat_tower_size), 3, "CopyCat (DJ Cat) keeps its own 3 Pop")
+	assert_eq(cc_dj.get_cash(h2.cats_inside), 2, "CopyCat (DJ Cat) earns +$2 from Roomba's +1 Noise")
+	assert_false(cc_dj.has_active_ability(), "Copied passive DJ ability no longer glows active")
+
+	# CopyCat #2 copies Roomba Cat -> gains +1 Noise (keeps 3 Pop), boosting BOTH DJ Cat and CopyCat (DJ Cat) to +$4!
+	h2._on_click_cat(cc_roomba, cc_roomba_sp)
+	h2._on_click_cat(roomba, roomba_sp)
+	assert_eq(cc_roomba.name, "CopyCat (Roomba Cat)")
+	assert_eq(cc_roomba.trouble, 1, "CopyCat (Roomba Cat) copies +1 Noise")
+	assert_eq(cc_roomba.get_popularity(h2.cats_inside, h2.cat_tower_size), 3, "CopyCat (Roomba Cat) keeps its own 3 Pop")
+	assert_eq(h2.trouble, 1, "House noise rises from 0 to 1 after copying Roomba")
+	assert_true(cc_roomba_sp.get_node("NoiseIcon").visible, "CopyCat (Roomba Cat) displays red Noise icon")
+	assert_eq(dj.get_cash(h2.cats_inside), 4, "DJ Cat benefits from CopyCat (Roomba Cat)'s copied +1 Noise")
+	assert_eq(cc_dj.get_cash(h2.cats_inside), 4, "CopyCat (DJ Cat) also scales to +$4 with 2 positive noise sources")
+
+	# CopyCat #3 copies Headphone Cat -> gains -1 Noise (canceling net trouble 1 -> 0, keeping 3 Pop!)
+	h2._on_click_cat(cc_hp, cc_hp_sp)
+	h2._on_click_cat(hp, hp_sp)
+	assert_eq(cc_hp.name, "CopyCat (Headphone Cat)")
+	assert_eq(cc_hp.trouble, -1, "CopyCat (Headphone Cat) copies -1 Noise")
+	assert_eq(cc_hp.get_popularity(h2.cats_inside, h2.cat_tower_size), 3, "CopyCat (Headphone Cat) keeps its own 3 Pop")
+	assert_eq(h2.trouble, 0, "House noise drops 1 -> 0 after copying Headphone Cat")
+	assert_true(cc_hp_sp.get_node("NoiseIcon2").visible, "CopyCat (Headphone Cat) displays green Quiet icon")
+
+	h2.end_day()
+	await tree.create_timer(0.14).timeout
+	assert_eq(h2.total_cash, 8, "End-of-day scores $4 from DJ Cat + $4 from CopyCat (DJ Cat)")
+	assert_eq(cc_dj.ability_type, Cat.AbilityType.COPY_CAT)
+	assert_eq(cc_dj.trouble, 0)
+	assert_eq(cc_roomba.ability_type, Cat.AbilityType.COPY_CAT)
+	assert_eq(cc_roomba.trouble, 0, "CopyCat resets copied +1 Noise on cleanup")
+	assert_eq(cc_hp.ability_type, Cat.AbilityType.COPY_CAT)
+	assert_eq(cc_hp.trouble, 0, "CopyCat resets copied -1 Noise on cleanup")
+	await free_node(h2)
+
+	# 3. CopyCat copying CatJam (synergy!) & copying Roomba at 2 Noise triggers 3-Noise bust
+	var cc_jam = load_cat_copy("copy_cat")
+	var jam = load_cat_copy("catjam") # 1 base Pop + catjam count
+	var cc_bust = load_cat_copy("copy_cat")
+	var r_a = load_cat_copy("troublemaker_cat")
+	var r_b = load_cat_copy("troublemaker_cat")
+	var h3 = _spawn_house([cc_jam, jam, cc_bust, r_a, r_b], 6)
+	await wait_frames(1)
+
+	var cc_jam_sp = _admit_specific_cat(h3, cc_jam)
+	var jam_sp = _admit_specific_cat(h3, jam)
+	var cc_bust_sp = _admit_specific_cat(h3, cc_bust)
+	var r_a_sp = _admit_specific_cat(h3, r_a)
+	_admit_specific_cat(h3, r_b)
+	assert_eq(h3.trouble, 2)
+
+	h3._on_click_cat(cc_jam, cc_jam_sp)
+	h3._on_click_cat(jam, jam_sp)
+	assert_eq(jam.get_popularity(h3.cats_inside, h3.cat_tower_size), 3, "CatJam counts CopyCat (CatJam) for synergy (1 + 2 = 3)")
+	assert_eq(cc_jam.get_popularity(h3.cats_inside, h3.cat_tower_size), 5, "CopyCat (CatJam) scores its own 3 Pop + 2 CatJams = 5")
+
+	h3._on_click_cat(cc_bust, cc_bust_sp)
+	h3._on_click_cat(r_a, r_a_sp)
+	assert_eq(h3.trouble, 3)
+	assert_true(h3.day_over, "Copying Roomba's +1 Noise at 2 Noise must trigger 3-Noise bust")
+	await free_node(h3)
 
 func test_teleport_locks_input_and_moves_all_cats_outside() -> void:
 	var spock = load_cat_copy("spock_cat")
@@ -1798,3 +1885,100 @@ func test_bongo_cat_set_noise_to_two_all_levels_and_interactions() -> void:
 	assert_contains(card.get_cat_tooltip_text(), "Sets Noise to 2")
 	assert_contains(card.get_cat_tooltip_text(), "Noise < 0")
 	await free_node(card)
+
+func test_tnr_cat_permanently_removes_quiet_cat_and_respects_restrictions() -> void:
+	var tnr = load_cat_copy("tnr_cat")
+	var chill = load_cat_copy("chill_cat")
+	var fat = load_cat_copy("fat_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var party = load_cat_copy("party_cat")
+	var barista = load_cat_copy("coffee_cat")
+	var pm = load_cat_copy("pokemaster_cat")
+	var deck: Array[Cat] = [tnr, chill, fat, roomba, party, barista, pm]
+	var house = _spawn_house(deck, 10)
+	await wait_frames(1)
+
+	var tnr_sp = _admit_specific_cat(house, tnr)
+	var chill_sp = _admit_specific_cat(house, chill)
+	var fat_sp = _admit_specific_cat(house, fat)
+	var roomba_sp = _admit_specific_cat(house, roomba)
+	var party_sp = _admit_specific_cat(house, party)
+	var barista_sp = _admit_specific_cat(house, barista)
+	var pm_sp = _admit_specific_cat(house, pm)
+	var poke_sp = house.summon_pokemon_cat(pm_sp, "pikachu_cat")
+	assert_not_null(poke_sp, "Summoned Pikachu should appear in house")
+	var poke_cat: Cat = poke_sp.cat
+
+	# Enter targeting mode with TNRCat and check target validity
+	house._on_click_cat(tnr, tnr_sp)
+	assert_true(house.targeting_ability, "TNRCat should enter targeting mode")
+	assert_true(house._is_valid_ability_target(tnr, chill), "Chill Cat should be a valid TNR target")
+	assert_true(house._is_valid_ability_target(tnr, fat), "Fat Cat should be a valid TNR target")
+	assert_false(house._is_valid_ability_target(tnr, tnr), "TNRCat cannot target itself")
+	assert_false(house._is_valid_ability_target(tnr, roomba), "Noisy Roomba Cat is not a valid TNR target")
+	assert_false(house._is_valid_ability_target(tnr, party), "Star Party Cat is not a valid TNR target")
+	assert_false(house._is_valid_ability_target(tnr, poke_cat), "Temporary summoned Pokemon is not in permanent deck")
+
+	# Clicking an invalid target (Roomba) must NOT consume ability or remove Roomba
+	house._on_click_cat(roomba, roomba_sp)
+	assert_false(tnr.ability_used, "Clicking invalid target must not consume TNRCat ability")
+	assert_true(house.cats_inside.has(roomba), "Roomba must remain in house")
+	assert_eq(house.permanently_removed_cats.size(), 0)
+
+	# Clicking a valid quiet cat (Chill Cat) removes it from house & permanent deck
+	house._on_click_cat(tnr, tnr_sp)
+	house._on_click_cat(chill, chill_sp)
+	assert_true(tnr.ability_used, "TNRCat ability should be used after valid removal")
+	assert_false(house.cats_inside.has(chill), "Chill Cat must be removed from cats_inside")
+	assert_false(house.cat_resources.has(chill), "Chill Cat must be removed from house cat_resources")
+	assert_true(house.permanently_removed_cats.has(chill), "Chill Cat must be recorded in permanently_removed_cats")
+	assert_true(tree.get_nodes_in_group("cat_extra_effects").size() >= 1, "TNR release animation should spawn")
+
+	# Barista Cat refreshes TNRCat so it can remove Fat Cat too
+	var refreshed_barista_sp = house._find_sprite_for_cat(barista)
+	house._on_click_cat(barista, refreshed_barista_sp)
+	assert_false(tnr.ability_used, "Barista Cat should refresh TNRCat")
+	var live_tnr_sp = house._find_sprite_for_cat(tnr)
+	var live_fat_sp = house._find_sprite_for_cat(fat)
+	house._on_click_cat(tnr, live_tnr_sp)
+	house._on_click_cat(fat, live_fat_sp)
+	assert_true(house.permanently_removed_cats.has(fat), "Refreshed TNRCat should remove Fat Cat permanently")
+	assert_eq(house.permanently_removed_cats.size(), 2)
+	await free_node(house)
+
+	# Verify Main persists permanent deck removal across days & restores on restart_current_run()
+	var MainScene = preload("res://main.tscn")
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+	var tnr_main = load_cat_copy("tnr_cat")
+	main.cats.append(tnr_main)
+	var starting_deck_count = main.cats.size()
+	var avail_tnr: Array[Cat] = [load_cat_copy("tnr_cat"), load_cat_copy("party_cat")]
+	main._on_start_game_start_game(avail_tnr)
+	await wait_frames(2)
+
+	var h = main.current_scene
+	var target_chill: Cat = null
+	for c in h.cats_outside:
+		if c.name == "Chill Cat":
+			target_chill = c
+			break
+	assert_not_null(target_chill, "Starting deck should contain Chill Cat")
+	var m_tnr_sp = _admit_specific_cat(h, tnr_main)
+	var m_chill_sp = _admit_specific_cat(h, target_chill)
+	h._on_click_cat(tnr_main, m_tnr_sp)
+	h._on_click_cat(target_chill, m_chill_sp)
+	assert_true(h.permanently_removed_cats.has(target_chill))
+
+	# End Day -> Shop: main.cats must permanently exclude removed Chill Cat
+	main._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_eq(main.cats.size(), starting_deck_count - 1, "Main deck count must decrease by 1 permanently after day ends")
+	assert_false(main.cats.has(target_chill), "Removed Chill Cat must not remain in Main.cats")
+
+	# Restart Run restores the fresh 10-cat starting deck
+	main.restart_current_run()
+	await wait_frames(2)
+	assert_eq(main.cats.size(), 10, "Restarting run restores full 10-cat starting deck")
+	await free_node(main)

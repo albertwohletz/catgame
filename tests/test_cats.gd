@@ -23,6 +23,9 @@ func get_tests() -> Array[String]:
 		"test_copy_cat_stats_and_copyable_abilities",
 		"test_maracas_cat_stats_and_shake_rules",
 		"test_bongo_cat_stats_and_set_noise_to_two_rules",
+		"test_tnr_cat_stats_and_target_rules",
+		"test_pirate_cat_stats",
+		"test_princess_donut_stats",
 	]
 
 func test_all_cat_resources_load_cleanly() -> void:
@@ -277,10 +280,21 @@ func test_copy_cat_stats_and_copyable_abilities() -> void:
 	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.FETCH))
 	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SCORE_CAT))
 	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SUMMON_POKEMON))
-	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.NONE), "CopyCat cannot copy passive cats")
-	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.EXTRA), "CopyCat cannot copy passive EXTRA cats")
-	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.SCORE_POP), "CopyCat cannot copy passive SCORE_POP cats")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SCORE_CASH), "CopyCat can copy passive SCORE_CASH (DJ Cat)")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SCORE_POP), "CopyCat can copy passive SCORE_POP (Rave/CatJam/etc.)")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.EXTRA), "CopyCat can copy passive EXTRA cats")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.QUANTUM_CAT), "CopyCat can copy Schrödinger's Cat")
+	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.NONE), "Vanilla AbilityType.NONE without noise is not copyable")
 	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.COPY_CAT), "CopyCat cannot copy another uncopied copy cat")
+
+	# Target-level checks: CopyCat can copy noise/quiet passive cats (Headphone, Sshhh, Roomba, Nyan) but not vanilla stat-only cats
+	assert_true(cc.can_copy_target(load_cat_copy("dj_cat")), "CopyCat can target DJ Cat")
+	assert_true(cc.can_copy_target(load_cat_copy("headphone_cat")), "CopyCat can target Headphone Cat (-1 Noise)")
+	assert_true(cc.can_copy_target(load_cat_copy("troublemaker_cat")), "CopyCat can target Roomba Cat (+1 Noise)")
+	assert_true(cc.can_copy_target(load_cat_copy("astronaut_cat")), "CopyCat can target Astronaut Cat (-1 Noise)")
+	assert_false(cc.can_copy_target(load_cat_copy("chill_cat")), "CopyCat cannot target vanilla Chill Cat (no ability, 0 noise)")
+	assert_false(cc.can_copy_target(load_cat_copy("fortune_cat")), "CopyCat cannot target vanilla Fortune Cat (no ability, 0 noise)")
+	assert_false(cc.can_copy_target(load_cat_copy("party_cat")), "CopyCat cannot target vanilla Party Cat (no ability, 0 noise)")
 
 	var charmander = load_cat_copy("charmander_cat")
 	assert_eq(charmander.popularity, 6)
@@ -337,7 +351,7 @@ func test_bongo_cat_stats_and_set_noise_to_two_rules() -> void:
 	assert_eq(b.trouble, 0)
 	assert_eq(b.ability_type, Cat.AbilityType.SET_NOISE_TWO)
 	assert_false(b.has_active_ability(), "SET_NOISE_TWO is a passive on-enter trigger")
-	assert_false(CopyCat.is_copyable_ability(Cat.AbilityType.SET_NOISE_TWO), "CopyCat cannot copy passive SET_NOISE_TWO")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SET_NOISE_TWO), "CopyCat can copy passive SET_NOISE_TWO")
 	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.SET_NOISE_TWO), "Kirby Cat can copy SET_NOISE_TWO")
 
 	# Check exact delta & enter noise across all starting noise states (-2..2)
@@ -368,3 +382,68 @@ func test_bongo_cat_stats_and_set_noise_to_two_rules() -> void:
 
 	b.clean_up()
 	assert_eq(b.trouble, 0, "clean_up resets Bongo entered noise to 0")
+
+func test_tnr_cat_stats_and_target_rules() -> void:
+	var tnr = load_cat_copy("tnr_cat")
+	assert_eq(tnr.name, "TNRCat")
+	assert_eq(tnr.cost, 8)
+	assert_eq(tnr.popularity, -1)
+	assert_eq(tnr.cash, -1)
+	assert_eq(tnr.trouble, 0)
+	assert_false(tnr.star, "TNRCat is a normal (non-star) cat")
+	assert_eq(tnr.ability_type, Cat.AbilityType.REMOVE_CAT)
+	assert_true(tnr.has_active_ability(), "TNRCat has an active ability")
+	assert_true(tnr.targeted_ability(), "REMOVE_CAT is a targeted ability")
+	assert_true(tnr.can_be_refreshed(), "TNRCat can be refreshed by Barista Cat")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.REMOVE_CAT), "CopyCat can copy REMOVE_CAT")
+	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.REMOVE_CAT), "Kirby Cat can copy REMOVE_CAT")
+
+	var chill = load_cat_copy("chill_cat")
+	var fat = load_cat_copy("fat_cat")
+	var quiet = load_cat_copy("quiet_cat")
+	var tnr2 = load_cat_copy("tnr_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var cookie = load_cat_copy("cookie_cat")
+	var bongo = load_cat_copy("bongo_cat")
+	var maracas = load_cat_copy("maracas_cat")
+	var party = load_cat_copy("party_cat")
+
+	assert_true(Cat.is_removable_quiet_target(tnr, chill), "Chill Cat is a valid quiet target")
+	assert_true(Cat.is_removable_quiet_target(tnr, fat), "Fat Cat is a valid quiet target")
+	assert_true(Cat.is_removable_quiet_target(tnr, quiet), "Quiet Cat (-1 Noise) is a valid quiet target")
+	assert_true(Cat.is_removable_quiet_target(tnr, tnr2), "Another TNRCat is a valid quiet target")
+	assert_true(Cat.is_removable_quiet_target(tnr, maracas), "Unshaken Maracas Cat (0 Noise) is a valid quiet target")
+
+	assert_false(Cat.is_removable_quiet_target(tnr, tnr), "TNRCat cannot target itself")
+	assert_false(Cat.is_removable_quiet_target(tnr, roomba), "TNRCat cannot remove noisy Roomba Cat")
+	roomba.silenced = true
+	assert_false(Cat.is_removable_quiet_target(tnr, roomba), "TNRCat cannot remove silenced Roomba Cat")
+	assert_false(Cat.is_removable_quiet_target(tnr, cookie), "TNRCat cannot remove noisy Cookie Cat")
+	assert_false(Cat.is_removable_quiet_target(tnr, bongo), "TNRCat cannot remove Bongo Cat (SET_NOISE_TWO)")
+	maracas.apply_maracas_shake()
+	assert_false(Cat.is_removable_quiet_target(tnr, maracas), "TNRCat cannot remove shaken Maracas Cat (+1 Noise)")
+	assert_false(Cat.is_removable_quiet_target(tnr, party), "TNRCat cannot remove Star Cats")
+
+func test_pirate_cat_stats() -> void:
+	var p = load_cat_copy("pirate_cat")
+	assert_eq(p.name, "Pirate Cat")
+	assert_eq(p.cost, 6)
+	assert_eq(p.popularity, -3)
+	assert_eq(p.cash, 5)
+	assert_eq(p.trouble, 0)
+	assert_false(p.star, "Pirate Cat is a normal (non-star) cat")
+	assert_eq(p.ability_type, Cat.AbilityType.NONE)
+	assert_false(p.has_active_ability(), "Pirate Cat has no active ability")
+	assert_not_null(p.animated_sprite, "Pirate Cat links its sprite scene")
+
+func test_princess_donut_stats() -> void:
+	var d = load_cat_copy("princess_donut")
+	assert_eq(d.name, "Princess Donut")
+	assert_eq(d.cost, 7)
+	assert_eq(d.popularity, 7)
+	assert_eq(d.cash, -3)
+	assert_eq(d.trouble, 0)
+	assert_false(d.star, "Princess Donut is a normal (non-star) cat")
+	assert_eq(d.ability_type, Cat.AbilityType.NONE)
+	assert_false(d.has_active_ability(), "Princess Donut has no active ability")
+	assert_not_null(d.animated_sprite, "Princess Donut links its sprite scene")

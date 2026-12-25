@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cats/princess_donut.tscn" id="1_donut_scene"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_cat_script"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_cat_script")
+name = "Princess Donut"
+cost = 7
+popularity = 7
+cash = -3
+trouble = 0
+ability_description = "Royal show cat. Demands Dirty Shirleys and adoration."
+animated_sprite = ExtResource("1_donut_scene")
+ability_used = false
+star = false
+silenced = false
+targeting_ability = false
+ability_type = 0
+metadata/_custom_type_script = "uid://dak7klr482ix0"

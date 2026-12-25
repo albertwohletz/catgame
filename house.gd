@@ -56,6 +56,7 @@ var _vol_slider : HSlider = null
 
 var cats_inside : Array[Cat]
 var cats_outside : Array[Cat]
+var permanently_removed_cats : Array[Cat] = []
 var cat_sprites : Array[Node] = []
 var next_cat : Cat
 var door_cat : Node
@@ -115,7 +116,8 @@ func extra_cat(num_cat : int, source_cat_node: Node = null):
 			if not is_inside_tree() or day_over or ending_day:
 				break
 			var curve_bias = 1.0 + float(i) * 0.42
-			score_next_cat(source_cat_node, curve_bias)
+			var live_source: Node = source_cat_node if is_instance_valid(source_cat_node) else null
+			score_next_cat(live_source, curve_bias)
 
 	_active_extra_chains = max(0, _active_extra_chains - 1)
 	if _active_extra_chains == 0:
@@ -196,6 +198,23 @@ func boot_cat(cat: Cat):
 	cats_inside.erase(cat)
 	display_cats(cats_inside)
 	refresh_ui()
+
+func can_remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
+	return Cat.is_removable_quiet_target(source_cat, target) and cat_resources.has(target)
+
+func remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
+	if not can_remove_cat_from_deck(source_cat, target):
+		return false
+	if not cats_inside.has(target):
+		return false
+	target.reset_bongo_noise()
+	cats_inside.erase(target)
+	cat_resources.erase(target)
+	if not permanently_removed_cats.has(target):
+		permanently_removed_cats.append(target)
+	display_cats(cats_inside)
+	refresh_ui()
+	return true
 	
 func show_next_cat(source_node: Node = null):
 	if next_cat == null and not cats_outside.is_empty():
@@ -400,6 +419,13 @@ func _play_boot_animation(caster_cat: Cat, caster_pos: Vector2, target_pos: Vect
 		elif boot_kind == CatExtraEffects.EffectKind.BOOT_WATERGUN:
 			col = Color("#38BDF8")
 		new_caster_sp.play_link_pop(col, 0.35)
+
+func _play_tnr_remove_animation(caster_cat: Cat, caster_pos: Vector2, target_pos: Vector2, target_tex: Texture2D) -> void:
+	var fx = CatExtraEffects.create_tnr_release(caster_pos, target_pos, target_tex, 0.72)
+	add_child(fx)
+	var new_caster_sp = _find_sprite_for_cat(caster_cat)
+	if is_instance_valid(new_caster_sp) and new_caster_sp.has_method("play_link_pop"):
+		new_caster_sp.play_link_pop(Color("#34D399"), 0.40)
 
 func _play_kirby_copy_animation(kirby_sprite: Node, target_sprite: Node) -> void:
 	if not is_instance_valid(kirby_sprite):
@@ -671,9 +697,9 @@ func _on_click_cat(cat: Cat, cat_object):
 					$Sounds/BuffCat.play()
 					if targeting_cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not targeting_cat.silenced:
 						targeting_cat.apply_bongo_enter_noise(trouble_before_copy)
-						if trouble_before_copy < GameConstants.MAX_NOISE - 1 and trouble_before_copy + targeting_cat.trouble == GameConstants.MAX_NOISE - 1:
-							$Sounds/Alert.play()
-							$CatTower.show_trouble_exclamation()
+					if not targeting_cat.silenced and targeting_cat.trouble > 0 and trouble_before_copy < GameConstants.MAX_NOISE - 1 and trouble_before_copy + targeting_cat.trouble == GameConstants.MAX_NOISE - 1:
+						$Sounds/Alert.play()
+						$CatTower.show_trouble_exclamation()
 					var kirby_sp = _find_sprite_for_cat(targeting_cat)
 					if is_instance_valid(kirby_sp):
 						kirby_sp.update_ability_icon()
@@ -687,6 +713,17 @@ func _on_click_cat(cat: Cat, cat_object):
 						elif targeting_cat.ability_type == Cat.AbilityType.EXTRA_2:
 							extra_cat(2, kirby_sp)
 							targeting_cat.ability_used = true
+				else:
+					targeting_cat.ability_used = false
+			Cat.AbilityType.REMOVE_CAT:
+				var tnr_caster = targeting_cat
+				var tnr_from = to_local(caster_sprite.get_sprite_center_global()) if is_instance_valid(caster_sprite) else Vector2(200, 500)
+				var tnr_to = to_local(cat_object.get_sprite_center_global()) if is_instance_valid(cat_object) else tnr_from + Vector2(100, 0)
+				var tnr_tex: Texture2D = cat_object.get_current_frame_texture() if (is_instance_valid(cat_object) and cat_object.has_method("get_current_frame_texture")) else null
+				if remove_cat_from_deck(tnr_caster, cat):
+					$Sounds/StarSwap.play()
+					targeting_cat.ability_used = true
+					_play_tnr_remove_animation(tnr_caster, tnr_from, tnr_to, tnr_tex)
 				else:
 					targeting_cat.ability_used = false
 
@@ -1323,6 +1360,8 @@ func _is_valid_ability_target(source_cat: Cat, candidate: Cat) -> bool:
 		if source_cat.has_method("can_copy_target"):
 			return source_cat.can_copy_target(candidate)
 		return candidate != source_cat and KirbyCat.is_copyable_ability(candidate.ability_type)
+	if source_cat.ability_type == Cat.AbilityType.REMOVE_CAT:
+		return can_remove_cat_from_deck(source_cat, candidate)
 	return true
 
 func _update_target_highlights(source_cat: Cat) -> void:

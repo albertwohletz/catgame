@@ -139,33 +139,38 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	gs.get_cats_from_code("not-valid-base64!!!")
 	assert_eq(gs.cats_out.size(), orig_names.size(), "Invalid code should leave selection intact")
 
-	# All 10 preset scenarios (0..4 and IDs 7..11) should have 13 distinct cats
-	var all_preset_ids = [
-		0, 1, 2, 3, 4,
-		GameConstants.COPY_CAT_SCENARIO_ID,
-		GameConstants.NOISE_COMPLAINT_SCENARIO_ID,
-		GameConstants.CROWDED_HOUSE_SCENARIO_ID,
-		GameConstants.PURR_ERTY_TAXES_SCENARIO_ID,
-		GameConstants.CAT_AGEDDON_SCENARIO_ID,
-	]
+	# All 10 preset scenarios should have exact distinct cats, and every shop cat must appear in >= 1 preset scenario
+	var all_preset_ids = GameConstants.PRESET_SCENARIO_IDS
+	var covered_keys: Dictionary = {}
 	for s_id in all_preset_ids:
 		gs.load_scenario(s_id)
-		var expected_count = 14 if s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID else (12 if s_id == GameConstants.COPY_CAT_SCENARIO_ID else 13)
+		var expected_count = 14 if s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID else 13
 		assert_eq(gs.cats_out.size(), expected_count, "Scenario %d should contain %d cats" % [s_id, expected_count])
 		var unique_paths: Dictionary = {}
 		for c in gs.cats_out:
 			unique_paths[c.resource_path] = true
 		assert_eq(unique_paths.size(), expected_count, "Scenario %d should have %d unique cats" % [s_id, expected_count])
+		for k in gs.scenario_map[s_id]:
+			covered_keys[k] = true
+	for k in gs.basic_cats + gs.star_cats:
+		assert_true(covered_keys.has(k), "Every shop cat (%s) must appear in at least one preset scenario" % k)
 
-	# Verify Scenario 6 ("6. Copy Cat") contains Kirby, PokeMaster, Meowth, and no Cowboy or DJ Cat
+	# Verify Act I ordering: Row 1 -> 2. Cat Heist (ID 3), Row 2 -> 3. Cat-Aclysm (ID 1), Row 3 -> 4. Magic & Quantum (ID 2)
+	gs._on_scenario_list_item_selected(1)
+	assert_eq(gs.selected_scenario, 3, "Row 1 -> 2. Cat Heist (ID 3)")
+	gs._on_scenario_list_item_selected(2)
+	assert_eq(gs.selected_scenario, 1, "Row 2 -> 3. Cat-Aclysm (ID 1)")
+	gs._on_scenario_list_item_selected(3)
+	assert_eq(gs.selected_scenario, 2, "Row 3 -> 4. Magic & Quantum (ID 2)")
+
+	# Verify Scenario 6 ("6. Copy Cat") contains CopyCat, Kirby, Cowboy, PokeMaster, and no DJ Cat
 	gs._on_scenario_list_item_selected(5)
 	assert_eq(gs.selected_scenario, GameConstants.COPY_CAT_SCENARIO_ID, "List row 5 maps to Copy Cat scenario_id 7")
 	var copy_names: Array[String] = []
 	for c in gs.cats_out:
 		copy_names.append(c.name)
-	for expected in ["Kirby Cat", "PokeMaster Cat", "Meowth", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "Wizard Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
+	for expected in ["CopyCat", "Kirby Cat", "Cowboy Cat", "PokeMaster Cat", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "Wizard Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
 		assert_true(expected in copy_names, "6. Copy Cat should include %s" % expected)
-	assert_false("Cowboy Cat" in copy_names, "6. Copy Cat must not include Cowboy Cat")
 	assert_false("DJ Cat" in copy_names, "6. Copy Cat must not include DJ Cat")
 
 	# Verify Scenarios 7..10 map cleanly and honor their core rules
@@ -175,28 +180,29 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 		assert_true(c.trouble >= 0, "7. Noise Complaint must have zero quiet (-1 noise) cats")
 
 	gs._on_scenario_list_item_selected(7)
-	assert_eq(gs.selected_scenario, GameConstants.CROWDED_HOUSE_SCENARIO_ID, "Row 7 -> 8. Crowded House (ID 9)")
-	for c in gs.cats_out:
-		assert_true(c.ability_type != Cat.AbilityType.BOOT and c.ability_type != Cat.AbilityType.TELEPORT,
-			"8. Crowded House must have no Boot or Teleport cats")
-
+	assert_eq(gs.selected_scenario, GameConstants.PURR_ERTY_TAXES_SCENARIO_ID, "Row 7 -> 8. Purr-erty Taxes (ID 10)")
 	gs._on_scenario_list_item_selected(8)
-	assert_eq(gs.selected_scenario, GameConstants.PURR_ERTY_TAXES_SCENARIO_ID, "Row 8 -> 9. Purr-erty Taxes (ID 10)")
+	assert_eq(gs.selected_scenario, GameConstants.CROWDED_HOUSE_SCENARIO_ID, "Row 8 -> 9. Crowded House (ID 9)")
+
 	gs._on_scenario_list_item_selected(9)
 	assert_eq(gs.selected_scenario, GameConstants.CAT_AGEDDON_SCENARIO_ID, "Row 9 -> 10. Cat-ageddon (ID 11)")
 	var cata_names: Array[String] = []
 	for c in gs.cats_out:
 		cata_names.append(c.name)
+		assert_true(c.trouble >= 0, "10. Cat-ageddon must have zero quiet (-1 noise) cats")
+		assert_true(c.ability_type != Cat.AbilityType.BOOT and c.ability_type != Cat.AbilityType.SILENCE_CATS and c.ability_type != Cat.AbilityType.PEEK and c.ability_type != Cat.AbilityType.TELEPORT,
+			"10. Cat-ageddon must have no Boot, Silence, Peek, or Teleport noise tools")
 	assert_true("Bug Catcher" in cata_names, "10. Cat-ageddon should include Bug Catcher")
+	assert_true("TNRCat" in cata_names and "CopyCat" in cata_names and "Pirate Cat" in cata_names and "Princess Donut" in cata_names, "10. Cat-ageddon includes the new puzzle cats")
 	assert_false("Police Cat" in cata_names, "10. Cat-ageddon should not include Police Cat")
 
 	# Row 10 maps directly to Custom Scenario ID 6 (Random Cats removed; covered by Custom Scenario's Fill Random)
 	gs._on_scenario_list_item_selected(10)
 	assert_eq(gs.selected_scenario, GameConstants.CUSTOM_SCENARIO_ID, "List row 10 maps directly to Custom Scenario ID 6")
-	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "party_cat"])
+	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "party_cat"])
 	gs.load_scenario(0)
 	gs.get_cats_from_code(custom_code)
-	assert_eq(gs.cats_out.size(), 5, "Kirby, Stonk, PokeMaster, and CopyCat should round-trip via share codes")
+	assert_eq(gs.cats_out.size(), 8, "Kirby, Stonk, PokeMaster, CopyCat, TNRCat, Pirate Cat, and Princess Donut should round-trip via share codes")
 	# Legacy share code for Cat-ageddon must remain 100% backwards compatible
 	gs.get_cats_from_code("6CFU-GB4HT")
 	assert_eq(gs.cats_out.size(), 14, "Legacy share code 6CFU-GB4HT must still decode all 14 cats")
@@ -377,10 +383,14 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	var sl: ItemList = gs.get_node("ScenarioList")
 	var custom_row = gs.get_list_index_for_scenario_id(GameConstants.CUSTOM_SCENARIO_ID)
 	assert_eq(sl.item_count, 11, "ScenarioList should include 10 preset scenarios + Custom Scenario (11 items)")
+	assert_contains(sl.get_item_text(1), "2. Cat Heist")
+	assert_contains(sl.get_item_text(2), "3. Cat-Aclysm")
+	assert_contains(sl.get_item_text(3), "4. Magic & Quantum")
+	assert_contains(sl.get_item_text(4), "5. Cat-astrophe")
 	assert_contains(sl.get_item_text(5), "6. Copy Cat")
 	assert_contains(sl.get_item_text(6), "7. Noise Complaint")
-	assert_contains(sl.get_item_text(7), "8. Crowded House")
-	assert_contains(sl.get_item_text(8), "9. Purr-erty Taxes")
+	assert_contains(sl.get_item_text(7), "8. Purr-erty Taxes")
+	assert_contains(sl.get_item_text(8), "9. Crowded House")
 	assert_contains(sl.get_item_text(9), "10. Cat-ageddon")
 	assert_contains(sl.get_item_text(custom_row), "Custom Scenario")
 	for row_i in range(sl.item_count):
@@ -589,7 +599,7 @@ func test_scenario_badges_difficulty_tags_and_on_demand_leaderboard() -> void:
 	var sl: ItemList = gs.get_node("ScenarioList")
 	assert_eq(sl.tooltip_text, "", "Stale 'Beat scenarios to unlock more!' tooltip must be removed")
 	assert_eq(sl.get_item_text(0), "✓ 1. Classic Cat House  [Easy]", "Cleared scenario displays ✓ badge and difficulty tag")
-	assert_eq(sl.get_item_text(1), "★ 2. Cat-Aclysm  [Normal]", "Fast-cleared scenario displays ★ mastery badge and difficulty tag")
+	assert_eq(sl.get_item_text(2), "★ 3. Cat-Aclysm  [Normal]", "Fast-cleared scenario displays ★ mastery badge and difficulty tag")
 	assert_eq(sl.get_item_text(9), "10. Cat-ageddon  [Expert]", "Unbeaten scenario shows difficulty tag without completion badge")
 	assert_contains(gs.get_node("ScenarioCard/ScenarioHeader").text, "2 / 10 ✓", "ScenarioHeader tracks cleared preset count")
 

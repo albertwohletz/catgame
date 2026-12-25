@@ -1,50 +1,111 @@
 extends Cat
 class_name CopyCat
 
-const BASE_NAME := "CopyCat"
-const BASE_DESC := "[color=purple]Copy[/color] another cat's active ability for the day."
+const SuperSaiyanScript = preload("res://cats/super_saiyan_cat.gd")
 
-const ACTIVE_COPYABLE := [
-	Cat.AbilityType.STAR_SWAP,
-	Cat.AbilityType.SCORE_NEXT_CAT,
-	Cat.AbilityType.PEEK,
-	Cat.AbilityType.BOOT,
-	Cat.AbilityType.FETCH,
-	Cat.AbilityType.TELEPORT,
-	Cat.AbilityType.SCORE_CAT,
-	Cat.AbilityType.REFRESH_CATS,
-	Cat.AbilityType.SILENCE_CATS,
-	Cat.AbilityType.BUFF_CAT,
-	Cat.AbilityType.SUMMON_POKEMON,
-	Cat.AbilityType.SHAKE_MARACAS,
-]
+const BASE_NAME := "CopyCat"
+const BASE_DESC := "[color=purple]Copy[/color] another cat's ability (active, passive, or noise) for the day."
 
 var copied_from_name: String = ""
+var _copied_template: Cat = null
+var _has_copied: bool = false
+var _base_trouble: int = 0
 
 static func is_copyable_ability(ab_type: int) -> bool:
-	return ab_type in ACTIVE_COPYABLE
+	return ab_type != Cat.AbilityType.NONE and ab_type != Cat.AbilityType.COPY_CAT
 
 func can_copy_target(target: Cat) -> bool:
 	if target == null or target == self:
 		return false
-	return is_copyable_ability(target.ability_type)
+	if target.ability_type == Cat.AbilityType.COPY_CAT:
+		return false
+	return target.ability_type != Cat.AbilityType.NONE or target.trouble != 0
+
+func get_effective_cat() -> Cat:
+	return _copied_template if _copied_template != null else self
 
 func copy_from(target: Cat) -> bool:
 	if not can_copy_target(target):
 		return false
+	if not _has_copied:
+		_base_trouble = trouble
+		_has_copied = true
+
+	var base_target_trouble: int = target.trouble
+	if target.ability_type == AbilityType.SHAKE_MARACAS:
+		base_target_trouble -= target._maracas_shaken_trouble
+	elif target.ability_type == AbilityType.SET_NOISE_TWO:
+		base_target_trouble -= target._bongo_entered_trouble
+
+	var effective_source: Cat = target.get_effective_cat()
+	_copied_template = effective_source.duplicate(true)
+	_copied_template.popularity = popularity
+	_copied_template.cash = cash
+	_copied_template.trouble = base_target_trouble
+	_copied_template._maracas_shaken_cash = 0
+	_copied_template._maracas_shaken_trouble = 0
+	_copied_template._bongo_entered_trouble = 0
+	_copied_template.star = star
+	_copied_template.silenced = false
+	if effective_source.is_quantum():
+		_copied_template.set("alive", effective_source.get("alive"))
+
 	var display_source_name: String = target.name
 	if "copied_from_name" in target and not str(target.get("copied_from_name")).is_empty():
 		display_source_name = str(target.get("copied_from_name"))
 	copied_from_name = display_source_name
 	name = "CopyCat (" + display_source_name + ")"
+	# Keep CopyCat's own base popularity, cash, and non-star status; copy ability & noise!
+	trouble = base_target_trouble
+	_maracas_shaken_cash = 0
+	_maracas_shaken_trouble = 0
+	_bongo_entered_trouble = 0
+	silenced = false
 	ability_type = target.ability_type
-	ability_description = target.ability_description
+	if target.ability_type == Cat.AbilityType.NONE and target.star:
+		if base_target_trouble < 0:
+			ability_description = "Cancels one [color=red]♫ Noise[/color]."
+		elif base_target_trouble > 0:
+			ability_description = "Causes [color=red]♫ Noise[/color]."
+		else:
+			ability_description = target.ability_description
+	else:
+		ability_description = target.ability_description
 	ability_used = false
+	# Copying DBZ Cat's Power Up passive grants +1 permanent Pop immediately
+	if effective_source is SuperSaiyanScript:
+		popularity += 1
 	return true
+
+func get_popularity(cats: Array[Cat], tree_size: int):
+	if _copied_template != null:
+		_copied_template.popularity = popularity
+		_copied_template.silenced = silenced
+		return _copied_template.get_popularity(cats, tree_size)
+	return popularity
+
+func get_cash(cats: Array[Cat]):
+	if _copied_template != null:
+		_copied_template.cash = cash
+		_copied_template.silenced = silenced
+		return _copied_template.get_cash(cats)
+	return cash
+
+func get_synergy_highlight_color(other: Cat) -> Color:
+	if _copied_template != null:
+		return _copied_template.get_synergy_highlight_color(other)
+	return super.get_synergy_highlight_color(other)
+
+func is_quantum() -> bool:
+	return false
 
 func clean_up():
 	super.clean_up()
+	if _has_copied:
+		trouble = _base_trouble
+		_has_copied = false
 	copied_from_name = ""
+	_copied_template = null
 	ability_type = Cat.AbilityType.COPY_CAT
 	name = BASE_NAME
 	ability_description = BASE_DESC

@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://sprites/cats/tnr_cat.png" id="1_tnr"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_tnrcat"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_tnr")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="TNRCat" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_tnrcat")

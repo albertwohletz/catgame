@@ -94,7 +94,14 @@ func load_shop():
 	current_scene.connect("return_to_scenarios", return_to_scenarios)
 	add_child(current_scene)
 
+func _apply_house_permanent_removals() -> void:
+	if current_scene and is_instance_valid(current_scene) and "permanently_removed_cats" in current_scene:
+		for removed_cat in current_scene.permanently_removed_cats:
+			cats.erase(removed_cat)
+		current_scene.permanently_removed_cats.clear()
+
 func win_game():
+	_apply_house_permanent_removals()
 	var win_pop: int = 0
 	var win_cash: int = 0
 	if current_scene and is_instance_valid(current_scene):
@@ -119,6 +126,7 @@ func win_game():
 	SaveManager.record_won_cats(cats)
 	
 func _on_house_switch_scene(lost: bool):
+	_apply_house_permanent_removals()
 	if lost:
 		run_stats.days_failed += 1 
 		lost_last_day = true

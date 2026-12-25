@@ -16,6 +16,7 @@ func get_tests() -> Array[String]:
 		"test_simulator_fortune_sshhh_rave_batch_and_policy_comparison",
 		"test_simulator_maracas_rework_rules_and_cash_engine",
 		"test_simulator_bongo_set_noise_to_two_mechanics",
+		"test_simulator_tnr_cat_permanent_deck_removal",
 	]
 
 func test_strategy_alias_resolution_and_buy_plan_parsing() -> void:
@@ -176,3 +177,30 @@ func test_simulator_bongo_set_noise_to_two_mechanics() -> void:
 	assert_eq(b1.trouble, 0)
 	assert_eq(b2.trouble, 0)
 	assert_eq(b3.trouble, 0)
+
+func test_simulator_tnr_cat_permanent_deck_removal() -> void:
+	assert_eq(SimStrategyScript.resolve_cat_key("TNRCat"), "tnr_cat")
+	assert_eq(SimStrategyScript.resolve_cat_key("tnr"), "tnr_cat")
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 31337
+	var tnr = sim.instantiate_cat("tnr_cat", rng)
+	var chill = sim.instantiate_cat("chill_cat", rng)
+	var roomba = sim.instantiate_cat("troublemaker_cat", rng)
+	var rave = sim.instantiate_cat("rave_cat", rng)
+	var rave2 = sim.instantiate_cat("rave_cat", rng)
+	var hp1 = sim.instantiate_cat("headphone_cat", rng)
+	var hp2 = sim.instantiate_cat("headphone_cat", rng)
+	var deck: Array[Cat] = [tnr, chill, roomba, rave, rave2, hp1, hp2]
+	var st = SimStrategyScript.from_buy_spec("TNRTest", "headphone:2, rave:2, tnr:1, party:*", "risk_threshold", false, true)
+	var ds: Dictionary = {
+		"day": 10, "tower_size": 7, "deck": deck,
+		"cats_inside": [tnr, chill, roomba, rave, rave2, hp1, hp2] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds, st, rng, true), "TNRCat should activate at end of day to remove Chill Cat")
+	assert_true(tnr.ability_used)
+	assert_false(deck.has(chill), "Chill Cat must be permanently erased from simulator deck")
+	assert_true(deck.has(roomba), "Noisy Roomba Cat must never be removed by TNRCat")
