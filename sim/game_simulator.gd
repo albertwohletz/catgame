@@ -27,7 +27,7 @@ const SCENARIO_MAP: Dictionary = {
 	9: ["tnr_cat", "trampoline_cat", "popcorn_cat", "stretch_cat", "clown_cat", "love_cat", "king_cat", "spock_cat", "pirate_cat", "quiet_cat", "pokemaster_cat", "alien_cat", "cowboy_cat"],
 	10: ["pirate_cat", "princess_donut", "stonk_cat", "thief_cat", "chef_cat", "clown_cat", "catjam", "tnr_cat", "copy_cat", "laser_pointer_cat", "headphone_cat", "meowth", "ghostbuster_cat"],
 	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "copy_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
-	11: ["tnr_cat", "copy_cat", "princess_donut", "pirate_cat", "coffee_cat", "photographer_cat", "witch_cat", "coder_cat", "super_saiyan_cat", "bug_catcher", "fisher_cat", "bongo_cat", "nyan_cat", "meowth"],
+	11: ["tnr_cat", "copy_cat", "princess_donut", "pirate_cat", "coffee_cat", "photographer_cat", "witch_cat", "maracas_cat", "super_saiyan_cat", "bug_catcher", "fisher_cat", "stretch_cat", "cowboy_cat", "meowth"],
 }
 
 var _template_cache: Dictionary = {} # key -> Cat resource

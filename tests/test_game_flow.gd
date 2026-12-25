@@ -199,6 +199,8 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 			"10. Cat-ageddon must have no Boot, Silence, Peek, or Teleport noise tools")
 	assert_true("Bug Catcher" in cata_names, "10. Cat-ageddon should include Bug Catcher")
 	assert_true("TNRCat" in cata_names and "CopyCat" in cata_names and "Pirate Cat" in cata_names and "Princess Donut" in cata_names, "10. Cat-ageddon includes the new puzzle cats")
+	assert_true("Cowboy Cat" in cata_names and "Maracas Cat" in cata_names and "Stretch Cat" in cata_names, "10. Cat-ageddon includes Cowboy, Maracas, and Stretch Cat")
+	assert_false("Nyan Cat" in cata_names or "Coder Cat" in cata_names or "Bongo Cat" in cata_names, "10. Cat-ageddon replaced Nyan, Coder, and Bongo Cat")
 	assert_false("Police Cat" in cata_names, "10. Cat-ageddon should not include Police Cat")
 
 	# Row 10 maps directly to Custom Scenario ID 6 (Random Cats removed; covered by Custom Scenario's Fill Random)
