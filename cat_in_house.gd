@@ -542,16 +542,18 @@ func update_labels():
 		$CatLabel.visible = false
 		
 	if cat.ability_used or (cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced):
+		if cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and $CashLabel.text.ends_with("+"):
+			$CashLabel.text = $CashLabel.text.trim_suffix("+")
 		$AbilityIcon.visible = false
 		if is_instance_valid(_ability_badge):
 			_ability_badge.visible = false
 		return
 	
 	match cat.ability_type:
-		Cat.AbilityType.SCORE_CASH: 
+		Cat.AbilityType.SCORE_CASH, Cat.AbilityType.SHAKE_MARACAS:
 			if not $CashLabel.text.ends_with("+"):
 				$CashLabel.text = $CashLabel.text + '+'
-		Cat.AbilityType.SCORE_POP: 
+		Cat.AbilityType.SCORE_POP:
 			if not $PopularityLabel.text.ends_with("+"):
 				$PopularityLabel.text = $PopularityLabel.text + '+'
 		Cat.AbilityType.QUANTUM_CAT:
@@ -1081,9 +1083,10 @@ func _build_tooltip_text() -> String:
 		if cat.ability_type == Cat.AbilityType.SCORE_POP:
 			pop_txt += "+"
 		chips.append("[color=%s]%s Pop[/color]" % [UIStyle.POP_HEX_ON_CREAM, pop_txt])
-	if cash_val != 0 or cat.ability_type == Cat.AbilityType.SCORE_CASH:
+	var can_gain_cash_plus = cat.ability_type == Cat.AbilityType.SCORE_CASH or (cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and not cat.ability_used and not cat.silenced)
+	if cash_val != 0 or can_gain_cash_plus:
 		var cash_txt = ("+$%d" % cash_val) if cash_val > 0 else ("-$%d" % abs(cash_val) if cash_val < 0 else "$0")
-		if cat.ability_type == Cat.AbilityType.SCORE_CASH:
+		if can_gain_cash_plus:
 			cash_txt += "+"
 		chips.append("[color=%s]%s[/color]" % [UIStyle.CASH_HEX_ON_CREAM, cash_txt])
 	if cat.trouble > 0:

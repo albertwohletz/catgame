@@ -1593,6 +1593,8 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 
 	assert_eq(house.trouble, 0, "Unshaken Maracas Cat enters with 0 Noise")
 	assert_eq(maracas.cash, 0, "Unshaken Maracas Cat enters with $0 Cash")
+	assert_eq(m_sp.get_node("CashLabel").text, "0+", "Unshaken Maracas Cat shows 0+ cash label")
+	assert_contains(m_sp.get_cat_tooltip_text(), "$0+", "Unshaken Maracas Cat tooltip shows $0+ cash chip")
 	assert_true(m_sp.get_node("AbilityIcon").visible, "Unshaken Maracas shows shake ability icon")
 	assert_false(m_sp.get_node("NoiseIcon").visible, "Unshaken Maracas hides Noise icon")
 	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 1, "Unshaken Maracas adds 0 bonus to Rave Cat (base 1 Pop)")
@@ -1667,6 +1669,8 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(m_sh_sp.get_node("AnimatedSprite").animation, &"default", "Silencing shaken Maracas stops shaking animation")
 	assert_eq(h2.trouble, 0, "Shaken Maracas noise is neutralized by Librarian")
 	assert_eq(m_shaken.cash, 3, "Shaken Maracas keeps its +$3 Cash after being silenced")
+	assert_eq(m_sh_sp.get_node("CashLabel").text, "3", "Silenced shaken Maracas keeps 3 cash label")
+	assert_eq(m_un_sp.get_node("CashLabel").text, "0", "Silenced unshaken Maracas drops the + suffix from its cash label")
 	assert_false(m_unshaken.has_active_ability(), "Silenced unshaken Maracas cannot use its ability")
 	assert_false(m_un_sp.get_node("AbilityIcon").visible, "Ability icon hides when Maracas is silenced")
 	assert_contains(m_un_sp.get_cat_tooltip_text(), "Silenced", "Tooltip indicates silenced state on unshaken Maracas")
@@ -1714,18 +1718,21 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(kirby.cash, 0, "Kirby copying an already-shaken Maracas starts unshaken at $0 Cash")
 	assert_eq(kirby.trouble, 0, "Kirby copying an already-shaken Maracas starts unshaken at 0 Noise")
 	assert_false(kirby.ability_used, "Kirby gets a fresh shake charge")
+	assert_eq(k_sp.get_node("CashLabel").text, "0+", "Kirby copying Maracas shows 0+ cash label before shaking")
 
 	h4._on_click_cat(cc, cc_sp)
 	h4._on_click_cat(m_src, m_src_sp)
 	assert_eq(cc.ability_type, Cat.AbilityType.SHAKE_MARACAS, "CopyCat copies SHAKE_MARACAS")
 	assert_eq(cc.cash, 0)
 	assert_eq(cc.trouble, 0)
+	assert_eq(cc_sp.get_node("CashLabel").text, "0+", "CopyCat copying Maracas shows 0+ cash label before shaking")
 
 	# Shake Kirby -> +$3 Cash, +1 Noise (total trouble == 2), keeps Kirby's default animation cleanly
 	h4._on_click_cat(kirby, k_sp)
 	assert_eq(kirby.cash, 3)
 	assert_eq(kirby.trouble, 1)
 	assert_eq(h4.trouble, 2)
+	assert_eq(k_sp.get_node("CashLabel").text, "3", "Kirby copying Maracas drops + suffix after shaking")
 	assert_eq(k_sp.get_node("AnimatedSprite").animation, &"default", "Kirby keeps its default sprite animation when shaking copied Maracas")
 
 	# Barista cannot refresh Kirby-as-Maracas or original Maracas

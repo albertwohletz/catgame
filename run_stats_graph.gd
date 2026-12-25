@@ -1011,9 +1011,9 @@ func build_cat_tooltip_text(cat: Cat, count: int, day_num: int) -> String:
 		if cat.ability_type == Cat.AbilityType.SCORE_POP:
 			p_txt += "+"
 		chips.append("[color=%s]%s Pop[/color]" % [UIStyle.POP_HEX_ON_CREAM, p_txt])
-	if cat.cash != 0 or cat.ability_type == Cat.AbilityType.SCORE_CASH:
+	if cat.cash != 0 or cat.ability_type == Cat.AbilityType.SCORE_CASH or cat.ability_type == Cat.AbilityType.SHAKE_MARACAS:
 		var c_txt = ("+$%d" % cat.cash) if cat.cash > 0 else (("-$%d" % abs(cat.cash)) if cat.cash < 0 else "$0")
-		if cat.ability_type == Cat.AbilityType.SCORE_CASH:
+		if cat.ability_type == Cat.AbilityType.SCORE_CASH or cat.ability_type == Cat.AbilityType.SHAKE_MARACAS:
 			c_txt += "+"
 		chips.append("[color=%s]%s[/color]" % [UIStyle.CASH_HEX_ON_CREAM, c_txt])
 	if cat.trouble > 0:
