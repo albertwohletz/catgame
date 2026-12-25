@@ -163,15 +163,19 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	gs._on_scenario_list_item_selected(3)
 	assert_eq(gs.selected_scenario, 2, "Row 3 -> 4. Magic & Quantum (ID 2)")
 
-	# Verify Scenario 6 ("6. Copy Cat") contains CopyCat, Kirby, Cowboy, PokeMaster, and no DJ Cat
-	gs._on_scenario_list_item_selected(5)
-	assert_eq(gs.selected_scenario, GameConstants.COPY_CAT_SCENARIO_ID, "List row 5 maps to Copy Cat scenario_id 7")
+	# Verify Scenario 5 ("5. Copy Cat") contains CopyCat, Kirby, Cowboy, PokeMaster, and no DJ Cat
+	gs._on_scenario_list_item_selected(4)
+	assert_eq(gs.selected_scenario, GameConstants.COPY_CAT_SCENARIO_ID, "List row 4 maps to Copy Cat scenario_id 7")
 	var copy_names: Array[String] = []
 	for c in gs.cats_out:
 		copy_names.append(c.name)
 	for expected in ["CopyCat", "Kirby Cat", "Cowboy Cat", "PokeMaster Cat", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "Wizard Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
-		assert_true(expected in copy_names, "6. Copy Cat should include %s" % expected)
-	assert_false("DJ Cat" in copy_names, "6. Copy Cat must not include DJ Cat")
+		assert_true(expected in copy_names, "5. Copy Cat should include %s" % expected)
+	assert_false("DJ Cat" in copy_names, "5. Copy Cat must not include DJ Cat")
+
+	# Verify Scenario 6 ("6. Cat-astrophe") maps to ID 4
+	gs._on_scenario_list_item_selected(5)
+	assert_eq(gs.selected_scenario, 4, "List row 5 maps to Cat-astrophe scenario_id 4")
 
 	# Verify Scenarios 7..10 map cleanly and honor their core rules
 	gs._on_scenario_list_item_selected(6)
@@ -387,8 +391,8 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_contains(sl.get_item_text(1), "2. Cat Heist")
 	assert_contains(sl.get_item_text(2), "3. Cat-Aclysm")
 	assert_contains(sl.get_item_text(3), "4. Magic & Quantum")
-	assert_contains(sl.get_item_text(4), "5. Cat-astrophe")
-	assert_contains(sl.get_item_text(5), "6. Copy Cat")
+	assert_contains(sl.get_item_text(4), "5. Copy Cat")
+	assert_contains(sl.get_item_text(5), "6. Cat-astrophe")
 	assert_contains(sl.get_item_text(6), "7. Crowded House")
 	assert_contains(sl.get_item_text(7), "8. Purr-erty Taxes")
 	assert_contains(sl.get_item_text(8), "9. Noise Complaint")
