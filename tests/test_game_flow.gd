@@ -175,14 +175,15 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 
 	# Verify Scenarios 7..10 map cleanly and honor their core rules
 	gs._on_scenario_list_item_selected(6)
-	assert_eq(gs.selected_scenario, GameConstants.NOISE_COMPLAINT_SCENARIO_ID, "Row 6 -> 7. Noise Complaint (ID 8)")
-	for c in gs.cats_out:
-		assert_true(c.trouble >= 0, "7. Noise Complaint must have zero quiet (-1 noise) cats")
+	assert_eq(gs.selected_scenario, GameConstants.CROWDED_HOUSE_SCENARIO_ID, "Row 6 -> 7. Crowded House (ID 9)")
 
 	gs._on_scenario_list_item_selected(7)
 	assert_eq(gs.selected_scenario, GameConstants.PURR_ERTY_TAXES_SCENARIO_ID, "Row 7 -> 8. Purr-erty Taxes (ID 10)")
+
 	gs._on_scenario_list_item_selected(8)
-	assert_eq(gs.selected_scenario, GameConstants.CROWDED_HOUSE_SCENARIO_ID, "Row 8 -> 9. Crowded House (ID 9)")
+	assert_eq(gs.selected_scenario, GameConstants.NOISE_COMPLAINT_SCENARIO_ID, "Row 8 -> 9. Noise Complaint (ID 8)")
+	for c in gs.cats_out:
+		assert_true(c.trouble >= 0, "9. Noise Complaint must have zero quiet (-1 noise) cats")
 
 	gs._on_scenario_list_item_selected(9)
 	assert_eq(gs.selected_scenario, GameConstants.CAT_AGEDDON_SCENARIO_ID, "Row 9 -> 10. Cat-ageddon (ID 11)")
@@ -388,9 +389,9 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_contains(sl.get_item_text(3), "4. Magic & Quantum")
 	assert_contains(sl.get_item_text(4), "5. Cat-astrophe")
 	assert_contains(sl.get_item_text(5), "6. Copy Cat")
-	assert_contains(sl.get_item_text(6), "7. Noise Complaint")
+	assert_contains(sl.get_item_text(6), "7. Crowded House")
 	assert_contains(sl.get_item_text(7), "8. Purr-erty Taxes")
-	assert_contains(sl.get_item_text(8), "9. Crowded House")
+	assert_contains(sl.get_item_text(8), "9. Noise Complaint")
 	assert_contains(sl.get_item_text(9), "10. Cat-ageddon")
 	assert_contains(sl.get_item_text(custom_row), "Custom Scenario")
 	for row_i in range(sl.item_count):
