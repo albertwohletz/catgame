@@ -163,15 +163,15 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	gs._on_scenario_list_item_selected(3)
 	assert_eq(gs.selected_scenario, 2, "Row 3 -> 4. Magic & Quantum (ID 2)")
 
-	# Verify Scenario 5 ("5. Copy Cat") contains CopyCat, Kirby, Cowboy, PokeMaster, and no DJ Cat
+	# Verify Scenario 5 ("5. Copy Cat") contains CopyCat, Kirby, Cowboy, PokeMaster, and DJ Cat (not Wizard Cat)
 	gs._on_scenario_list_item_selected(4)
 	assert_eq(gs.selected_scenario, GameConstants.COPY_CAT_SCENARIO_ID, "List row 4 maps to Copy Cat scenario_id 7")
 	var copy_names: Array[String] = []
 	for c in gs.cats_out:
 		copy_names.append(c.name)
-	for expected in ["CopyCat", "Kirby Cat", "Cowboy Cat", "PokeMaster Cat", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "Wizard Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
+	for expected in ["CopyCat", "Kirby Cat", "Cowboy Cat", "PokeMaster Cat", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "DJ Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
 		assert_true(expected in copy_names, "5. Copy Cat should include %s" % expected)
-	assert_false("DJ Cat" in copy_names, "5. Copy Cat must not include DJ Cat")
+	assert_false("Wizard Cat" in copy_names, "5. Copy Cat must not include Wizard Cat")
 
 	# Verify Scenario 6 ("6. Cat-astrophe") maps to ID 4
 	gs._on_scenario_list_item_selected(5)
