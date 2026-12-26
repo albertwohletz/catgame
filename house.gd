@@ -377,10 +377,12 @@ func _play_photographer_animation(source_node: Node, target_node: Node) -> void:
 		source_node.play_link_pop(Color("#FFF7E8"), 0.35)
 	var snap_tex: Texture2D = target_node.get_current_frame_texture() if target_node.has_method("get_current_frame_texture") else null
 	var snap_dur = minf(0.16, maxf(0.03, score_animation_delay))
-	var hold_dur = maxf(0.20, minf(1.25, score_animation_delay * 0.95))
+	var hold_dur = maxf(0.20, minf(1.45, score_animation_delay * 1.05))
 	var target_ref = weakref(target_node)
 	var target_cat: Cat = target_node.cat
-	var fx = CatAbilityEffects.create_photo_flash(from_pt, to_pt, snap_tex, snap_dur, hold_dur)
+	var init_pop: int = target_cat.get_popularity(cats_inside, cat_tower_size) if target_cat != null else 0
+	var init_cash: int = target_cat.get_cash(cats_inside) if target_cat != null else 0
+	var fx = CatAbilityEffects.create_photo_flash(from_pt, to_pt, snap_tex, snap_dur, hold_dur, init_pop, init_cash, true)
 	add_child(fx)
 	fx.impact.connect(func():
 		if not is_inside_tree():
@@ -390,6 +392,11 @@ func _play_photographer_animation(source_node: Node, target_node: Node) -> void:
 			live_target = _find_sprite_for_cat(target_cat)
 		if not is_instance_valid(live_target):
 			return
+		if live_target.cat != null and is_instance_valid(fx) and fx.has_method("set_polaroid_scores"):
+			fx.set_polaroid_scores(
+				live_target.cat.get_popularity(cats_inside, cat_tower_size),
+				live_target.cat.get_cash(cats_inside)
+			)
 		if live_target.has_method("play_link_pop"):
 			live_target.play_link_pop(Color("#FFFFFF"), 0.38)
 		score_cat(live_target, score_animation_delay)

@@ -15,6 +15,9 @@ var start_delay: float = 0.0
 var is_self_cast: bool = false
 var polaroid_texture: Texture2D = null
 var polaroid_side: float = 1.0 # +1 right, -1 left
+var polaroid_pop: int = 0
+var polaroid_cash: int = 0
+var has_polaroid_scores: bool = false
 
 var _elapsed: float = 0.0
 var _active_time: float = 0.0
@@ -23,6 +26,7 @@ var _ctrl_pos: Vector2 = Vector2.ZERO
 var _trail_points: Array[Vector2] = []
 var _particles: Array[Dictionary] = []
 var _float_label: Label = null
+var _polaroid_font: Font = null
 
 static func create_witch_spell(p_from: Vector2, p_to: Vector2, p_travel: float = 0.34, p_hold: float = 0.85) -> Node2D:
 	var fx = new()
@@ -36,18 +40,53 @@ static func create_witch_spell(p_from: Vector2, p_to: Vector2, p_travel: float =
 	fx.add_to_group("cat_ability_effects")
 	return fx
 
-static func create_photo_flash(p_from: Vector2, p_to: Vector2, p_tex: Texture2D, p_snap_dur: float = 0.16, p_hold: float = 1.15) -> Node2D:
+static func create_photo_flash(
+	p_from: Vector2,
+	p_to: Vector2,
+	p_tex: Texture2D,
+	p_snap_dur: float = 0.16,
+	p_hold: float = 1.15,
+	p_pop: int = 0,
+	p_cash: int = 0,
+	p_show_scores: bool = false
+) -> Node2D:
 	var fx = new()
 	fx.kind = EffectKind.PHOTO_FLASH
 	fx.from_pos = p_from
 	fx.to_pos = p_to
 	fx.polaroid_texture = p_tex
+	fx.polaroid_pop = p_pop
+	fx.polaroid_cash = p_cash
+	fx.has_polaroid_scores = p_show_scores
 	fx.travel_duration = maxf(0.03, p_snap_dur)
 	fx.hold_duration = maxf(0.18, p_hold)
 	fx.polaroid_side = 1.0 if p_to.x < 1200.0 else -1.0
 	fx.z_index = 970
 	fx.add_to_group("cat_ability_effects")
 	return fx
+
+func set_polaroid_scores(p_pop: int, p_cash: int) -> void:
+	polaroid_pop = p_pop
+	polaroid_cash = p_cash
+	has_polaroid_scores = true
+	queue_redraw()
+
+static func format_polaroid_score_parts(p_pop: int, p_cash: int) -> Array[Dictionary]:
+	var parts: Array[Dictionary] = []
+	if p_pop != 0:
+		parts.append({
+			"text": ("+%d" % p_pop) if p_pop > 0 else str(p_pop),
+			"kind": "pop",
+		})
+	if p_cash != 0:
+		parts.append({
+			"text": ("+%d" % p_cash) if p_cash > 0 else str(p_cash),
+			"kind": "cash",
+		})
+	if parts.is_empty():
+		parts.append({"text": "0", "kind": "pop"})
+		parts.append({"text": "0", "kind": "cash"})
+	return parts
 
 static func create_coffee_cup(p_from: Vector2, p_to: Vector2, p_travel: float = 0.38, p_hold: float = 0.65, p_delay: float = 0.0) -> Node2D:
 	var fx = new()
@@ -85,7 +124,9 @@ static func create_maracas_shake(p_pos: Vector2, p_hold: float = 0.78) -> Node2D
 
 func _ready() -> void:
 	_compute_control_point()
-	if kind == EffectKind.COFFEE_STEAM:
+	if kind == EffectKind.PHOTO_FLASH:
+		_polaroid_font = UIStyle.get_font()
+	elif kind == EffectKind.COFFEE_STEAM:
 		_spawn_steam_puff(from_pos, 6)
 		_impact_emitted = true
 	elif kind == EffectKind.MARACAS_SHAKE:
@@ -490,9 +531,9 @@ func _draw_photo_flash() -> void:
 		var xform = Transform2D(tilt, Vector2(sc, sc), 0.0, p_center)
 		draw_set_transform_matrix(xform)
 
-		var card_rect = Rect2(-46, -54, 92, 108)
-		var shadow_rect = Rect2(-43, -50, 92, 108)
-		var photo_rect = Rect2(-38, -46, 76, 72)
+		var card_rect = Rect2(-52, -56, 104, 118)
+		var shadow_rect = Rect2(-49, -52, 104, 118)
+		var photo_rect = Rect2(-43, -47, 86, 76)
 
 		draw_rect(shadow_rect, Color(0.18, 0.10, 0.04, 0.30 * p_alpha), true)
 		draw_rect(card_rect, Color(1.0, 0.97, 0.91, p_alpha), true)
@@ -503,9 +544,9 @@ func _draw_photo_flash() -> void:
 		if polaroid_texture != null:
 			var tex_sz = polaroid_texture.get_size()
 			if tex_sz.x > 0.0 and tex_sz.y > 0.0:
-				var fit = minf(66.0 / tex_sz.x, 64.0 / tex_sz.y)
+				var fit = minf(74.0 / tex_sz.x, 68.0 / tex_sz.y)
 				var draw_sz = tex_sz * fit
-				var dst = Rect2(-draw_sz.x * 0.5, -10.0 - draw_sz.y * 0.5, draw_sz.x, draw_sz.y)
+				var dst = Rect2(-draw_sz.x * 0.5, -9.0 - draw_sz.y * 0.5, draw_sz.x, draw_sz.y)
 				draw_texture_rect(polaroid_texture, dst, false, Color(1, 1, 1, p_alpha))
 		draw_rect(photo_rect, Color(0.48, 0.29, 0.16, 0.55 * p_alpha), false, 2.0)
 
@@ -514,10 +555,55 @@ func _draw_photo_flash() -> void:
 		if glaze_alpha > 0.01:
 			draw_rect(photo_rect, Color(1.0, 1.0, 1.0, glaze_alpha), true)
 
-		# Cute little golden star sticker on the Polaroid bottom margin
-		_draw_star(Vector2(24, 40), 7.5, Color("#F5C542"), Color("#4A2C1A"), p_alpha, 0.2)
+		# Popularity (yellow) and Cash (green) created, printed along the bottom Polaroid margin
+		if has_polaroid_scores:
+			_draw_polaroid_scores(p_alpha)
+			_draw_star(Vector2(41, -44), 6.2, Color("#F5C542"), Color("#4A2C1A"), p_alpha, 0.2)
+		else:
+			_draw_star(Vector2(28, 45), 7.5, Color("#F5C542"), Color("#4A2C1A"), p_alpha, 0.2)
 
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _draw_polaroid_scores(p_alpha: float) -> void:
+	var font: Font = _polaroid_font if _polaroid_font != null else UIStyle.get_font()
+	if font == null:
+		return
+	var parts: Array[Dictionary] = format_polaroid_score_parts(polaroid_pop, polaroid_cash)
+	var font_size: int = 21
+	var gap: float = 10.0
+	var max_w: float = 90.0
+	var widths: Array[float] = []
+	var total_w: float = 0.0
+
+	while font_size >= 14:
+		widths.clear()
+		total_w = 0.0
+		for i in range(parts.size()):
+			var w: float = font.get_string_size(str(parts[i]["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			widths.append(w)
+			total_w += w
+		if parts.size() > 1:
+			total_w += gap * float(parts.size() - 1)
+		if total_w <= max_w:
+			break
+		font_size -= 1
+		gap = maxf(6.0, gap - 1.0)
+
+	# Optically center digits vertically inside the bottom cream strip (y = 29..62, mid = 45.5)
+	var baseline_y: float = 45.5 + font.get_ascent(font_size) * 0.36
+	var cur_x: float = -total_w * 0.5
+	var outline_px: int = 4 if font_size >= 18 else 3
+	for i in range(parts.size()):
+		var txt: String = str(parts[i]["text"])
+		var is_pop: bool = str(parts[i]["kind"]) == "pop"
+		var fill_base: Color = UIStyle.POP_COLOR if is_pop else UIStyle.CASH_COLOR
+		var out_base: Color = UIStyle.POP_OUTLINE if is_pop else UIStyle.CASH_OUTLINE
+		var fill_col = Color(fill_base.r, fill_base.g, fill_base.b, fill_base.a * p_alpha)
+		var out_col = Color(out_base.r, out_base.g, out_base.b, out_base.a * p_alpha)
+		var pos = Vector2(cur_x, baseline_y)
+		draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline_px, out_col)
+		draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, fill_col)
+		cur_x += widths[i] + gap
 
 func _draw_coffee_cup() -> void:
 	if _active_time < travel_duration:
