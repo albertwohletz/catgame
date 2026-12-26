@@ -36,12 +36,16 @@ var _pending_days: Dictionary = {}
 var _pending_finish: Dictionary = {}
 var _pending_profile_sync: bool = false
 var _beacon_installed: bool = false
+var _paste_hook_installed: bool = false
+var _web_paste_cb = null
+var _pending_paste_callback: Callable = Callable()
 
 
 func _ready() -> void:
 	_load_config()
 	_load_identity()
 	_install_web_beacon_hook()
+	_install_web_paste_hook()
 	if is_configured():
 		if player_token.is_empty():
 			ensure_registered()
@@ -141,6 +145,76 @@ func _install_web_beacon_hook() -> void:
 	})();
 	"""
 	JavaScriptBridge.eval(js)
+
+
+func _install_web_paste_hook() -> void:
+	if _paste_hook_installed or not OS.has_feature("web"):
+		return
+	_paste_hook_installed = true
+	_web_paste_cb = JavaScriptBridge.create_callback(_on_web_paste)
+	var win = JavaScriptBridge.get_interface("window")
+	if win != null:
+		win.__catgameOnPaste = _web_paste_cb
+	var queued = JavaScriptBridge.eval(
+		"(function(){ if (window.__catgamePasteQueue && window.__catgamePasteQueue.length) { var q = window.__catgamePasteQueue.slice(); window.__catgamePasteQueue.length = 0; return JSON.stringify(q); } return ''; })()"
+	)
+	if queued is String and not queued.is_empty():
+		var parsed = JSON.parse_string(queued)
+		if parsed is Array:
+			for item in parsed:
+				apply_pasted_text(str(item))
+
+
+func request_web_paste(on_paste: Callable, title: String = "Paste Recovery Code", placeholder: String = "CAT-XXXX-XXXX-XXXX") -> void:
+	_pending_paste_callback = on_paste
+	if OS.has_feature("web"):
+		_install_web_paste_hook()
+		JavaScriptBridge.eval(
+			"window.__catgameRequestPaste && window.__catgameRequestPaste(%s, %s);" % [
+				JSON.stringify(title),
+				JSON.stringify(placeholder),
+			]
+		)
+	else:
+		apply_pasted_text(DisplayServer.clipboard_get())
+
+
+func clear_pending_paste() -> void:
+	_pending_paste_callback = Callable()
+
+
+func _on_web_paste(args: Array) -> void:
+	if args.is_empty():
+		return
+	apply_pasted_text(str(args[0]))
+
+
+func apply_pasted_text(raw_text: String) -> bool:
+	if _pending_paste_callback.is_valid():
+		var cb: Callable = _pending_paste_callback
+		_pending_paste_callback = Callable()
+		cb.call(raw_text)
+		return true
+	var vp = get_viewport()
+	if vp == null:
+		return false
+	var focused = vp.gui_get_focus_owner()
+	if focused is LineEdit and focused.editable:
+		var clean_line: String = raw_text.replace("\r", "").replace("\n", "").replace("\t", "")
+		if focused.name == "LinkCodeEdit":
+			focused.text = clean_line.strip_edges()
+			focused.caret_column = focused.text.length()
+		else:
+			if focused.has_selection():
+				focused.delete_text(focused.get_selection_from_column(), focused.get_selection_to_column())
+			focused.insert_text_at_caret(clean_line)
+		return true
+	if focused is TextEdit and focused.editable:
+		if focused.has_selection():
+			focused.delete_selection()
+		focused.insert_text_at_caret(raw_text)
+		return true
+	return false
 
 
 func _update_web_beacon_payload() -> void:

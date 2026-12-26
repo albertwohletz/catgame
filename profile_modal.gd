@@ -28,6 +28,7 @@ var _recovery_help_btn: Button = null
 var _recovery_help_popup: RichTextLabel = null
 var _copy_recovery_btn: Button = null
 var _link_code_edit: LineEdit = null
+var _paste_link_btn: Button = null
 var _link_device_btn: Button = null
 var _link_status_lbl: Label = null
 
@@ -262,17 +263,31 @@ func _build_ui() -> void:
 	_link_code_edit = LineEdit.new()
 	_link_code_edit.name = "LinkCodeEdit"
 	_link_code_edit.placeholder_text = "Paste CAT-XXXX-XXXX-XXXX..."
-	_link_code_edit.max_length = 24
+	_link_code_edit.max_length = 32
 	_link_code_edit.position = Vector2(804, 12)
-	_link_code_edit.size = Vector2(364, 46)
+	_link_code_edit.size = Vector2(304, 46)
 	_style_line_edit(_link_code_edit)
+	_link_code_edit.text_submitted.connect(func(_t: String): _on_link_device_pressed())
+	if _link_code_edit.get_menu() != null:
+		_link_code_edit.get_menu().id_pressed.connect(_on_link_edit_menu_id_pressed)
 	link_card.add_child(_link_code_edit)
+
+	_paste_link_btn = Button.new()
+	_paste_link_btn.name = "PasteLinkButton"
+	_paste_link_btn.text = "Paste"
+	_paste_link_btn.focus_mode = Control.FOCUS_NONE
+	_paste_link_btn.position = Vector2(1118, 13)
+	_paste_link_btn.size = Vector2(96, 44)
+	_paste_link_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_paste_link_btn, "cream", 20, 12)
+	_paste_link_btn.pressed.connect(_on_paste_link_pressed)
+	link_card.add_child(_paste_link_btn)
 
 	_link_device_btn = Button.new()
 	_link_device_btn.name = "LinkDeviceButton"
 	_link_device_btn.text = "Link"
-	_link_device_btn.position = Vector2(1182, 13)
-	_link_device_btn.size = Vector2(118, 44)
+	_link_device_btn.position = Vector2(1224, 13)
+	_link_device_btn.size = Vector2(104, 44)
 	_link_device_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_link_device_btn, "amber", 20, 12)
 	_link_device_btn.pressed.connect(_on_link_device_pressed)
@@ -281,8 +296,8 @@ func _build_ui() -> void:
 	_link_status_lbl = Label.new()
 	_link_status_lbl.name = "LinkStatusLabel"
 	_link_status_lbl.text = ""
-	_link_status_lbl.position = Vector2(1312, 12)
-	_link_status_lbl.size = Vector2(280, 46)
+	_link_status_lbl.position = Vector2(1340, 12)
+	_link_status_lbl.size = Vector2(252, 46)
 	_link_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_link_status_lbl.clip_text = true
 	_link_status_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM)
@@ -600,6 +615,9 @@ func close_profile() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if is_instance_valid(_recovery_help_popup):
 		_recovery_help_popup.visible = false
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc != null and bc.has_method("clear_pending_paste"):
+		bc.clear_pending_paste()
 	visible = false
 
 func _on_save_names_pressed() -> void:
@@ -629,6 +647,35 @@ func _on_copy_recovery_pressed() -> void:
 		if is_instance_valid(self) and is_instance_valid(_copy_recovery_btn):
 			_copy_recovery_btn.text = "Copy"
 	)
+
+func _on_link_edit_menu_id_pressed(menu_id: int) -> void:
+	if menu_id == LineEdit.MENU_PASTE and OS.has_feature("web"):
+		_on_paste_link_pressed()
+
+func _on_paste_link_pressed() -> void:
+	if not is_instance_valid(_link_code_edit):
+		return
+	var bc = get_node_or_null("/root/BackendClient")
+	if OS.has_feature("web") and bc != null and bc.has_method("request_web_paste"):
+		bc.request_web_paste(Callable(self, "_apply_pasted_link_code"), "Paste Recovery Code", "CAT-XXXX-XXXX-XXXX")
+	else:
+		_apply_pasted_link_code(DisplayServer.clipboard_get())
+
+func _apply_pasted_link_code(raw_text: String) -> void:
+	if not is_instance_valid(_link_code_edit):
+		return
+	var cleaned: String = raw_text.replace("\r", "").replace("\n", "").replace("\t", "").strip_edges()
+	if cleaned.is_empty():
+		if is_instance_valid(_link_status_lbl):
+			_link_status_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+			_link_status_lbl.text = "Clipboard empty"
+		return
+	_link_code_edit.text = cleaned
+	_link_code_edit.grab_focus()
+	_link_code_edit.caret_column = _link_code_edit.text.length()
+	if is_instance_valid(_link_status_lbl):
+		_link_status_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM)
+		_link_status_lbl.text = "Pasted! Click Link"
 
 func _on_link_device_pressed() -> void:
 	if not is_instance_valid(_link_code_edit):

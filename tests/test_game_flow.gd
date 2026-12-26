@@ -742,6 +742,29 @@ func test_profile_modal_editable_names_and_catalogue_tracking() -> void:
 	help_btn.emit_signal("mouse_exited")
 	assert_false(help_popup.visible, "Leaving '?' hides recovery help explanation")
 
+	# Pasting into Link Device sanitizes whitespace/newlines and populates the field cleanly
+	var paste_btn: Button = pm.get_node("ProfilePanel/DeviceLinkCard/PasteLinkButton")
+	var link_edit: LineEdit = pm.get_node("ProfilePanel/DeviceLinkCard/LinkCodeEdit")
+	assert_eq(paste_btn.text, "Paste", "Device link row includes a dedicated Paste button")
+	pm._apply_pasted_link_code("  CAT-9999-8888-7777\r\n  ")
+	assert_eq(link_edit.text, "CAT-9999-8888-7777", "Pasting strips surrounding whitespace and newlines")
+	assert_contains(pm.get_node("ProfilePanel/DeviceLinkCard/LinkStatusLabel").text, "Pasted")
+	pm._apply_pasted_link_code("   \n ")
+	assert_eq(link_edit.text, "CAT-9999-8888-7777", "Empty clipboard does not erase an entered code")
+	assert_contains(pm.get_node("ProfilePanel/DeviceLinkCard/LinkStatusLabel").text, "Clipboard empty")
+
+	# Real BackendClient.apply_pasted_text routes pasted recovery codes into focused LinkCodeEdit
+	var BackendClientScript = load("res://backend_client.gd")
+	var real_bc = BackendClientScript.new()
+	real_bc.enabled = false
+	tree.root.add_child(real_bc)
+	link_edit.text = "OLD-CODE"
+	link_edit.grab_focus()
+	await wait_frames(1)
+	assert_true(real_bc.apply_pasted_text("  CAT-9999-8888-7777 \n"), "Web paste bridge populates focused LinkCodeEdit")
+	assert_eq(link_edit.text, "CAT-9999-8888-7777", "Web paste bridge replaces LinkCodeEdit text cleanly without duplicating")
+	await free_node(real_bc)
+
 	# Linking another device via recovery code adopts names & code cleanly
 	bc.recover_responses["CAT-9999-8888-7777"] = {
 		"ok": true,
@@ -750,7 +773,6 @@ func test_profile_modal_editable_names_and_catalogue_tracking() -> void:
 		"cat_name": "Biscuit",
 		"merged_runs": 1,
 	}
-	pm.get_node("ProfilePanel/DeviceLinkCard/LinkCodeEdit").text = "CAT-9999-8888-7777"
 	pm.get_node("ProfilePanel/DeviceLinkCard/LinkDeviceButton").emit_signal("pressed")
 	await wait_frames(2)
 	assert_eq(sm.get_username(), "LinkedPlayer", "Device link restores leaderboard name")
