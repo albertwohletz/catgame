@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CatGame Balance &amp; Analytics Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #17120e;
+      --card: #221b16;
+      --card-alt: #2b221c;
+      --border: #463529;
+      --text: #f6ede2;
+      --muted: #b59f8c;
+      --gold: #f5c542;
+      --green: #34d399;
+      --red: #f87171;
+      --blue: #60a5fa;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--gold);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    select, button {
+      background: var(--card-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--gold); }
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi .label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.7rem; font-weight: 700; margin-top: 4px; }
+    .kpi .sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+    section.card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 22px;
+      overflow-x: auto;
+    }
+    section.card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .chart-wrap { position: relative; height: 260px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pos { color: var(--green); font-weight: 600; }
+    .neg { color: var(--red); font-weight: 600; }
+    .muted { color: var(--muted); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .badge.won { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+    .badge.lost { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+    .badge.restarted, .badge.abandoned, .badge.tab_abandoned { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .badge.in_progress { background: rgba(96, 165, 250, 0.16); color: var(--blue); }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 50;
+      padding: 24px;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: block; }
+    .modal {
+      max-width: 1120px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+    .events-box {
+      max-height: 380px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CatGame Balance &amp; Analytics</h1>
+    <div class="controls">
+      <label class="muted" for="scenarioFilter">Filter:</label>
+      <select id="scenarioFilter">
+        <option value="">All Scenarios</option>
+        <option value="0">1. Classic Cat House</option>
+        <option value="3">2. Cat Heist</option>
+        <option value="1">3. Cat-Aclysm</option>
+        <option value="2">4. Magic &amp; Quantum</option>
+        <option value="7">5. Copy Cat</option>
+        <option value="4">6. Cat-astrophe</option>
+        <option value="9">7. Crowded House</option>
+        <option value="10">8. Purr-erty Taxes</option>
+        <option value="8">9. Noise Complaint</option>
+        <option value="11">10. Cat-ageddon</option>
+        <option value="6">Custom Scenario</option>
+      </select>
+      <button id="refreshBtn">Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Daily Plays (Last 30 Days)</h2>
+        <div class="chart-wrap"><canvas id="dailyChart"></canvas></div>
+      </section>
+      <section class="card">
+        <h2>Day Outcomes &amp; Bust Curve <span class="muted" id="curveLabel"></span></h2>
+        <div class="chart-wrap"><canvas id="dayCurveChart"></canvas></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Scenario Balance Summary</h2>
+      <table id="scenariosTable">
+        <thead>
+          <tr>
+            <th>Scenario</th>
+            <th class="num">Runs</th>
+            <th class="num">Won</th>
+            <th class="num">Lost</th>
+            <th class="num">Restart/Abandon</th>
+            <th class="num">Completed WR</th>
+            <th class="num">Started WR</th>
+            <th class="num">Avg Clear Day</th>
+            <th class="num">Median Clear</th>
+            <th class="num">Fastest</th>
+            <th class="num">Busts/Run</th>
+            <th class="num">IOUs/Run</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Cat Purchase &amp; Win-Rate Impact <span class="muted" id="catBaseline"></span></h2>
+      <table id="catsTable">
+        <thead>
+          <tr>
+            <th>Cat</th>
+            <th class="num">Runs Bought</th>
+            <th class="num">Buy Rate</th>
+            <th class="num">Avg Copies</th>
+            <th class="num">Avg 1st Buy Day</th>
+            <th class="num">Win Rate</th>
+            <th class="num">WR Delta</th>
+            <th class="num">Undos</th>
+            <th class="num">Winning Decks</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Push-Your-Luck Risk Matrix (Door Opens)</h2>
+        <table id="riskTable">
+          <thead>
+            <tr>
+              <th class="num">Noise Before</th>
+              <th class="num">Slots Left</th>
+              <th class="num">Draws</th>
+              <th class="num">Busts</th>
+              <th class="num">Bust Rate</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+      <section class="card">
+        <h2>Active Ability Usage &amp; Top Targets</h2>
+        <table id="abilitiesTable">
+          <thead>
+            <tr>
+              <th>Cat</th>
+              <th>Ability</th>
+              <th class="num">Uses</th>
+              <th class="num">WR</th>
+              <th>Top Targets</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Top Shared Custom Scenarios</h2>
+      <table id="customTable">
+        <thead>
+          <tr>
+            <th>Share Code</th>
+            <th class="num">Runs</th>
+            <th class="num">Won</th>
+            <th class="num">Completed WR</th>
+            <th class="num">Avg Clear</th>
+            <th>Shop Cats</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>
+        Recent Runs
+        <label style="font-size:0.82rem;color:var(--muted);font-weight:400;">
+          <input type="checkbox" id="includeHiddenChk" /> Include hidden
+        </label>
+      </h2>
+      <table id="runsTable">
+        <thead>
+          <tr>
+            <th>Started</th>
+            <th>Player</th>
+            <th>Scenario</th>
+            <th>Status</th>
+            <th class="num">Days</th>
+            <th class="num">Days Left</th>
+            <th class="num">Time</th>
+            <th>Platform</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="runModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 style="margin:0;color:var(--gold)" id="modalTitle">Run Detail</h2>
+        <button id="closeModalBtn">Close</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    let dailyChart = null;
+    let dayCurveChart = null;
+
+    const fmtPct = (v) => (v === null || v === undefined ? "—" : `${v}%`);
+    const fmtNum = (v) => (v === null || v === undefined ? "—" : String(v));
+    const fmtDur = (s) => `${Math.floor((s || 0) / 60)}:${String((s || 0) % 60).padStart(2, "0")}`;
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
+    async function fetchJSON(url, opts = {}) {
+      const res = await fetch(url, opts);
+      if (!res.ok) throw new Error(`HTTP ${res.status} on ${url}`);
+      return res.json();
+    }
+
+    function renderKPIs(ov) {
+      const sc = ov.status_counts || {};
+      const abandoned = (sc.abandoned || 0) + (sc.tab_abandoned || 0) + (sc.restarted || 0);
+      const cards = [
+        ["Players", ov.total_players, `${ov.named_players} named · DAU ${ov.dau} · WAU ${ov.wau}`],
+        ["Total Runs", ov.total_runs, `${sc.won || 0}W / ${sc.lost || 0}L / ${abandoned} restart+abandon`],
+        ["Completed Win Rate", fmtPct(ov.completed_win_rate), `Started WR: ${fmtPct(ov.overall_win_rate)}`],
+        ["Logged Actions", (ov.total_events || 0).toLocaleString(), "Door opens, abilities & shop"],
+      ];
+      document.getElementById("kpiGrid").innerHTML = cards
+        .map(([label, val, sub]) => `<div class="kpi"><div class="label">${esc(label)}</div><div class="val">${esc(val)}</div><div class="sub">${esc(sub)}</div></div>`)
+        .join("");
+    }
+
+    function renderDailyChart(series) {
+      const ctx = document.getElementById("dailyChart");
+      if (dailyChart) dailyChart.destroy();
+      dailyChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: series.map((r) => r.date),
+          datasets: [
+            { label: "Won", data: series.map((r) => r.won), backgroundColor: "#34d399" },
+            { label: "Lost", data: series.map((r) => r.lost), backgroundColor: "#f87171" },
+            { label: "Restart/Abandon/Active", data: series.map((r) => r.other), backgroundColor: "#fbbf24" },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, ticks: { color: "#b59f8c" } },
+            y: { stacked: true, beginAtZero: true, ticks: { color: "#b59f8c" } },
+          },
+          plugins: { legend: { labels: { color: "#f6ede2" } } },
+        },
+      });
+    }
+
+    function renderDayCurveChart(byDay) {
+      const ctx = document.getElementById("dayCurveChart");
+      if (dayCurveChart) dayCurveChart.destroy();
+      dayCurveChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: byDay.map((d) => `D${d.day}`),
+          datasets: [
+            { label: "Clean", data: byDay.map((d) => d.clean), backgroundColor: "#60a5fa" },
+            { label: "Won", data: byDay.map((d) => d.won), backgroundColor: "#34d399" },
+            { label: "Noise Bust", data: byDay.map((d) => d.bust_noise), backgroundColor: "#f87171" },
+            { label: "Overflow Bust", data: byDay.map((d) => d.bust_overflow), backgroundColor: "#fb923c" },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, ticks: { color: "#b59f8c" } },
+            y: { stacked: true, beginAtZero: true, ticks: { color: "#b59f8c" } },
+          },
+          plugins: { legend: { labels: { color: "#f6ede2" } } },
+        },
+      });
+    }
+
+    function renderScenarios(data) {
+      document.querySelector("#scenariosTable tbody").innerHTML = data.scenarios
+        .map((s) => `<tr>
+          <td>${esc(s.scenario_name)}</td>
+          <td class="num">${s.total_runs}</td>
+          <td class="num">${s.won}</td>
+          <td class="num">${s.lost}</td>
+          <td class="num">${s.restarted + s.abandoned}</td>
+          <td class="num">${fmtPct(s.completed_win_rate)}</td>
+          <td class="num">${fmtPct(s.started_win_rate)}</td>
+          <td class="num">${fmtNum(s.avg_clear_day)}</td>
+          <td class="num">${fmtNum(s.median_clear_day)}</td>
+          <td class="num">${fmtNum(s.fastest_clear_day)}</td>
+          <td class="num">${s.avg_busts_per_run}</td>
+          <td class="num">${s.avg_ious_per_run}</td>
+        </tr>`).join("");
+
+      const customBody = document.querySelector("#customTable tbody");
+      if (!data.top_custom_codes.length) {
+        customBody.innerHTML = `<tr><td colspan="6" class="muted">No custom scenario runs recorded yet.</td></tr>`;
+      } else {
+        customBody.innerHTML = data.top_custom_codes
+          .map((c) => `<tr>
+            <td class="code">${esc(c.scenario_code)}</td>
+            <td class="num">${c.total_runs}</td>
+            <td class="num">${c.won}</td>
+            <td class="num">${fmtPct(c.completed_win_rate)}</td>
+            <td class="num">${fmtNum(c.avg_clear_day)}</td>
+            <td class="muted">${esc((c.shop_cats || []).slice(0, 8).join(", "))}${(c.shop_cats || []).length > 8 ? "…" : ""}</td>
+          </tr>`).join("");
+      }
+    }
+
+    function renderCats(data) {
+      document.getElementById("catBaseline").textContent =
+        data.completed_runs > 0 ? `Baseline WR: ${fmtPct(data.baseline_win_rate)} (${data.completed_runs} completed runs)` : "";
+      const tbody = document.querySelector("#catsTable tbody");
+      if (!data.cats.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="muted">No completed runs match this filter yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.cats
+        .map((c) => {
+          const dClass = c.win_rate_delta > 0 ? "pos" : c.win_rate_delta < 0 ? "neg" : "muted";
+          const dStr = c.win_rate_delta === null ? "—" : `${c.win_rate_delta > 0 ? "+" : ""}${c.win_rate_delta}%`;
+          return `<tr>
+            <td>${esc(c.cat)}</td>
+            <td class="num">${c.runs_bought_in}</td>
+            <td class="num">${fmtPct(c.buy_rate)}</td>
+            <td class="num">${c.avg_copies_when_bought}</td>
+            <td class="num">${fmtNum(c.avg_first_buy_day)}</td>
+            <td class="num">${fmtPct(c.win_rate_when_bought)}</td>
+            <td class="num ${dClass}">${dStr}</td>
+            <td class="num">${c.undo_count}</td>
+            <td class="num">${c.in_winning_decks}</td>
+          </tr>`;
+        }).join("");
+    }
+
+    function renderRisk(data) {
+      renderDayCurveChart(data.by_day || []);
+      const tbody = document.querySelector("#riskTable tbody");
+      if (!data.risk_matrix.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="muted">No door-open telemetry yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.risk_matrix
+        .map((r) => `<tr>
+          <td class="num">${r.noise_before}</td>
+          <td class="num">${r.slots_before === 6 ? "6+" : r.slots_before}</td>
+          <td class="num">${r.draws}</td>
+          <td class="num">${r.busts}</td>
+          <td class="num ${r.bust_rate >= 30 ? "neg" : ""}">${r.bust_rate}%</td>
+        </tr>`).join("");
+    }
+
+    function renderAbilities(data) {
+      const tbody = document.querySelector("#abilitiesTable tbody");
+      if (!data.abilities.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="muted">No active ability telemetry yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.abilities
+        .map((a) => `<tr>
+          <td>${esc(a.source_cat)}</td>
+          <td class="code">${esc(a.ability)}</td>
+          <td class="num">${a.uses}</td>
+          <td class="num">${fmtPct(a.win_rate)}</td>
+          <td class="muted">${esc((a.top_targets || []).map((t) => `${t.cat} (${t.count})`).join(", ") || "—")}</td>
+        </tr>`).join("");
+    }
+
+    function renderRuns(data) {
+      const tbody = document.querySelector("#runsTable tbody");
+      if (!data.runs.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="muted">No runs recorded yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.runs
+        .map((r) => `<tr>
+          <td class="muted">${esc((r.started_at || "").slice(0, 16).replace("T", " "))}</td>
+          <td>${esc(r.player_name)}</td>
+          <td>${esc(r.scenario_name)}${r.scenario_code ? ` <span class="code muted">(${esc(r.scenario_code)})</span>` : ""}</td>
+          <td><span class="badge ${esc(r.status)}">${esc(r.status)}</span>${r.hidden ? ' <span class="badge lost">hidden</span>' : ""}</td>
+          <td class="num">${r.days_played}</td>
+          <td class="num">${fmtNum(r.days_left)}</td>
+          <td class="num">${fmtDur(r.time_seconds)}</td>
+          <td class="muted">${esc(r.platform)}</td>
+          <td>
+            <button onclick="openRun('${esc(r.run_id)}')">Inspect</button>
+            <button onclick="toggleHide('${esc(r.run_id)}')">${r.hidden ? "Unhide" : "Hide"}</button>
+          </td>
+        </tr>`).join("");
+    }
+
+    async function openRun(runId) {
+      const d = await fetchJSON(`/admin/api/runs/${runId}`);
+      const r = d.run;
+      document.getElementById("modalTitle").textContent = `${r.player_name} — ${r.scenario_name} (${r.status})`;
+      const dayRows = (d.days || [])
+        .map((x) => `<tr>
+          <td class="num">${x.day_num}</td>
+          <td class="num">${x.pop_earned}</td>
+          <td class="num">${x.cash_earned}</td>
+          <td>${x.won ? "WON" : x.busted ? `BUST (${esc(x.bust_reason || "noise")})` : "Clean"}</td>
+          <td>${x.iou_type ? `${esc(x.iou_type)} (-${x.iou_penalty})` : "—"}</td>
+          <td>${esc((x.cats_bought || []).join(", ") || "—")}</td>
+          <td class="num">${x.tower_upgrades}</td>
+        </tr>`).join("");
+      const evRows = (d.events || [])
+        .map((e) => `<tr>
+          <td class="num">${e.seq}</td>
+          <td class="num">D${e.day_num}</td>
+          <td>${esc(e.phase)}</td>
+          <td class="code">${esc(e.action_type)}</td>
+          <td class="code muted" style="white-space:normal;">${esc(JSON.stringify(e.payload))}</td>
+        </tr>`).join("");
+      document.getElementById("modalBody").innerHTML = `
+        <p class="muted">Run ID: <span class="code">${esc(r.run_id)}</span> · Days: ${r.days_played} · Tower: ${r.final_tower_size} · Time: ${fmtDur(r.time_seconds)} · Final Deck (${(r.final_deck || []).length}): ${esc((r.final_deck || []).join(", "))}</p>
+        <h3 style="color:var(--gold);margin:14px 0 6px;">Day Summaries</h3>
+        <table><thead><tr><th class="num">Day</th><th class="num">Pop</th><th class="num">Cash</th><th>Outcome</th><th>IOU</th><th>Cats Bought</th><th class="num">Tower+</th></tr></thead><tbody>${dayRows || '<tr><td colspan="7" class="muted">No days logged.</td></tr>'}</tbody></table>
+        <h3 style="color:var(--gold);margin:16px 0 6px;">Action Timeline (${(d.events || []).length} events)</h3>
+        <div class="events-box"><table><thead><tr><th class="num">#</th><th class="num">Day</th><th>Phase</th><th>Action</th><th>Payload</th></tr></thead><tbody>${evRows || '<tr><td colspan="5" class="muted">No actions logged.</td></tr>'}</tbody></table></div>
+      `;
+      document.getElementById("runModal").classList.add("open");
+    }
+
+    async function toggleHide(runId) {
+      await fetchJSON(`/admin/api/runs/${runId}/hide`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      await loadAll();
+    }
+
+    async function loadAll() {
+      const sid = document.getElementById("scenarioFilter").value;
+      const q = sid !== "" ? `?scenario_id=${encodeURIComponent(sid)}` : "";
+      const includeHidden = document.getElementById("includeHiddenChk").checked;
+      const runsQ = `?limit=50&include_hidden=${includeHidden}${sid !== "" ? `&scenario_id=${encodeURIComponent(sid)}` : ""}`;
+
+      const [ov, scen, cats, risk, abil, runs] = await Promise.all([
+        fetchJSON("/admin/api/overview"),
+        fetchJSON("/admin/api/scenarios"),
+        fetchJSON(`/admin/api/cats${q}`),
+        fetchJSON(`/admin/api/push-luck${q}`),
+        fetchJSON(`/admin/api/abilities${q}`),
+        fetchJSON(`/admin/api/runs${runsQ}`),
+      ]);
+      renderKPIs(ov);
+      renderDailyChart(ov.daily_series || []);
+      renderScenarios(scen);
+      renderCats(cats);
+      renderRisk(risk);
+      renderAbilities(abil);
+      renderRuns(runs);
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadAll);
+    document.getElementById("scenarioFilter").addEventListener("change", loadAll);
+    document.getElementById("includeHiddenChk").addEventListener("change", loadAll);
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      document.getElementById("runModal").classList.remove("open");
+    });
+    loadAll().catch((err) => {
+      document.body.insertAdjacentHTML("beforeend", `<pre style="color:#f87171;padding:24px;">${esc(err)}</pre>`);
+    });
+  </script>
+</body>
+</html>

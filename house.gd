@@ -125,6 +125,11 @@ func extra_cat(num_cat : int, source_cat_node: Node = null):
 		timer_cancelled = false
 	refresh_ui()
 		
+func _log_house_action(action_type: String, payload: Dictionary = {}) -> void:
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc != null and bc.has_method("log_action"):
+		bc.log_action(day, "house", action_type, payload)
+
 func open_door():
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	var starting_trouble = trouble
@@ -136,7 +141,8 @@ func open_door():
 	if cat_tower_size <= len(cats_inside):
 		print("Cat Tower is full!")
 		return
-		
+
+	var was_peeked: bool = (next_cat != null)
 	var cat = get_next_cat()
 	clear_next_cat()
 	
@@ -145,6 +151,25 @@ func open_door():
 		cat.apply_bongo_enter_noise(starting_trouble)
 		
 	cats_inside.append(cat)
+
+	var noise_after: int = 0
+	var stars_after: int = 0
+	for c in cats_inside:
+		if c != null:
+			if not c.silenced:
+				noise_after += c.trouble
+			if c.star:
+				stars_after += 1
+	_log_house_action("open_door", {
+		"cat": cat.name,
+		"was_peeked": was_peeked,
+		"cats_inside": cats_inside.size(),
+		"tower_size": cat_tower_size,
+		"noise_before": starting_trouble,
+		"noise_after": noise_after,
+		"stars": stars_after,
+		"cats_outside_left": cats_outside.size(),
+	})
 	
 	var cat_in_house = display_cat_new(cat, len(cats_inside) - 1)
 	cat_in_house.play_enter_animation()
@@ -661,6 +686,10 @@ func _on_click_cat(cat: Cat, cat_object):
 	if targeting_ability:
 		print(targeting_cat.name + ' is using ' + str(targeting_cat.ability_type) + ' on ' + cat.name)
 		var caster_sprite = _targeting_source_sprite
+		var log_src_name: String = targeting_cat.name
+		var log_ab_name: String = Cat.AbilityType.keys()[targeting_cat.ability_type]
+		var log_target_name: String = cat.name
+		var ab_succeeded: bool = false
 		
 		match targeting_cat.ability_type:
 			Cat.AbilityType.BOOT:
@@ -671,12 +700,15 @@ func _on_click_cat(cat: Cat, cat_object):
 				boot_cat(cat)
 				$Sounds/Kick.play()
 				targeting_cat.ability_used = true
+				ab_succeeded = true
 				_play_boot_animation(boot_caster, boot_from, boot_to, boot_tex)
 			Cat.AbilityType.SCORE_CAT:
 				targeting_cat.ability_used = true
+				ab_succeeded = true
 				_play_photographer_animation(caster_sprite, cat_object)
 			Cat.AbilityType.BUFF_CAT:
 				targeting_cat.ability_used = true
+				ab_succeeded = true
 				cat.popularity += 1
 				$Sounds/BuffCat.play()
 				_play_witch_buff_animation(caster_sprite, cat_object)
@@ -686,6 +718,7 @@ func _on_click_cat(cat: Cat, cat_object):
 				var old_tex: Texture2D = cat_object.get_current_frame_texture() if (is_instance_valid(cat_object) and cat_object.has_method("get_current_frame_texture")) else null
 				if star_swap(cat):
 					targeting_cat.ability_used = true
+					ab_succeeded = true
 					$Sounds/StarSwap.play()
 					_play_trampoline_swap_animation(targeting_cat, swap_idx, swap_pos, old_tex)
 				else:
@@ -694,6 +727,7 @@ func _on_click_cat(cat: Cat, cat_object):
 				var had_noise_before_copy = trouble > 0
 				var trouble_before_copy = trouble
 				if targeting_cat.has_method("copy_from") and targeting_cat.copy_from(cat):
+					ab_succeeded = true
 					$Sounds/BuffCat.play()
 					if targeting_cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not targeting_cat.silenced:
 						targeting_cat.apply_bongo_enter_noise(trouble_before_copy)
@@ -723,9 +757,17 @@ func _on_click_cat(cat: Cat, cat_object):
 				if remove_cat_from_deck(tnr_caster, cat):
 					$Sounds/StarSwap.play()
 					targeting_cat.ability_used = true
+					ab_succeeded = true
 					_play_tnr_remove_animation(tnr_caster, tnr_from, tnr_to, tnr_tex)
 				else:
 					targeting_cat.ability_used = false
+
+		if ab_succeeded:
+			_log_house_action("use_ability", {
+				"source_cat": log_src_name,
+				"ability": log_ab_name,
+				"target_cat": log_target_name,
+			})
 
 		targeting_cat.targeting_ability = false
 		targeting_cat = null
@@ -765,21 +807,31 @@ func _on_click_cat(cat: Cat, cat_object):
 		_redraw_targeting_overlay()
 		return
 	
+	var untargeted_payload: Dictionary = {
+		"source_cat": cat.name,
+		"ability": Cat.AbilityType.keys()[cat.ability_type],
+	}
+	var should_log_untargeted: bool = true
 	match cat.ability_type:
 		Cat.AbilityType.PEEK:
 			if next_cat != null or cats_outside.is_empty():
 				_reject_ability_click(cat_object)
 				return
 			show_next_cat(cat_object)
+			if next_cat != null:
+				untargeted_payload["target_cat"] = next_cat.name
 		Cat.AbilityType.FETCH:
 			if len(cats_inside) >= cat_tower_size or cats_outside.is_empty():
 				_reject_ability_click(cat_object)
 				return
+			should_log_untargeted = false
 			targeting_cat = cat
 			_fetching_source_cat = cat
 			_fetching_source_sprite = cat_object
 			pick_cat()
 		Cat.AbilityType.TELEPORT:
+			_log_house_action("use_ability", untargeted_payload)
+			should_log_untargeted = false
 			cat.ability_used = true
 			teleporting = true
 			door_can_be_opened = false
@@ -815,6 +867,7 @@ func _on_click_cat(cat: Cat, cat_object):
 					c.ability_used = false
 					if was_used and c.has_active_ability():
 						refreshed_sprites.append(sprite)
+			untargeted_payload["refreshed_count"] = refreshed_sprites.size()
 			_play_coffee_refresh_animation(cat_object, refreshed_sprites)
 		Cat.AbilityType.SILENCE_CATS:
 			$Sounds/Shh.play()
@@ -825,6 +878,7 @@ func _on_click_cat(cat: Cat, cat_object):
 					if not c.silenced:
 						silenced_sprites.append(sprite)
 					c.silenced = true
+			untargeted_payload["silenced_count"] = silenced_sprites.size()
 			_play_silence_animation(cat_object, silenced_sprites)
 		Cat.AbilityType.SCORE_NEXT_CAT:
 			if not can_open_door():
@@ -835,7 +889,9 @@ func _on_click_cat(cat: Cat, cat_object):
 			if len(cats_inside) >= cat_tower_size:
 				_reject_ability_click(cat_object)
 				return
-			summon_pokemon_cat(cat_object)
+			var poke_node = summon_pokemon_cat(cat_object)
+			if poke_node != null and "cat" in poke_node and poke_node.cat != null:
+				untargeted_payload["target_cat"] = poke_node.cat.name
 		Cat.AbilityType.SHAKE_MARACAS:
 			var starting_trouble = trouble
 			if not cat.apply_maracas_shake():
@@ -848,7 +904,10 @@ func _on_click_cat(cat: Cat, cat_object):
 				$CatTower.show_trouble_exclamation()
 			_play_maracas_shake_animation(cat_object)
 		_:
+			should_log_untargeted = false
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
+	if should_log_untargeted:
+		_log_house_action("use_ability", untargeted_payload)
 	cat.ability_used = true
 	refresh_ui()
 
@@ -1683,9 +1742,12 @@ func end_day() -> void:
 
 	# Check Win
 	var star_count = 0
+	var inside_names: Array[String] = []
 	for cat in cats_inside:
-		if cat.star:
-			star_count += 1
+		if cat != null:
+			inside_names.append(cat.name)
+			if cat.star:
+				star_count += 1
 			
 	if trouble < GameConstants.MAX_NOISE and not house_full and not day_over:
 		if star_count >= GameConstants.STARS_TO_WIN:
@@ -1693,6 +1755,14 @@ func end_day() -> void:
 			winning_day_pop = scored_pop + int(board_score.get("pop", 0))
 			winning_day_cash = scored_cash + int(board_score.get("cash", 0))
 			_has_winning_day_score = true
+			_log_house_action("day_end", {
+				"outcome": "won",
+				"pop_earned": winning_day_pop,
+				"cash_earned": winning_day_cash,
+				"stars": star_count,
+				"noise": trouble,
+				"cats_inside": inside_names,
+			})
 			_clean_up_all_day_cats()
 			emit_signal("win_game")
 			return
@@ -1702,7 +1772,16 @@ func end_day() -> void:
 		await get_tree().create_timer(score_animation_delay * 2).timeout
 		if not is_inside_tree():
 			return
-		
+
+	var day_outcome: String = "bust_overflow" if house_full else ("bust_noise" if trouble >= GameConstants.MAX_NOISE else "scored")
+	_log_house_action("day_end", {
+		"outcome": day_outcome,
+		"pop_earned": scored_pop,
+		"cash_earned": scored_cash,
+		"stars": star_count,
+		"noise": trouble,
+		"cats_inside": inside_names,
+	})
 	_clean_up_all_day_cats()
 		
 	emit_signal("scene_ended", trouble >= GameConstants.MAX_NOISE or house_full)
@@ -1715,6 +1794,9 @@ func view_deck(pick_cat : bool):
 	$UI.hide()
 		
 func _on_door_button_pressed() -> void:
+	var kicked_name: String = next_cat.name if next_cat != null else ""
+	if not kicked_name.is_empty():
+		_log_house_action("kick_peeked", {"cat": kicked_name})
 	if is_instance_valid(door_cat):
 		var door_pt = to_local(door_cat.get_sprite_center_global())
 		var door_tex: Texture2D = door_cat.get_current_frame_texture() if door_cat.has_method("get_current_frame_texture") else null
@@ -1741,6 +1823,11 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 			targeting_cat = null
 			refresh_ui()
 	else:
+		_log_house_action("use_ability", {
+			"source_cat": fetch_cat.name if fetch_cat != null else (targeting_cat.name if targeting_cat != null else "Fetch"),
+			"ability": "FETCH",
+			"target_cat": cat.name,
+		})
 		targeting_cat.ability_used = true
 		targeting_cat = null
 		next_cat = cat

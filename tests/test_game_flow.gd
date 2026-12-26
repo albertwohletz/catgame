@@ -26,6 +26,7 @@ func get_tests() -> Array[String]:
 		"test_profile_modal_editable_names_and_catalogue_tracking",
 		"test_run_stats_daily_history_shop_undo_and_winning_board",
 		"test_game_over_stats_tab_toggle_and_25_day_graph",
+		"test_backend_telemetry_actions_and_restart_abandon",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -36,6 +37,7 @@ func test_display_and_web_export_mobile_config() -> void:
 	var cfg = ConfigFile.new()
 	assert_eq(cfg.load("res://export_presets.cfg"), OK)
 	assert_contains(cfg.get_value("preset.0", "exclude_filter", ""), "tests/*")
+	assert_contains(cfg.get_value("preset.0", "exclude_filter", ""), "backend/*")
 	assert_eq(cfg.get_value("preset.0.options", "html/canvas_resize_policy", 0), 2)
 	assert_true(cfg.get_value("preset.0.options", "html/experimental_virtual_keyboard", false))
 	var head: String = cfg.get_value("preset.0.options", "html/head_include", "")
@@ -277,6 +279,8 @@ func test_win_game_days_left_matches_leaderboard_score() -> void:
 	tree.root.add_child(main)
 	await wait_frames(2)
 
+	var bc = tree.root.get_node("BackendClient")
+	bc.reset()
 	var avail: Array[Cat] = [load_cat_copy("bongo_cat")]
 	main._on_start_game_start_game(avail)
 	await wait_frames(2)
@@ -290,20 +294,18 @@ func test_win_game_days_left_matches_leaderboard_score() -> void:
 	assert_true(main.get_node("WinGame/NamePopup") is Panel, "NamePopup should be an in-scene Panel for mobile Web compatibility")
 	assert_true(main.get_node("WinGame/NamePopup").visible, "NamePopup opens when username is unset")
 	assert_eq(main.get_node("WinGame").format_duration(125), "2:05", "Duration formats as M:SS")
-	main.get_node("WinGame/NamePopup/SkipButton").emit_signal("pressed")
-	assert_false(main.get_node("WinGame/NamePopup").visible, "Skip button dismisses NamePopup")
 
-	# Verify real SaveManager.upload_score sends 25 - run_stats.days (9) to SilentWolf
-	var real_sm = SaveManagerScript.new()
-	var sw = tree.root.get_node("SilentWolf")
-	sw.Scores.saved_scores.clear()
-	var stats = RunStats.new()
-	stats.days = 16
-	stats.scenario = 0
-	await real_sm.upload_score("tester", stats)
-	assert_eq(sw.Scores.saved_scores.size(), 1)
-	assert_eq(sw.Scores.saved_scores[0]["score"], 9, "Leaderboard Days Left should match WinGame (25 - 16 = 9)")
-	real_sm.free()
+	# Verify BackendClient recorded the winning run with day 16 and syncs profile on NamePopup submit
+	assert_eq(bc.finished_runs.size(), 1, "Winning run should finalize on BackendClient")
+	assert_eq(bc.finished_runs[0]["status"], "won")
+	assert_eq(bc.finished_runs[0]["summary"]["days_played"], 16)
+	main.get_node("WinGame/NamePopup/HumanName/TextEdit").text = "tester"
+	main.get_node("WinGame/NamePopup/CatName/TextEdit").text = "Mochi"
+	main.get_node("WinGame/NamePopup/SaveNameButton").emit_signal("pressed")
+	assert_false(main.get_node("WinGame/NamePopup").visible, "Submit button dismisses NamePopup")
+	assert_eq(bc.synced_profiles.size(), 1, "Submitting NamePopup syncs profile to BackendClient")
+	assert_eq(bc.synced_profiles[0]["display_name"], "tester")
+	tree.root.get_node("SaveManager").reset()
 	await free_node(main)
 
 func test_save_manager_streaks_and_fastest_clear() -> void:
@@ -486,11 +488,22 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_eq(gs.cats_out.size(), 0)
 	assert_true(gs.get_node("Button").disabled)
 
-	# Lowercase + dashless paste still restores exact 14 cats!
+	# Lowercase + dashless paste still restores exact 14 cats and loads shared Custom Leaderboard!
+	await wait_frames(2)
+	var bc = tree.root.get_node("BackendClient")
+	bc.reset()
+	gs.custom_scores.clear()
+	bc.custom_leaderboard_responses[saved_code] = [
+		{"player_name": "FriendCat", "days_left": 10, "timestamp": 1700000000000}
+	]
 	gs.get_cats_from_code(saved_code.to_lower().replace("-", ""))
+	await wait_frames(2)
 	assert_eq(gs.cats_out.size(), 14, "Pasting lowercase/dashless short code restores all 14 cats")
 	assert_true(gs.is_custom_selection_valid(), "Restored share code restores valid custom state")
 	assert_false(gs.get_node("Button").disabled)
+	assert_true(gs.get_node("Leaderboard/Tree").visible, "Valid custom scenario displays its shared leaderboard")
+	assert_true(bc.fetched_custom_boards.has(saved_code), "Valid custom scenario fetches custom leaderboard by canonical code")
+	assert_eq(gs.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(0), "FriendCat", "Custom leaderboard renders friend score")
 
 	# Legacy Base64 code backwards compatibility
 	var legacy_mask: int = gs.decode_short_bitmask(saved_code)
@@ -510,9 +523,10 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_eq(started_payloads[0].size(), 14)
 	await free_node(gs)
 
-	# Winning Custom Scenario updates local stats, shows CodeLabel, and skips public SilentWolf upload
+	# Winning Custom Scenario updates local stats, shows CodeLabel, records analytics, and opens NamePopup for shared friend leaderboard
 	var sm = tree.root.get_node("SaveManager")
 	sm.reset()
+	bc.reset()
 	var main = MainScene.instantiate()
 	tree.root.add_child(main)
 	await wait_frames(2)
@@ -526,8 +540,11 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 
 	assert_true(main.get_node("WinGame/CodeLabel").visible, "WinGame shows Level Code for Custom Scenario")
 	assert_eq(main.get_node("WinGame/CodeLabel/Label").text, saved_code)
-	assert_false(main.get_node("WinGame/NamePopup").visible, "Custom Scenario skips public leaderboard NamePopup")
-	assert_eq(sm.uploaded_scores.size(), 0, "Custom Scenario must not upload public leaderboard scores")
+	assert_true(main.get_node("WinGame/NamePopup").visible, "Custom Scenario prompts for name when unset so friends appear on shared leaderboard")
+	assert_eq(bc.started_runs.size(), 1, "Custom Scenario starts a tracked backend run")
+	assert_eq(bc.started_runs[0]["scenario_code"], saved_code)
+	assert_eq(bc.finished_runs.size(), 1, "Custom Scenario finalizes winning run on backend")
+	assert_eq(bc.finished_runs[0]["status"], "won")
 	assert_eq(sm.get_stats_for_scenario(GameConstants.CUSTOM_SCENARIO_ID)["wins"], 1, "Custom Scenario tracks local wins")
 	await free_node(main)
 
@@ -618,9 +635,9 @@ func test_persisted_settings_and_house_restart_controls() -> void:
 
 func test_scenario_badges_difficulty_tags_and_on_demand_leaderboard() -> void:
 	var sm = tree.root.get_node("SaveManager")
-	var sw = tree.root.get_node("SilentWolf")
+	var bc = tree.root.get_node("BackendClient")
 	sm.reset()
-	sw.Scores.fetched_boards.clear()
+	bc.reset()
 
 	# Scenario 0 cleared once (22 days -> ✓); Scenario 1 cleared fast (16 days -> ★)
 	sm.update_after_game(0, true, 22)
@@ -637,21 +654,21 @@ func test_scenario_badges_difficulty_tags_and_on_demand_leaderboard() -> void:
 	assert_eq(sl.get_item_text(9), "10. Cat-ageddon  [Expert]", "Unbeaten scenario shows difficulty tag without completion badge")
 	assert_contains(gs.get_node("ScenarioCard/ScenarioHeader").text, "2 / 10 ✓", "ScenarioHeader tracks cleared preset count")
 
-	# On-demand leaderboard loading: only selected scenario_1 fetched initially (NOT all 11!)
-	assert_eq(sw.Scores.fetched_boards.size(), 1, "Only the initially selected scenario leaderboard should be fetched on open")
-	assert_eq(sw.Scores.fetched_boards[0], "scenario_1")
+	# On-demand leaderboard loading: only selected scenario 0 fetched initially (NOT all 11!)
+	assert_eq(bc.fetched_preset_boards.size(), 1, "Only the initially selected scenario leaderboard should be fetched on open")
+	assert_eq(bc.fetched_preset_boards[0], 0)
 
-	# Clicking scenario 10 fetches scenario_12 immediately and shows Loading placeholder before completion
+	# Clicking scenario 10 (id 11) fetches scenario 11 immediately and shows Loading placeholder before completion
 	gs._on_scenario_list_item_selected(9)
 	assert_eq(gs.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(0), "Loading scores...", "Leaderboard shows Loading placeholder immediately")
 	await wait_frames(2)
-	assert_eq(sw.Scores.fetched_boards.size(), 2, "Selecting scenario 10 fetches its leaderboard immediately")
-	assert_eq(sw.Scores.fetched_boards[1], "scenario_12")
+	assert_eq(bc.fetched_preset_boards.size(), 2, "Selecting scenario 10 fetches its leaderboard immediately")
+	assert_eq(bc.fetched_preset_boards[1], 11)
 
-	# Switching back to scenario 0 uses cached scores without triggering another SilentWolf request
+	# Switching back to scenario 0 uses cached scores without triggering another backend request
 	gs._on_scenario_list_item_selected(0)
 	await wait_frames(2)
-	assert_eq(sw.Scores.fetched_boards.size(), 2, "Cached scenario leaderboard must not re-fetch on re-selection")
+	assert_eq(bc.fetched_preset_boards.size(), 2, "Cached scenario leaderboard must not re-fetch on re-selection")
 
 	sm.reset()
 	await free_node(gs)
@@ -698,12 +715,32 @@ func test_profile_modal_editable_names_and_catalogue_tracking() -> void:
 	assert_true(pm.visible, "ProfileModal opens cleanly")
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Won with 4 /", "Cat-alogue counts Chill, Roomba, Fat, and Bongo (4 unique cats)")
 
+	var bc = tree.root.get_node("BackendClient")
+	bc.reset()
 	pm.get_node("ProfilePanel/NamesCard/PlayerNameEdit").text = "Albert"
 	pm.get_node("ProfilePanel/NamesCard/CatNameEdit").text = "Mochi"
 	pm.get_node("ProfilePanel/NamesCard/SaveNamesButton").emit_signal("pressed")
 	assert_eq(sm.get_username(), "Albert", "Profile saves updated leaderboard name")
 	assert_eq(sm.get_catname(), "Mochi", "Profile saves updated cat name")
 	assert_eq(pm.get_node("ProfilePanel/GreetingLabel").text, "Albert  &  Mochi")
+	assert_eq(bc.synced_profiles.size(), 1, "Saving profile syncs names to BackendClient")
+	assert_eq(pm.get_node("ProfilePanel/DeviceLinkCard/RecoveryCodeLabel").text, "CAT-TEST-2345-ABCD", "Profile displays permanent recovery code")
+
+	# Linking another device via recovery code adopts names & code cleanly
+	bc.recover_responses["CAT-9999-8888-7777"] = {
+		"ok": true,
+		"recovery_code": "CAT-9999-8888-7777",
+		"display_name": "LinkedPlayer",
+		"cat_name": "Biscuit",
+		"merged_runs": 1,
+	}
+	pm.get_node("ProfilePanel/DeviceLinkCard/LinkCodeEdit").text = "CAT-9999-8888-7777"
+	pm.get_node("ProfilePanel/DeviceLinkCard/LinkDeviceButton").emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(sm.get_username(), "LinkedPlayer", "Device link restores leaderboard name")
+	assert_eq(sm.get_catname(), "Biscuit", "Device link restores cat name")
+	assert_eq(pm.get_node("ProfilePanel/DeviceLinkCard/RecoveryCodeLabel").text, "CAT-9999-8888-7777", "Device link updates displayed recovery code")
+	assert_contains(pm.get_node("ProfilePanel/DeviceLinkCard/LinkStatusLabel").text, "Linked")
 
 	# Filter to Won only -> exactly 4 visible cards!
 	pm.set_filter_mode(pm.FilterMode.WON)
@@ -892,4 +929,63 @@ func test_game_over_stats_tab_toggle_and_25_day_graph() -> void:
 	go.get_node("RetryButton").emit_signal("pressed")
 	await wait_frames(2)
 	assert_eq(main.run_stats.daily_history.size(), 0, "Retry Scenario resets daily_history")
+	await free_node(main)
+
+func test_backend_telemetry_actions_and_restart_abandon() -> void:
+	var bc = tree.root.get_node("BackendClient")
+	bc.reset()
+
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+
+	var bongo = load_cat_copy("bongo_cat")
+	var fortune = load_cat_copy("fortune_cat")
+	var avail: Array[Cat] = [bongo, fortune]
+	main._on_start_game_start_game(avail)
+	await wait_frames(2)
+
+	assert_eq(bc.started_runs.size(), 1, "Starting a game triggers BackendClient.begin_run")
+	assert_eq(bc.started_runs[0]["shop_cats"].size(), 2)
+
+	# House: open door logs open_door event with cat + noise snapshot
+	var house = main.current_scene
+	house.open_door()
+	await wait_frames(1)
+	var open_events = bc.logged_actions.filter(func(e): return e["action_type"] == "open_door")
+	assert_eq(open_events.size(), 1, "Opening door logs an open_door telemetry action")
+	assert_false(str(open_events[0]["payload"].get("cat", "")).is_empty(), "open_door payload includes cat name")
+
+	# End Day 1 house -> Shop: buy cat, upgrade tower, undo upgrade, end shop
+	house.scored_pop = 10
+	house.scored_cash = 5
+	house.total_pop = 10
+	house.total_cash = 5
+	main._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_eq(bc.house_days.size(), 1, "House end records structured day summary")
+
+	var shop = main.current_scene
+	shop._on_buy_cat(fortune)
+	shop._on_upgrade_tree_button_pressed()
+	assert_true(shop.undo_last_purchase())
+	shop._on_end_day_pressed()
+	await wait_frames(2)
+
+	assert_eq(bc.shop_days.size(), 1, "Shop end records shop summary")
+	assert_eq(bc.shop_days[0]["cats_bought"], ["Fortune Cat"])
+	assert_eq(bc.shop_days[0]["tower_upgrades"], 0)
+	assert_eq(bc.flush_count, 1, "End of day triggers a batched flush")
+	assert_true(bc.logged_actions.any(func(e): return e["action_type"] == "buy_cat"))
+	assert_true(bc.logged_actions.any(func(e): return e["action_type"] == "upgrade_tower"))
+	assert_true(bc.logged_actions.any(func(e): return e["action_type"] == "undo_purchase"))
+	assert_true(bc.logged_actions.any(func(e): return e["action_type"] == "shop_end"))
+
+	# Restarting mid-run finalizes the prior run as 'restarted' and starts a fresh run
+	main.restart_current_run()
+	await wait_frames(2)
+	assert_eq(bc.finished_runs.size(), 1, "Restarting mid-run finalizes previous run")
+	assert_eq(bc.finished_runs[0]["status"], "restarted")
+	assert_eq(bc.started_runs.size(), 2, "Restarting starts a new backend run")
+
 	await free_node(main)

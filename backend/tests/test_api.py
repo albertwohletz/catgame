@@ -1,0 +1,513 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Tuple
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+# Configure test settings BEFORE importing app modules
+os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
+os.environ["ADMIN_USERNAME"] = "testadmin"
+os.environ["ADMIN_PASSWORD"] = "supersecret"
+os.environ["RATE_LIMIT_ENABLED"] = "false"
+
+from app import db as app_db  # noqa: E402
+from app.auth import rate_limiter  # noqa: E402
+from app.config import get_settings  # noqa: E402
+from app.main import create_app  # noqa: E402
+
+
+@pytest.fixture()
+def client() -> TestClient:
+    get_settings.cache_clear()
+    rate_limiter.reset()
+
+    test_engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+        future=True,
+    )
+    TestingSessionLocal = sessionmaker(
+        bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False
+    )
+    app_db.Base.metadata.create_all(bind=test_engine)
+
+    # Patch SessionLocal used by /health as well as FastAPI get_db dependency
+    app_db.engine = test_engine
+    app_db.SessionLocal = TestingSessionLocal
+
+    import app.main as main_mod
+
+    main_mod.SessionLocal = TestingSessionLocal
+
+    def _override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app = create_app()
+    app.dependency_overrides[app_db.get_db] = _override_get_db
+    with TestClient(app) as tc:
+        yield tc
+
+    app_db.Base.metadata.drop_all(bind=test_engine)
+
+
+def _register(client: TestClient, display_name: str = "", cat_name: str = "") -> dict:
+    r = client.post(
+        "/v1/players/register",
+        json={"display_name": display_name, "cat_name": cat_name, "platform": "web_desktop"},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _admin_auth() -> Tuple[str, str]:
+    return ("testadmin", "supersecret")
+
+
+def test_health(client: TestClient) -> None:
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}
+
+
+def test_player_registration_update_and_multi_device_recovery(client: TestClient) -> None:
+    # Device A registers and sets names
+    p_a = _register(client, display_name="Alice", cat_name="Mochi")
+    assert p_a["recovery_code"].startswith("CAT-")
+    assert len(p_a["recovery_code"]) == 18
+
+    me = client.get("/v1/players/me", headers={"X-Player-Token": p_a["token"]})
+    assert me.status_code == 200
+    assert me.json()["display_name"] == "Alice"
+    assert me.json()["cat_name"] == "Mochi"
+
+    # Update name via PATCH
+    upd = client.patch(
+        "/v1/players/me",
+        headers={"X-Player-Token": p_a["token"]},
+        json={"display_name": "AliceCat"},
+    )
+    assert upd.status_code == 200
+    assert upd.json()["display_name"] == "AliceCat"
+    assert upd.json()["cat_name"] == "Mochi"
+
+    # Device B starts anonymous, plays 1 run, then pastes Alice's recovery code (lowercase + no dashes!)
+    p_b = _register(client)
+    run_b = client.post(
+        "/v1/runs",
+        headers={"X-Player-Token": p_b["token"]},
+        json={"scenario_id": 0, "shop_cats": ["chef_cat", "party_cat"]},
+    )
+    assert run_b.status_code == 201
+
+    raw_code = p_a["recovery_code"].lower().replace("-", "")
+    rec = client.post(
+        "/v1/players/recover",
+        json={"recovery_code": raw_code, "platform": "web_mobile", "merge_current_token": p_b["token"]},
+    )
+    assert rec.status_code == 200, rec.text
+    rec_data = rec.json()
+    assert rec_data["player_id"] == p_a["player_id"]
+    assert rec_data["display_name"] == "AliceCat"
+    assert rec_data["cat_name"] == "Mochi"
+    assert rec_data["merged_runs"] == 1
+    assert rec_data["token"] != p_a["token"]
+
+    # Both Device A and Device B tokens remain valid simultaneously!
+    assert client.get("/v1/players/me", headers={"X-Player-Token": p_a["token"]}).status_code == 200
+    assert client.get("/v1/players/me", headers={"X-Player-Token": rec_data["token"]}).status_code == 200
+
+    # Bad recovery code returns 400 / 404
+    assert client.post("/v1/players/recover", json={"recovery_code": "INVALID"}).status_code == 400
+    assert client.post("/v1/players/recover", json={"recovery_code": "CAT-2222-3333-4444"}).status_code == 404
+
+
+def test_run_lifecycle_flush_idempotency_beacon_and_validation(client: TestClient) -> None:
+    p1 = _register(client, display_name="PlayerOne")
+    p2 = _register(client, display_name="PlayerTwo")
+    h1 = {"X-Player-Token": p1["token"]}
+    h2 = {"X-Player-Token": p2["token"]}
+
+    # Custom scenario requires a valid scenario_code
+    bad_custom = client.post("/v1/runs", headers=h1, json={"scenario_id": 6, "scenario_code": ""})
+    assert bad_custom.status_code == 422
+
+    # Start preset scenario 0 run
+    r_start = client.post(
+        "/v1/runs",
+        headers=h1,
+        json={"scenario_id": 0, "shop_cats": ["fortune_cat", "quiet_cat", "party_cat"], "platform": "web_desktop"},
+    )
+    assert r_start.status_code == 201
+    run_id = r_start.json()["run_id"]
+    assert r_start.json()["leaderboard_key"] == "preset:0"
+
+    # Flush Day 1 events & day summary
+    day1_payload = {
+        "days": [
+            {
+                "day_num": 1,
+                "starting_pop": 0,
+                "starting_cash": 0,
+                "starting_tower_size": 5,
+                "starting_deck_size": 9,
+                "pop_earned": 7,
+                "cash_earned": 2,
+                "busted": False,
+                "stars_in_house": 0,
+                "cats_admitted": 4,
+                "final_noise": 1,
+                "cats_bought": ["Fortune Cat"],
+                "tower_upgrades": 1,
+            }
+        ],
+        "events": [
+            {
+                "seq": 1,
+                "day_num": 1,
+                "phase": "house",
+                "action_type": "open_door",
+                "elapsed_ms": 1200,
+                "payload": {"cat": "Chill Cat", "noise_before": 0, "noise_after": 0, "cats_inside": 1, "tower_size": 5},
+            },
+            {
+                "seq": 2,
+                "day_num": 1,
+                "phase": "shop",
+                "action_type": "buy_cat",
+                "elapsed_ms": 9500,
+                "payload": {"cat": "Fortune Cat", "cost": 3, "pop_after": 4},
+            },
+        ],
+    }
+    f1 = client.post(f"/v1/runs/{run_id}/flush", headers=h1, json=day1_payload)
+    assert f1.status_code == 200
+    assert f1.json()["events_inserted"] == 2
+    assert f1.json()["days_upserted"] == 1
+
+    # Retrying the same flush is idempotent (0 duplicate events inserted)
+    f1_retry = client.post(f"/v1/runs/{run_id}/flush", headers=h1, json=day1_payload)
+    assert f1_retry.status_code == 200
+    assert f1_retry.json()["events_inserted"] == 0
+
+    # Another player cannot flush or finish this run
+    assert client.post(f"/v1/runs/{run_id}/flush", headers=h2, json=day1_payload).status_code == 403
+
+    # Beacon endpoint works with Content-Type: text/plain and token in body
+    beacon_body = json.dumps(
+        {
+            "token": p1["token"],
+            "events": [
+                {
+                    "seq": 3,
+                    "day_num": 2,
+                    "phase": "house",
+                    "action_type": "use_ability",
+                    "elapsed_ms": 14000,
+                    "payload": {"source_cat": "Police Cat", "ability": "BOOT", "target_cat": "Fat Cat"},
+                }
+            ],
+            "days": [],
+        }
+    )
+    b_res = client.post(
+        f"/v1/runs/{run_id}/beacon",
+        content=beacon_body,
+        headers={"Content-Type": "text/plain"},
+    )
+    assert b_res.status_code == 200, b_res.text
+    assert b_res.json()["events_inserted"] == 1
+
+    # Win validation rejects < 4 stars
+    bad_win = client.post(
+        f"/v1/runs/{run_id}/finish",
+        headers=h1,
+        json={"status": "won", "days_played": 15, "winning_stars": 3},
+    )
+    assert bad_win.status_code == 422
+
+    # Valid win computes days_left = 25 - 15 = 10 server-side
+    good_win = client.post(
+        f"/v1/runs/{run_id}/finish",
+        headers=h1,
+        json={
+            "status": "won",
+            "days_played": 15,
+            "days_failed": 1,
+            "final_tower_size": 8,
+            "final_deck": ["Chill Cat", "Fortune Cat", "Party Cat"],
+            "total_popularity": 120,
+            "total_cash": 40,
+            "best_pop_day": 22,
+            "best_cash_day": 9,
+            "time_seconds": 310,
+            "winning_stars": 4,
+            "days": [
+                {
+                    "day_num": 15,
+                    "pop_earned": 20,
+                    "cash_earned": 5,
+                    "won": True,
+                    "stars_in_house": 4,
+                    "cats_admitted": 7,
+                    "final_noise": 2,
+                }
+            ],
+        },
+    )
+    assert good_win.status_code == 200, good_win.text
+    assert good_win.json()["days_left"] == 10
+    assert good_win.json()["status"] == "won"
+
+    # Late abandon call cannot downgrade an already-won run
+    late_abandon = client.post(
+        f"/v1/runs/{run_id}/finish",
+        headers=h1,
+        json={"status": "abandoned", "days_played": 15},
+    )
+    assert late_abandon.status_code == 200
+    assert late_abandon.json()["status"] == "won"
+    assert late_abandon.json()["days_left"] == 10
+
+
+def test_preset_and_custom_leaderboards_dedup_and_retroactive_naming(client: TestClient) -> None:
+    p1 = _register(client, display_name="SpeedCat")
+    p2 = _register(client, display_name="CozyCat")
+    p_anon = _register(client, display_name="")  # Wins before setting name
+
+    def _win_run(token: str, scenario_id: int, days_played: int, time_seconds: int, code: str = "") -> str:
+        hdrs = {"X-Player-Token": token}
+        s = client.post("/v1/runs", headers=hdrs, json={"scenario_id": scenario_id, "scenario_code": code})
+        assert s.status_code == 201, s.text
+        rid = s.json()["run_id"]
+        f = client.post(
+            f"/v1/runs/{rid}/finish",
+            headers=hdrs,
+            json={
+                "status": "won",
+                "days_played": days_played,
+                "time_seconds": time_seconds,
+                "winning_stars": 4,
+            },
+        )
+        assert f.status_code == 200, f.text
+        return rid
+
+    # p1 wins scenario 0 twice: Day 16 (9 left, 400s) and Day 14 (11 left, 320s) -> only best (11 left) listed!
+    _win_run(p1["token"], 0, 16, 400)
+    _win_run(p1["token"], 0, 14, 320)
+    # p2 also wins Day 14 (11 left) but faster (250s) -> ranks #1 via time tie-breaker!
+    _win_run(p2["token"], 0, 14, 250)
+    # p_anon wins Day 12 (13 left) with no name yet -> hidden until named
+    _win_run(p_anon["token"], 0, 12, 500)
+
+    lb = client.get("/v1/leaderboards/preset/0")
+    assert lb.status_code == 200
+    scores = lb.json()["scores"]
+    assert len(scores) == 2
+    assert scores[0]["player_name"] == "CozyCat"
+    assert scores[0]["days_left"] == 11
+    assert scores[0]["time_seconds"] == 250
+    assert scores[1]["player_name"] == "SpeedCat"
+    assert scores[1]["days_left"] == 11
+
+    # Once p_anon sets a leaderboard name, their winning run immediately claims #1!
+    client.patch("/v1/players/me", headers={"X-Player-Token": p_anon["token"]}, json={"display_name": "LateNamer"})
+    lb_after = client.get("/v1/leaderboards/preset/0").json()["scores"]
+    assert len(lb_after) == 3
+    assert lb_after[0]["player_name"] == "LateNamer"
+    assert lb_after[0]["days_left"] == 13
+
+    # Custom scenario shared code leaderboard (friends using 6CFU-GB4HT vs 6cfugb4ht)
+    _win_run(p1["token"], 6, 18, 300, code="6CFU-GB4HT")
+    _win_run(p2["token"], 6, 15, 290, code="6cfugb4ht")
+    clb = client.get("/v1/leaderboards/custom/6cfugb4ht")
+    assert clb.status_code == 200
+    assert clb.json()["scenario_code"] == "6CFU-GB4HT"
+    cscores = clb.json()["scores"]
+    assert len(cscores) == 2
+    assert cscores[0]["player_name"] == "CozyCat"
+    assert cscores[0]["days_left"] == 10
+    assert cscores[1]["player_name"] == "SpeedCat"
+    assert cscores[1]["days_left"] == 7
+
+
+def test_admin_analytics_dashboard_and_moderation(client: TestClient) -> None:
+    # Unauthenticated admin requests are rejected
+    assert client.get("/admin").status_code == 401
+    assert client.get("/admin/api/overview", auth=("testadmin", "wrong")).status_code == 401
+
+    # Seed one win and one loss on Scenario 0
+    p1 = _register(client, display_name="Analyst")
+    h1 = {"X-Player-Token": p1["token"]}
+
+    win_id = client.post("/v1/runs", headers=h1, json={"scenario_id": 0, "shop_cats": ["fortune_cat", "party_cat"]}).json()["run_id"]
+    client.post(
+        f"/v1/runs/{win_id}/finish",
+        headers=h1,
+        json={
+            "status": "won",
+            "days_played": 16,
+            "time_seconds": 210,
+            "winning_stars": 4,
+            "final_deck": ["Chill Cat", "Fortune Cat", "Party Cat"],
+            "days": [
+                {
+                    "day_num": 1,
+                    "pop_earned": 8,
+                    "cash_earned": 3,
+                    "busted": False,
+                    "cats_bought": ["Fortune Cat"],
+                    "tower_upgrades": 1,
+                }
+            ],
+            "events": [
+                {
+                    "seq": 1,
+                    "day_num": 1,
+                    "phase": "house",
+                    "action_type": "open_door",
+                    "payload": {"cat": "Bongo Cat", "noise_before": 1, "noise_after": 2, "cats_inside": 3, "tower_size": 5},
+                },
+                {
+                    "seq": 2,
+                    "day_num": 1,
+                    "phase": "house",
+                    "action_type": "use_ability",
+                    "payload": {"source_cat": "Police Cat", "ability": "BOOT", "target_cat": "Bongo Cat"},
+                },
+                {
+                    "seq": 3,
+                    "day_num": 1,
+                    "phase": "shop",
+                    "action_type": "undo_purchase",
+                    "payload": {"undone_type": "cat", "label": "Chef Cat", "refund": 3},
+                },
+            ],
+        },
+    )
+
+    loss_id = client.post("/v1/runs", headers=h1, json={"scenario_id": 0, "shop_cats": ["chef_cat", "party_cat"]}).json()["run_id"]
+    client.post(
+        f"/v1/runs/{loss_id}/finish",
+        headers=h1,
+        json={
+            "status": "lost",
+            "days_played": 25,
+            "days_failed": 4,
+            "days": [
+                {
+                    "day_num": 2,
+                    "busted": True,
+                    "bust_reason": "noise",
+                    "iou_type": "cash",
+                    "iou_penalty": 7,
+                    "cats_bought": ["Chef Cat"],
+                }
+            ],
+            "events": [
+                {
+                    "seq": 1,
+                    "day_num": 2,
+                    "phase": "house",
+                    "action_type": "open_door",
+                    "payload": {"cat": "Bongo Cat", "noise_before": 2, "noise_after": 3, "cats_inside": 4, "tower_size": 5},
+                }
+            ],
+        },
+    )
+
+    # HTML dashboard renders
+    html_res = client.get("/admin", auth=_admin_auth())
+    assert html_res.status_code == 200
+    assert "CatGame Balance" in html_res.text
+
+    # Overview
+    ov = client.get("/admin/api/overview", auth=_admin_auth()).json()
+    assert ov["total_players"] == 1
+    assert ov["total_runs"] == 2
+    assert ov["completed_win_rate"] == 50.0
+    assert ov["total_events"] == 4
+
+    # Scenarios
+    sc = client.get("/admin/api/scenarios", auth=_admin_auth()).json()
+    s0 = next(x for x in sc["scenarios"] if x["scenario_id"] == 0)
+    assert s0["won"] == 1
+    assert s0["lost"] == 1
+    assert s0["completed_win_rate"] == 50.0
+    assert s0["avg_clear_day"] == 16.0
+
+    # Cats impact
+    cats = client.get("/admin/api/cats?scenario_id=0", auth=_admin_auth()).json()
+    assert cats["baseline_win_rate"] == 50.0
+    fc = next(x for x in cats["cats"] if x["cat"] == "Fortune Cat")
+    assert fc["win_rate_when_bought"] == 100.0
+    assert fc["win_rate_delta"] == 50.0
+    cc = next(x for x in cats["cats"] if x["cat"] == "Chef Cat")
+    assert cc["win_rate_when_bought"] == 0.0
+    assert cc["undo_count"] == 1
+
+    # Push-luck risk matrix & abilities
+    pl = client.get("/admin/api/push-luck?scenario_id=0", auth=_admin_auth()).json()
+    assert any(cell["noise_before"] == 2 and cell["bust_rate"] == 100.0 for cell in pl["risk_matrix"])
+    ab = client.get("/admin/api/abilities?scenario_id=0", auth=_admin_auth()).json()
+    assert ab["abilities"][0]["source_cat"] == "Police Cat"
+    assert ab["abilities"][0]["top_targets"][0]["cat"] == "Bongo Cat"
+
+    # Run detail timeline
+    detail = client.get(f"/admin/api/runs/{win_id}", auth=_admin_auth()).json()
+    assert len(detail["events"]) == 3
+    assert len(detail["days"]) == 1
+
+    # Moderation: hiding winning run removes it from leaderboard & overview
+    hide_res = client.post(f"/admin/api/runs/{win_id}/hide", auth=_admin_auth(), json={"hidden": True})
+    assert hide_res.status_code == 200
+    assert hide_res.json()["hidden"] is True
+    assert client.get("/v1/leaderboards/preset/0").json()["scores"] == []
+    assert client.get("/admin/api/overview", auth=_admin_auth()).json()["total_runs"] == 1
+
+
+def test_rate_limiter_enforces_limits(client: TestClient) -> None:
+    os.environ["RATE_LIMIT_ENABLED"] = "true"
+    get_settings.cache_clear()
+    rate_limiter.reset()
+    try:
+        for _ in range(10):
+            r = client.post("/v1/players/recover", json={"recovery_code": "CAT-2222-3333-4444"})
+            assert r.status_code == 404
+        blocked = client.post("/v1/players/recover", json={"recovery_code": "CAT-2222-3333-4444"})
+        assert blocked.status_code == 429
+    finally:
+        os.environ["RATE_LIMIT_ENABLED"] = "false"
+        get_settings.cache_clear()
+        rate_limiter.reset()
+
+
+def test_alembic_initial_migration_applies_cleanly(tmp_path: Path) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    db_file = tmp_path / "alembic_check.db"
+    os.environ["DATABASE_URL"] = f"sqlite+pysqlite:///{db_file}"
+    get_settings.cache_clear()
+
+    backend_dir = Path(__file__).resolve().parent.parent
+    cfg = Config(str(backend_dir / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
+
+    os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
+    get_settings.cache_clear()

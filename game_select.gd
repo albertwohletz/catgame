@@ -16,6 +16,10 @@ var custom_picker: Control = null
 var _custom_summary: Control = null
 var _custom_normal_lbl: Label = null
 var _custom_star_lbl: Label = null
+var _custom_pick_btn: Button = null
+var _custom_fill_btn: Button = null
+var _custom_clear_btn: Button = null
+var _custom_summary_note: RichTextLabel = null
 var _custom_empty_prompt: Control = null
 var _copy_code_btn: Button = null
 var _mute_btn: Button = null
@@ -65,6 +69,8 @@ var cat_resources = {
 
 var scores = {}
 var _scores_loading: Dictionary = {}
+var custom_scores: Dictionary = {}
+var _custom_scores_loading: Dictionary = {}
 
 func _get_filepath(filename):
 	return CATS_DIRECTORY.path_join(filename + '.tres')
@@ -346,46 +352,46 @@ func _setup_custom_scenario_ui() -> void:
 	_custom_star_lbl.add_theme_font_size_override("font_size", 28)
 	_custom_summary.add_child(_custom_star_lbl)
 
-	var pick_btn = Button.new()
-	pick_btn.name = "PickCatsButton"
-	pick_btn.text = "Pick / Edit Cats"
-	pick_btn.position = Vector2(10, 140)
-	pick_btn.size = Vector2(548, 76)
-	pick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(pick_btn, "amber", 32, 18)
-	pick_btn.pressed.connect(open_custom_picker)
-	_custom_summary.add_child(pick_btn)
+	_custom_pick_btn = Button.new()
+	_custom_pick_btn.name = "PickCatsButton"
+	_custom_pick_btn.text = "Pick / Edit Cats"
+	_custom_pick_btn.position = Vector2(10, 140)
+	_custom_pick_btn.size = Vector2(548, 76)
+	_custom_pick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_custom_pick_btn, "amber", 32, 18)
+	_custom_pick_btn.pressed.connect(open_custom_picker)
+	_custom_summary.add_child(_custom_pick_btn)
 
-	var fill_btn = Button.new()
-	fill_btn.name = "SummaryFillRandomButton"
-	fill_btn.text = "Fill Random"
-	fill_btn.position = Vector2(10, 232)
-	fill_btn.size = Vector2(320, 62)
-	fill_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(fill_btn, "cream", 26, 16)
-	fill_btn.pressed.connect(func(): custom_picker.fill_random())
-	_custom_summary.add_child(fill_btn)
+	_custom_fill_btn = Button.new()
+	_custom_fill_btn.name = "SummaryFillRandomButton"
+	_custom_fill_btn.text = "Fill Random"
+	_custom_fill_btn.position = Vector2(10, 232)
+	_custom_fill_btn.size = Vector2(320, 62)
+	_custom_fill_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_custom_fill_btn, "cream", 26, 16)
+	_custom_fill_btn.pressed.connect(func(): custom_picker.fill_random())
+	_custom_summary.add_child(_custom_fill_btn)
 
-	var clear_btn = Button.new()
-	clear_btn.name = "SummaryClearButton"
-	clear_btn.text = "Clear"
-	clear_btn.position = Vector2(346, 232)
-	clear_btn.size = Vector2(212, 62)
-	clear_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(clear_btn, "coral", 26, 16)
-	clear_btn.pressed.connect(func(): custom_picker.clear_selection())
-	_custom_summary.add_child(clear_btn)
+	_custom_clear_btn = Button.new()
+	_custom_clear_btn.name = "SummaryClearButton"
+	_custom_clear_btn.text = "Clear"
+	_custom_clear_btn.position = Vector2(346, 232)
+	_custom_clear_btn.size = Vector2(212, 62)
+	_custom_clear_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_custom_clear_btn, "coral", 26, 16)
+	_custom_clear_btn.pressed.connect(func(): custom_picker.clear_selection())
+	_custom_summary.add_child(_custom_clear_btn)
 
-	var note = RichTextLabel.new()
-	note.bbcode_enabled = false
-	note.scroll_active = false
-	note.fit_content = true
-	note.text = "Custom scenarios track your personal stats and generate a shareable short Level Code (no public leaderboard)."
-	note.position = Vector2(10, 320)
-	note.size = Vector2(548, 112)
-	note.add_theme_color_override("default_color", UIStyle.INK_MUTED)
-	note.add_theme_font_size_override("normal_font_size", 21)
-	_custom_summary.add_child(note)
+	_custom_summary_note = RichTextLabel.new()
+	_custom_summary_note.bbcode_enabled = false
+	_custom_summary_note.scroll_active = false
+	_custom_summary_note.fit_content = true
+	_custom_summary_note.text = "Pick 12 Normal + 1–2 ★ Star Cats (or paste a friend's Level Code) to share and compete on a Custom Leaderboard!"
+	_custom_summary_note.position = Vector2(10, 320)
+	_custom_summary_note.size = Vector2(548, 112)
+	_custom_summary_note.add_theme_color_override("default_color", UIStyle.INK_MUTED)
+	_custom_summary_note.add_theme_font_size_override("normal_font_size", 21)
+	_custom_summary.add_child(_custom_summary_note)
 
 	# Build the full-screen Custom Cat Picker overlay LAST so it is always topmost in GUI hit-testing!
 	custom_picker = CustomScenarioPicker.new()
@@ -570,11 +576,26 @@ func _refresh_custom_preview() -> void:
 
 func _update_custom_controls_state() -> void:
 	var is_custom = selected_scenario == GameConstants.CUSTOM_SCENARIO_ID
+	var custom_valid = is_custom and is_custom_selection_valid() and not selected_scenario_code.is_empty()
 	$ScenarioList.size.y = 304.0 if is_custom else 368.0
 	if is_instance_valid(_custom_summary):
 		_custom_summary.visible = is_custom
-	$Leaderboard/Tree.visible = not is_custom
-	$Leaderboard/StatsLabel.text = "Custom Builder" if is_custom else "Scenario Leaderboard"
+		_custom_summary.size.y = 112.0 if custom_valid else 444.0
+
+	var lb_tree: Tree = $Leaderboard/Tree
+	if not is_custom:
+		lb_tree.visible = true
+		lb_tree.position = Vector2(18, 72)
+		lb_tree.size = Vector2(572, 444)
+		$Leaderboard/StatsLabel.text = "Scenario Leaderboard"
+	elif custom_valid:
+		lb_tree.visible = true
+		lb_tree.position = Vector2(18, 194)
+		lb_tree.size = Vector2(572, 322)
+		$Leaderboard/StatsLabel.text = "Custom Leaderboard · %s" % selected_scenario_code
+	else:
+		lb_tree.visible = false
+		$Leaderboard/StatsLabel.text = "Custom Builder"
 
 	var picker_open = is_instance_valid(custom_picker) and custom_picker.visible
 	if is_instance_valid(_custom_empty_prompt):
@@ -593,17 +614,54 @@ func _update_custom_controls_state() -> void:
 		var n_ok = n == GameConstants.CUSTOM_NORMAL_COUNT
 		var s_ok = s >= GameConstants.CUSTOM_MIN_STAR_COUNT and s <= GameConstants.CUSTOM_MAX_STAR_COUNT
 		if is_instance_valid(_custom_normal_lbl):
-			_custom_normal_lbl.text = "%sNormal Cats: %d / %d" % ["✓ " if n_ok else "• ", n, GameConstants.CUSTOM_NORMAL_COUNT]
+			_custom_normal_lbl.text = "%sNormal: %d/%d" % ["✓ " if n_ok else "• ", n, GameConstants.CUSTOM_NORMAL_COUNT] if custom_valid else "%sNormal Cats: %d / %d" % ["✓ " if n_ok else "• ", n, GameConstants.CUSTOM_NORMAL_COUNT]
+			_custom_normal_lbl.position = Vector2(10, 6) if custom_valid else Vector2(10, 18)
+			_custom_normal_lbl.size = Vector2(270, 34) if custom_valid else Vector2(548, 44)
+			_custom_normal_lbl.add_theme_font_size_override("font_size", 22 if custom_valid else 28)
 			_custom_normal_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM if n_ok else UIStyle.INK_DARK)
 		if is_instance_valid(_custom_star_lbl):
-			_custom_star_lbl.text = "%s★ Star Cats: %d / %d–%d" % ["✓ " if s_ok else "• ", s, GameConstants.CUSTOM_MIN_STAR_COUNT, GameConstants.CUSTOM_MAX_STAR_COUNT]
+			_custom_star_lbl.text = "%s★ Stars: %d/%d–%d" % ["✓ " if s_ok else "• ", s, GameConstants.CUSTOM_MIN_STAR_COUNT, GameConstants.CUSTOM_MAX_STAR_COUNT] if custom_valid else "%s★ Star Cats: %d / %d–%d" % ["✓ " if s_ok else "• ", s, GameConstants.CUSTOM_MIN_STAR_COUNT, GameConstants.CUSTOM_MAX_STAR_COUNT]
+			_custom_star_lbl.position = Vector2(288, 6) if custom_valid else Vector2(10, 68)
+			_custom_star_lbl.size = Vector2(270, 34) if custom_valid else Vector2(548, 44)
+			_custom_star_lbl.add_theme_font_size_override("font_size", 22 if custom_valid else 28)
 			_custom_star_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM if s_ok else UIStyle.POP_TEXT_ON_CREAM)
+
+		if is_instance_valid(_custom_pick_btn) and is_instance_valid(_custom_fill_btn) and is_instance_valid(_custom_clear_btn):
+			if custom_valid:
+				_custom_pick_btn.text = "Edit Cats"
+				_custom_pick_btn.position = Vector2(10, 48)
+				_custom_pick_btn.size = Vector2(224, 52)
+				UIStyle.style_button(_custom_pick_btn, "amber", 22, 14)
+				_custom_fill_btn.text = "Random"
+				_custom_fill_btn.position = Vector2(246, 48)
+				_custom_fill_btn.size = Vector2(174, 52)
+				UIStyle.style_button(_custom_fill_btn, "cream", 22, 14)
+				_custom_clear_btn.position = Vector2(432, 48)
+				_custom_clear_btn.size = Vector2(126, 52)
+				UIStyle.style_button(_custom_clear_btn, "coral", 22, 14)
+			else:
+				_custom_pick_btn.text = "Pick / Edit Cats"
+				_custom_pick_btn.position = Vector2(10, 140)
+				_custom_pick_btn.size = Vector2(548, 76)
+				UIStyle.style_button(_custom_pick_btn, "amber", 32, 18)
+				_custom_fill_btn.text = "Fill Random"
+				_custom_fill_btn.position = Vector2(10, 232)
+				_custom_fill_btn.size = Vector2(320, 62)
+				UIStyle.style_button(_custom_fill_btn, "cream", 26, 16)
+				_custom_clear_btn.position = Vector2(346, 232)
+				_custom_clear_btn.size = Vector2(212, 62)
+				UIStyle.style_button(_custom_clear_btn, "coral", 26, 16)
+		if is_instance_valid(_custom_summary_note):
+			_custom_summary_note.visible = not custom_valid
 
 		var valid = is_custom_selection_valid()
 		$Button.disabled = not valid
 		$Button.text = "Start Scenario" if valid else "Pick 12 Normal & 1–2 ★"
 		$Button.add_theme_font_size_override("font_size", 44 if valid else 34)
 		$Button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if valid else Control.CURSOR_ARROW
+
+		if custom_valid:
+			_ensure_custom_leaderboard_loaded(selected_scenario_code)
 	else:
 		$Button.disabled = false
 		$Button.text = "Start Scenario"
@@ -614,12 +672,6 @@ func _ready() -> void:
 	_apply_theme()
 	_setup_custom_scenario_ui()
 	refresh_scenario_list_labels()
-	SilentWolf.configure({
-		"api_key": "erQ8FXnIYz9wGcl3GyKk21e0g0r9Nr6I7mQkd8dI",
-		"game_id": "catgame1",
-		"game_version": "1.0",
-		"log_level": 1
-	})
 	
 	$ScenarioList.select(0)
 	_on_scenario_list_item_selected(0)
@@ -779,15 +831,40 @@ func _ensure_leaderboard_loaded(scenario_id: int) -> void:
 		fetch_scores(scenario_id)
 
 func fetch_scores(scenario_id):
-	var sw_result = await SilentWolf.Scores.get_scores(0, "scenario_" + str(scenario_id + 1)).sw_get_scores_complete
+	var bc = get_node_or_null("/root/BackendClient")
+	var fetched: Array = []
+	if bc != null and bc.has_method("fetch_preset_leaderboard"):
+		fetched = await bc.fetch_preset_leaderboard(scenario_id)
 	if not is_instance_valid(self) or not is_inside_tree():
 		return []
 	_scores_loading.erase(scenario_id)
-	var fetched: Array = sw_result.scores if (sw_result is Dictionary and sw_result.has("scores")) else []
 	scores[scenario_id] = fetched
-	print('scores_fetched', scenario_id, fetched)
 	if scenario_id == selected_scenario:
 		set_leaderboard(scenario_id)
+	return fetched
+
+func _ensure_custom_leaderboard_loaded(code: String) -> void:
+	if code.is_empty():
+		return
+	if custom_scores.has(code):
+		_populate_leaderboard_tree(custom_scores[code])
+		return
+	set_leaderboard_loading()
+	if not _custom_scores_loading.get(code, false):
+		_custom_scores_loading[code] = true
+		fetch_custom_scores(code)
+
+func fetch_custom_scores(code: String):
+	var bc = get_node_or_null("/root/BackendClient")
+	var fetched: Array = []
+	if bc != null and bc.has_method("fetch_custom_leaderboard"):
+		fetched = await bc.fetch_custom_leaderboard(code)
+	if not is_instance_valid(self) or not is_inside_tree():
+		return []
+	_custom_scores_loading.erase(code)
+	custom_scores[code] = fetched
+	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and selected_scenario_code == code:
+		_populate_leaderboard_tree(fetched)
 	return fetched
 
 func _init_leaderboard_columns(leaderboard: Tree) -> TreeItem:
@@ -812,11 +889,10 @@ func set_leaderboard_loading() -> void:
 	loading_row.set_custom_color(0, UIStyle.INK_MUTED)
 	loading_row.set_custom_color(1, UIStyle.INK_MUTED)
 
-func set_leaderboard(scenario_id):
+func _populate_leaderboard_tree(highscores: Array) -> void:
 	var leaderboard: Tree = $Leaderboard/Tree
 	var root_item = _init_leaderboard_columns(leaderboard)
 
-	var highscores = get_scores(scenario_id)
 	if highscores.is_empty():
 		var empty_row = leaderboard.create_item(root_item)
 		empty_row.set_text(0, "No scores yet — be the first!")
@@ -828,11 +904,13 @@ func set_leaderboard(scenario_id):
 	
 	for score in highscores:
 		var new_score = leaderboard.create_item(root_item)
+		new_score.set_text(0, str(score.get("player_name", "")))
+		new_score.set_text(1, str(int(score.get("days_left", score.get("score", 0)))))
+		var ts = float(score.get("timestamp", 0))
+		new_score.set_text(2, Time.get_date_string_from_unix_time(ts / 1000.0) if ts > 0.0 else "")
 
-		# Set the text for each column in the new row
-		new_score.set_text(0, score["player_name"]) # Column 0 is 'Name'
-		new_score.set_text(1, str(int(score["score"])))    # Column 1 is 'Score'
-		new_score.set_text(2, Time.get_date_string_from_unix_time(score["timestamp"] / 1000.0)) # Column 2 is 'Date'
+func set_leaderboard(scenario_id):
+	_populate_leaderboard_tree(get_scores(scenario_id))
 	
 
 const SHORT_CODE_ALPHABET := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"

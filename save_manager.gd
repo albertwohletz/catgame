@@ -122,13 +122,6 @@ func _ensure_all_scenario_keys() -> void:
 			stats_data[key] = _default_scenario_stats()
 
 func _ready():
-	SilentWolf.configure({
-		"api_key": "erQ8FXnIYz9wGcl3GyKk21e0g0r9Nr6I7mQkd8dI",
-		"game_id": "catgame1",
-		"game_version": "1.0",
-		"log_level": 1
-	})
-	
 	load_stats()
 	load_settings()
 	load_catalogue()
@@ -432,16 +425,7 @@ func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
 	save_stats()
 
 
-func upload_score(username: String, run_stats: RunStats):
-	if run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID:
-		return
-	if username == 'fish':
-		save_username('adrian_adrian')
-	var days_left = GameConstants.MAX_DAYS - run_stats.days
-	print('saving score: ', username, days_left, run_stats.scenario)
-	var sw_result: Dictionary = await SilentWolf.Scores.save_score(username, days_left, "scenario_" + str(run_stats.scenario + 1)).sw_save_score_complete
-	print("Score persisted successfully: " + str(sw_result.score_id))
-
-func upload_manual_score(username: String, days_remaining: int, scenario: int):
-	var sw_result: Dictionary = await SilentWolf.Scores.save_score(username, days_remaining, "scenario_" + str(scenario + 1)).sw_save_score_complete
-	print("Score persisted successfully: " + str(sw_result.score_id))
+func sync_profile_to_backend() -> void:
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc != null and bc.has_method("sync_profile"):
+		bc.sync_profile(get_username(), get_catname())

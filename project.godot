@@ -18,7 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 SaveManager="*res://save_manager.gd"
-SilentWolf="*res://addons/silent_wolf/SilentWolf.gd"
+BackendClient="*res://backend_client.gd"
 
 [display]
 
@@ -28,7 +28,7 @@ window/stretch/mode="canvas_items"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/silent_wolf/plugin.cfg")
+enabled=PackedStringArray()
 
 [gui]
 

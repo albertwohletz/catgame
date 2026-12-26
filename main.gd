@@ -22,6 +22,13 @@ var _waiting_for_iou : bool = false
 var _starting_deck_templates : Array[Cat] = []
 var _current_scenario : int = 0
 var _current_scenario_code : String = ""
+var _available_shop_cat_names : Array[String] = []
+var _active_run_finished : bool = true
+var _day_start_pop : int = 0
+var _day_start_cash : int = 0
+var _day_start_tower_size : int = 5
+var _day_start_deck_size : int = 0
+var _day_start_ms : int = 0
 signal _iou_dismissed
 
 func _ready():
@@ -36,7 +43,35 @@ func _make_fresh_starting_deck() -> Array[Cat]:
 			duplicated_cats.append(cat.duplicate(true))
 	return duplicated_cats
 
+func _get_backend() -> Node:
+	return get_node_or_null("/root/BackendClient")
+
+func _collect_cat_names(cat_list: Array) -> Array[String]:
+	var names: Array[String] = []
+	for c in cat_list:
+		if c != null and not str(c.name).is_empty():
+			names.append(str(c.name))
+	return names
+
+func _build_finish_summary(winning_stars: int = 0) -> Dictionary:
+	return {
+		"days_played": day,
+		"days_failed": run_stats.days_failed if run_stats != null else 0,
+		"final_tower_size": tree_size,
+		"final_deck": _collect_cat_names(cats),
+		"total_popularity": run_stats.total_popularity if run_stats != null else 0,
+		"total_cash": run_stats.total_cash if run_stats != null else 0,
+		"best_pop_day": run_stats.best_pop_day if run_stats != null else 0,
+		"best_cash_day": run_stats.best_cash_day if run_stats != null else 0,
+		"time_seconds": int(max(0.0, Time.get_unix_time_from_system() - start_time)),
+		"winning_stars": winning_stars,
+	}
+
 func restart_current_run() -> void:
+	var bc = _get_backend()
+	if not _active_run_finished and bc != null:
+		bc.log_action(day, "run", "run_control", {"control": "restart"})
+		bc.finish_run("restarted", _build_finish_summary(0))
 	if current_scene and is_instance_valid(current_scene):
 		var old_scene = current_scene
 		current_scene = null
@@ -57,15 +92,28 @@ func restart_current_run() -> void:
 	run_stats.scenario = _current_scenario
 	run_stats.scenario_code = _current_scenario_code
 	start_time = Time.get_unix_time_from_system()
+	_active_run_finished = false
+	if bc != null:
+		bc.begin_run(_current_scenario, _current_scenario_code, _available_shop_cat_names)
 	load_house()
 
 func return_to_scenarios() -> void:
+	var bc = _get_backend()
+	if not _active_run_finished and bc != null:
+		bc.log_action(day, "run", "run_control", {"control": "exit_to_scenarios"})
+		bc.finish_run("abandoned", _build_finish_summary(0))
+		_active_run_finished = true
 	get_tree().reload_current_scene()
 
  
 func load_house():
 	if current_scene:
 		current_scene.queue_free()
+	_day_start_pop = popularity
+	_day_start_cash = cash
+	_day_start_tower_size = tree_size
+	_day_start_deck_size = cats.size()
+	_day_start_ms = Time.get_ticks_msec()
 	current_scene = house_scene.instantiate()
 	current_scene.cat_resources = cats.duplicate()
 	current_scene.cat_tower_size = tree_size
@@ -104,11 +152,24 @@ func win_game():
 	_apply_house_permanent_removals()
 	var win_pop: int = 0
 	var win_cash: int = 0
+	var win_stars: int = GameConstants.STARS_TO_WIN
+	var win_admitted: int = 0
+	var win_noise: int = 0
 	if current_scene and is_instance_valid(current_scene):
 		if current_scene.has_method("get_winning_day_score"):
 			var ws: Dictionary = current_scene.get_winning_day_score()
 			win_pop = int(ws.get("pop", 0))
 			win_cash = int(ws.get("cash", 0))
+		if "cats_inside" in current_scene:
+			var counted_stars: int = 0
+			for c in current_scene.cats_inside:
+				if c != null and c.star:
+					counted_stars += 1
+			win_admitted = current_scene.cats_inside.size()
+			if counted_stars >= GameConstants.STARS_TO_WIN:
+				win_stars = counted_stars
+		if "trouble" in current_scene:
+			win_noise = int(current_scene.trouble)
 		current_scene.queue_free()
 		current_scene = null
 	run_stats.record_day_house(day, win_pop, win_cash, false, true, "")
@@ -120,6 +181,28 @@ func win_game():
 	run_stats.cats = cats
 	run_stats.time_seconds = int(Time.get_unix_time_from_system() - start_time)
 	run_stats.cat_tower_size = tree_size
+
+	var bc = _get_backend()
+	if bc != null:
+		bc.record_day_house(day, {
+			"starting_pop": _day_start_pop,
+			"starting_cash": _day_start_cash,
+			"starting_tower_size": _day_start_tower_size,
+			"starting_deck_size": _day_start_deck_size,
+			"pop_earned": win_pop,
+			"cash_earned": win_cash,
+			"busted": false,
+			"bust_reason": "",
+			"won": true,
+			"stars_in_house": win_stars,
+			"cats_admitted": win_admitted,
+			"final_noise": win_noise,
+			"iou_type": "",
+			"iou_penalty": 0,
+			"duration_ms": max(0, Time.get_ticks_msec() - _day_start_ms),
+		})
+		_active_run_finished = true
+		bc.finish_run("won", _build_finish_summary(win_stars))
 
 	$WinGame.set_stats(run_stats)
 	SaveManager.update_after_game(run_stats.scenario, true, day)
@@ -137,6 +220,16 @@ func _on_house_switch_scene(lost: bool):
 	
 	var day_scored_pop: int = current_scene.scored_pop
 	var day_scored_cash: int = current_scene.scored_cash
+	var house_overflow: bool = bool(current_scene.house_full) if ("house_full" in current_scene) else false
+	var house_noise: int = int(current_scene.trouble) if ("trouble" in current_scene) else 0
+	var house_admitted: int = current_scene.cats_inside.size() if ("cats_inside" in current_scene) else 0
+	var house_stars: int = 0
+	if "cats_inside" in current_scene:
+		for c in current_scene.cats_inside:
+			if c != null and c.star:
+				house_stars += 1
+	var bust_reason: String = "overflow" if house_overflow else ("noise" if lost else "")
+
 	run_stats.total_popularity += day_scored_pop
 	run_stats.total_cash += day_scored_cash
 	run_stats.best_pop_day = max(run_stats.best_pop_day, day_scored_pop)
@@ -150,6 +243,26 @@ func _on_house_switch_scene(lost: bool):
 		iou_type = "pop"
 		iou_penalty = GameConstants.IOU_PENALTY
 	run_stats.record_day_house(day, day_scored_pop, day_scored_cash, lost, false, iou_type, iou_penalty)
+
+	var bc = _get_backend()
+	if bc != null:
+		bc.record_day_house(day, {
+			"starting_pop": _day_start_pop,
+			"starting_cash": _day_start_cash,
+			"starting_tower_size": _day_start_tower_size,
+			"starting_deck_size": _day_start_deck_size,
+			"pop_earned": day_scored_pop,
+			"cash_earned": day_scored_cash,
+			"busted": lost,
+			"bust_reason": bust_reason,
+			"won": false,
+			"stars_in_house": house_stars,
+			"cats_admitted": house_admitted,
+			"final_noise": house_noise,
+			"iou_type": iou_type,
+			"iou_penalty": iou_penalty,
+			"duration_ms": max(0, Time.get_ticks_msec() - _day_start_ms),
+		})
 	
 	if cash < 0:
 		current_scene.queue_free()
@@ -184,13 +297,22 @@ func _on_house_switch_scene(lost: bool):
 		run_stats.cats = cats
 		run_stats.cat_tower_size = tree_size
 		run_stats.time_seconds = int(Time.get_unix_time_from_system() - start_time)
+		if bc != null:
+			_active_run_finished = true
+			bc.finish_run("lost", _build_finish_summary(0))
 		$GameOver.set_stats(run_stats)
 		SaveManager.update_after_game(run_stats.scenario, false, 0)
 	
 func _on_shop_switch_scene():
 	if current_scene and is_instance_valid(current_scene) and current_scene.has_method("get_purchased_summary"):
 		var summary: Dictionary = current_scene.get_purchased_summary()
-		run_stats.record_day_shop(day, summary.get("cats", []), int(summary.get("tower_upgrades", 0)))
+		var bought_cats: Array = summary.get("cats", [])
+		var upgrades: int = int(summary.get("tower_upgrades", 0))
+		run_stats.record_day_shop(day, bought_cats, upgrades)
+		var bc = _get_backend()
+		if bc != null:
+			bc.record_day_shop(day, _collect_cat_names(bought_cats), upgrades)
+			bc.flush_now()
 	cash = current_scene.cash
 	popularity = current_scene.popularity
 	tree_size = current_scene.cat_tower_size
@@ -200,12 +322,17 @@ func _on_shop_switch_scene():
 
 func _on_start_game_start_game(cats: Variant) -> void:
 	available_cat_types = cats
+	_available_shop_cat_names = _collect_cat_names(available_cat_types)
 	_current_scenario = $StartGame.selected_scenario
 	_current_scenario_code = $StartGame.selected_scenario_code
 	run_stats.scenario = _current_scenario
 	run_stats.scenario_code = _current_scenario_code
 	$StartGame.queue_free()
 	start_time = Time.get_unix_time_from_system()
+	_active_run_finished = false
+	var bc = _get_backend()
+	if bc != null:
+		bc.begin_run(_current_scenario, _current_scenario_code, _available_shop_cat_names)
 	load_house()
 
 

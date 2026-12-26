@@ -23,6 +23,12 @@ var _wl_val: Label = null
 var _scenarios_val: Label = null
 var _streak_val: Label = null
 
+var _recovery_code_lbl: Label = null
+var _copy_recovery_btn: Button = null
+var _link_code_edit: LineEdit = null
+var _link_device_btn: Button = null
+var _link_status_lbl: Label = null
+
 var _catalogue_header: Label = null
 var _filter_all_btn: Button = null
 var _filter_won_btn: Button = null
@@ -186,35 +192,121 @@ func _build_ui() -> void:
 	_scenarios_val = _add_stat_tile(stats_card, "Scenarios", "0 / 10 ✓", UIStyle.POP_TEXT_ON_CREAM, start_x + (tile_w + tile_gap) * 2, tile_w)
 	_streak_val = _add_stat_tile(stats_card, "Best Streak", "★ 0", UIStyle.POP_TEXT_ON_CREAM, start_x + (tile_w + tile_gap) * 3, tile_w)
 
+	# Middle Strip: Permanent Recovery / Device-Link Code Card
+	var link_card = Panel.new()
+	link_card.name = "DeviceLinkCard"
+	link_card.position = Vector2(36, 286)
+	link_card.size = Vector2(1608, 70)
+	link_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, Color(0.48, 0.29, 0.16, 0.45), 14, 2, 2, 0, 0))
+	panel.add_child(link_card)
+
+	var rec_cap = Label.new()
+	rec_cap.text = "Recovery Code:"
+	rec_cap.position = Vector2(20, 12)
+	rec_cap.size = Vector2(182, 46)
+	rec_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rec_cap.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	rec_cap.add_theme_font_size_override("font_size", 21)
+	link_card.add_child(rec_cap)
+
+	_recovery_code_lbl = Label.new()
+	_recovery_code_lbl.name = "RecoveryCodeLabel"
+	_recovery_code_lbl.text = "—"
+	_recovery_code_lbl.position = Vector2(204, 12)
+	_recovery_code_lbl.size = Vector2(296, 46)
+	_recovery_code_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_recovery_code_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_recovery_code_lbl.add_theme_font_size_override("font_size", 22)
+	link_card.add_child(_recovery_code_lbl)
+
+	_copy_recovery_btn = Button.new()
+	_copy_recovery_btn.name = "CopyRecoveryButton"
+	_copy_recovery_btn.text = "Copy"
+	_copy_recovery_btn.position = Vector2(506, 13)
+	_copy_recovery_btn.size = Vector2(108, 44)
+	_copy_recovery_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_copy_recovery_btn, "cream", 20, 12)
+	_copy_recovery_btn.pressed.connect(_on_copy_recovery_pressed)
+	link_card.add_child(_copy_recovery_btn)
+
+	var link_sep = ColorRect.new()
+	link_sep.position = Vector2(638, 12)
+	link_sep.size = Vector2(2, 46)
+	link_sep.color = Color(0.48, 0.29, 0.16, 0.28)
+	link_card.add_child(link_sep)
+
+	var paste_cap = Label.new()
+	paste_cap.text = "Link Device:"
+	paste_cap.position = Vector2(658, 12)
+	paste_cap.size = Vector2(142, 46)
+	paste_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	paste_cap.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	paste_cap.add_theme_font_size_override("font_size", 21)
+	link_card.add_child(paste_cap)
+
+	_link_code_edit = LineEdit.new()
+	_link_code_edit.name = "LinkCodeEdit"
+	_link_code_edit.placeholder_text = "Paste CAT-XXXX-XXXX-XXXX..."
+	_link_code_edit.max_length = 24
+	_link_code_edit.position = Vector2(804, 12)
+	_link_code_edit.size = Vector2(364, 46)
+	_style_line_edit(_link_code_edit)
+	link_card.add_child(_link_code_edit)
+
+	_link_device_btn = Button.new()
+	_link_device_btn.name = "LinkDeviceButton"
+	_link_device_btn.text = "Link"
+	_link_device_btn.position = Vector2(1182, 13)
+	_link_device_btn.size = Vector2(118, 44)
+	_link_device_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_link_device_btn, "amber", 20, 12)
+	_link_device_btn.pressed.connect(_on_link_device_pressed)
+	link_card.add_child(_link_device_btn)
+
+	_link_status_lbl = Label.new()
+	_link_status_lbl.name = "LinkStatusLabel"
+	_link_status_lbl.text = ""
+	_link_status_lbl.position = Vector2(1312, 12)
+	_link_status_lbl.size = Vector2(280, 46)
+	_link_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_link_status_lbl.clip_text = true
+	_link_status_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM)
+	_link_status_lbl.add_theme_font_size_override("font_size", 19)
+	link_card.add_child(_link_status_lbl)
+
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc != null and bc.has_signal("identity_ready") and not bc.identity_ready.is_connected(_on_identity_ready):
+		bc.identity_ready.connect(_on_identity_ready)
+
 	# Bottom: Cat-alogue Header & Filter Tabs
 	_catalogue_header = Label.new()
 	_catalogue_header.name = "CatalogueHeader"
 	_catalogue_header.text = "Cat-alogue — Won with 0 / 0 Cats"
-	_catalogue_header.position = Vector2(36, 294)
+	_catalogue_header.position = Vector2(36, 368)
 	_catalogue_header.size = Vector2(860, 48)
 	_catalogue_header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_catalogue_header.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	_catalogue_header.add_theme_font_size_override("font_size", 32)
 	panel.add_child(_catalogue_header)
 
-	_filter_all_btn = _make_filter_button("FilterAllButton", "All", Vector2(1148, 296), Vector2(148, 44), FilterMode.ALL)
-	_filter_won_btn = _make_filter_button("FilterWonButton", "Won ✓", Vector2(1308, 296), Vector2(160, 44), FilterMode.WON)
-	_filter_unwon_btn = _make_filter_button("FilterUnwonButton", "Unwon", Vector2(1480, 296), Vector2(164, 44), FilterMode.UNWON)
+	_filter_all_btn = _make_filter_button("FilterAllButton", "All", Vector2(1148, 370), Vector2(148, 44), FilterMode.ALL)
+	_filter_won_btn = _make_filter_button("FilterWonButton", "Won ✓", Vector2(1308, 370), Vector2(160, 44), FilterMode.WON)
+	_filter_unwon_btn = _make_filter_button("FilterUnwonButton", "Unwon", Vector2(1480, 370), Vector2(164, 44), FilterMode.UNWON)
 	panel.add_child(_filter_all_btn)
 	panel.add_child(_filter_won_btn)
 	panel.add_child(_filter_unwon_btn)
 
 	# Scrollable Cat-alogue Grid Container
 	var cat_frame = Panel.new()
-	cat_frame.position = Vector2(36, 354)
-	cat_frame.size = Vector2(1608, 584)
+	cat_frame.position = Vector2(36, 426)
+	cat_frame.size = Vector2(1608, 512)
 	cat_frame.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, Color(0.48, 0.29, 0.16, 0.35), 16, 2, 0, 0, 0))
 	panel.add_child(cat_frame)
 
 	_catalogue_scroll = ScrollContainer.new()
 	_catalogue_scroll.name = "CatalogueScroll"
 	_catalogue_scroll.position = Vector2(10, 10)
-	_catalogue_scroll.size = Vector2(1588, 564)
+	_catalogue_scroll.size = Vector2(1588, 492)
 	_catalogue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cat_frame.add_child(_catalogue_scroll)
 
@@ -413,13 +505,37 @@ func _refresh_catalogue_cards() -> void:
 	if is_instance_valid(_catalogue_scroll):
 		_catalogue_scroll.scroll_vertical = 0
 
+func _on_identity_ready(_code: String) -> void:
+	_refresh_recovery_code()
+
+func _refresh_recovery_code() -> void:
+	if not is_instance_valid(_recovery_code_lbl):
+		return
+	var bc = get_node_or_null("/root/BackendClient")
+	var code: String = ""
+	if bc != null and bc.has_method("get_recovery_code"):
+		code = str(bc.get_recovery_code()).strip_edges()
+	if code.is_empty():
+		_recovery_code_lbl.text = "Offline / Not Linked"
+		if is_instance_valid(_copy_recovery_btn):
+			_copy_recovery_btn.disabled = true
+	else:
+		_recovery_code_lbl.text = code
+		if is_instance_valid(_copy_recovery_btn):
+			_copy_recovery_btn.disabled = false
+
 func open_profile() -> void:
 	_ensure_catalogue_grid_built()
 	_player_name_edit.text = SaveManager.get_username()
 	_cat_name_edit.text = SaveManager.get_catname()
 	_save_status_lbl.text = ""
+	if is_instance_valid(_link_status_lbl):
+		_link_status_lbl.text = ""
+	if is_instance_valid(_link_code_edit):
+		_link_code_edit.text = ""
 	_refresh_greeting()
 	_refresh_career_stats()
+	_refresh_recovery_code()
 	set_filter_mode(_filter_mode)
 	move_to_front()
 	visible = true
@@ -433,6 +549,56 @@ func _on_save_names_pressed() -> void:
 	var new_cat = _cat_name_edit.text.strip_edges()
 	SaveManager.save_username(new_user)
 	SaveManager.save_catname(new_cat)
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc != null and bc.has_method("sync_profile"):
+		bc.sync_profile(new_user, new_cat)
 	_refresh_greeting()
 	_save_status_lbl.text = "Saved ✓"
 	emit_signal("profile_saved")
+
+func _on_copy_recovery_pressed() -> void:
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc == null or not bc.has_method("get_recovery_code"):
+		return
+	var code = str(bc.get_recovery_code()).strip_edges()
+	if code.is_empty():
+		return
+	DisplayServer.clipboard_set(code)
+	_copy_recovery_btn.text = "Copied!"
+	get_tree().create_timer(1.4).timeout.connect(func():
+		if is_instance_valid(self) and is_instance_valid(_copy_recovery_btn):
+			_copy_recovery_btn.text = "Copy"
+	)
+
+func _on_link_device_pressed() -> void:
+	if not is_instance_valid(_link_code_edit):
+		return
+	var code = _link_code_edit.text.strip_edges()
+	if code.is_empty():
+		_link_status_lbl.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
+		_link_status_lbl.text = "Enter a code first"
+		return
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc == null or not bc.has_method("recover_account"):
+		_link_status_lbl.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
+		_link_status_lbl.text = "Backend unavailable"
+		return
+	_link_device_btn.disabled = true
+	_link_status_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_link_status_lbl.text = "Linking..."
+	var result: Dictionary = await bc.recover_account(code)
+	if not is_instance_valid(self):
+		return
+	_link_device_btn.disabled = false
+	if bool(result.get("ok", false)):
+		_player_name_edit.text = SaveManager.get_username()
+		_cat_name_edit.text = SaveManager.get_catname()
+		_link_code_edit.text = ""
+		_refresh_greeting()
+		_refresh_recovery_code()
+		_link_status_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM)
+		_link_status_lbl.text = "Device Linked ✓"
+		emit_signal("profile_saved")
+	else:
+		_link_status_lbl.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
+		_link_status_lbl.text = str(result.get("error", "Invalid code"))

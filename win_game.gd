@@ -73,14 +73,15 @@ func set_stats(stats: RunStats):
 	
 	$RunStatsText.text = str
 
-	if run_stats.scenario != GameConstants.CUSTOM_SCENARIO_ID:
-		var username = SaveManager.get_username()
-		if username:
-			SaveManager.upload_score(username, run_stats)
-		else:
-			$NamePopup.visible = true
-			$NamePopup/PartyCat.play()
-			$NamePopup/PartyCat2.play()
+	var username = SaveManager.get_username().strip_edges()
+	if not username.is_empty():
+		var bc = get_node_or_null("/root/BackendClient")
+		if bc != null and bc.has_method("sync_profile"):
+			bc.sync_profile(username, SaveManager.get_catname())
+	else:
+		$NamePopup.visible = true
+		$NamePopup/PartyCat.play()
+		$NamePopup/PartyCat2.play()
 	
 	if run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID:
 		$CodeLabel.show()
@@ -118,7 +119,9 @@ func _on_save_name_button_pressed() -> void:
 		if not catname.is_empty():
 			SaveManager.save_catname(catname)
 		$NamePopup.hide()
-		SaveManager.upload_score(username, run_stats)
+		var bc = get_node_or_null("/root/BackendClient")
+		if bc != null and bc.has_method("sync_profile"):
+			bc.sync_profile(username, catname if not catname.is_empty() else SaveManager.get_catname())
 
 
 func _on_skip_button_pressed() -> void:

@@ -316,6 +316,11 @@ func _find_shop_card_for_cat(cat: Cat) -> Node:
 			return card
 	return null
 
+func _log_shop_action(action_type: String, payload: Dictionary = {}) -> void:
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc != null and bc.has_method("log_action"):
+		bc.log_action(day, "shop", action_type, payload)
+
 func _on_buy_cat(cat : Cat):
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	print("Buying " + cat.name)
@@ -329,6 +334,11 @@ func _on_buy_cat(cat : Cat):
 			"cost": cat.cost,
 			"card": _find_shop_card_for_cat(cat),
 			"label": cat.name,
+		})
+		_log_shop_action("buy_cat", {
+			"cat": cat.name,
+			"cost": cat.cost,
+			"pop_after": popularity,
 		})
 		if is_instance_valid(_buy_sound_player):
 			_buy_sound_player.play()
@@ -354,6 +364,11 @@ func undo_last_purchase() -> bool:
 	elif last.get("type") == "tower":
 		cash += int(last.get("cost", 0))
 		cat_tower_size = int(last.get("prev_size", cat_tower_size - 1))
+	_log_shop_action("undo_purchase", {
+		"undone_type": str(last.get("type", "")),
+		"label": str(last.get("label", "")),
+		"refund": int(last.get("cost", 0)),
+	})
 	update_labels()
 	return true
 
@@ -586,6 +601,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_end_day_pressed() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	print("_on_end_day_pressed")
+	var summary = get_purchased_summary()
+	var bought_names: Array[String] = []
+	for c in summary.get("cats", []):
+		if c is Cat:
+			bought_names.append(c.name)
+	_log_shop_action("shop_end", {
+		"cats_bought": bought_names,
+		"tower_upgrades": int(summary.get("tower_upgrades", 0)),
+		"pop_left": popularity,
+		"cash_left": cash,
+	})
 	emit_signal("scene_ended") # Replace with function body.
 
 
@@ -601,6 +627,11 @@ func _on_upgrade_tree_button_pressed() -> void:
 			"cost": cost,
 			"prev_size": prev_size,
 			"label": "Tower +1 Slot",
+		})
+		_log_shop_action("upgrade_tower", {
+			"new_size": cat_tower_size,
+			"cost": cost,
+			"cash_after": cash,
 		})
 		update_labels()
 		$UpgradeSound.play()

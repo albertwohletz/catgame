@@ -1,33 +1,94 @@
 extends SceneTree
 
-class MockSilentWolfScores extends Node:
-	signal sw_get_scores_complete(result)
-	signal sw_save_score_complete(result)
+class MockBackendClient extends Node:
+	signal identity_ready(recovery_code: String)
 
-	var saved_scores: Array = []
-	var fetched_boards: Array[String] = []
+	var recovery_code: String = "CAT-TEST-2345-ABCD"
+	var started_runs: Array = []
+	var logged_actions: Array = []
+	var house_days: Array = []
+	var shop_days: Array = []
+	var flush_count: int = 0
+	var finished_runs: Array = []
+	var synced_profiles: Array = []
+	var fetched_preset_boards: Array[int] = []
+	var fetched_custom_boards: Array[String] = []
+	var preset_leaderboard_responses: Dictionary = {}
+	var custom_leaderboard_responses: Dictionary = {}
+	var recover_responses: Dictionary = {}
 
-	func get_scores(_maximum: int = 10, ldboard_name: String = "main"):
-		fetched_boards.append(ldboard_name)
-		var result = {"scores": []}
-		call_deferred("emit_signal", "sw_get_scores_complete", result)
-		return self
+	func reset() -> void:
+		recovery_code = "CAT-TEST-2345-ABCD"
+		started_runs.clear()
+		logged_actions.clear()
+		house_days.clear()
+		shop_days.clear()
+		flush_count = 0
+		finished_runs.clear()
+		synced_profiles.clear()
+		fetched_preset_boards.clear()
+		fetched_custom_boards.clear()
+		preset_leaderboard_responses.clear()
+		custom_leaderboard_responses.clear()
+		recover_responses.clear()
 
-	func save_score(player_name: String, score, ldboard_name: String = "main", _metadata: Dictionary = {}):
-		saved_scores.append({
-			"player_name": player_name,
-			"score": score,
-			"ldboard_name": ldboard_name,
+	func get_recovery_code() -> String:
+		return recovery_code
+
+	func sync_profile(display_name: String, cat_name: String) -> void:
+		synced_profiles.append({"display_name": display_name, "cat_name": cat_name})
+
+	func recover_account(code: String) -> Dictionary:
+		await get_tree().process_frame
+		if recover_responses.has(code):
+			var resp: Dictionary = recover_responses[code]
+			if bool(resp.get("ok", false)):
+				recovery_code = str(resp.get("recovery_code", code))
+				var sm = get_tree().root.get_node_or_null("SaveManager")
+				if sm != null:
+					if not str(resp.get("display_name", "")).is_empty():
+						sm.save_username(str(resp.get("display_name", "")))
+					if not str(resp.get("cat_name", "")).is_empty():
+						sm.save_catname(str(resp.get("cat_name", "")))
+			return resp
+		return {"ok": false, "error": "Recovery code not found."}
+
+	func begin_run(scenario_id: int, scenario_code: String, shop_cats: Array[String]) -> void:
+		started_runs.append({
+			"scenario_id": scenario_id,
+			"scenario_code": scenario_code,
+			"shop_cats": shop_cats.duplicate(),
 		})
-		var result = {"score_id": "test_score_%d" % saved_scores.size()}
-		call_deferred("emit_signal", "sw_save_score_complete", result)
-		return self
 
-class MockSilentWolf extends Node:
-	var Scores: MockSilentWolfScores
+	func log_action(day_num: int, phase: String, action_type: String, payload: Dictionary = {}) -> void:
+		logged_actions.append({
+			"day_num": day_num,
+			"phase": phase,
+			"action_type": action_type,
+			"payload": payload.duplicate(true),
+		})
 
-	func configure(_config: Dictionary) -> void:
-		pass
+	func record_day_house(day_num: int, summary: Dictionary) -> void:
+		house_days.append({"day_num": day_num, "summary": summary.duplicate(true)})
+
+	func record_day_shop(day_num: int, cats_bought: Array[String], tower_upgrades: int) -> void:
+		shop_days.append({"day_num": day_num, "cats_bought": cats_bought.duplicate(), "tower_upgrades": tower_upgrades})
+
+	func flush_now() -> void:
+		flush_count += 1
+
+	func finish_run(status: String, summary: Dictionary) -> void:
+		finished_runs.append({"status": status, "summary": summary.duplicate(true)})
+
+	func fetch_preset_leaderboard(scenario_id: int, _limit: int = 50) -> Array:
+		fetched_preset_boards.append(scenario_id)
+		await get_tree().process_frame
+		return preset_leaderboard_responses.get(scenario_id, [])
+
+	func fetch_custom_leaderboard(scenario_code: String, _limit: int = 50) -> Array:
+		fetched_custom_boards.append(scenario_code)
+		await get_tree().process_frame
+		return custom_leaderboard_responses.get(scenario_code, [])
 
 class TestSaveManager extends Node:
 	var username: String = ""
@@ -190,28 +251,24 @@ class TestSaveManager extends Node:
 		if scenario.current_streak > scenario.best_streak:
 			scenario.best_streak = scenario.current_streak
 
-	func upload_score(uname: String, run_stats: RunStats) -> void:
-		uploaded_scores.append({"username": uname, "days": run_stats.days, "scenario": run_stats.scenario})
-
-	func upload_manual_score(uname: String, days_remaining: int, scenario: int) -> void:
-		manual_uploads.append({"username": uname, "days_remaining": days_remaining, "scenario": scenario})
+	func sync_profile_to_backend() -> void:
+		var bc = get_tree().root.get_node_or_null("BackendClient")
+		if bc != null and bc.has_method("sync_profile"):
+			bc.sync_profile(username, catname)
 
 func _initialize() -> void:
 	call_deferred("_run_all")
 
 func _install_test_singletons() -> void:
 	# Swap scripts on the existing autoload nodes (preserving global autoload pointers)
-	# so tests never overwrite user://save_data.json or hit live SilentWolf endpoints.
-	var existing_sw = root.get_node_or_null("SilentWolf")
-	if existing_sw != null:
-		for child in existing_sw.get_children():
-			existing_sw.remove_child(child)
+	# so tests never overwrite user://save_data.json or hit live backend endpoints.
+	var existing_bc = root.get_node_or_null("BackendClient")
+	if existing_bc != null:
+		for child in existing_bc.get_children():
+			existing_bc.remove_child(child)
 			child.free()
-		existing_sw.set_script(MockSilentWolf)
-		var mock_scores = MockSilentWolfScores.new()
-		mock_scores.name = "Scores"
-		existing_sw.add_child(mock_scores)
-		existing_sw.Scores = mock_scores
+		existing_bc.set_script(MockBackendClient)
+		existing_bc.reset()
 
 	var existing_sm = root.get_node_or_null("SaveManager")
 	if existing_sm != null:

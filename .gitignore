@@ -9,3 +9,10 @@ build/
 *.swo
 *.zip
 *.pdf
+
+# Backend local dev artifacts
+backend/.env
+backend/.venv/
+backend/__pycache__/
+backend/.pytest_cache/
+backend/*.db
