@@ -478,6 +478,237 @@ def test_admin_analytics_dashboard_and_moderation(client: TestClient) -> None:
     assert client.get("/admin/api/overview", auth=_admin_auth()).json()["total_runs"] == 1
 
 
+def test_admin_scenario_filtering_unbought_cats_and_player_journeys(client: TestClient) -> None:
+    alice = _register(client, display_name="Alice")
+    bob = _register(client, display_name="Bob")
+    cara = _register(client, display_name="Cara")
+    ha = {"X-Player-Token": alice["token"]}
+    hb = {"X-Player-Token": bob["token"]}
+    hc = {"X-Player-Token": cara["token"]}
+
+    shop_s3 = ["Fortune Cat", "Greedy Cat", "Quiet Cat", "Laser Cat"]
+
+    def _run(
+        headers: dict,
+        scenario_id: int,
+        status: str,
+        days_played: int,
+        days: list,
+        shop_cats: list,
+        scenario_code: str = "",
+        final_tower_size: int = 6,
+        final_deck: list | None = None,
+        events: list | None = None,
+    ) -> str:
+        r = client.post(
+            "/v1/runs",
+            headers=headers,
+            json={"scenario_id": scenario_id, "scenario_code": scenario_code, "shop_cats": shop_cats},
+        )
+        assert r.status_code == 201, r.text
+        rid = r.json()["run_id"]
+        fin = client.post(
+            f"/v1/runs/{rid}/finish",
+            headers=headers,
+            json={
+                "status": status,
+                "days_played": days_played,
+                "final_tower_size": final_tower_size,
+                "final_deck": final_deck or [],
+                "time_seconds": 180,
+                "winning_stars": 4 if status == "won" else 0,
+                "days": days,
+                "events": events or [],
+            },
+        )
+        assert fin.status_code == 200, fin.text
+        return rid
+
+    # Alice on Scenario 3 (Cat Heist): Try #1 restarted, Try #2 lost, Try #3 FIRST WIN (pivots to Quiet Cat, drops Greedy Cat), Try #4 replay win
+    _run(
+        ha,
+        3,
+        "restarted",
+        4,
+        [
+            {"day_num": 1, "cats_bought": ["Greedy Cat"], "tower_upgrades": 0, "busted": True, "bust_reason": "noise"},
+            {"day_num": 4, "cats_bought": [], "busted": True, "bust_reason": "noise", "stars_in_house": 1},
+        ],
+        shop_s3,
+        final_tower_size=5,
+    )
+    _run(
+        ha,
+        3,
+        "lost",
+        25,
+        [
+            {"day_num": 1, "cats_bought": ["Fortune Cat"], "tower_upgrades": 1},
+            {"day_num": 3, "cats_bought": ["Greedy Cat"], "busted": True, "bust_reason": "noise", "stars_in_house": 2},
+        ],
+        shop_s3,
+        final_tower_size=6,
+    )
+    _run(
+        ha,
+        3,
+        "won",
+        16,
+        [
+            {"day_num": 1, "cats_bought": ["Fortune Cat"], "tower_upgrades": 1},
+            {"day_num": 2, "cats_bought": ["Quiet Cat"], "tower_upgrades": 1},
+            {"day_num": 16, "won": True, "stars_in_house": 4},
+        ],
+        shop_s3,
+        final_tower_size=9,
+        final_deck=["Chill Cat", "Fortune Cat", "Quiet Cat"],
+        events=[
+            {"seq": 1, "day_num": 1, "phase": "house", "action_type": "open_door", "payload": {"noise_before": 0, "noise_after": 0, "cats_inside": 1, "tower_size": 5}},
+        ],
+    )
+    _run(
+        ha,
+        3,
+        "won",
+        13,
+        [
+            {"day_num": 1, "cats_bought": ["Quiet Cat"], "tower_upgrades": 1},
+            {"day_num": 13, "won": True, "stars_in_house": 4},
+        ],
+        shop_s3,
+        final_tower_size=8,
+        final_deck=["Chill Cat", "Quiet Cat"],
+    )
+
+    # Bob on Scenario 3: Wins 1st try
+    _run(
+        hb,
+        3,
+        "won",
+        19,
+        [
+            {"day_num": 2, "cats_bought": ["Quiet Cat"], "tower_upgrades": 1},
+            {"day_num": 19, "won": True, "stars_in_house": 4},
+        ],
+        shop_s3,
+        final_tower_size=8,
+        final_deck=["Chill Cat", "Quiet Cat"],
+    )
+
+    # Cara on Scenario 3: 2 attempts, not yet won
+    _run(
+        hc,
+        3,
+        "lost",
+        25,
+        [{"day_num": 1, "cats_bought": ["Greedy Cat"], "stars_in_house": 3}],
+        shop_s3,
+        final_tower_size=6,
+    )
+    _run(
+        hc,
+        3,
+        "abandoned",
+        8,
+        [{"day_num": 2, "cats_bought": ["Fortune Cat"], "stars_in_house": 1}],
+        shop_s3,
+        final_tower_size=5,
+    )
+
+    # Separate custom scenario run by Alice to verify scenario + custom code isolation
+    _run(
+        ha,
+        6,
+        "won",
+        15,
+        [{"day_num": 1, "cats_bought": ["Party Cat"]}, {"day_num": 15, "won": True, "stars_in_house": 4}],
+        ["Party Cat", "Laser Cat"],
+        scenario_code="6cfugb4ht",
+        final_tower_size=7,
+        final_deck=["Chill Cat", "Party Cat"],
+    )
+
+    # 1. Overview filtered by Scenario 3 vs Custom Code
+    ov_s3 = client.get("/admin/api/overview?scenario_id=3", auth=_admin_auth()).json()
+    assert ov_s3["scenario_id"] == 3
+    assert ov_s3["total_players"] == 3
+    assert ov_s3["players_won"] == 2
+    assert ov_s3["total_runs"] == 7
+    assert ov_s3["total_events"] == 1
+    assert ov_s3["completed_win_rate"] == 60.0  # 3 wins / 5 completed
+
+    ov_custom = client.get("/admin/api/overview?scenario_code=6CFU-GB4HT", auth=_admin_auth()).json()
+    assert ov_custom["scenario_id"] == 6
+    assert ov_custom["scenario_code"] == "6CFU-GB4HT"
+    assert ov_custom["total_runs"] == 1
+    assert ov_custom["total_players"] == 1
+
+    # 2. Cats endpoint includes unbought shop cat (Laser Cat) + opening approach stats
+    cats_s3 = client.get("/admin/api/cats?scenario_id=3", auth=_admin_auth()).json()
+    assert cats_s3["total_runs"] == 7
+    assert cats_s3["completed_runs"] == 5
+    cat_map = {c["cat"]: c for c in cats_s3["cats"]}
+    assert "Laser Cat" in cat_map
+    assert cat_map["Laser Cat"]["offered_in_runs"] == 7
+    assert cat_map["Laser Cat"]["all_runs_bought_in"] == 0
+    assert cat_map["Laser Cat"]["balance_signal"] == "Unbought"
+    assert cat_map["Quiet Cat"]["win_rate_when_bought"] == 100.0
+    assert cat_map["Greedy Cat"]["win_rate_when_bought"] == 0.0
+    assert any(o["cat"] == "Fortune Cat" for o in cats_s3["approach"]["top_openers"])
+    assert cats_s3["approach"]["avg_final_tower_won"] > cats_s3["approach"]["avg_final_tower_lost"]
+
+    # 3. Player Journeys endpoint on Scenario 3
+    j_res = client.get("/admin/api/player-journeys?scenario_id=3", auth=_admin_auth())
+    assert j_res.status_code == 200, j_res.text
+    j_data = j_res.json()
+    s = j_data["summary"]
+    assert s["total_journeys"] == 3
+    assert s["won_journeys"] == 2
+    assert s["first_try_wins"] == 1
+    assert s["multi_try_wins"] == 1
+    assert s["not_won_journeys"] == 1
+    assert s["avg_attempts_to_win"] == 2.0
+    assert s["breakthrough_cats"] == [{"cat": "Quiet Cat", "count": 1}]
+    assert s["dropped_cats"] == [{"cat": "Greedy Cat", "count": 1}]
+
+    alice_j = next(x for x in j_data["journeys"] if x["player_name"] == "Alice")
+    assert alice_j["attempts_to_first_win"] == 3
+    assert alice_j["post_win_attempts"] == 1
+    assert len(alice_j["attempts"]) == 3  # Post-win replay hidden by default
+    assert alice_j["attempts"][2]["is_first_win"] is True
+    assert alice_j["pivot"]["added_cats"] == ["Quiet Cat"]
+    assert alice_j["pivot"]["dropped_cats"] == ["Greedy Cat"]
+    assert alice_j["pivot"]["new_openers"] == ["Quiet Cat"]
+    assert alice_j["pivot"]["avg_prior_busts"] == 1.5
+    assert alice_j["pivot"]["win_busts"] == 0
+
+    # With include_post_win=true, Alice's 4th replay attempt is included
+    j_post = client.get(
+        "/admin/api/player-journeys?scenario_id=3&outcome=multi_try_win&include_post_win=true",
+        auth=_admin_auth(),
+    ).json()
+    assert len(j_post["journeys"]) == 1
+    assert len(j_post["journeys"][0]["attempts"]) == 4
+    assert j_post["journeys"][0]["attempts"][3]["is_post_win"] is True
+
+    # Outcome filter: not_won returns only Cara
+    j_not_won = client.get("/admin/api/player-journeys?scenario_id=3&outcome=not_won", auth=_admin_auth()).json()
+    assert [x["player_name"] for x in j_not_won["journeys"]] == ["Cara"]
+    assert j_not_won["journeys"][0]["best_stars"] == 3
+
+    # Custom code filter isolates Alice's custom journey
+    j_custom = client.get("/admin/api/player-journeys?scenario_code=6cfugb4ht", auth=_admin_auth()).json()
+    assert len(j_custom["journeys"]) == 1
+    assert j_custom["journeys"][0]["scenario_code"] == "6CFU-GB4HT"
+
+    # Dashboard HTML contains new scenario filter & player journey UI
+    html_res = client.get("/admin", auth=_admin_auth())
+    assert html_res.status_code == 200
+    assert "Player Scenario Journeys" in html_res.text
+    assert "customCodeFilter" in html_res.text
+    assert "approachStrip" in html_res.text
+
+
 def test_rate_limiter_enforces_limits(client: TestClient) -> None:
     os.environ["RATE_LIMIT_ENABLED"] = "true"
     get_settings.cache_clear()

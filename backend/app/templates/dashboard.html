@@ -10,6 +10,7 @@
       --bg: #17120e;
       --card: #221b16;
       --card-alt: #2b221c;
+      --card-deep: #1b1510;
       --border: #463529;
       --text: #f6ede2;
       --muted: #b59f8c;
@@ -18,6 +19,7 @@
       --red: #f87171;
       --blue: #60a5fa;
       --amber: #fbbf24;
+      --purple: #c084fc;
     }
     * { box-sizing: border-box; }
     body {
@@ -30,7 +32,7 @@
     header {
       background: var(--card);
       border-bottom: 1px solid var(--border);
-      padding: 16px 24px;
+      padding: 14px 24px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -42,33 +44,56 @@
     }
     header h1 {
       margin: 0;
-      font-size: 1.35rem;
+      font-size: 1.3rem;
       color: var(--gold);
     }
     .controls {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
-    select, button {
+    select, button, input[type="search"] {
       background: var(--card-alt);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 0.9rem;
-      cursor: pointer;
+      padding: 6px 11px;
+      font-size: 0.88rem;
     }
-    button:hover { border-color: var(--gold); }
+    select, button { cursor: pointer; }
+    button:hover, select:hover { border-color: var(--gold); }
+    button.primary {
+      background: rgba(245, 197, 66, 0.16);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 600;
+    }
+    button.small {
+      padding: 4px 9px;
+      font-size: 0.8rem;
+    }
+    .filter-banner {
+      display: none;
+      background: rgba(245, 197, 66, 0.12);
+      border-bottom: 1px solid rgba(245, 197, 66, 0.35);
+      padding: 8px 24px;
+      font-size: 0.88rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .filter-banner.active { display: flex; }
+    .filter-banner strong { color: var(--gold); }
     main {
-      max-width: 1440px;
+      max-width: 1480px;
       margin: 0 auto;
-      padding: 20px 24px 48px;
+      padding: 20px 24px 56px;
     }
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
       gap: 14px;
       margin-bottom: 22px;
     }
@@ -78,9 +103,9 @@
       border-radius: 12px;
       padding: 14px 16px;
     }
-    .kpi .label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi .val { font-size: 1.7rem; font-weight: 700; margin-top: 4px; }
-    .kpi .sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .kpi .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 4px; }
+    .kpi .sub { color: var(--muted); font-size: 0.8rem; margin-top: 3px; }
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
@@ -102,13 +127,22 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .section-tools {
+      display: flex;
+      align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
+      font-weight: 400;
+      font-size: 0.84rem;
     }
     .chart-wrap { position: relative; height: 260px; }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.88rem;
+      font-size: 0.87rem;
     }
     th, td {
       padding: 8px 10px;
@@ -116,23 +150,255 @@
       text-align: left;
       white-space: nowrap;
     }
-    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
-    tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+    th.sortable:hover { color: var(--gold); }
+    th.sort-asc::after { content: " ▲"; color: var(--gold); }
+    th.sort-desc::after { content: " ▼"; color: var(--gold); }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.035); }
+    tr.clickable { cursor: pointer; }
+    tr.active-row {
+      background: rgba(245, 197, 66, 0.14) !important;
+      box-shadow: inset 3px 0 0 var(--gold);
+    }
+    tr.unbought-row td { opacity: 0.72; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .pos { color: var(--green); font-weight: 600; }
     .neg { color: var(--red); font-weight: 600; }
+    .warn { color: var(--amber); font-weight: 600; }
     .muted { color: var(--muted); }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+
     .badge {
       display: inline-block;
       padding: 2px 8px;
       border-radius: 999px;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge.won, .badge.sig-strong { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+    .badge.lost, .badge.sig-trap, .badge.sig-unbought { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+    .badge.restarted, .badge.abandoned, .badge.tab_abandoned, .badge.sig-warn { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .badge.in_progress, .badge.sig-info { background: rgba(96, 165, 250, 0.16); color: var(--blue); }
+    .badge.sig-over { background: rgba(192, 132, 252, 0.18); color: var(--purple); }
+    .badge.neutral { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+
+    .pill-group {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--card-deep);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .pill-btn {
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .pill-btn.active {
+      background: rgba(245, 197, 66, 0.18);
+      color: var(--gold);
       font-weight: 600;
     }
-    .badge.won { background: rgba(52, 211, 153, 0.16); color: var(--green); }
-    .badge.lost { background: rgba(248, 113, 113, 0.16); color: var(--red); }
-    .badge.restarted, .badge.abandoned, .badge.tab_abandoned { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
-    .badge.in_progress { background: rgba(96, 165, 250, 0.16); color: var(--blue); }
+
+    .approach-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .mini-panel {
+      background: var(--card-deep);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .mini-panel h3 {
+      margin: 0 0 8px;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+    }
+    .chip.added {
+      background: rgba(52, 211, 153, 0.13);
+      border-color: rgba(52, 211, 153, 0.4);
+      color: #a7f3d0;
+    }
+    .chip.dropped {
+      background: rgba(248, 113, 113, 0.13);
+      border-color: rgba(248, 113, 113, 0.4);
+      color: #fecaca;
+    }
+    .chip.opener {
+      background: rgba(96, 165, 250, 0.13);
+      border-color: rgba(96, 165, 250, 0.35);
+      color: #bfdbfe;
+    }
+
+    /* Player Journey Learning Curve & Cards */
+    .journey-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .hist-row {
+      display: grid;
+      grid-template-columns: 92px 1fr 48px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.82rem;
+    }
+    .hist-track {
+      height: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .hist-bar {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--gold);
+    }
+    .hist-bar.win { background: var(--green); }
+    .hist-bar.notwon { background: var(--red); }
+
+    .journey-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .journey-card {
+      background: var(--card-deep);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .journey-card.won-card {
+      border-left: 3px solid var(--green);
+    }
+    .journey-card.notwon-card {
+      border-left: 3px solid var(--amber);
+    }
+    .journey-head {
+      padding: 11px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .journey-head:hover { background: rgba(255, 255, 255, 0.03); }
+    .journey-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .journey-chevron {
+      display: inline-block;
+      width: 14px;
+      color: var(--gold);
+      font-size: 0.78rem;
+      transition: transform 0.15s ease;
+    }
+    .journey-card.expanded .journey-chevron { transform: rotate(90deg); }
+    .journey-player { font-weight: 700; font-size: 0.94rem; }
+    .journey-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+    }
+    .journey-pivot-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+      padding: 0 14px 10px 38px;
+      font-size: 0.8rem;
+    }
+    .journey-body {
+      display: none;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 14px 14px;
+      background: rgba(0, 0, 0, 0.18);
+      overflow-x: auto;
+    }
+    .journey-card.expanded .journey-body { display: block; }
+    .attempt-table th, .attempt-table td {
+      padding: 7px 9px;
+      vertical-align: top;
+    }
+    .attempt-table tr.first-win-row {
+      background: rgba(52, 211, 153, 0.08);
+    }
+    .attempt-table tr.post-win-row {
+      opacity: 0.72;
+    }
+    .timeline-cell {
+      white-space: normal !important;
+      min-width: 280px;
+      max-width: 560px;
+    }
+    .day-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      margin: 2px 4px 2px 0;
+      border-radius: 5px;
+      font-size: 0.77rem;
+      background: var(--card-alt);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      line-height: 1.3;
+    }
+    .day-pill.bust {
+      border-color: rgba(248, 113, 113, 0.45);
+      background: rgba(248, 113, 113, 0.1);
+    }
+    .day-pill.win {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(52, 211, 153, 0.14);
+    }
+    .day-pill .dnum { color: var(--muted); font-weight: 600; }
+    .cat-new { color: var(--green); font-weight: 600; }
+
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -157,7 +423,6 @@
       align-items: center;
       margin-bottom: 14px;
     }
-    .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
     .events-box {
       max-height: 380px;
       overflow-y: auto;
@@ -171,7 +436,7 @@
   <header>
     <h1>CatGame Balance &amp; Analytics</h1>
     <div class="controls">
-      <label class="muted" for="scenarioFilter">Filter:</label>
+      <label class="muted" for="scenarioFilter">Scenario:</label>
       <select id="scenarioFilter">
         <option value="">All Scenarios</option>
         <option value="0">1. Classic Cat House</option>
@@ -186,30 +451,35 @@
         <option value="11">10. Cat-ageddon</option>
         <option value="6">Custom Scenario</option>
       </select>
+      <select id="customCodeFilter" style="display:none;" title="Filter by Custom Scenario Share Code">
+        <option value="">All Custom Codes</option>
+      </select>
+      <button id="clearFilterBtn" style="display:none;">All Scenarios</button>
       <button id="refreshBtn">Refresh</button>
     </div>
   </header>
 
+  <div class="filter-banner" id="filterBanner">
+    <div>
+      Filtering entire dashboard by <strong id="filterBannerName"></strong>
+      <span class="muted" id="filterBannerHint"> &middot; KPIs, charts, cat balance, player journeys, and runs are all scoped to this scenario.</span>
+    </div>
+    <button class="small primary" id="bannerClearBtn">Show All Scenarios</button>
+  </div>
+
   <main>
     <div class="kpi-grid" id="kpiGrid"></div>
 
-    <div class="grid-2">
-      <section class="card">
-        <h2>Daily Plays (Last 30 Days)</h2>
-        <div class="chart-wrap"><canvas id="dailyChart"></canvas></div>
-      </section>
-      <section class="card">
-        <h2>Day Outcomes &amp; Bust Curve <span class="muted" id="curveLabel"></span></h2>
-        <div class="chart-wrap"><canvas id="dayCurveChart"></canvas></div>
-      </section>
-    </div>
-
     <section class="card">
-      <h2>Scenario Balance Summary</h2>
+      <h2>
+        Scenario Balance Summary
+        <span class="muted" style="font-size:0.82rem;font-weight:400;">Click any scenario row to filter the entire dashboard</span>
+      </h2>
       <table id="scenariosTable">
         <thead>
           <tr>
             <th>Scenario</th>
+            <th class="num">Players</th>
             <th class="num">Runs</th>
             <th class="num">Won</th>
             <th class="num">Lost</th>
@@ -228,24 +498,76 @@
     </section>
 
     <section class="card">
-      <h2>Cat Purchase &amp; Win-Rate Impact <span class="muted" id="catBaseline"></span></h2>
+      <h2>
+        <span>Cat Balance &amp; Shop Approach <span class="muted" id="catScopeLabel" style="font-size:0.84rem;font-weight:400;"></span></span>
+        <div class="section-tools">
+          <div class="pill-group" id="catFilterPills">
+            <button class="pill-btn active" data-filter="all">All Cats</button>
+            <button class="pill-btn" data-filter="flagged">Needs Review</button>
+            <button class="pill-btn" data-filter="unbought">Unbought</button>
+          </div>
+          <span class="muted" id="catBaseline"></span>
+        </div>
+      </h2>
+      <div class="approach-strip" id="approachStrip"></div>
       <table id="catsTable">
         <thead>
           <tr>
-            <th>Cat</th>
-            <th class="num">Runs Bought</th>
-            <th class="num">Buy Rate</th>
-            <th class="num">Avg Copies</th>
-            <th class="num">Avg 1st Buy Day</th>
-            <th class="num">Win Rate</th>
-            <th class="num">WR Delta</th>
-            <th class="num">Undos</th>
-            <th class="num">Winning Decks</th>
+            <th class="sortable" data-sort="cat">Cat</th>
+            <th class="sortable" data-sort="balance_signal">Signal</th>
+            <th class="num sortable" data-sort="offered_in_runs" title="Runs where this cat appeared in the shop">Offered</th>
+            <th class="num sortable" data-sort="all_runs_bought_in" title="All runs (including restarts/abandons) where bought">Bought</th>
+            <th class="num sortable" data-sort="all_runs_buy_rate" title="Share of runs where offered that bought this cat">Pick %</th>
+            <th class="num sortable" data-sort="avg_copies_when_bought">Avg Copies</th>
+            <th class="num sortable" data-sort="avg_first_buy_day">1st Buy Day</th>
+            <th class="num sortable" data-sort="early_buy_rate" title="Bought in Days 1-3">Early (D1-3)</th>
+            <th class="num sortable" data-sort="win_rate_when_bought" title="Completed-run win rate when bought">Win Rate</th>
+            <th class="num sortable" data-sort="win_rate_delta" title="Win rate minus scenario baseline">WR Delta</th>
+            <th class="num sortable" data-sort="undo_count">Undos</th>
+            <th class="num sortable" data-sort="winning_deck_rate" title="% of winning decks containing this cat">Win Decks</th>
           </tr>
         </thead>
         <tbody></tbody>
       </table>
     </section>
+
+    <section class="card" id="journeysSection">
+      <h2>
+        <span>Player Scenario Journeys (Path to First Win) <span class="muted" id="journeyScopeLabel" style="font-size:0.84rem;font-weight:400;"></span></span>
+        <div class="section-tools">
+          <select id="journeyOutcomeFilter" title="Filter player journeys by outcome">
+            <option value="">All Journeys</option>
+            <option value="multi_try_win">Multi-Try Wins (2+ tries)</option>
+            <option value="won">All Eventual Winners</option>
+            <option value="not_won">Not Yet Won</option>
+          </select>
+          <select id="journeySort" title="Sort journeys">
+            <option value="recent">Sort: Most Recent</option>
+            <option value="attempts">Sort: Most Attempts</option>
+            <option value="fastest">Sort: Fastest First Win</option>
+          </select>
+          <input type="search" id="journeySearch" placeholder="Search player..." style="width:155px;" />
+          <label class="muted" style="display:inline-flex;align-items:center;gap:4px;">
+            <input type="checkbox" id="includePostWinChk" /> Post-win replays
+          </label>
+          <button class="small" id="expandAllJourneysBtn">Expand All</button>
+          <button class="small" id="collapseAllJourneysBtn">Collapse All</button>
+        </div>
+      </h2>
+      <div class="journey-summary-grid" id="journeySummary"></div>
+      <div class="journey-list" id="journeyList"></div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Daily Plays (Last 30 Days) <span class="muted" id="dailyLabel" style="font-size:0.82rem;font-weight:400;"></span></h2>
+        <div class="chart-wrap"><canvas id="dailyChart"></canvas></div>
+      </section>
+      <section class="card">
+        <h2>Day Outcomes &amp; Bust Curve <span class="muted" id="curveLabel" style="font-size:0.82rem;font-weight:400;"></span></h2>
+        <div class="chart-wrap"><canvas id="dayCurveChart"></canvas></div>
+      </section>
+    </div>
 
     <div class="grid-2">
       <section class="card">
@@ -281,11 +603,15 @@
     </div>
 
     <section class="card">
-      <h2>Top Shared Custom Scenarios</h2>
+      <h2>
+        Top Shared Custom Scenarios
+        <span class="muted" style="font-size:0.82rem;font-weight:400;">Click a share code to filter to that custom scenario</span>
+      </h2>
       <table id="customTable">
         <thead>
           <tr>
             <th>Share Code</th>
+            <th class="num">Players</th>
             <th class="num">Runs</th>
             <th class="num">Won</th>
             <th class="num">Completed WR</th>
@@ -337,10 +663,105 @@
     let dailyChart = null;
     let dayCurveChart = null;
 
-    const fmtPct = (v) => (v === null || v === undefined ? "—" : `${v}%`);
-    const fmtNum = (v) => (v === null || v === undefined ? "—" : String(v));
+    let lastCatsData = null;
+    let catSortKey = "all_runs_bought_in";
+    let catSortDir = "desc";
+    let catFilterMode = "all";
+
+    let lastJourneysData = null;
+    const expandedJourneyKeys = new Set();
+    let knownCustomCodes = [];
+
+    const fmtPct = (v) => (v === null || v === undefined ? "-" : `${v}%`);
+    const fmtNum = (v) => (v === null || v === undefined ? "-" : String(v));
     const fmtDur = (s) => `${Math.floor((s || 0) / 60)}:${String((s || 0) % 60).padStart(2, "0")}`;
+    const fmtTime = (iso) => (iso ? iso.slice(0, 16).replace("T", " ") : "-");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
+    function fmtPlayer(name, shortId) {
+      if (!name || name === "(Anonymous)") {
+        return shortId ? `(Anonymous · ${shortId})` : "(Anonymous)";
+      }
+      return name;
+    }
+
+    function getActiveFilter() {
+      const sid = document.getElementById("scenarioFilter").value;
+      const code = sid === "6" ? document.getElementById("customCodeFilter").value : "";
+      return { sid, code };
+    }
+
+    function syncUrlFromFilter() {
+      const { sid, code } = getActiveFilter();
+      const params = new URLSearchParams();
+      if (sid !== "") params.set("scenario_id", sid);
+      if (code !== "") params.set("scenario_code", code);
+      const qs = params.toString();
+      const target = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+      window.history.replaceState(null, "", target);
+    }
+
+    function initFilterFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const sid = params.get("scenario_id");
+      const code = params.get("scenario_code");
+      if (code) {
+        document.getElementById("scenarioFilter").value = "6";
+        document.getElementById("customCodeFilter").style.display = "inline-block";
+        ensureCustomCodeOption(code);
+        document.getElementById("customCodeFilter").value = code;
+      } else if (sid !== null && sid !== "") {
+        document.getElementById("scenarioFilter").value = sid;
+        if (sid === "6") {
+          document.getElementById("customCodeFilter").style.display = "inline-block";
+        }
+      }
+    }
+
+    function ensureCustomCodeOption(code) {
+      if (!code) return;
+      const sel = document.getElementById("customCodeFilter");
+      const exists = Array.from(sel.options).some((o) => o.value === code);
+      if (!exists) {
+        const opt = document.createElement("option");
+        opt.value = code;
+        opt.textContent = code;
+        sel.appendChild(opt);
+      }
+    }
+
+    function selectScenarioFilter(sid, code = "") {
+      const scenSel = document.getElementById("scenarioFilter");
+      const codeSel = document.getElementById("customCodeFilter");
+      if (code) {
+        scenSel.value = "6";
+        codeSel.style.display = "inline-block";
+        ensureCustomCodeOption(code);
+        codeSel.value = code;
+      } else {
+        scenSel.value = sid === null || sid === undefined ? "" : String(sid);
+        codeSel.value = "";
+        codeSel.style.display = scenSel.value === "6" ? "inline-block" : "none";
+      }
+      expandedJourneyKeys.clear();
+      syncUrlFromFilter();
+      loadAll();
+    }
+
+    function updateFilterChrome(scenarioName) {
+      const { sid, code } = getActiveFilter();
+      const isFiltered = sid !== "" || code !== "";
+      const banner = document.getElementById("filterBanner");
+      const clearBtn = document.getElementById("clearFilterBtn");
+      banner.classList.toggle("active", isFiltered);
+      clearBtn.style.display = isFiltered ? "inline-block" : "none";
+      document.getElementById("filterBannerName").textContent = scenarioName || "All Scenarios";
+      const scopeTag = isFiltered ? `(${scenarioName})` : "";
+      document.getElementById("curveLabel").textContent = scopeTag;
+      document.getElementById("dailyLabel").textContent = scopeTag;
+      document.getElementById("catScopeLabel").textContent = scopeTag;
+      document.getElementById("journeyScopeLabel").textContent = scopeTag;
+    }
 
     async function fetchJSON(url, opts = {}) {
       const res = await fetch(url, opts);
@@ -351,11 +772,36 @@
     function renderKPIs(ov) {
       const sc = ov.status_counts || {};
       const abandoned = (sc.abandoned || 0) + (sc.tab_abandoned || 0) + (sc.restarted || 0);
+      const convPct = ov.total_players > 0 ? Math.round((ov.players_won || 0) * 1000 / ov.total_players) / 10 : null;
+      const towerSub = (ov.avg_tower_size_won !== null || ov.avg_tower_size_lost !== null)
+        ? `Tower: ${fmtNum(ov.avg_tower_size_won)}W vs ${fmtNum(ov.avg_tower_size_lost)}L`
+        : "No completed runs yet";
       const cards = [
-        ["Players", ov.total_players, `${ov.named_players} named · DAU ${ov.dau} · WAU ${ov.wau}`],
-        ["Total Runs", ov.total_runs, `${sc.won || 0}W / ${sc.lost || 0}L / ${abandoned} restart+abandon`],
-        ["Completed Win Rate", fmtPct(ov.completed_win_rate), `Started WR: ${fmtPct(ov.overall_win_rate)}`],
-        ["Logged Actions", (ov.total_events || 0).toLocaleString(), "Door opens, abilities & shop"],
+        [
+          ov.scenario_id !== null ? "Scenario Players" : "Players",
+          ov.total_players,
+          `${ov.players_won || 0} won (${fmtPct(convPct)}) · ${ov.named_players} named · DAU ${ov.dau} · WAU ${ov.wau}`,
+        ],
+        [
+          "Total Runs",
+          ov.total_runs,
+          `${sc.won || 0}W / ${sc.lost || 0}L / ${abandoned} restart+abandon`,
+        ],
+        [
+          "Completed Win Rate",
+          fmtPct(ov.completed_win_rate),
+          `Started WR: ${fmtPct(ov.overall_win_rate)}`,
+        ],
+        [
+          "Avg Clear Day",
+          ov.avg_clear_day !== null ? `Day ${ov.avg_clear_day}` : "-",
+          `Median: ${ov.median_clear_day !== null ? `D${ov.median_clear_day}` : "-"} · ${towerSub}`,
+        ],
+        [
+          "Logged Actions",
+          (ov.total_events || 0).toLocaleString(),
+          "Door opens, abilities & shop",
+        ],
       ];
       document.getElementById("kpiGrid").innerHTML = cards
         .map(([label, val, sub]) => `<div class="kpi"><div class="label">${esc(label)}</div><div class="val">${esc(val)}</div><div class="sub">${esc(sub)}</div></div>`)
@@ -414,62 +860,426 @@
     }
 
     function renderScenarios(data) {
+      const { sid, code } = getActiveFilter();
       document.querySelector("#scenariosTable tbody").innerHTML = data.scenarios
-        .map((s) => `<tr>
-          <td>${esc(s.scenario_name)}</td>
-          <td class="num">${s.total_runs}</td>
-          <td class="num">${s.won}</td>
-          <td class="num">${s.lost}</td>
-          <td class="num">${s.restarted + s.abandoned}</td>
-          <td class="num">${fmtPct(s.completed_win_rate)}</td>
-          <td class="num">${fmtPct(s.started_win_rate)}</td>
-          <td class="num">${fmtNum(s.avg_clear_day)}</td>
-          <td class="num">${fmtNum(s.median_clear_day)}</td>
-          <td class="num">${fmtNum(s.fastest_clear_day)}</td>
-          <td class="num">${s.avg_busts_per_run}</td>
-          <td class="num">${s.avg_ious_per_run}</td>
-        </tr>`).join("");
+        .map((s) => {
+          const isActive = sid !== "" && String(s.scenario_id) === sid && !code;
+          return `<tr class="clickable ${isActive ? "active-row" : ""}" onclick="toggleScenarioRow(${s.scenario_id})" title="Click to filter dashboard by ${esc(s.scenario_name)}">
+            <td><strong>${esc(s.scenario_name)}</strong></td>
+            <td class="num">${s.unique_players ?? 0} <span class="muted">(${s.players_won ?? 0}W)</span></td>
+            <td class="num">${s.total_runs}</td>
+            <td class="num">${s.won}</td>
+            <td class="num">${s.lost}</td>
+            <td class="num">${s.restarted + s.abandoned}</td>
+            <td class="num">${fmtPct(s.completed_win_rate)}</td>
+            <td class="num">${fmtPct(s.started_win_rate)}</td>
+            <td class="num">${fmtNum(s.avg_clear_day)}</td>
+            <td class="num">${fmtNum(s.median_clear_day)}</td>
+            <td class="num">${fmtNum(s.fastest_clear_day)}</td>
+            <td class="num">${s.avg_busts_per_run}</td>
+            <td class="num">${s.avg_ious_per_run}</td>
+          </tr>`;
+        }).join("");
+
+      knownCustomCodes = data.top_custom_codes || [];
+      const codeSel = document.getElementById("customCodeFilter");
+      const currentCode = codeSel.value;
+      codeSel.innerHTML = `<option value="">All Custom Codes (${knownCustomCodes.length})</option>` +
+        knownCustomCodes.map((c) => `<option value="${esc(c.scenario_code)}">${esc(c.scenario_code)} (${c.total_runs} runs)</option>`).join("");
+      if (currentCode) {
+        ensureCustomCodeOption(currentCode);
+        codeSel.value = currentCode;
+      }
 
       const customBody = document.querySelector("#customTable tbody");
-      if (!data.top_custom_codes.length) {
-        customBody.innerHTML = `<tr><td colspan="6" class="muted">No custom scenario runs recorded yet.</td></tr>`;
+      if (!knownCustomCodes.length) {
+        customBody.innerHTML = `<tr><td colspan="7" class="muted">No custom scenario runs recorded yet.</td></tr>`;
       } else {
-        customBody.innerHTML = data.top_custom_codes
-          .map((c) => `<tr>
-            <td class="code">${esc(c.scenario_code)}</td>
-            <td class="num">${c.total_runs}</td>
-            <td class="num">${c.won}</td>
-            <td class="num">${fmtPct(c.completed_win_rate)}</td>
-            <td class="num">${fmtNum(c.avg_clear_day)}</td>
-            <td class="muted">${esc((c.shop_cats || []).slice(0, 8).join(", "))}${(c.shop_cats || []).length > 8 ? "…" : ""}</td>
-          </tr>`).join("");
+        customBody.innerHTML = knownCustomCodes
+          .map((c) => {
+            const isActive = code === c.scenario_code;
+            return `<tr class="clickable ${isActive ? "active-row" : ""}" onclick="selectScenarioFilter(6, '${esc(c.scenario_code)}')" title="Click to filter dashboard to Custom ${esc(c.scenario_code)}">
+              <td class="code"><strong>${esc(c.scenario_code)}</strong></td>
+              <td class="num">${c.unique_players ?? 0}</td>
+              <td class="num">${c.total_runs}</td>
+              <td class="num">${c.won}</td>
+              <td class="num">${fmtPct(c.completed_win_rate)}</td>
+              <td class="num">${fmtNum(c.avg_clear_day)}</td>
+              <td class="muted">${esc((c.shop_cats || []).slice(0, 8).join(", "))}${(c.shop_cats || []).length > 8 ? "..." : ""}</td>
+            </tr>`;
+          }).join("");
       }
     }
 
+    function toggleScenarioRow(scenarioId) {
+      const { sid, code } = getActiveFilter();
+      if (sid === String(scenarioId) && !code) {
+        selectScenarioFilter("");
+      } else {
+        selectScenarioFilter(scenarioId);
+      }
+    }
+
+    function signalBadge(sig) {
+      if (!sig) return `<span class="muted">-</span>`;
+      const cls =
+        sig === "Unbought" ? "sig-unbought" :
+        sig === "Trap / Weak" ? "sig-trap" :
+        sig === "Strong / Auto-pick" ? "sig-strong" :
+        sig === "Overperforming" ? "sig-over" :
+        "sig-warn";
+      return `<span class="badge ${cls}">${esc(sig)}</span>`;
+    }
+
     function renderCats(data) {
+      lastCatsData = data;
       document.getElementById("catBaseline").textContent =
-        data.completed_runs > 0 ? `Baseline WR: ${fmtPct(data.baseline_win_rate)} (${data.completed_runs} completed runs)` : "";
+        data.total_runs > 0
+          ? `Baseline WR: ${fmtPct(data.baseline_win_rate)} (${data.completed_runs} completed / ${data.total_runs} total runs)`
+          : "";
+
+      // Render Scenario Approach strip (Openers + Tower/Economy pace)
+      const ap = data.approach || {};
+      const strip = document.getElementById("approachStrip");
+      if (!data.total_runs) {
+        strip.innerHTML = "";
+      } else {
+        const openersHtml = (ap.top_openers || []).length
+          ? ap.top_openers.map((o) => {
+              const wrStr = o.early_win_rate !== null ? ` · ${o.early_win_rate}% WR` : "";
+              return `<span class="chip opener"><strong>${esc(o.cat)}</strong> <span class="muted">${o.early_buy_runs}x (${o.early_buy_rate}%${wrStr})</span></span>`;
+            }).join("")
+          : `<span class="muted">No Days 1-3 cat purchases recorded yet.</span>`;
+
+        const paceItems = [
+          `Early Tower Upgrades (D1-5): <strong>${fmtNum(ap.avg_tower_upgrades_d1_5_won)}</strong> won vs <strong>${fmtNum(ap.avg_tower_upgrades_d1_5_lost)}</strong> lost`,
+          `Final Tower Size: <strong>${fmtNum(ap.avg_final_tower_won)}</strong> won vs <strong>${fmtNum(ap.avg_final_tower_lost)}</strong> lost`,
+          `Early Cats Bought (D1-3): <strong>${fmtNum(ap.avg_cats_bought_d1_3_won)}</strong> won vs <strong>${fmtNum(ap.avg_cats_bought_d1_3_lost)}</strong> lost`,
+        ];
+
+        strip.innerHTML = `
+          <div class="mini-panel">
+            <h3>Most Common Opening Buys (Days 1-3)</h3>
+            <div class="chip-list">${openersHtml}</div>
+          </div>
+          <div class="mini-panel">
+            <h3>Early Game Pace (Winning vs Losing Runs)</h3>
+            <div style="font-size:0.84rem;display:flex;flex-direction:column;gap:4px;">
+              ${paceItems.map((line) => `<div>${line}</div>`).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      renderCatsTableBody();
+    }
+
+    function renderCatsTableBody() {
       const tbody = document.querySelector("#catsTable tbody");
-      if (!data.cats.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="muted">No completed runs match this filter yet.</td></tr>`;
+      if (!lastCatsData || !lastCatsData.cats.length) {
+        tbody.innerHTML = `<tr><td colspan="12" class="muted">No runs match this filter yet.</td></tr>`;
         return;
       }
-      tbody.innerHTML = data.cats
+
+      let rows = [...lastCatsData.cats];
+      if (catFilterMode === "flagged") {
+        rows = rows.filter((c) => Boolean(c.balance_signal));
+      } else if (catFilterMode === "unbought") {
+        rows = rows.filter((c) => c.all_runs_bought_in === 0);
+      }
+
+      const dir = catSortDir === "asc" ? 1 : -1;
+      rows.sort((a, b) => {
+        const va = a[catSortKey];
+        const vb = b[catSortKey];
+        const aEmpty = va === null || va === undefined || va === "";
+        const bEmpty = vb === null || vb === undefined || vb === "";
+        if (aEmpty && bEmpty) return a.cat.localeCompare(b.cat);
+        if (aEmpty) return 1;
+        if (bEmpty) return -1;
+        if (typeof va === "string") return va.localeCompare(vb) * dir;
+        return (va - vb) * dir;
+      });
+
+      document.querySelectorAll("#catsTable th.sortable").forEach((th) => {
+        th.classList.remove("sort-asc", "sort-desc");
+        if (th.dataset.sort === catSortKey) {
+          th.classList.add(catSortDir === "asc" ? "sort-asc" : "sort-desc");
+        }
+      });
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="12" class="muted">No cats match the "${esc(catFilterMode)}" view.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows
         .map((c) => {
           const dClass = c.win_rate_delta > 0 ? "pos" : c.win_rate_delta < 0 ? "neg" : "muted";
-          const dStr = c.win_rate_delta === null ? "—" : `${c.win_rate_delta > 0 ? "+" : ""}${c.win_rate_delta}%`;
-          return `<tr>
-            <td>${esc(c.cat)}</td>
-            <td class="num">${c.runs_bought_in}</td>
-            <td class="num">${fmtPct(c.buy_rate)}</td>
-            <td class="num">${c.avg_copies_when_bought}</td>
-            <td class="num">${fmtNum(c.avg_first_buy_day)}</td>
+          const dStr = c.win_rate_delta === null ? "-" : `${c.win_rate_delta > 0 ? "+" : ""}${c.win_rate_delta}%`;
+          const unboughtCls = c.all_runs_bought_in === 0 ? "unbought-row" : "";
+          const winDeckStr = c.winning_deck_rate !== null ? `${c.in_winning_decks} (${c.winning_deck_rate}%)` : String(c.in_winning_decks);
+          return `<tr class="${unboughtCls}">
+            <td><strong>${esc(c.cat)}</strong></td>
+            <td>${signalBadge(c.balance_signal)}</td>
+            <td class="num muted">${c.offered_in_runs || "-"}</td>
+            <td class="num">${c.all_runs_bought_in} <span class="muted">(${c.runs_bought_in}c)</span></td>
+            <td class="num">${fmtPct(c.all_runs_buy_rate)}</td>
+            <td class="num">${c.all_runs_bought_in > 0 ? c.avg_copies_when_bought : "-"}</td>
+            <td class="num">${c.avg_first_buy_day !== null ? `D${c.avg_first_buy_day}` : "-"}</td>
+            <td class="num">${c.early_buy_runs > 0 ? `${c.early_buy_rate}%` : "-"}</td>
             <td class="num">${fmtPct(c.win_rate_when_bought)}</td>
             <td class="num ${dClass}">${dStr}</td>
-            <td class="num">${c.undo_count}</td>
-            <td class="num">${c.in_winning_decks}</td>
+            <td class="num ${c.undo_count >= 3 ? "warn" : ""}">${c.undo_count}</td>
+            <td class="num">${winDeckStr}</td>
           </tr>`;
         }).join("");
+    }
+
+    function formatGroupedCats(catsArr) {
+      if (!catsArr || !catsArr.length) return [];
+      const counts = new Map();
+      for (const c of catsArr) {
+        counts.set(c, (counts.get(c) || 0) + 1);
+      }
+      return Array.from(counts.entries()).map(([name, n]) => ({ name, count: n }));
+    }
+
+    function journeyKey(j) {
+      return `${j.player_id}:${j.scenario_id}:${j.scenario_code || ""}`;
+    }
+
+    function renderJourneys(data) {
+      lastJourneysData = data;
+      const sum = data.summary || {};
+      const sumBox = document.getElementById("journeySummary");
+
+      if (!sum.total_journeys) {
+        sumBox.innerHTML = "";
+        document.getElementById("journeyList").innerHTML = `<div class="muted" style="padding:8px 0;">No player journeys recorded for this filter yet.</div>`;
+        return;
+      }
+
+      const maxHist = Math.max(1, ...(sum.attempts_histogram || []).map((h) => h.count));
+      const histHtml = (sum.attempts_histogram || []).map((h) => {
+        const pct = Math.round((h.count * 100) / maxHist);
+        const cls = h.label === "Not yet won" ? "notwon" : "win";
+        return `<div class="hist-row">
+          <span class="muted">${esc(h.label)}</span>
+          <div class="hist-track"><div class="hist-bar ${cls}" style="width:${pct}%"></div></div>
+          <span class="num">${h.count}</span>
+        </div>`;
+      }).join("");
+
+      const breakthroughHtml = (sum.breakthrough_cats || []).length
+        ? sum.breakthrough_cats.map((b) => `<span class="chip added">+ ${esc(b.cat)} <span class="muted">(${b.count})</span></span>`).join("")
+        : `<span class="muted">Needs multi-attempt wins to detect pivots.</span>`;
+
+      const droppedHtml = (sum.dropped_cats || []).length
+        ? sum.dropped_cats.map((d) => `<span class="chip dropped">- ${esc(d.cat)} <span class="muted">(${d.count})</span></span>`).join("")
+        : `<span class="muted">No dropped cats detected yet.</span>`;
+
+      sumBox.innerHTML = `
+        <div class="mini-panel">
+          <h3>Attempts to First Win &middot; ${sum.won_journeys}/${sum.total_journeys} won (${fmtPct(sum.player_win_conversion)}) &middot; Avg ${fmtNum(sum.avg_attempts_to_win)} / Med ${fmtNum(sum.median_attempts_to_win)} tries</h3>
+          ${histHtml}
+        </div>
+        <div class="mini-panel">
+          <h3>What Multi-Try Winners Changed (${sum.multi_try_wins} multi-try wins)</h3>
+          <div style="margin-bottom:8px;">
+            <div class="muted" style="font-size:0.76rem;margin-bottom:4px;">BREAKTHROUGH CATS (NEWLY ADDED ON WINNING ATTEMPT)</div>
+            <div class="chip-list">${breakthroughHtml}</div>
+          </div>
+          <div>
+            <div class="muted" style="font-size:0.76rem;margin-bottom:4px;">DROPPED CATS (TRIED IN LOSSES, DROPPED ON WIN)</div>
+            <div class="chip-list">${droppedHtml}</div>
+          </div>
+        </div>
+      `;
+
+      // Auto-expand the first journey when filtered to a single scenario and nothing expanded yet
+      const { sid, code } = getActiveFilter();
+      if ((sid !== "" || code !== "") && expandedJourneyKeys.size === 0 && (data.journeys || []).length > 0) {
+        const firstMulti = data.journeys.find((j) => j.eventually_won && (j.attempts_to_first_win || 0) >= 2);
+        expandedJourneyKeys.add(journeyKey(firstMulti || data.journeys[0]));
+      }
+
+      renderJourneyList();
+    }
+
+    function renderJourneyList() {
+      const box = document.getElementById("journeyList");
+      if (!lastJourneysData || !lastJourneysData.journeys.length) {
+        box.innerHTML = `<div class="muted" style="padding:8px 0;">No player journeys match the selected outcome filter.</div>`;
+        return;
+      }
+
+      const search = document.getElementById("journeySearch").value.trim().toLowerCase();
+      const sortBy = document.getElementById("journeySort").value;
+      const { sid, code } = getActiveFilter();
+      const showScenarioTag = sid === "" && code === "";
+
+      let list = [...lastJourneysData.journeys];
+      if (search) {
+        list = list.filter((j) =>
+          fmtPlayer(j.player_name, j.player_short_id).toLowerCase().includes(search) ||
+          (j.scenario_name || "").toLowerCase().includes(search) ||
+          (j.scenario_code || "").toLowerCase().includes(search)
+        );
+      }
+
+      if (sortBy === "attempts") {
+        list.sort((a, b) => (b.attempts_to_first_win || b.total_attempts) - (a.attempts_to_first_win || a.total_attempts));
+      } else if (sortBy === "fastest") {
+        list.sort((a, b) => {
+          if (a.first_win_day === null && b.first_win_day === null) {
+            return (b.last_activity_at || "").localeCompare(a.last_activity_at || "");
+          }
+          if (a.first_win_day === null) return 1;
+          if (b.first_win_day === null) return -1;
+          return a.first_win_day - b.first_win_day;
+        });
+      } else {
+        list.sort((a, b) => (b.last_activity_at || "").localeCompare(a.last_activity_at || ""));
+      }
+
+      if (!list.length) {
+        box.innerHTML = `<div class="muted" style="padding:8px 0;">No players match "${esc(search)}".</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map((j) => {
+        const key = journeyKey(j);
+        const isExpanded = expandedJourneyKeys.has(key);
+        const pLabel = fmtPlayer(j.player_name, j.player_short_id);
+        const outcomeBadge = j.eventually_won
+          ? `<span class="badge won">${j.attempts_to_first_win === 1 ? "Won 1st Try" : `Won on Try #${j.attempts_to_first_win}`}</span>`
+          : `<span class="badge restarted">0W &middot; ${j.total_attempts} ${j.total_attempts === 1 ? "Try" : "Tries"}</span>`;
+        const replayBadge = j.post_win_attempts > 0
+          ? `<span class="badge neutral">+${j.post_win_attempts} replay${j.post_win_attempts > 1 ? "s" : ""}</span>`
+          : "";
+        const progressText = j.eventually_won
+          ? `Cleared Day ${j.first_win_day} (${j.first_win_days_left}d left)`
+          : `Best: ★ ${j.best_stars}/4 &middot; Max Day ${j.max_days_reached}`;
+        const scenPill = showScenarioTag
+          ? `<button class="small" onclick="event.stopPropagation(); selectScenarioFilter(${j.scenario_id}, '${esc(j.scenario_code)}')" title="Filter dashboard to this scenario">${esc(j.scenario_name)}${j.scenario_code ? ` (${esc(j.scenario_code)})` : ""}</button>`
+          : "";
+
+        let pivotInline = "";
+        const addedSet = new Set(j.pivot?.added_cats || []);
+        if (j.pivot) {
+          const parts = [];
+          if (j.pivot.added_cats.length) {
+            parts.push(...j.pivot.added_cats.slice(0, 5).map((c) => `<span class="chip added">+ ${esc(c)}</span>`));
+          }
+          if (j.pivot.dropped_cats.length) {
+            parts.push(...j.pivot.dropped_cats.slice(0, 4).map((c) => `<span class="chip dropped">- ${esc(c)}</span>`));
+          }
+          parts.push(`<span class="muted">Busts: ${j.pivot.avg_prior_busts} &rarr; ${j.pivot.win_busts} &middot; Tower: ${j.pivot.avg_prior_tower} &rarr; ${j.pivot.win_tower}</span>`);
+          pivotInline = `<div class="journey-pivot-inline"><span class="muted">Win Pivot:</span> ${parts.join("")}</div>`;
+        }
+
+        const attemptRows = (j.attempts || []).map((a) => {
+          const rowCls = a.is_first_win ? "first-win-row" : (a.is_post_win ? "post-win-row" : "");
+          const tryTag = a.is_first_win
+            ? `<strong>#${a.attempt_num} ★</strong>`
+            : (a.is_post_win ? `<span class="muted">#${a.attempt_num} (replay)</span>` : `#${a.attempt_num}`);
+          const dayInfo = a.status === "won"
+            ? `<strong class="pos">Day ${a.days_played}</strong> <span class="muted">(${a.days_left}d left)</span>`
+            : `Day ${a.days_played}`;
+
+          const openersGrouped = formatGroupedCats(a.opening_buys);
+          const openersHtml = openersGrouped.length
+            ? openersGrouped.map(({ name, count }) => {
+                const isNew = a.is_first_win && addedSet.has(name);
+                return `<span class="chip ${isNew ? "added" : "opener"}">${esc(name)}${count > 1 ? ` &times;${count}` : ""}</span>`;
+              }).join(" ")
+            : `<span class="muted">-</span>`;
+
+          const stepsHtml = (a.day_steps || []).length
+            ? a.day_steps.map((st) => {
+                const bits = [];
+                const grouped = formatGroupedCats(st.cats);
+                for (const g of grouped) {
+                  const isNew = a.is_first_win && addedSet.has(g.name);
+                  bits.push(`<span class="${isNew ? "cat-new" : ""}">${esc(g.name)}${g.count > 1 ? ` &times;${g.count}` : ""}</span>`);
+                }
+                if (st.tower_upgrades > 0) bits.push(`<span style="color:var(--gold)">+${st.tower_upgrades}T</span>`);
+                if (st.busted) bits.push(`<span class="neg">BUST(${esc(st.bust_reason || "noise")})</span>`);
+                if (st.iou_type) bits.push(`<span class="warn">IOU(${esc(st.iou_type)})</span>`);
+                if (st.won) bits.push(`<span class="pos">★ WIN</span>`);
+                else if (st.stars >= 2) bits.push(`<span style="color:var(--gold)">★${st.stars}</span>`);
+                const pillCls = st.won ? "win" : (st.busted ? "bust" : "");
+                return `<span class="day-pill ${pillCls}"><span class="dnum">D${st.day}</span> ${bits.join(", ")}</span>`;
+              }).join("")
+            : `<span class="muted">No days logged</span>`;
+
+          return `<tr class="${rowCls}">
+            <td>${tryTag}<div class="muted" style="font-size:0.74rem;">${esc(fmtTime(a.started_at))}</div></td>
+            <td><span class="badge ${esc(a.status)}">${esc(a.status)}</span></td>
+            <td>${dayInfo}<div class="muted" style="font-size:0.75rem;">${fmtDur(a.time_seconds)}</div></td>
+            <td class="num">★ ${a.max_stars}/4<div class="muted" style="font-size:0.75rem;">Tower ${a.final_tower_size} (${a.tower_upgrades}+)</div></td>
+            <td class="num">${a.busts}B / ${a.ious}I</td>
+            <td style="white-space:normal;min-width:155px;max-width:220px;"><div class="chip-list">${openersHtml}</div></td>
+            <td class="timeline-cell">${stepsHtml}</td>
+            <td><button class="small" onclick="openRun('${esc(a.run_id)}')">Inspect</button></td>
+          </tr>`;
+        }).join("");
+
+        return `<div class="journey-card ${j.eventually_won ? "won-card" : "notwon-card"} ${isExpanded ? "expanded" : ""}" data-jkey="${esc(key)}">
+          <div class="journey-head" onclick="toggleJourney('${esc(key)}')">
+            <div class="journey-left">
+              <span class="journey-chevron">&#9654;</span>
+              <span class="journey-player">${esc(pLabel)}</span>
+              ${scenPill}
+              ${outcomeBadge}
+              ${replayBadge}
+            </div>
+            <div class="journey-meta">
+              <span>${progressText}</span>
+              <span class="muted">&middot; ${esc(fmtTime(j.last_activity_at))}</span>
+            </div>
+          </div>
+          ${pivotInline}
+          <div class="journey-body">
+            <table class="attempt-table">
+              <thead>
+                <tr>
+                  <th>Attempt</th>
+                  <th>Status</th>
+                  <th>Progress</th>
+                  <th class="num">Stars / Tower</th>
+                  <th class="num">Bust / IOU</th>
+                  <th>Opening Buys (D1-3)</th>
+                  <th>Day-by-Day Approach &amp; Purchases</th>
+                  <th>Run</th>
+                </tr>
+              </thead>
+              <tbody>${attemptRows}</tbody>
+            </table>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function toggleJourney(key) {
+      if (expandedJourneyKeys.has(key)) {
+        expandedJourneyKeys.delete(key);
+      } else {
+        expandedJourneyKeys.add(key);
+      }
+      renderJourneyList();
+    }
+
+    function focusPlayerJourney(playerLabel) {
+      const inp = document.getElementById("journeySearch");
+      inp.value = playerLabel;
+      (lastJourneysData?.journeys || []).forEach((j) => {
+        if (fmtPlayer(j.player_name, j.player_short_id) === playerLabel) {
+          expandedJourneyKeys.add(journeyKey(j));
+        }
+      });
+      renderJourneyList();
     }
 
     function renderRisk(data) {
@@ -501,7 +1311,7 @@
           <td class="code">${esc(a.ability)}</td>
           <td class="num">${a.uses}</td>
           <td class="num">${fmtPct(a.win_rate)}</td>
-          <td class="muted">${esc((a.top_targets || []).map((t) => `${t.cat} (${t.count})`).join(", ") || "—")}</td>
+          <td class="muted">${esc((a.top_targets || []).map((t) => `${t.cat} (${t.count})`).join(", ") || "-")}</td>
         </tr>`).join("");
     }
 
@@ -513,8 +1323,8 @@
       }
       tbody.innerHTML = data.runs
         .map((r) => `<tr>
-          <td class="muted">${esc((r.started_at || "").slice(0, 16).replace("T", " "))}</td>
-          <td>${esc(r.player_name)}</td>
+          <td class="muted">${esc(fmtTime(r.started_at))}</td>
+          <td><a href="#journeysSection" style="color:var(--text);text-decoration:underline dotted var(--muted);" onclick="focusPlayerJourney('${esc(fmtPlayer(r.player_name, r.player_short_id))}')" title="View this player's scenario journeys">${esc(fmtPlayer(r.player_name, r.player_short_id))}</a></td>
           <td>${esc(r.scenario_name)}${r.scenario_code ? ` <span class="code muted">(${esc(r.scenario_code)})</span>` : ""}</td>
           <td><span class="badge ${esc(r.status)}">${esc(r.status)}</span>${r.hidden ? ' <span class="badge lost">hidden</span>' : ""}</td>
           <td class="num">${r.days_played}</td>
@@ -522,8 +1332,8 @@
           <td class="num">${fmtDur(r.time_seconds)}</td>
           <td class="muted">${esc(r.platform)}</td>
           <td>
-            <button onclick="openRun('${esc(r.run_id)}')">Inspect</button>
-            <button onclick="toggleHide('${esc(r.run_id)}')">${r.hidden ? "Unhide" : "Hide"}</button>
+            <button class="small" onclick="openRun('${esc(r.run_id)}')">Inspect</button>
+            <button class="small" onclick="toggleHide('${esc(r.run_id)}')">${r.hidden ? "Unhide" : "Hide"}</button>
           </td>
         </tr>`).join("");
     }
@@ -531,15 +1341,15 @@
     async function openRun(runId) {
       const d = await fetchJSON(`/admin/api/runs/${runId}`);
       const r = d.run;
-      document.getElementById("modalTitle").textContent = `${r.player_name} — ${r.scenario_name} (${r.status})`;
+      document.getElementById("modalTitle").textContent = `${r.player_name} - ${r.scenario_name} (${r.status})`;
       const dayRows = (d.days || [])
         .map((x) => `<tr>
           <td class="num">${x.day_num}</td>
           <td class="num">${x.pop_earned}</td>
           <td class="num">${x.cash_earned}</td>
           <td>${x.won ? "WON" : x.busted ? `BUST (${esc(x.bust_reason || "noise")})` : "Clean"}</td>
-          <td>${x.iou_type ? `${esc(x.iou_type)} (-${x.iou_penalty})` : "—"}</td>
-          <td>${esc((x.cats_bought || []).join(", ") || "—")}</td>
+          <td>${x.iou_type ? `${esc(x.iou_type)} (-${x.iou_penalty})` : "-"}</td>
+          <td>${esc((x.cats_bought || []).join(", ") || "-")}</td>
           <td class="num">${x.tower_upgrades}</td>
         </tr>`).join("");
       const evRows = (d.events || [])
@@ -551,7 +1361,7 @@
           <td class="code muted" style="white-space:normal;">${esc(JSON.stringify(e.payload))}</td>
         </tr>`).join("");
       document.getElementById("modalBody").innerHTML = `
-        <p class="muted">Run ID: <span class="code">${esc(r.run_id)}</span> · Days: ${r.days_played} · Tower: ${r.final_tower_size} · Time: ${fmtDur(r.time_seconds)} · Final Deck (${(r.final_deck || []).length}): ${esc((r.final_deck || []).join(", "))}</p>
+        <p class="muted">Run ID: <span class="code">${esc(r.run_id)}</span> &middot; Days: ${r.days_played} &middot; Tower: ${r.final_tower_size} &middot; Time: ${fmtDur(r.time_seconds)} &middot; Final Deck (${(r.final_deck || []).length}): ${esc((r.final_deck || []).join(", "))}</p>
         <h3 style="color:var(--gold);margin:14px 0 6px;">Day Summaries</h3>
         <table><thead><tr><th class="num">Day</th><th class="num">Pop</th><th class="num">Cash</th><th>Outcome</th><th>IOU</th><th>Cats Bought</th><th class="num">Tower+</th></tr></thead><tbody>${dayRows || '<tr><td colspan="7" class="muted">No days logged.</td></tr>'}</tbody></table>
         <h3 style="color:var(--gold);margin:16px 0 6px;">Action Timeline (${(d.events || []).length} events)</h3>
@@ -569,35 +1379,131 @@
       await loadAll();
     }
 
-    async function loadAll() {
-      const sid = document.getElementById("scenarioFilter").value;
-      const q = sid !== "" ? `?scenario_id=${encodeURIComponent(sid)}` : "";
-      const includeHidden = document.getElementById("includeHiddenChk").checked;
-      const runsQ = `?limit=50&include_hidden=${includeHidden}${sid !== "" ? `&scenario_id=${encodeURIComponent(sid)}` : ""}`;
+    function buildScopeParams(extra = {}) {
+      const { sid, code } = getActiveFilter();
+      const params = new URLSearchParams();
+      if (code) {
+        params.set("scenario_id", "6");
+        params.set("scenario_code", code);
+      } else if (sid !== "") {
+        params.set("scenario_id", sid);
+      }
+      for (const [k, v] of Object.entries(extra)) {
+        if (v !== "" && v !== null && v !== undefined) {
+          params.set(k, String(v));
+        }
+      }
+      const qs = params.toString();
+      return qs ? `?${qs}` : "";
+    }
 
-      const [ov, scen, cats, risk, abil, runs] = await Promise.all([
-        fetchJSON("/admin/api/overview"),
+    async function loadJourneysOnly() {
+      const outcome = document.getElementById("journeyOutcomeFilter").value;
+      const includePostWin = document.getElementById("includePostWinChk").checked;
+      const q = buildScopeParams({
+        outcome,
+        include_post_win: includePostWin,
+        limit: 100,
+      });
+      const data = await fetchJSON(`/admin/api/player-journeys${q}`);
+      renderJourneys(data);
+    }
+
+    async function loadAll() {
+      const scopeQ = buildScopeParams();
+      const includeHidden = document.getElementById("includeHiddenChk").checked;
+      const runsQ = buildScopeParams({ limit: 50, include_hidden: includeHidden });
+      const journeyQ = buildScopeParams({
+        outcome: document.getElementById("journeyOutcomeFilter").value,
+        include_post_win: document.getElementById("includePostWinChk").checked,
+        limit: 100,
+      });
+
+      const [ov, scen, cats, journeys, risk, abil, runs] = await Promise.all([
+        fetchJSON(`/admin/api/overview${scopeQ}`),
         fetchJSON("/admin/api/scenarios"),
-        fetchJSON(`/admin/api/cats${q}`),
-        fetchJSON(`/admin/api/push-luck${q}`),
-        fetchJSON(`/admin/api/abilities${q}`),
+        fetchJSON(`/admin/api/cats${scopeQ}`),
+        fetchJSON(`/admin/api/player-journeys${journeyQ}`),
+        fetchJSON(`/admin/api/push-luck${scopeQ}`),
+        fetchJSON(`/admin/api/abilities${scopeQ}`),
         fetchJSON(`/admin/api/runs${runsQ}`),
       ]);
+
+      updateFilterChrome(ov.scenario_name);
       renderKPIs(ov);
       renderDailyChart(ov.daily_series || []);
       renderScenarios(scen);
       renderCats(cats);
+      renderJourneys(journeys);
       renderRisk(risk);
       renderAbilities(abil);
       renderRuns(runs);
     }
 
     document.getElementById("refreshBtn").addEventListener("click", loadAll);
-    document.getElementById("scenarioFilter").addEventListener("change", loadAll);
+    document.getElementById("scenarioFilter").addEventListener("change", () => {
+      const sid = document.getElementById("scenarioFilter").value;
+      const codeSel = document.getElementById("customCodeFilter");
+      codeSel.value = "";
+      codeSel.style.display = sid === "6" ? "inline-block" : "none";
+      expandedJourneyKeys.clear();
+      syncUrlFromFilter();
+      loadAll();
+    });
+    document.getElementById("customCodeFilter").addEventListener("change", () => {
+      expandedJourneyKeys.clear();
+      syncUrlFromFilter();
+      loadAll();
+    });
+    document.getElementById("clearFilterBtn").addEventListener("click", () => selectScenarioFilter(""));
+    document.getElementById("bannerClearBtn").addEventListener("click", () => selectScenarioFilter(""));
     document.getElementById("includeHiddenChk").addEventListener("change", loadAll);
+
+    document.querySelectorAll("#catFilterPills .pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#catFilterPills .pill-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        catFilterMode = btn.dataset.filter;
+        renderCatsTableBody();
+      });
+    });
+
+    document.querySelectorAll("#catsTable th.sortable").forEach((th) => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.sort;
+        if (catSortKey === key) {
+          catSortDir = catSortDir === "desc" ? "asc" : "desc";
+        } else {
+          catSortKey = key;
+          catSortDir = key === "cat" || key === "avg_first_buy_day" ? "asc" : "desc";
+        }
+        renderCatsTableBody();
+      });
+    });
+
+    document.getElementById("journeyOutcomeFilter").addEventListener("change", loadJourneysOnly);
+    document.getElementById("includePostWinChk").addEventListener("change", loadJourneysOnly);
+    document.getElementById("journeySort").addEventListener("change", renderJourneyList);
+    document.getElementById("journeySearch").addEventListener("input", renderJourneyList);
+    document.getElementById("expandAllJourneysBtn").addEventListener("click", () => {
+      (lastJourneysData?.journeys || []).forEach((j) => expandedJourneyKeys.add(journeyKey(j)));
+      renderJourneyList();
+    });
+    document.getElementById("collapseAllJourneysBtn").addEventListener("click", () => {
+      expandedJourneyKeys.clear();
+      renderJourneyList();
+    });
+
     document.getElementById("closeModalBtn").addEventListener("click", () => {
       document.getElementById("runModal").classList.remove("open");
     });
+    document.getElementById("runModal").addEventListener("click", (e) => {
+      if (e.target.id === "runModal") {
+        document.getElementById("runModal").classList.remove("open");
+      }
+    });
+
+    initFilterFromUrl();
     loadAll().catch((err) => {
       document.body.insertAdjacentHTML("beforeend", `<pre style="color:#f87171;padding:24px;">${esc(err)}</pre>`);
     });
