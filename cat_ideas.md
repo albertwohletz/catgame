@@ -20,6 +20,126 @@ Brainstorming doc for new cats in CatGame.
   - Jackpot — get a bunch of money
   - Additional rolls TBD
 
+### Reno Jackson Cat
+- Bonus for having different types of cats on the tree.
+- *Alt name / theme ideas:*
+  - **Calico Cat** — Multicolored coat; naturally rewards a diverse mix of cats.
+  - **Hipster Cat** — Hates duplicates; rewards unique cats only ("I liked them before they were popular").
+  - **Curator Cat / Cat Show Judge** — Scores your tower for displaying a variety of distinct breeds.
+  - **Sampler Cat / Potluck Cat** — Loves having a little bit of everything in the house.
+
+### ASMR Cat
+- Pays Popularity or Cash, reduced by X for each noisy cat in the tree (opposite of Rave / DJ Cat).
+- *Existing sprite in repo:* `sprites/cats/librarian_cat.png` fits this mechanic directly!
+- *Alt name / theme ideas:*
+  - **Librarian Cat** (`sprites/cats/librarian_cat.png`) — Collects dues in peace and quiet; loses value for every noisy cat disrupting the library.
+  - **Lo-Fi Cat** — Cozy window-seat study/chill vibes ruined by loud guests.
+  - **Spa Cat / Tea Cat** — High-end quiet retreat charging top dollar for serenity.
+  - **Nap Cat / Sleepy Cat** — Deep-sleep bonus that gets ruined by every noisy cat.
+
+### Sandman Cat
+- Next cat let into the house does not add noise.
+- *Alt name / theme ideas:*
+  - **Lullaby Cat** — Sings/purrs the next arrival to sleep before they can make noise.
+  - **Catnip Cat** — Hands fresh catnip at the door so the next cat strolls in totally mellowed out.
+  - **Slipper Cat / Socks Cat** — Gives fuzzy slippers to the next guest so they tiptoe in silently.
+  - **Doorman Cat / Velvet Rope Cat** — Gives the next guest a firm "keep it down" at the entrance.
+
+### Mic Drop Cat
+- Bonus if it's the last cat admitted in the day.
+- *Alt name / theme ideas:*
+  - **Headliner Cat / Encore Cat** — The grand finale act; big payoff only if they close the show.
+  - **Nightcap Cat / Pajama Cat** — "Last call!" — rewards wrapping up the day right after they arrive.
+  - **Fashionably Late Cat** — Loves making a grand final entrance; hates being upstaged by anyone after.
+  - **Closer Cat** — Comes in at the end to seal the day.
+
+### Bored Cat Yacht Club
+- Cat that's bought with Cash instead of Popularity.
+- *Alt name / theme ideas:*
+  - **Freelancer Cat / Contract Cat** — "Cash up front, no exposure" (funny riff on Popularity = exposure).
+  - **Mercenary Cat / Hired Paw** — Doesn't care how famous you are; only works for cold hard cash.
+  - **Bougie Cat / Fancy Feast Cat** (`sprites/cats/persian.png` fits well) — High-society guest that only responds to money.
+  - **Sellout Cat** — Skips the popularity contest and takes a direct cash buyout.
+
+### Bank Cat
+- Increases the maximum amount of money you can hold.
+- *Alt name / theme ideas:*
+  - **Vault Cat / Safe Cat** — Literally expands your cash storage capacity.
+  - **Briefcase Cat / Suit Cat** — Business cat lugging around extra cash capacity.
+  - **Treasure Chest Cat** — Overflowing gilded chest expanding your hoard.
+  - **ATM Cat / Wallet Cat** — Everyday money-holder vibe.
+
+### Roomba Charging Cat
+- If you bust today, start the next day with -1 noise.
+- *Existing sprite in repo:* `sprites/cats/roomba_cat.png`.
+- *Alt name / theme ideas:*
+  - **Roomba Cat / Clean-Up Cat** (`sprites/cats/roomba_cat.png`) — Sweeps up after a chaotic bust so tomorrow starts extra quiet.
+  - **Hangover Cat / Morning-After Cat** — Everyone is too wiped out after yesterday's wild bust to make noise today.
+  - **Firefighter Cat** — Cools down the chaos after a bust so the next day begins hushed.
+  - **Guilty Cat / Sorry Cat** — Feels bad about the bust and keeps everyone on their best behavior tomorrow.
+
+### Ice Cream Cat
+- Starts with high Popularity; every time it scores, permanently loses -1 Popularity.
+- *Alt name / theme ideas:*
+  - **Viral Cat / One-Hit Wonder Cat** — Massive initial hype/popularity that fades by 1 every time it appears again.
+  - **Snowcat / Popsicle Cat** — Literally melts a little smaller each time it scores.
+  - **Candle Cat** — Burns bright early, melts down shorter each time it scores.
+  - **Battery Cat** — Starts at 100% charge and drains every time it scores.
+
+### Investor Cat
+- Gains a bonus for cash in the bank at the start of the day.
+- *Alt name / theme ideas:*
+  - **Dragon Cat / Hoarder Cat** — Sleeps on a pile of gold; stronger the bigger your coin hoard.
+  - **Dividend Cat / Interest Cat** — Earns steady passive returns on your saved bankroll.
+  - **Tycoon Cat / Old Money Cat** (`sprites/cats/persian.png` fits well) — Only respects a healthy bank balance.
+  - **Gold Digger Cat** — Extra generous when you walk in with cash already in the bank.
+
+### Cash Equivalents of Popcorn Cat & Stretch Cat
+- **Popcorn Cat (Cash):** +$1 Cash per Chill Cat in the house.
+  - *Alt name / theme ideas:* **Barista Cat** / **Cat Cafe Cat** (sells lattes to lounging Chill Cats), **Bodega Cat** / **Snack Stand Cat** (sells treats to Chill Cats), **Busker Cat** / **Tip Jar Cat** (collects tips from Chill Cats).
+- **Stretch Cat (Cash):** +$1 Cash per empty spot in the cat tree.
+  - *Alt name / theme ideas:* **Landlord Cat** / **Realtor Cat** / **Airbnb Cat** (rents out vacant slots on the tree), **Parking Meter Cat** (charges for open spaces), **Minimalist Cat** / **Feng Shui Cat** (luxury open-floor-plan vibe).
+
+### Scaredy Cat
+- Leaves whenever noise enters the tower (though if noise <= 0 it will stay).
+- *Alt name / theme ideas:*
+  - **Scaredy Cat** — Already a classic, immediately readable cat phrase.
+  - **Cucumber Cat** — Iconic startled-cat meme; bolts at the slightest noise.
+  - **Under-the-Bed Cat / Hidey Cat** — Darts straight under the bed the moment a noisy cat enters.
+  - **Ghost Cat** — Literally ghosts the party as soon as things get loud.
+
+### Piggy Bank
+- 1 Cash, +2 Cash "Stored" on entry. Can smash and remove from deck permanently to get the stored cash.
+- *Alt name / theme ideas:*
+  - **Piñata Cat** — Fills up with treats/cash each entry, then you smash it permanently for the payout.
+  - **Lucky Bank Cat / Porcelain Cat** (`sprites/cats/fat_lucky_cat.png` fits well) — Ceramic maneki-neko coin bank you shatter to cash out.
+  - **Trust Fund Cat / 401k Cat** — Builds up a nest egg over visits until you cash out permanently.
+  - **Loot Cat / Bounty Cat** — Stacks up a treasure cache until you crack it open.
+
+### Sphinx Cat
+- Passive: Cannot be fetched, booted, or swapped; must walk through the door on its own.
+- *Alt name / theme ideas:*
+  - **Statue Cat / Gargoyle Cat** — Solid stone; completely immovable by abilities.
+  - **Boulder Cat / Chonk Cat** — Too heavy and stubborn to fetch, boot, or swap.
+  - **Loaf Cat** — Locked in pure loaf mode; goes nowhere until it feels like moving.
+  - **Aloof Cat / Independent Cat** — Classic cat energy: "You can't make me do anything; I'll walk in when I want."
+
+### Bonsai Cat
+- *(Normal, 7 Pop · 0 Pop, $0)* — Passive: Gains +1 permanent Pop each clean day it ends still outside.
+- *Alt name / theme ideas:*
+  - **Sprout Cat / Potted Cat** — Cozy plant-growth theme (grows steadily while left undisturbed outside).
+  - **Fine Wine Cat / Sourdough Cat** — Ages/rises outside; gets better every clean day you let it cook.
+  - **Training Montage Cat / Hermit Cat** — Trains solo outside and returns stronger each day.
+  - **Seedling Cat / Sunbathing Cat** — Soaks up sun outside to grow stronger before ever coming in.
+
+### Hangry Cat
+- +1 Noise if banked cash < $X.
+- *Alt name / theme ideas:*
+  - **Empty Bowl Cat / 3 AM Cat** — Screams at the food bowl (+1 Noise) when you're too broke to refill it.
+  - **Rent-Due Cat / Loan Shark Cat** — Bangs on the door (+1 Noise) if your cash balance is below $X.
+  - **Diva Cat / Prima Donna Cat** — Throws a loud tantrum if the house doesn't look flush with cash.
+  - **Critic Cat / Yelp Cat** — Makes a scene if the venue feels underfunded.
+
 ---
 
 ## AI Ideas

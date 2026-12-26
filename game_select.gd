@@ -435,6 +435,8 @@ func _setup_profile_modal() -> void:
 		if c != null:
 			catalogue_cats.append(c)
 	profile_modal.setup(catalogue_cats)
+	if profile_modal.has_signal("profile_saved") and not profile_modal.profile_saved.is_connected(_on_profile_saved):
+		profile_modal.profile_saved.connect(_on_profile_saved)
 
 func open_profile() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
@@ -671,10 +673,39 @@ func _update_custom_controls_state() -> void:
 func _ready() -> void:
 	_apply_theme()
 	_setup_custom_scenario_ui()
+	if SaveManager.has_signal("stats_synced") and not SaveManager.stats_synced.is_connected(_on_stats_synced):
+		SaveManager.stats_synced.connect(_on_stats_synced)
 	refresh_scenario_list_labels()
 	
 	$ScenarioList.select(0)
 	_on_scenario_list_item_selected(0)
+	_refresh_stats_from_backend()
+
+
+func _refresh_stats_from_backend() -> void:
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc != null and bc.has_method("fetch_player_stats"):
+		bc.fetch_player_stats()
+
+
+func _on_stats_synced() -> void:
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	refresh_scenario_list_labels()
+	set_stats(SaveManager.get_stats_for_scenario(selected_scenario))
+
+
+func _on_profile_saved() -> void:
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	_on_stats_synced()
+	scores.clear()
+	custom_scores.clear()
+	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
+		if is_custom_selection_valid() and not selected_scenario_code.is_empty():
+			_ensure_custom_leaderboard_loaded(selected_scenario_code)
+	else:
+		_ensure_leaderboard_loaded(selected_scenario)
 
 func format_scenario_list_entry(scenario_id: int) -> String:
 	var base_name: String = GameConstants.SCENARIO_NAMES.get(scenario_id, "Scenario %d" % (scenario_id + 1))
@@ -869,11 +900,14 @@ func fetch_custom_scores(code: String):
 
 func _init_leaderboard_columns(leaderboard: Tree) -> TreeItem:
 	leaderboard.clear()
+	leaderboard.set_column_expand(0, true)
 	leaderboard.set_column_expand(1, false)
 	leaderboard.set_column_expand(2, true)
-	leaderboard.set_column_expand(0, true)
+	leaderboard.set_column_expand_ratio(0, 3)
+	leaderboard.set_column_expand_ratio(2, 2)
+	leaderboard.set_column_custom_minimum_width(1, 185)
 	leaderboard.set_column_title(0, "Name")
-	leaderboard.set_column_title(1, "Days Left")
+	leaderboard.set_column_title(1, "Fastest Clear")
 	leaderboard.set_column_title(2, "Date")
 	var root_item = leaderboard.create_item()
 	leaderboard.hide_root = true
@@ -905,7 +939,10 @@ func _populate_leaderboard_tree(highscores: Array) -> void:
 	for score in highscores:
 		var new_score = leaderboard.create_item(root_item)
 		new_score.set_text(0, str(score.get("player_name", "")))
-		new_score.set_text(1, str(int(score.get("days_left", score.get("score", 0)))))
+		var clear_days: int = int(score.get("days_played", 0))
+		if clear_days <= 0:
+			clear_days = GameConstants.MAX_DAYS - int(score.get("days_left", score.get("score", 0)))
+		new_score.set_text(1, "%d %s" % [clear_days, "day" if clear_days == 1 else "days"])
 		var ts = float(score.get("timestamp", 0))
 		new_score.set_text(2, Time.get_date_string_from_unix_time(ts / 1000.0) if ts > 0.0 else "")
 

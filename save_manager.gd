@@ -10,6 +10,8 @@ const CATALOGUE_PATH = "user://catalogue.json"
 const NAME_PATH = "user://name.text"
 const CAT_PATH = "user://cat.text"
 
+signal stats_synced
+
 var username = ""
 var won_cats: Dictionary = {}
 var settings_data: Dictionary = {
@@ -423,6 +425,52 @@ func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
 
 	# IMPORTANT: After changing the data, we must save it to disk.
 	save_stats()
+
+
+func apply_remote_stats(data: Dictionary, replace_empty_names: bool = false) -> void:
+	if data.is_empty():
+		return
+
+	var remote_scenarios = data.get("scenarios", null)
+	if remote_scenarios is Dictionary:
+		var updated_stats: Dictionary = {}
+		for sid in range(GameConstants.MAX_SCENARIO_ID + 1):
+			var key = str(sid)
+			var raw = remote_scenarios.get(key, {})
+			if raw is Dictionary:
+				updated_stats[key] = {
+					"wins": int(raw.get("wins", 0)),
+					"losses": int(raw.get("losses", 0)),
+					"current_streak": int(raw.get("current_streak", 0)),
+					"best_streak": int(raw.get("best_streak", 0)),
+					"fastest_clear": int(raw.get("fastest_clear", -1)),
+				}
+			else:
+				updated_stats[key] = _default_scenario_stats()
+		stats_data = updated_stats
+		_ensure_all_scenario_keys()
+		save_stats()
+
+	var remote_cats = data.get("won_cats", null)
+	if remote_cats is Dictionary:
+		var updated_cats: Dictionary = {}
+		for k in remote_cats.keys():
+			var cnt = int(remote_cats[k])
+			if cnt > 0:
+				updated_cats[str(k)] = cnt
+		won_cats = updated_cats
+		save_catalogue()
+
+	if data.has("display_name"):
+		var remote_user = str(data.get("display_name", "")).strip_edges()
+		if not remote_user.is_empty() or replace_empty_names:
+			save_username(remote_user)
+	if data.has("cat_name"):
+		var remote_cat = str(data.get("cat_name", "")).strip_edges()
+		if not remote_cat.is_empty() or replace_empty_names:
+			save_catname(remote_cat)
+
+	emit_signal("stats_synced")
 
 
 func sync_profile_to_backend() -> void:

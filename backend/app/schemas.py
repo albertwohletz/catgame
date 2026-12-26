@@ -110,6 +110,22 @@ class PlayerProfileResponse(BaseModel):
     cat_name: str
 
 
+class ScenarioStatsOut(BaseModel):
+    wins: int = 0
+    losses: int = 0
+    current_streak: int = 0
+    best_streak: int = 0
+    fastest_clear: int = -1
+
+
+class PlayerStatsResponse(BaseModel):
+    player_id: uuid.UUID
+    display_name: str
+    cat_name: str
+    scenarios: Dict[str, ScenarioStatsOut]
+    won_cats: Dict[str, int]
+
+
 class RecoverRequest(BaseModel):
     recovery_code: str = Field(..., min_length=1, max_length=64)
     platform: str = "unknown"

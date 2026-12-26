@@ -27,6 +27,7 @@ func get_tests() -> Array[String]:
 		"test_run_stats_daily_history_shop_undo_and_winning_board",
 		"test_game_over_stats_tab_toggle_and_25_day_graph",
 		"test_backend_telemetry_actions_and_restart_abandon",
+		"test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -494,7 +495,7 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	bc.reset()
 	gs.custom_scores.clear()
 	bc.custom_leaderboard_responses[saved_code] = [
-		{"player_name": "FriendCat", "days_left": 10, "timestamp": 1700000000000}
+		{"player_name": "FriendCat", "days_left": 6, "timestamp": 1700000000000}
 	]
 	gs.get_cats_from_code(saved_code.to_lower().replace("-", ""))
 	await wait_frames(2)
@@ -503,7 +504,10 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_false(gs.get_node("Button").disabled)
 	assert_true(gs.get_node("Leaderboard/Tree").visible, "Valid custom scenario displays its shared leaderboard")
 	assert_true(bc.fetched_custom_boards.has(saved_code), "Valid custom scenario fetches custom leaderboard by canonical code")
-	assert_eq(gs.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(0), "FriendCat", "Custom leaderboard renders friend score")
+	var lb_tree: Tree = gs.get_node("Leaderboard/Tree")
+	assert_eq(lb_tree.get_column_title(1), "Fastest Clear", "Leaderboard column header displays Fastest Clear")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "FriendCat", "Custom leaderboard renders friend score")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "19 days", "6 days left renders as 19 days fastest clear")
 
 	# Legacy Base64 code backwards compatibility
 	var legacy_mask: int = gs.decode_short_bitmask(saved_code)
@@ -1000,3 +1004,60 @@ func test_backend_telemetry_actions_and_restart_abandon() -> void:
 	assert_eq(bc.started_runs.size(), 2, "Restarting starts a new backend run")
 
 	await free_node(main)
+
+
+func test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+
+	# 1. Local browser fallback works when DB is unreachable (remote_stats_response empty)
+	sm.update_after_game(0, true, 22)
+	var gs_offline = GameSelectScene.instantiate()
+	tree.root.add_child(gs_offline)
+	await wait_frames(3)
+	assert_true(bc.stats_fetch_count >= 1, "GameSelect attempts to read stats from DB first")
+	assert_eq(sm.get_stats_for_scenario(0)["wins"], 1, "Offline fallback preserves local wins")
+	assert_contains(gs_offline.get_node("YourStats/Stats").text, "22 days", "Offline fallback renders local fastest clear")
+	await free_node(gs_offline)
+
+	# 2. When DB responds, DB stats take precedence over stale local browser stats
+	bc.reset()
+	bc.remote_stats_response = {
+		"display_name": "DbPlayer",
+		"cat_name": "DbCat",
+		"scenarios": {
+			"0": {"wins": 3, "losses": 1, "current_streak": 2, "best_streak": 2, "fastest_clear": 14},
+			"3": {"wins": 1, "losses": 0, "current_streak": 1, "best_streak": 1, "fastest_clear": 18},
+		},
+		"won_cats": {"Chill Cat": 4, "Fortune Cat": 2},
+	}
+	var gs_online = GameSelectScene.instantiate()
+	tree.root.add_child(gs_online)
+	await wait_frames(3)
+	assert_eq(sm.get_stats_for_scenario(0)["wins"], 3, "DB stats override local wins")
+	assert_eq(sm.get_stats_for_scenario(0)["fastest_clear"], 14, "DB stats override local fastest clear")
+	assert_eq(sm.get_cat_win_count("Fortune Cat"), 2, "DB sync populates Cat-alogue won_cats")
+	assert_eq(sm.get_username(), "DbPlayer", "DB sync updates username")
+	assert_contains(gs_online.get_node("YourStats/Stats").text, "14 days", "YourStats panel updates live after DB sync")
+	assert_contains(gs_online.get_node("ScenarioCard/ScenarioHeader").text, "(2 / 10 ✓)", "Scenario header count updates from DB")
+
+	# 3. Saving a leaderboard name in ProfileModal immediately refreshes the Scenario Leaderboard
+	bc.fetched_preset_boards.clear()
+	bc.preset_leaderboard_responses[0] = [
+		{"player_name": "RenamedCat", "days_left": 11, "days_played": 14, "timestamp": 1700000000000}
+	]
+	gs_online.open_profile()
+	await wait_frames(1)
+	var pm = gs_online.profile_modal
+	pm.get_node("ProfilePanel/NamesCard/PlayerNameEdit").text = "RenamedCat"
+	pm.get_node("ProfilePanel/NamesCard/SaveNamesButton").emit_signal("pressed")
+	await wait_frames(3)
+	assert_true(bc.fetched_preset_boards.has(0), "Saving profile name re-fetches active scenario leaderboard")
+	assert_eq(gs_online.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(0), "RenamedCat")
+	assert_eq(gs_online.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(1), "14 days")
+
+	sm.reset()
+	bc.reset()
+	await free_node(gs_online)

@@ -9,6 +9,11 @@ const IDENTITY_PATH: String = "user://backend_identity.json"
 const CONFIG_PATH: String = "user://backend_config.json"
 
 signal identity_ready(recovery_code: String)
+signal registration_completed(ok: bool)
+signal stats_loaded(data: Dictionary)
+signal stats_fetch_completed(result: Dictionary)
+signal run_finished(status: String, ok: bool)
+signal profile_synced(ok: bool)
 
 var api_base_url: String = DEFAULT_API_BASE_URL
 var enabled: bool = true
@@ -21,6 +26,9 @@ var active_run_id: String = ""
 var _registering: bool = false
 var _starting_run: bool = false
 var _flushing: bool = false
+var _finishing_run: bool = false
+var _syncing_profile: bool = false
+var _fetching_stats: bool = false
 var _run_start_ms: int = 0
 var _event_seq: int = 0
 var _pending_events: Array[Dictionary] = []
@@ -35,7 +43,10 @@ func _ready() -> void:
 	_load_identity()
 	_install_web_beacon_hook()
 	if is_configured():
-		ensure_registered()
+		if player_token.is_empty():
+			ensure_registered()
+		else:
+			fetch_player_stats()
 
 
 func is_configured() -> bool:
@@ -195,6 +206,7 @@ func ensure_registered() -> void:
 	if not player_token.is_empty():
 		return
 	if _registering:
+		await registration_completed
 		return
 	_registering = true
 	var uname = SaveManager.get_username().strip_edges() if has_node("/root/SaveManager") else ""
@@ -210,16 +222,51 @@ func ensure_registered() -> void:
 		false
 	)
 	_registering = false
-	if res["ok"]:
+	var ok := bool(res["ok"])
+	if ok:
 		var d: Dictionary = res["data"]
 		player_id = str(d.get("player_id", ""))
 		player_token = str(d.get("token", ""))
 		recovery_code = str(d.get("recovery_code", ""))
 		_save_identity()
 		emit_signal("identity_ready", recovery_code)
+	emit_signal("registration_completed", ok)
+	if ok:
 		if _pending_profile_sync:
 			_pending_profile_sync = false
 			sync_profile(SaveManager.get_username(), SaveManager.get_catname())
+		fetch_player_stats()
+
+
+func fetch_player_stats(replace_empty_names: bool = false) -> Dictionary:
+	if not is_configured():
+		return {"ok": false, "data": {}, "error": "Backend not configured"}
+	if player_token.is_empty():
+		await ensure_registered()
+	if player_token.is_empty():
+		return {"ok": false, "data": {}, "error": "Not registered"}
+
+	while _finishing_run:
+		await run_finished
+
+	if _fetching_stats and not replace_empty_names:
+		return await stats_fetch_completed
+
+	_fetching_stats = true
+	var res = await _http_json(HTTPClient.METHOD_GET, "/v1/players/me/stats", null, true)
+	_fetching_stats = false
+
+	var out: Dictionary
+	if res["ok"]:
+		var d: Dictionary = res["data"]
+		if has_node("/root/SaveManager") and SaveManager.has_method("apply_remote_stats"):
+			SaveManager.apply_remote_stats(d, replace_empty_names)
+		emit_signal("stats_loaded", d)
+		out = {"ok": true, "data": d, "error": ""}
+	else:
+		out = {"ok": false, "data": {}, "error": str(res.get("error", "Could not fetch stats"))}
+	emit_signal("stats_fetch_completed", out)
+	return out
 
 
 func sync_profile(display_name: String, cat_name: String) -> void:
@@ -227,9 +274,10 @@ func sync_profile(display_name: String, cat_name: String) -> void:
 		return
 	if player_token.is_empty():
 		_pending_profile_sync = true
-		ensure_registered()
+		await ensure_registered()
 		return
-	await _http_json(
+	_syncing_profile = true
+	var res = await _http_json(
 		HTTPClient.METHOD_PATCH,
 		"/v1/players/me",
 		{
@@ -238,6 +286,8 @@ func sync_profile(display_name: String, cat_name: String) -> void:
 		},
 		true
 	)
+	_syncing_profile = false
+	emit_signal("profile_synced", bool(res["ok"]))
 
 
 func recover_account(code: String) -> Dictionary:
@@ -264,10 +314,10 @@ func recover_account(code: String) -> Dictionary:
 	var restored_user = str(d.get("display_name", "")).strip_edges()
 	var restored_cat = str(d.get("cat_name", "")).strip_edges()
 	if has_node("/root/SaveManager"):
-		if not restored_user.is_empty():
-			SaveManager.save_username(restored_user)
-		if not restored_cat.is_empty():
-			SaveManager.save_catname(restored_cat)
+		SaveManager.save_username(restored_user)
+		SaveManager.save_catname(restored_cat)
+
+	await fetch_player_stats(true)
 
 	return {
 		"ok": true,
@@ -475,7 +525,13 @@ func _finish_run_async(status: String, summary: Dictionary) -> void:
 		"events": events_batch,
 		"days": days_batch,
 	}
-	await _http_json(HTTPClient.METHOD_POST, "/v1/runs/%s/finish" % run_id, payload, true)
+	_finishing_run = true
+	var res = await _http_json(HTTPClient.METHOD_POST, "/v1/runs/%s/finish" % run_id, payload, true)
+	_finishing_run = false
+	var ok := bool(res["ok"])
+	emit_signal("run_finished", status, ok)
+	if ok and (status == "won" or status == "lost"):
+		fetch_player_stats()
 
 
 func _normalize_leaderboard_scores(data: Dictionary) -> Array:
@@ -500,6 +556,10 @@ func _normalize_leaderboard_scores(data: Dictionary) -> Array:
 func fetch_preset_leaderboard(scenario_id: int, limit: int = 50) -> Array:
 	if not is_configured():
 		return []
+	while _finishing_run:
+		await run_finished
+	while _syncing_profile:
+		await profile_synced
 	var res = await _http_json(
 		HTTPClient.METHOD_GET,
 		"/v1/leaderboards/preset/%d?limit=%d" % [scenario_id, limit],
@@ -515,6 +575,10 @@ func fetch_custom_leaderboard(scenario_code: String, limit: int = 50) -> Array:
 	var trimmed = scenario_code.strip_edges()
 	if not is_configured() or trimmed.is_empty():
 		return []
+	while _finishing_run:
+		await run_finished
+	while _syncing_profile:
+		await profile_synced
 	var res = await _http_json(
 		HTTPClient.METHOD_GET,
 		"/v1/leaderboards/custom/%s?limit=%d" % [trimmed.uri_encode(), limit],

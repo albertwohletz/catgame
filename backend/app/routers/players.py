@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import Counter
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -16,12 +18,15 @@ from app.auth import (
 from app.db import get_db
 from app.models import Player, PlayerToken, Run, utcnow
 from app.schemas import (
+    MAX_SCENARIO_ID,
     PlayerProfileResponse,
+    PlayerStatsResponse,
     PlayerUpdateRequest,
     RecoverRequest,
     RecoverResponse,
     RegisterRequest,
     RegisterResponse,
+    ScenarioStatsOut,
 )
 
 router = APIRouter(prefix="/v1/players", tags=["players"])
@@ -80,6 +85,68 @@ def get_me(player: Player = Depends(get_current_player), db: Session = Depends(g
         player_id=player.id,
         display_name=player.display_name,
         cat_name=player.cat_name,
+    )
+
+
+@router.get(
+    "/me/stats",
+    response_model=PlayerStatsResponse,
+    dependencies=[Depends(rate_limit("player_stats", max_requests=120, window_seconds=60))],
+)
+def get_my_stats(player: Player = Depends(get_current_player), db: Session = Depends(get_db)) -> PlayerStatsResponse:
+    runs = db.scalars(
+        select(Run)
+        .where(
+            Run.player_id == player.id,
+            Run.hidden.is_(False),
+            Run.status.in_(["won", "lost"]),
+        )
+        .order_by(Run.completed_at.asc(), Run.started_at.asc(), Run.id.asc())
+    ).all()
+
+    scenarios: dict[str, dict[str, int]] = {
+        str(sid): {
+            "wins": 0,
+            "losses": 0,
+            "current_streak": 0,
+            "best_streak": 0,
+            "fastest_clear": -1,
+        }
+        for sid in range(MAX_SCENARIO_ID + 1)
+    }
+    won_cats: Counter[str] = Counter()
+
+    for r in runs:
+        key = str(r.scenario_id)
+        if key not in scenarios:
+            scenarios[key] = {
+                "wins": 0,
+                "losses": 0,
+                "current_streak": 0,
+                "best_streak": 0,
+                "fastest_clear": -1,
+            }
+        st = scenarios[key]
+        if r.status == "won":
+            st["wins"] += 1
+            st["current_streak"] += 1
+            if st["current_streak"] > st["best_streak"]:
+                st["best_streak"] = st["current_streak"]
+            if r.days_played > 0 and (st["fastest_clear"] == -1 or r.days_played < st["fastest_clear"]):
+                st["fastest_clear"] = int(r.days_played)
+            for cname in {str(c).strip() for c in (r.final_deck or []) if str(c).strip()}:
+                won_cats[cname] += 1
+        elif r.status == "lost":
+            st["losses"] += 1
+            st["current_streak"] = 0
+
+    db.commit()
+    return PlayerStatsResponse(
+        player_id=player.id,
+        display_name=player.display_name,
+        cat_name=player.cat_name,
+        scenarios={k: ScenarioStatsOut(**v) for k, v in scenarios.items()},
+        won_cats={k: int(v) for k, v in sorted(won_cats.items())},
     )
 
 

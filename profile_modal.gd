@@ -292,6 +292,8 @@ func _build_ui() -> void:
 	var bc = get_node_or_null("/root/BackendClient")
 	if bc != null and bc.has_signal("identity_ready") and not bc.identity_ready.is_connected(_on_identity_ready):
 		bc.identity_ready.connect(_on_identity_ready)
+	if SaveManager.has_signal("stats_synced") and not SaveManager.stats_synced.is_connected(_on_stats_synced):
+		SaveManager.stats_synced.connect(_on_stats_synced)
 
 	# Bottom: Cat-alogue Header & Filter Tabs
 	_catalogue_header = Label.new()
@@ -539,6 +541,15 @@ func _refresh_catalogue_cards() -> void:
 func _on_identity_ready(_code: String) -> void:
 	_refresh_recovery_code()
 
+func _on_stats_synced() -> void:
+	if not is_instance_valid(self) or not visible:
+		return
+	_player_name_edit.text = SaveManager.get_username()
+	_cat_name_edit.text = SaveManager.get_catname()
+	_refresh_greeting()
+	_refresh_career_stats()
+	_refresh_catalogue_cards()
+
 func _refresh_recovery_code() -> void:
 	if not is_instance_valid(_recovery_code_lbl):
 		return
@@ -596,11 +607,13 @@ func _on_save_names_pressed() -> void:
 	var new_cat = _cat_name_edit.text.strip_edges()
 	SaveManager.save_username(new_user)
 	SaveManager.save_catname(new_cat)
-	var bc = get_node_or_null("/root/BackendClient")
-	if bc != null and bc.has_method("sync_profile"):
-		bc.sync_profile(new_user, new_cat)
 	_refresh_greeting()
 	_save_status_lbl.text = "Saved ✓"
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc != null and bc.has_method("sync_profile"):
+		await bc.sync_profile(new_user, new_cat)
+		if not is_instance_valid(self):
+			return
 	emit_signal("profile_saved")
 
 func _on_copy_recovery_pressed() -> void:
@@ -642,6 +655,8 @@ func _on_link_device_pressed() -> void:
 		_cat_name_edit.text = SaveManager.get_catname()
 		_link_code_edit.text = ""
 		_refresh_greeting()
+		_refresh_career_stats()
+		_refresh_catalogue_cards()
 		_refresh_recovery_code()
 		_link_status_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM)
 		_link_status_lbl.text = "Device Linked ✓"

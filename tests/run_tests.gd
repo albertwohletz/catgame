@@ -16,6 +16,8 @@ class MockBackendClient extends Node:
 	var preset_leaderboard_responses: Dictionary = {}
 	var custom_leaderboard_responses: Dictionary = {}
 	var recover_responses: Dictionary = {}
+	var remote_stats_response: Dictionary = {}
+	var stats_fetch_count: int = 0
 
 	func reset() -> void:
 		recovery_code = "CAT-TEST-2345-ABCD"
@@ -31,9 +33,21 @@ class MockBackendClient extends Node:
 		preset_leaderboard_responses.clear()
 		custom_leaderboard_responses.clear()
 		recover_responses.clear()
+		remote_stats_response.clear()
+		stats_fetch_count = 0
 
 	func get_recovery_code() -> String:
 		return recovery_code
+
+	func fetch_player_stats(replace_empty_names: bool = false) -> Dictionary:
+		stats_fetch_count += 1
+		await get_tree().process_frame
+		if not remote_stats_response.is_empty():
+			var sm = get_tree().root.get_node_or_null("SaveManager")
+			if sm != null and sm.has_method("apply_remote_stats"):
+				sm.apply_remote_stats(remote_stats_response, replace_empty_names)
+			return {"ok": true, "data": remote_stats_response, "error": ""}
+		return {"ok": false, "data": {}, "error": "Offline mock"}
 
 	func sync_profile(display_name: String, cat_name: String) -> void:
 		synced_profiles.append({"display_name": display_name, "cat_name": cat_name})
@@ -91,6 +105,8 @@ class MockBackendClient extends Node:
 		return custom_leaderboard_responses.get(scenario_code, [])
 
 class TestSaveManager extends Node:
+	signal stats_synced
+
 	var username: String = ""
 	var catname: String = ""
 	var manual_uploads: Array = []
@@ -227,6 +243,49 @@ class TestSaveManager extends Node:
 	func get_stats_for_scenario(scenario_id: int):
 		var key = str(scenario_id)
 		return stats_data.get(key, null)
+
+	func apply_remote_stats(data: Dictionary, replace_empty_names: bool = false) -> void:
+		if data.is_empty():
+			return
+		var remote_scenarios = data.get("scenarios", null)
+		if remote_scenarios is Dictionary:
+			var updated: Dictionary = {}
+			for i in range(12):
+				var key = str(i)
+				var raw = remote_scenarios.get(key, {})
+				if raw is Dictionary:
+					updated[key] = {
+						"current_streak": int(raw.get("current_streak", 0)),
+						"best_streak": int(raw.get("best_streak", 0)),
+						"fastest_clear": int(raw.get("fastest_clear", -1)),
+						"wins": int(raw.get("wins", 0)),
+						"losses": int(raw.get("losses", 0)),
+					}
+				else:
+					updated[key] = {
+						"current_streak": 0,
+						"best_streak": 0,
+						"fastest_clear": -1,
+						"wins": 0,
+						"losses": 0,
+					}
+			stats_data = updated
+		var remote_cats = data.get("won_cats", null)
+		if remote_cats is Dictionary:
+			won_cats = {}
+			for k in remote_cats.keys():
+				var cnt = int(remote_cats[k])
+				if cnt > 0:
+					won_cats[str(k)] = cnt
+		if data.has("display_name"):
+			var ru = str(data.get("display_name", "")).strip_edges()
+			if not ru.is_empty() or replace_empty_names:
+				save_username(ru)
+		if data.has("cat_name"):
+			var rc = str(data.get("cat_name", "")).strip_edges()
+			if not rc.is_empty() or replace_empty_names:
+				save_catname(rc)
+		emit_signal("stats_synced")
 
 	func get_max_unlocked_scenario() -> int:
 		for i in range(6):

@@ -133,6 +133,77 @@ def test_player_registration_update_and_multi_device_recovery(client: TestClient
     assert client.post("/v1/players/recover", json={"recovery_code": "CAT-2222-3333-4444"}).status_code == 404
 
 
+def test_player_stats_endpoint_streaks_catalogue_and_device_sync(client: TestClient) -> None:
+    # Unauthenticated request rejected
+    assert client.get("/v1/players/me/stats").status_code == 401
+
+    p1 = _register(client, display_name="StatCat", cat_name="Mochi")
+    h1 = {"X-Player-Token": p1["token"]}
+
+    # Fresh player returns empty zeros for all 12 scenarios + empty won_cats
+    empty = client.get("/v1/players/me/stats", headers=h1)
+    assert empty.status_code == 200, empty.text
+    ed = empty.json()
+    assert ed["display_name"] == "StatCat"
+    assert ed["cat_name"] == "Mochi"
+    assert ed["scenarios"]["0"] == {
+        "wins": 0,
+        "losses": 0,
+        "current_streak": 0,
+        "best_streak": 0,
+        "fastest_clear": -1,
+    }
+    assert ed["won_cats"] == {}
+
+    def _finish(scenario_id: int, status: str, days_played: int, deck: list[str] | None = None) -> str:
+        r = client.post("/v1/runs", headers=h1, json={"scenario_id": scenario_id})
+        assert r.status_code == 201
+        rid = r.json()["run_id"]
+        f = client.post(
+            f"/v1/runs/{rid}/finish",
+            headers=h1,
+            json={
+                "status": status,
+                "days_played": days_played,
+                "winning_stars": 4 if status == "won" else 0,
+                "final_deck": deck or [],
+            },
+        )
+        assert f.status_code == 200, f.text
+        return rid
+
+    # Scenario 0: W(18), W(15), L(25), W(20), restarted(5) -> 3W/1L, current_streak=1, best_streak=2, fastest=15
+    _finish(0, "won", 18, ["Chill Cat", "Chill Cat", "Fortune Cat"])
+    _finish(0, "won", 15, ["Chill Cat", "Party Cat"])
+    _finish(0, "lost", 25, ["Chill Cat"])
+    _finish(0, "won", 20, ["Fortune Cat", "Party Cat"])
+    _finish(0, "restarted", 5, ["Chill Cat"])
+    # Hidden win should be excluded from player stats
+    hidden_id = _finish(3, "won", 12, ["Pirate Cat"])
+    client.post(f"/admin/api/runs/{hidden_id}/hide", auth=_admin_auth(), json={"hidden": True})
+
+    st_res = client.get("/v1/players/me/stats", headers=h1)
+    assert st_res.status_code == 200, st_res.text
+    st = st_res.json()
+    assert st["scenarios"]["0"] == {
+        "wins": 3,
+        "losses": 1,
+        "current_streak": 1,
+        "best_streak": 2,
+        "fastest_clear": 15,
+    }
+    assert st["scenarios"]["3"]["wins"] == 0
+    # Duplicate Chill Cat in a single run counts once per win (2 wins total)
+    assert st["won_cats"] == {"Chill Cat": 2, "Fortune Cat": 2, "Party Cat": 2}
+
+    # Linking a second device gives it the exact same DB stats
+    rec = client.post("/v1/players/recover", json={"recovery_code": p1["recovery_code"], "platform": "web_mobile"})
+    assert rec.status_code == 200
+    st2 = client.get("/v1/players/me/stats", headers={"X-Player-Token": rec.json()["token"]}).json()
+    assert st2["scenarios"]["0"] == st["scenarios"]["0"]
+    assert st2["won_cats"] == st["won_cats"]
+
+
 def test_run_lifecycle_flush_idempotency_beacon_and_validation(client: TestClient) -> None:
     p1 = _register(client, display_name="PlayerOne")
     p2 = _register(client, display_name="PlayerTwo")
