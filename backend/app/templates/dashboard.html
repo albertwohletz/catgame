@@ -625,6 +625,29 @@
 
     <section class="card">
       <h2>
+        Players &amp; Recovery Codes
+        <input type="search" id="playerSearch" placeholder="Search name, cat, or CAT-XXXX..." style="min-width:260px;" />
+      </h2>
+      <table id="playersTable">
+        <thead>
+          <tr>
+            <th>Player Name</th>
+            <th>Favorite Cat</th>
+            <th>Recovery Code</th>
+            <th class="num">Runs</th>
+            <th class="num">Wins</th>
+            <th class="num">Devices</th>
+            <th>Last Seen</th>
+            <th>Created</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>
         Recent Runs
         <label style="font-size:0.82rem;color:var(--muted);font-weight:400;">
           <input type="checkbox" id="includeHiddenChk" /> Include hidden
@@ -1409,6 +1432,45 @@
       renderJourneys(data);
     }
 
+    function renderPlayers(data) {
+      const tbody = document.querySelector("#playersTable tbody");
+      const rows = data.players || [];
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="muted">No matching players.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows
+        .map((p) => `<tr>
+          <td>${esc(p.display_name)}</td>
+          <td class="muted">${esc(p.cat_name || "-")}</td>
+          <td class="code" style="color:var(--gold);font-weight:600;">${esc(p.recovery_code)}</td>
+          <td class="num">${p.total_runs}</td>
+          <td class="num">${p.wins}</td>
+          <td class="num">${p.linked_devices}</td>
+          <td class="muted">${esc(fmtTime(p.last_seen_at))}</td>
+          <td class="muted">${esc(fmtTime(p.created_at))}</td>
+          <td><button class="small" onclick="copyRecoveryCode('${esc(p.recovery_code)}', this)">Copy Code</button></td>
+        </tr>`).join("");
+    }
+
+    async function copyRecoveryCode(code, btn) {
+      try {
+        await navigator.clipboard.writeText(code);
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      } catch (e) {
+        window.prompt("Copy recovery code:", code);
+      }
+    }
+
+    async function loadPlayersOnly() {
+      const q = document.getElementById("playerSearch").value.trim();
+      const qs = q ? `?q=${encodeURIComponent(q)}` : "";
+      const data = await fetchJSON(`/admin/api/players${qs}`);
+      renderPlayers(data);
+    }
+
     async function loadAll() {
       const scopeQ = buildScopeParams();
       const includeHidden = document.getElementById("includeHiddenChk").checked;
@@ -1418,14 +1480,17 @@
         include_post_win: document.getElementById("includePostWinChk").checked,
         limit: 100,
       });
+      const playerQVal = document.getElementById("playerSearch").value.trim();
+      const playersQ = playerQVal ? `?q=${encodeURIComponent(playerQVal)}` : "";
 
-      const [ov, scen, cats, journeys, risk, abil, runs] = await Promise.all([
+      const [ov, scen, cats, journeys, risk, abil, players, runs] = await Promise.all([
         fetchJSON(`/admin/api/overview${scopeQ}`),
         fetchJSON("/admin/api/scenarios"),
         fetchJSON(`/admin/api/cats${scopeQ}`),
         fetchJSON(`/admin/api/player-journeys${journeyQ}`),
         fetchJSON(`/admin/api/push-luck${scopeQ}`),
         fetchJSON(`/admin/api/abilities${scopeQ}`),
+        fetchJSON(`/admin/api/players${playersQ}`),
         fetchJSON(`/admin/api/runs${runsQ}`),
       ]);
 
@@ -1437,9 +1502,15 @@
       renderJourneys(journeys);
       renderRisk(risk);
       renderAbilities(abil);
+      renderPlayers(players);
       renderRuns(runs);
     }
 
+    let playerSearchTimer = null;
+    document.getElementById("playerSearch").addEventListener("input", () => {
+      clearTimeout(playerSearchTimer);
+      playerSearchTimer = setTimeout(() => { loadPlayersOnly().catch(() => {}); }, 180);
+    });
     document.getElementById("refreshBtn").addEventListener("click", loadAll);
     document.getElementById("scenarioFilter").addEventListener("change", () => {
       const sid = document.getElementById("scenarioFilter").value;

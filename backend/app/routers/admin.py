@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_admin
 from app.config import get_settings
 from app.db import get_db
-from app.models import Player, Run, RunDay, RunEvent, utcnow
+from app.models import Player, PlayerToken, Run, RunDay, RunEvent, utcnow
 from app.schemas import (
     CUSTOM_SCENARIO_ID,
     PRESET_SCENARIO_IDS,
@@ -1008,6 +1008,65 @@ def admin_player_journeys(
     }
 
 
+@router.get("/api/players")
+def admin_list_players(
+    q: str = Query(default="", max_length=64),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    players = db.scalars(select(Player).order_by(Player.created_at.desc())).all()
+    runs = db.scalars(select(Run).where(Run.hidden.is_(False))).all()
+    tokens = db.scalars(select(PlayerToken)).all()
+
+    run_stats: Dict[uuid.UUID, Dict[str, int]] = defaultdict(lambda: {"total": 0, "won": 0, "lost": 0})
+    for r in runs:
+        run_stats[r.player_id]["total"] += 1
+        if r.status == "won":
+            run_stats[r.player_id]["won"] += 1
+        elif r.status == "lost":
+            run_stats[r.player_id]["lost"] += 1
+
+    device_counts: Counter = Counter()
+    last_seen: Dict[uuid.UUID, datetime] = {}
+    for tok in tokens:
+        device_counts[tok.player_id] += 1
+        seen = _ensure_aware(tok.last_seen_at)
+        if seen is not None:
+            prev = last_seen.get(tok.player_id)
+            if prev is None or seen > prev:
+                last_seen[tok.player_id] = seen
+
+    needle = q.strip().lower()
+    items = []
+    for p in players:
+        if needle:
+            haystack = " ".join(
+                [p.display_name or "", p.cat_name or "", p.recovery_code or "", str(p.id)]
+            ).lower()
+            if needle not in haystack:
+                continue
+        st = run_stats[p.id]
+        seen_dt = last_seen.get(p.id) or _ensure_aware(p.updated_at) or _ensure_aware(p.created_at)
+        items.append(
+            {
+                "player_id": str(p.id),
+                "display_name": p.display_name or "(Anonymous)",
+                "cat_name": p.cat_name or "",
+                "recovery_code": p.recovery_code or "(not stored)",
+                "total_runs": st["total"],
+                "wins": st["won"],
+                "losses": st["lost"],
+                "linked_devices": int(device_counts[p.id]),
+                "created_at": p.created_at.isoformat() if p.created_at else None,
+                "last_seen_at": seen_dt.isoformat() if seen_dt else None,
+            }
+        )
+        if len(items) >= limit:
+            break
+
+    return {"players": items, "total_matched": len(items)}
+
+
 @router.get("/api/runs")
 def admin_list_runs(
     scenario_id: Optional[int] = Query(default=None),
@@ -1074,6 +1133,7 @@ def admin_run_detail(run_id: uuid.UUID, db: Session = Depends(get_db)) -> Dict[s
             "player_id": str(run.player_id),
             "player_name": player.display_name if player and player.display_name else "(Anonymous)",
             "cat_name": player.cat_name if player else "",
+            "recovery_code": player.recovery_code if player and player.recovery_code else "",
             "scenario_id": run.scenario_id,
             "scenario_name": SCENARIO_NAMES.get(run.scenario_id, f"Scenario {run.scenario_id}"),
             "scenario_code": run.scenario_code,

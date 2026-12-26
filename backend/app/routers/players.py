@@ -50,6 +50,7 @@ def register_player(req: RegisterRequest, db: Session = Depends(get_db)) -> Regi
     player = Player(
         display_name=req.display_name,
         cat_name=req.cat_name,
+        recovery_code=recovery_code,
         recovery_code_hash=recovery_hash,
     )
     db.add(player)
@@ -141,6 +142,9 @@ def recover_player(req: RecoverRequest, db: Session = Depends(get_db)) -> Recove
                 )
                 merged_runs = int(res.rowcount or 0)
                 db.delete(old_token)
+
+    if not target_player.recovery_code:
+        target_player.recovery_code = canonical
 
     new_token = generate_device_token()
     db.add(

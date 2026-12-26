@@ -465,10 +465,21 @@ def test_admin_analytics_dashboard_and_moderation(client: TestClient) -> None:
     assert ab["abilities"][0]["source_cat"] == "Police Cat"
     assert ab["abilities"][0]["top_targets"][0]["cat"] == "Bongo Cat"
 
+    # Players & recovery code admin lookup (human-queryable by name/cat/code, admin-only)
+    assert client.get("/admin/api/players").status_code == 401
+    pl_all = client.get("/admin/api/players", auth=_admin_auth()).json()
+    assert len(pl_all["players"]) == 1
+    assert pl_all["players"][0]["display_name"] == "Analyst"
+    assert pl_all["players"][0]["recovery_code"] == p1["recovery_code"]
+    pl_search = client.get(f"/admin/api/players?q={p1['recovery_code'][:8]}", auth=_admin_auth()).json()
+    assert len(pl_search["players"]) == 1
+    assert client.get("/admin/api/players?q=nomatch", auth=_admin_auth()).json()["players"] == []
+
     # Run detail timeline
     detail = client.get(f"/admin/api/runs/{win_id}", auth=_admin_auth()).json()
     assert len(detail["events"]) == 3
     assert len(detail["days"]) == 1
+    assert detail["run"]["recovery_code"] == p1["recovery_code"]
 
     # Moderation: hiding winning run removes it from leaderboard & overview
     hide_res = client.post(f"/admin/api/runs/{win_id}/hide", auth=_admin_auth(), json={"hidden": True})
