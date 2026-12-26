@@ -286,8 +286,20 @@ class LeaderboardEntry(BaseModel):
     completed_at: datetime
 
 
+class StreakLeaderboardEntry(BaseModel):
+    rank: int
+    player_id: uuid.UUID
+    player_name: str
+    best_streak: int
+    current_streak: int
+    wins: int
+    timestamp: int  # Unix epoch milliseconds when best_streak was reached
+    achieved_at: datetime
+
+
 class LeaderboardResponse(BaseModel):
     leaderboard_key: str
     scenario_id: int
     scenario_code: str = ""
     scores: List[LeaderboardEntry]
+    streaks: List[StreakLeaderboardEntry] = Field(default_factory=list)

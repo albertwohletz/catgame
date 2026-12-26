@@ -553,9 +553,27 @@ func _normalize_leaderboard_scores(data: Dictionary) -> Array:
 	return out
 
 
-func fetch_preset_leaderboard(scenario_id: int, limit: int = 50) -> Array:
-	if not is_configured():
+func _normalize_leaderboard_streaks(data: Dictionary) -> Array:
+	var raw_streaks = data.get("streaks", [])
+	if not (raw_streaks is Array):
 		return []
+	var out: Array = []
+	for item in raw_streaks:
+		if item is Dictionary:
+			out.append({
+				"rank": int(item.get("rank", out.size() + 1)),
+				"player_name": str(item.get("player_name", "")),
+				"best_streak": int(item.get("best_streak", 0)),
+				"current_streak": int(item.get("current_streak", 0)),
+				"wins": int(item.get("wins", 0)),
+				"timestamp": int(item.get("timestamp", 0)),
+			})
+	return out
+
+
+func fetch_preset_leaderboard_data(scenario_id: int, limit: int = 50) -> Dictionary:
+	if not is_configured():
+		return {"scores": [], "streaks": []}
 	while _finishing_run:
 		await run_finished
 	while _syncing_profile:
@@ -567,14 +585,22 @@ func fetch_preset_leaderboard(scenario_id: int, limit: int = 50) -> Array:
 		false
 	)
 	if not res["ok"]:
-		return []
-	return _normalize_leaderboard_scores(res["data"])
+		return {"scores": [], "streaks": []}
+	return {
+		"scores": _normalize_leaderboard_scores(res["data"]),
+		"streaks": _normalize_leaderboard_streaks(res["data"]),
+	}
 
 
-func fetch_custom_leaderboard(scenario_code: String, limit: int = 50) -> Array:
+func fetch_preset_leaderboard(scenario_id: int, limit: int = 50) -> Array:
+	var data: Dictionary = await fetch_preset_leaderboard_data(scenario_id, limit)
+	return data.get("scores", [])
+
+
+func fetch_custom_leaderboard_data(scenario_code: String, limit: int = 50) -> Dictionary:
 	var trimmed = scenario_code.strip_edges()
 	if not is_configured() or trimmed.is_empty():
-		return []
+		return {"scores": [], "streaks": []}
 	while _finishing_run:
 		await run_finished
 	while _syncing_profile:
@@ -586,5 +612,13 @@ func fetch_custom_leaderboard(scenario_code: String, limit: int = 50) -> Array:
 		false
 	)
 	if not res["ok"]:
-		return []
-	return _normalize_leaderboard_scores(res["data"])
+		return {"scores": [], "streaks": []}
+	return {
+		"scores": _normalize_leaderboard_scores(res["data"]),
+		"streaks": _normalize_leaderboard_streaks(res["data"]),
+	}
+
+
+func fetch_custom_leaderboard(scenario_code: String, limit: int = 50) -> Array:
+	var data: Dictionary = await fetch_custom_leaderboard_data(scenario_code, limit)
+	return data.get("scores", [])

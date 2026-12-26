@@ -28,6 +28,7 @@ func _parse_args() -> Dictionary:
 		"scenario_num": -1, # 1..10 when study == scenario
 		"out_path": "",
 		"seed": 2026,
+		"max_days": GameConstants.MAX_DAYS,
 	}
 	var i = 0
 	while i < raw.size():
@@ -47,6 +48,10 @@ func _parse_args() -> Dictionary:
 			"--seed":
 				if i + 1 < raw.size():
 					opts["seed"] = int(raw[i + 1])
+					i += 1
+			"--max-days":
+				if i + 1 < raw.size():
+					opts["max_days"] = maxi(1, int(raw[i + 1]))
 					i += 1
 		i += 1
 	return opts
@@ -135,7 +140,7 @@ func _eval_candidate(
 func _score_candidate(r: Dictionary) -> float:
 	# Primary objective: maximize win rate; tie-break by faster clear day and higher 4-star rate
 	var wr = float(r["win_rate_pct"])
-	var speed_bonus = (26.0 - float(r["avg_win_day"])) * 0.08 if float(r["avg_win_day"]) > 0.0 else 0.0
+	var speed_bonus = (float(sim.max_days + 1) - float(r["avg_win_day"])) * 0.08 if float(r["avg_win_day"]) > 0.0 else 0.0
 	var star_bonus = float(r["pct_reached_4_stars"]) * 0.005
 	return wr + speed_bonus + star_bonus
 
@@ -621,12 +626,18 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 	var best_overall: Array[Dictionary] = []
 	print("SCEN %d: cash=%d pop=%d ctrl=%d stars=%d" % [scenario_num, cash_cats.size(), pop_cats.size(), ctrl_cats.size(), stars.size()])
 
-	# Stage 1A: Screen compact 2-cat cores (top pairs for lean engines like Cookie+Knife, DBZ+Knife, etc.)
+	# Stage 1A: Screen compact 1-cat rush cores & 2-cat cores (crucial for tight clocks like 20 days)
 	var core_2_pool: Array[String] = []
 	for k in normals:
-		if k in cash_cats or k in quiet_cats or k in ["knife_cat", "therapist_cat", "pokemaster_cat", "super_saiyan_cat", "catjam", "love_cat", "king_cat", "coffee_cat", "photographer_cat"]:
+		if k in cash_cats or k in quiet_cats or k in ["knife_cat", "therapist_cat", "pokemaster_cat", "super_saiyan_cat", "catjam", "love_cat", "king_cat", "coffee_cat", "photographer_cat", "bongo_cat", "chef_cat", "stretch_cat", "popcorn_cat"]:
 			if not (k in core_2_pool):
 				core_2_pool.append(k)
+	for k in core_2_pool:
+		for sk in stars:
+			for cnt in [3, 4]:
+				var r_solo = eval_unique.call(_plan_from_pairs([[k, cnt]]), 50, true, sk, false, 0, eval_counter[0] * 5)
+				if not r_solo.is_empty():
+					best_overall.append(r_solo)
 	for i in range(core_2_pool.size()):
 		for j in range(i + 1, core_2_pool.size()):
 			var a = core_2_pool[i]
@@ -639,6 +650,10 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 				var r = eval_unique.call(_plan_from_pairs([[first_k, _default_copies_for_cat(first_k)], [second_k, _default_copies_for_cat(second_k)]]), 50, false, sk, false, 0, eval_counter[0] * 7)
 				if not r.is_empty():
 					best_overall.append(r)
+				if sim.max_days <= 22:
+					var r_lean = eval_unique.call(_plan_from_pairs([[first_k, 2], [second_k, 2]]), 50, true, sk, false, 0, eval_counter[0] * 7)
+					if not r_lean.is_empty():
+						best_overall.append(r_lean)
 
 	# Stage 1B: Direct 3-Cat Role Triples (Cash + Pop + Control) — eliminates greedy 2-cat pruning blind spot!
 	var tri_pool: Array[Dictionary] = []
@@ -819,7 +834,21 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 			if not rs.is_empty():
 				hill_pool.append(rs)
 
-		# 6. Try interleaving a cheap early opener (e.g. Sus×2 or Sshhh×2 before expensive Cash cat)
+		# 6. Try pruning 1 normal step (leaner tempo rush!)
+		if bp.size() >= 2:
+			for pos in range(bp.size()):
+				if sim.load_cat_template(str(bp[pos]["cat"])).star:
+					continue
+				var np_pruned: Array[Dictionary] = []
+				for j in range(bp.size()):
+					if j != pos:
+						np_pruned.append({"cat": str(bp[j]["cat"]), "count": int(bp[j]["count"])})
+				if not np_pruned.is_empty():
+					var rp = eval_unique.call(np_pruned, 140, l_strict, sk, l_early, 0, eval_counter[0] * 23)
+					if not rp.is_empty():
+						hill_pool.append(rp)
+
+		# 7. Try interleaving a cheap early opener (e.g. Sus×2 or Sshhh×2 before expensive Cash cat)
 		if bp.size() >= 3 and sim.load_cat_template(str(bp[0]["cat"])).cost >= 8:
 			for pos in range(1, bp.size()):
 				var ck = str(bp[pos]["cat"])
@@ -853,6 +882,7 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 
 	return {
 		"study": "scenario_opt",
+		"max_days": sim.max_days,
 		"scenario_num": scenario_num,
 		"scenario_id": sid,
 		"scenario_name": GameConstants.SCENARIO_NAMES.get(sid, "Scenario %d" % scenario_num),
@@ -868,6 +898,7 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 func _run() -> void:
 	sim = GameSimulatorScript.new()
 	var opts = _parse_args()
+	sim.max_days = int(opts["max_days"])
 	var out: Dictionary = {}
 	var seed_val = int(opts["seed"])
 

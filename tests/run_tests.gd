@@ -14,7 +14,9 @@ class MockBackendClient extends Node:
 	var fetched_preset_boards: Array[int] = []
 	var fetched_custom_boards: Array[String] = []
 	var preset_leaderboard_responses: Dictionary = {}
+	var preset_streak_responses: Dictionary = {}
 	var custom_leaderboard_responses: Dictionary = {}
+	var custom_streak_responses: Dictionary = {}
 	var recover_responses: Dictionary = {}
 	var remote_stats_response: Dictionary = {}
 	var stats_fetch_count: int = 0
@@ -31,7 +33,9 @@ class MockBackendClient extends Node:
 		fetched_preset_boards.clear()
 		fetched_custom_boards.clear()
 		preset_leaderboard_responses.clear()
+		preset_streak_responses.clear()
 		custom_leaderboard_responses.clear()
+		custom_streak_responses.clear()
 		recover_responses.clear()
 		remote_stats_response.clear()
 		stats_fetch_count = 0
@@ -94,15 +98,29 @@ class MockBackendClient extends Node:
 	func finish_run(status: String, summary: Dictionary) -> void:
 		finished_runs.append({"status": status, "summary": summary.duplicate(true)})
 
-	func fetch_preset_leaderboard(scenario_id: int, _limit: int = 50) -> Array:
+	func fetch_preset_leaderboard_data(scenario_id: int, _limit: int = 50) -> Dictionary:
 		fetched_preset_boards.append(scenario_id)
 		await get_tree().process_frame
-		return preset_leaderboard_responses.get(scenario_id, [])
+		return {
+			"scores": preset_leaderboard_responses.get(scenario_id, []),
+			"streaks": preset_streak_responses.get(scenario_id, []),
+		}
 
-	func fetch_custom_leaderboard(scenario_code: String, _limit: int = 50) -> Array:
+	func fetch_preset_leaderboard(scenario_id: int, _limit: int = 50) -> Array:
+		var data: Dictionary = await fetch_preset_leaderboard_data(scenario_id, _limit)
+		return data.get("scores", [])
+
+	func fetch_custom_leaderboard_data(scenario_code: String, _limit: int = 50) -> Dictionary:
 		fetched_custom_boards.append(scenario_code)
 		await get_tree().process_frame
-		return custom_leaderboard_responses.get(scenario_code, [])
+		return {
+			"scores": custom_leaderboard_responses.get(scenario_code, []),
+			"streaks": custom_streak_responses.get(scenario_code, []),
+		}
+
+	func fetch_custom_leaderboard(scenario_code: String, _limit: int = 50) -> Array:
+		var data: Dictionary = await fetch_custom_leaderboard_data(scenario_code, _limit)
+		return data.get("scores", [])
 
 class TestSaveManager extends Node:
 	signal stats_synced

@@ -242,7 +242,7 @@ func _build_ui() -> void:
 
 	_legend_box.add_child(_make_legend_chip("Pop (Left)", UIStyle.POP_COLOR, true))
 	_legend_box.add_child(_make_legend_chip("Cash (Right)", UIStyle.CASH_COLOR, true))
-	_legend_bust_chip = _make_legend_symbol_chip("✕", "Bust", BUST_BADGE_COLOR)
+	_legend_bust_chip = _make_legend_symbol_chip("×", "Bust", BUST_BADGE_COLOR)
 	_legend_box.add_child(_legend_bust_chip)
 	_legend_win_chip = _make_legend_symbol_chip("★", "Win", UIStyle.POP_COLOR)
 	_legend_box.add_child(_legend_win_chip)
@@ -616,7 +616,7 @@ func _draw_chart() -> void:
 			if is_active:
 				_chart_canvas.draw_circle(pp, r * 0.42, Color.WHITE)
 
-	# 6. X-axis day labels + Bust (✕) / Win (★) badges
+	# 6. X-axis day labels + Bust (×) / Win (★) badges
 	var day_font_size = 15 if n <= 18 else 13
 	_chart_canvas.draw_string(font, Vector2(8.0, plot.end.y + 22.0), "DAY", HORIZONTAL_ALIGNMENT_RIGHT, PLOT_LEFT - 18.0, 13, CHALK_MUTED)
 	for i in range(n):
@@ -649,10 +649,10 @@ func _draw_chart() -> void:
 			_chart_canvas.draw_string(
 				font,
 				Vector2(col_x, plot.end.y + 42.0),
-				"✕",
+				"×",
 				HORIZONTAL_ALIGNMENT_CENTER,
 				col_w,
-				15,
+				18,
 				BUST_BADGE_COLOR
 			)
 		elif is_won:
@@ -962,7 +962,7 @@ func build_day_tooltip_text(day_idx: int) -> String:
 	if is_won:
 		header += "  [color=%s]★ VICTORY![/color]" % UIStyle.POP_HEX_ON_CREAM
 	elif is_busted:
-		header += "  [color=%s]✕ BUSTED[/color]" % UIStyle.NOISE_HEX
+		header += "  [color=%s]× BUSTED[/color]" % UIStyle.NOISE_HEX
 
 	var pop_str = ("%+d" % pop_val) if pop_val != 0 else "0"
 	var cash_str = ("+$%d" % cash_val) if cash_val > 0 else (("-$%d" % abs(cash_val)) if cash_val < 0 else "$0")

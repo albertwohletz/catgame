@@ -478,6 +478,40 @@ func _play_kirby_copy_animation(kirby_sprite: Node, target_sprite: Node) -> void
 			live_kirby.play_link_pop(pop_col, 0.45)
 	)
 
+func _play_ditto_transform_animation(copy_sprite: Node, target_sprite: Node) -> void:
+	if not is_instance_valid(copy_sprite):
+		return
+	var c_pos = to_local(copy_sprite.get_sprite_center_global())
+	var t_pos = to_local(target_sprite.get_sprite_center_global()) if is_instance_valid(target_sprite) else c_pos + Vector2(120, 0)
+	var morph_dur = 0.28
+	var hold_dur = 0.36
+	var fx = CatExtraEffects.create_ditto_transform(c_pos, t_pos, morph_dur, hold_dur)
+	add_child(fx)
+
+	var target_scene: PackedScene = null
+	if copy_sprite.cat != null:
+		var eff = copy_sprite.cat.get_effective_cat()
+		if eff != null and eff.animated_sprite != null:
+			target_scene = eff.animated_sprite
+	if target_scene == null and is_instance_valid(target_sprite) and target_sprite.cat != null:
+		target_scene = target_sprite.cat.animated_sprite
+
+	if copy_sprite.has_method("play_ditto_transform"):
+		copy_sprite.play_ditto_transform(target_scene, morph_dur)
+	elif copy_sprite.has_method("apply_ditto_form"):
+		copy_sprite.apply_ditto_form(target_scene)
+
+	if is_instance_valid(target_sprite) and target_sprite.has_method("play_link_pop"):
+		target_sprite.play_link_pop(Color("#CB8EEB"), 0.32)
+
+	fx.impact.connect(func():
+		if not is_inside_tree():
+			return
+		if is_instance_valid(_link_chime_player):
+			_link_chime_player.pitch_scale = 1.32
+			_link_chime_player.play()
+	)
+
 func _play_trampoline_swap_animation(caster_cat: Cat, slot_idx: int, slot_pos: Vector2, old_tex: Texture2D) -> void:
 	if slot_idx < 0 or slot_idx >= cat_sprites.size():
 		return
@@ -737,7 +771,10 @@ func _on_click_cat(cat: Cat, cat_object):
 					var kirby_sp = _find_sprite_for_cat(targeting_cat)
 					if is_instance_valid(kirby_sp):
 						kirby_sp.update_ability_icon()
-						_play_kirby_copy_animation(kirby_sp, cat_object)
+						if targeting_cat is CopyCatScript:
+							_play_ditto_transform_animation(kirby_sp, cat_object)
+						else:
+							_play_kirby_copy_animation(kirby_sp, cat_object)
 						if targeting_cat.trouble < 0 and had_noise_before_copy:
 							var hush = CatExtraEffects.create_hush_ring(to_local(kirby_sp.get_sprite_center_global()), 0.58)
 							add_child(hush)

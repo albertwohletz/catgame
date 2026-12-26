@@ -29,9 +29,12 @@ var _target_state: int = TargetState.NORMAL
 var _is_hovered: bool = false
 var _is_teleporting: bool = false
 var _is_flashing: bool = false
+var _ditto_transformed: bool = false
+var _ditto_amount: float = 0.0
 var _hover_scale_tween: Tween
 var _enter_scale_tween: Tween
 var _pop_scale_tween: Tween
+var _ditto_tween: Tween
 var _jitter_tween: Tween
 var _flash_tween: Tween
 var _star_bounce_tween: Tween
@@ -125,10 +128,20 @@ func _apply_outline(color: Color, width: float, pulse_speed: float = 0.0, pulse_
 		mat.set_shader_parameter("pulse_speed", pulse_speed)
 		mat.set_shader_parameter("pulse_min", pulse_min)
 		mat.set_shader_parameter("tint_color", tint)
+		mat.set_shader_parameter("ditto_amount", _ditto_amount)
 		sp.material = mat
 
 func _clear_outline() -> void:
 	if _is_teleporting:
+		return
+	if _ditto_amount > 0.001:
+		for sp in _get_animated_sprites():
+			var mat = _get_or_create_outline_material(sp)
+			_sync_sprite_outline_region(sp, mat)
+			mat.set_shader_parameter("outline_width", 0.0)
+			mat.set_shader_parameter("tint_color", Color(1, 1, 1, 0))
+			mat.set_shader_parameter("ditto_amount", _ditto_amount)
+			sp.material = mat
 		return
 	for sp in _get_animated_sprites():
 		sp.material = null
@@ -191,6 +204,8 @@ func _is_override_anim_active() -> bool:
 	if _enter_scale_tween and _enter_scale_tween.is_valid() and _enter_scale_tween.is_running():
 		return true
 	if _pop_scale_tween and _pop_scale_tween.is_valid() and _pop_scale_tween.is_running():
+		return true
+	if _ditto_tween and _ditto_tween.is_valid() and _ditto_tween.is_running():
 		return true
 	if _jitter_tween and _jitter_tween.is_valid() and _jitter_tween.is_running():
 		return true
@@ -398,6 +413,90 @@ func play_kirby_inhale_squash(inhale_duration: float = 0.44) -> void:
 	# Cute puffed-cheek gulp right before swallow burst
 	_pop_scale_tween.tween_property(sprite_node, "scale", Vector2(base_s.x * 1.24, base_s.y * 1.16), dur * 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_pop_scale_tween.tween_property(sprite_node, "scale", base_s, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func is_ditto_transformed() -> bool:
+	return _ditto_transformed
+
+func get_ditto_amount() -> float:
+	return _ditto_amount
+
+func apply_ditto_form(target_scene: PackedScene) -> void:
+	if target_scene == null:
+		return
+	if _flash_tween and _flash_tween.is_valid():
+		_flash_tween.kill()
+		_is_flashing = false
+	var old_sp = get_node_or_null("AnimatedSprite")
+	var old_idx: int = -1
+	var base_p: Vector2 = _base_sprite_pos
+	if old_sp != null:
+		old_idx = old_sp.get_index()
+		remove_child(old_sp)
+		old_sp.queue_free()
+	_outline_materials.clear()
+
+	var new_sp = target_scene.instantiate()
+	new_sp.name = "AnimatedSprite"
+	new_sp.position = base_p
+	add_child(new_sp)
+	if old_idx >= 0 and old_idx < get_child_count():
+		move_child(new_sp, old_idx)
+
+	if new_sp is AnimatedSprite2D:
+		var sprite_v2 = get_animated_sprite_original_frame_size(new_sp)
+		if sprite_v2.y > 0.0:
+			_idle_frame_height = sprite_v2.y
+		if sprite_v2.x > 0 and sprite_v2.y > 0 and (sprite_v2.x != 128 or sprite_v2.y != 128):
+			new_sp.scale = Vector2(128.0 / sprite_v2.x, 128.0 / sprite_v2.y)
+	_base_sprite_scale = new_sp.scale
+	_base_sprite_pos = base_p
+
+	var anim_state = cat.get_animation_state() if cat != null else ""
+	if new_sp is AnimatedSprite2D and not anim_state.is_empty() and new_sp.sprite_frames and new_sp.sprite_frames.has_animation(anim_state):
+		new_sp.play(anim_state)
+	elif new_sp.has_method("play"):
+		new_sp.play()
+
+	_ditto_transformed = true
+	_ditto_amount = 1.0
+	_refresh_idle_animation_state()
+	_update_visual_highlight()
+
+func play_ditto_transform(target_scene: PackedScene, morph_duration: float = 0.28) -> void:
+	var sprite_node = get_node_or_null("AnimatedSprite")
+	if sprite_node == null:
+		apply_ditto_form(target_scene)
+		return
+	_idle_blend = 0.0
+	_ditto_transformed = true
+	if _enter_scale_tween and _enter_scale_tween.is_valid():
+		_enter_scale_tween.kill()
+	if _pop_scale_tween and _pop_scale_tween.is_valid():
+		_pop_scale_tween.kill()
+	if _ditto_tween and _ditto_tween.is_valid():
+		_ditto_tween.kill()
+
+	var base_s = _base_sprite_scale
+	var dur = maxf(0.08, morph_duration)
+	_ditto_tween = create_tween()
+	# Jelly wobble & melt before swapping into the Ditto-colored target form
+	_ditto_tween.tween_property(sprite_node, "scale", Vector2(base_s.x * 1.24, base_s.y * 0.78), dur * 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_ditto_tween.tween_property(sprite_node, "scale", Vector2(base_s.x * 0.80, base_s.y * 1.22), dur * 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_ditto_tween.tween_property(sprite_node, "scale", Vector2(base_s.x * 1.16, base_s.y * 0.64), dur * 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_ditto_tween.tween_callback(func():
+		if not is_inside_tree():
+			return
+		apply_ditto_form(target_scene)
+		flash_highlight(Color("#CB8EEB"), 0.42)
+		var morphed_sp = get_node_or_null("AnimatedSprite")
+		if morphed_sp == null:
+			return
+		var new_base = _base_sprite_scale
+		morphed_sp.scale = Vector2(new_base.x * 0.68, new_base.y * 1.28)
+		_ditto_tween = create_tween()
+		_ditto_tween.tween_property(morphed_sp, "scale", Vector2(new_base.x * 1.15, new_base.y * 0.88), 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_ditto_tween.tween_property(morphed_sp, "scale", new_base, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
 
 func get_current_frame_texture() -> Texture2D:
 	var sprites = _get_animated_sprites()
@@ -876,8 +975,13 @@ func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector
 	return frame_texture.get_size()
 
 func animate_cat():
-	if cat.animated_sprite:
-		var cat_sprite_instance = cat.animated_sprite.instantiate()
+	var sprite_scene: PackedScene = cat.animated_sprite
+	if cat is CopyCatScript and cat.get_effective_cat() != cat and cat.get_effective_cat().animated_sprite != null:
+		sprite_scene = cat.get_effective_cat().animated_sprite
+		_ditto_transformed = true
+		_ditto_amount = 1.0
+	if sprite_scene:
+		var cat_sprite_instance = sprite_scene.instantiate()
 		if $PlaceholderAnimatedSprite == null:
 			printerr("Placeholder sprite for " + cat.name + " unexpectedly null")
 			return

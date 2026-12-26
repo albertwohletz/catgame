@@ -28,6 +28,7 @@ func get_tests() -> Array[String]:
 		"test_game_over_stats_tab_toggle_and_25_day_graph",
 		"test_backend_telemetry_actions_and_restart_abandon",
 		"test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh",
+		"test_leaderboard_streaks_tab_switching_and_custom_layout",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -1061,3 +1062,91 @@ func test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh() -> void
 	sm.reset()
 	bc.reset()
 	await free_node(gs_online)
+
+
+func test_leaderboard_streaks_tab_switching_and_custom_layout() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+
+	bc.preset_leaderboard_responses[0] = [
+		{"player_name": "SpeedCat", "days_left": 11, "days_played": 14, "timestamp": 1700000000000},
+	]
+	bc.preset_streak_responses[0] = [
+		{"player_name": "StreakCat", "best_streak": 4, "current_streak": 2, "wins": 6, "timestamp": 1700000000000},
+		{"player_name": "OneWinCat", "best_streak": 1, "current_streak": 1, "wins": 1, "timestamp": 1700086400000},
+	]
+	bc.preset_streak_responses[11] = [
+		{"player_name": "ExpertStreak", "best_streak": 3, "current_streak": 3, "wins": 3, "timestamp": 1700000000000},
+	]
+
+	var gs = GameSelectScene.instantiate()
+	tree.root.add_child(gs)
+	await wait_frames(3)
+
+	var lb_tree: Tree = gs.get_node("Leaderboard/Tree")
+	var tabs: Control = gs.get_node("Leaderboard/LeaderboardTabs")
+	var fastest_btn: Button = gs.get_node("Leaderboard/LeaderboardTabs/FastestTabButton")
+	var streaks_btn: Button = gs.get_node("Leaderboard/LeaderboardTabs/StreaksTabButton")
+
+	assert_true(tabs.visible, "Preset scenario shows LeaderboardTabs")
+	assert_eq(lb_tree.get_column_title(1), "Fastest Clear")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "SpeedCat")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "14 days")
+	assert_eq(bc.fetched_preset_boards.size(), 1)
+
+	# Switch to Win Streaks tab -> instant swap from cached bundle (no extra network call)
+	streaks_btn.emit_signal("pressed")
+	await wait_frames(1)
+	assert_eq(bc.fetched_preset_boards.size(), 1, "Switching to Win Streaks uses already-fetched bundle without re-fetching")
+	assert_eq(lb_tree.get_column_title(1), "Best Streak")
+	var first_streak = lb_tree.get_root().get_first_child()
+	assert_eq(first_streak.get_text(0), "StreakCat")
+	assert_eq(first_streak.get_text(1), "4 wins")
+	var second_streak = first_streak.get_next()
+	assert_eq(second_streak.get_text(0), "OneWinCat")
+	assert_eq(second_streak.get_text(1), "1 win")
+
+	# Selecting another scenario preserves Win Streaks tab selection
+	gs._on_scenario_list_item_selected(9)
+	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "Loading streaks...")
+	await wait_frames(3)
+	assert_eq(lb_tree.get_column_title(1), "Best Streak")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "ExpertStreak")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "3 wins")
+
+	# Custom scenario: empty hides tabs; valid shows tabs and renders custom streaks
+	var custom_row = gs.get_list_index_for_scenario_id(GameConstants.CUSTOM_SCENARIO_ID)
+	gs._on_scenario_list_item_selected(custom_row)
+	await wait_frames(1)
+	assert_false(tabs.visible, "Empty custom scenario hides LeaderboardTabs")
+
+	gs.custom_picker.fill_random()
+	await wait_frames(1)
+	var custom_code: String = gs.selected_scenario_code
+	bc.custom_leaderboard_responses[custom_code] = [
+		{"player_name": "CustomFast", "days_left": 8, "days_played": 17, "timestamp": 1700000000000},
+	]
+	bc.custom_streak_responses[custom_code] = [
+		{"player_name": "CustomStreaker", "best_streak": 5, "current_streak": 5, "wins": 5, "timestamp": 1700000000000},
+	]
+	gs.custom_scores.erase(custom_code)
+	gs.custom_streak_scores.erase(custom_code)
+	gs._ensure_custom_leaderboard_loaded(custom_code)
+	await wait_frames(3)
+	assert_true(tabs.visible, "Valid custom scenario shows LeaderboardTabs")
+	assert_eq(lb_tree.get_column_title(1), "Best Streak")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "CustomStreaker")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "5 wins")
+
+	# Switch back to Fastest Clear on Custom Scenario
+	fastest_btn.emit_signal("pressed")
+	await wait_frames(1)
+	assert_eq(lb_tree.get_column_title(1), "Fastest Clear")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "CustomFast")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "17 days")
+
+	sm.reset()
+	bc.reset()
+	await free_node(gs)

@@ -1139,9 +1139,61 @@ func test_extra_active_cat_animations() -> void:
 	var kirby_fx = tree.get_nodes_in_group("cat_extra_effects")
 	assert_eq(kirby_fx.size(), 1, "Kirby copy spawns KIRBY_INHALE effect")
 	assert_eq(kirby_fx[0].kind, CatExtraEffects.EffectKind.KIRBY_INHALE)
+	assert_false(kirby_sp.is_ditto_transformed(), "Kirby Cat keeps inhale style (not Ditto transform)")
 	assert_eq(CatExtraEffects.boot_kind_for_cat(kirby), CatExtraEffects.EffectKind.BOOT_KNIFE,
 		"Kirby inherits Knife boot animation theme when copying Knife Cat")
 	await free_node(h2)
+
+	# 2b. CopyCat Ditto Transform: spawns DITTO_TRANSFORM (no inhale), morphs into Ditto-colored target sprite
+	var ditto_cc = load_cat_copy("copy_cat")
+	var ditto_tgt = load_cat_copy("knife_cat")
+	var ditto_cc2 = load_cat_copy("copy_cat")
+	var stretch_tgt = load_cat_copy("stretch_cat")
+	var h2b = _spawn_house([ditto_cc, ditto_tgt, ditto_cc2, stretch_tgt], 5)
+	await wait_frames(1)
+	var cc_sp = _admit_specific_cat(h2b, ditto_cc)
+	var tgt_sp = _admit_specific_cat(h2b, ditto_tgt)
+	var cc2_sp = _admit_specific_cat(h2b, ditto_cc2)
+	var stretch_sp = _admit_specific_cat(h2b, stretch_tgt)
+	var orig_tex: Texture2D = cc_sp.get_current_frame_texture()
+	h2b._on_click_cat(ditto_cc, cc_sp)
+	h2b._on_click_cat(ditto_tgt, tgt_sp)
+	var ditto_fx = tree.get_nodes_in_group("cat_extra_effects")
+	assert_eq(ditto_fx.size(), 1, "CopyCat spawns DITTO_TRANSFORM effect instead of KIRBY_INHALE")
+	assert_eq(ditto_fx[0].kind, CatExtraEffects.EffectKind.DITTO_TRANSFORM)
+	assert_true(cc_sp.is_ditto_transformed(), "CopyCat sprite enters Ditto-transformed state")
+	# Wait for 0.28s morph swap to complete (or apply directly + verify shader state)
+	await tree.create_timer(0.38).timeout
+	await wait_frames(2)
+	assert_true(is_equal_approx(cc_sp.get_ditto_amount(), 1.0), "CopyCat sets ditto_amount = 1.0 after morph")
+	assert_true(cc_sp.get_current_frame_texture() != orig_tex, "CopyCat swaps its AnimatedSprite to the copied cat's sprite")
+	var morphed_sprite = cc_sp.get_node("AnimatedSprite")
+	assert_true(morphed_sprite.material is ShaderMaterial, "Ditto-colored CopyCat keeps ShaderMaterial attached")
+	assert_true(is_equal_approx(float(morphed_sprite.material.get_shader_parameter("ditto_amount")), 1.0),
+		"OutlineShader receives ditto_amount = 1.0")
+	# Even after the lavender morph flash finishes and active ability is spent (no outline), Ditto recolor shader stays active!
+	ditto_cc.ability_used = true
+	await tree.create_timer(0.48).timeout
+	await wait_frames(2)
+	cc_sp.refresh_display()
+	assert_true(morphed_sprite.material is ShaderMaterial, "Ditto shader persists after outline clears")
+	assert_true(is_equal_approx(float(morphed_sprite.material.get_shader_parameter("ditto_amount")), 1.0),
+		"Ditto shader stays at 1.0 with outline_width = 0")
+	assert_true(is_equal_approx(float(morphed_sprite.material.get_shader_parameter("outline_width")), 0.0),
+		"Cleared outline sets outline_width to 0 while keeping Ditto shader")
+
+	# Multi-part sprite (StretchCat) also gets Ditto-colored across all child AnimatedSprite2Ds
+	h2b._on_click_cat(ditto_cc2, cc2_sp)
+	h2b._on_click_cat(stretch_tgt, stretch_sp)
+	await tree.create_timer(0.38).timeout
+	await wait_frames(2)
+	var stretch_parts = cc2_sp._get_animated_sprites()
+	assert_eq(stretch_parts.size(), 3, "CopyCat copying Stretch Cat mounts all 3 animated parts")
+	for part_sp in stretch_parts:
+		assert_true(part_sp.material is ShaderMaterial)
+		assert_true(is_equal_approx(float(part_sp.material.get_shader_parameter("ditto_amount")), 1.0),
+			"Every Stretch Cat part receives Ditto recolor shader")
+	await free_node(h2b)
 
 	# 3. Trampoline Star Swap
 	var tramp = load_cat_copy("trampoline_cat")

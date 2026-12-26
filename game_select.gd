@@ -21,6 +21,12 @@ var _custom_fill_btn: Button = null
 var _custom_clear_btn: Button = null
 var _custom_summary_note: RichTextLabel = null
 var _custom_empty_prompt: Control = null
+enum LeaderboardTab { FASTEST = 0, STREAKS = 1 }
+
+var _leaderboard_tab: int = LeaderboardTab.FASTEST
+var _lb_tabs_container: Control = null
+var _lb_fastest_tab_btn: Button = null
+var _lb_streaks_tab_btn: Button = null
 var _copy_code_btn: Button = null
 var _mute_btn: Button = null
 var _how_to_play_btn: Button = null
@@ -68,8 +74,10 @@ var cat_resources = {
 }
 
 var scores = {}
+var streak_scores = {}
 var _scores_loading: Dictionary = {}
 var custom_scores: Dictionary = {}
+var custom_streak_scores: Dictionary = {}
 var _custom_scores_loading: Dictionary = {}
 
 func _get_filepath(filename):
@@ -272,6 +280,66 @@ func _apply_theme() -> void:
 	if font:
 		lb.add_theme_font_override("font", font)
 		lb.add_theme_font_override("title_button_font", font)
+
+	_setup_leaderboard_tabs()
+
+func _setup_leaderboard_tabs() -> void:
+	if is_instance_valid(_lb_tabs_container):
+		return
+	_lb_tabs_container = Control.new()
+	_lb_tabs_container.name = "LeaderboardTabs"
+	_lb_tabs_container.position = Vector2(18, 68)
+	_lb_tabs_container.size = Vector2(572, 40)
+	$Leaderboard.add_child(_lb_tabs_container)
+
+	_lb_fastest_tab_btn = Button.new()
+	_lb_fastest_tab_btn.name = "FastestTabButton"
+	_lb_fastest_tab_btn.text = "Fastest Clear"
+	_lb_fastest_tab_btn.tooltip_text = "Fewest days to beat this scenario"
+	_lb_fastest_tab_btn.position = Vector2(0, 0)
+	_lb_fastest_tab_btn.size = Vector2(280, 40)
+	_lb_fastest_tab_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_lb_fastest_tab_btn.pressed.connect(func(): set_leaderboard_tab(LeaderboardTab.FASTEST))
+	_lb_tabs_container.add_child(_lb_fastest_tab_btn)
+
+	_lb_streaks_tab_btn = Button.new()
+	_lb_streaks_tab_btn.name = "StreaksTabButton"
+	_lb_streaks_tab_btn.text = "Win Streaks"
+	_lb_streaks_tab_btn.tooltip_text = "Most consecutive wins on this scenario"
+	_lb_streaks_tab_btn.position = Vector2(292, 0)
+	_lb_streaks_tab_btn.size = Vector2(280, 40)
+	_lb_streaks_tab_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_lb_streaks_tab_btn.pressed.connect(func(): set_leaderboard_tab(LeaderboardTab.STREAKS))
+	_lb_tabs_container.add_child(_lb_streaks_tab_btn)
+
+	_update_leaderboard_tab_styles()
+
+func _update_leaderboard_tab_styles() -> void:
+	if is_instance_valid(_lb_fastest_tab_btn):
+		UIStyle.style_button(_lb_fastest_tab_btn, "amber" if _leaderboard_tab == LeaderboardTab.FASTEST else "cream", 20, 12)
+	if is_instance_valid(_lb_streaks_tab_btn):
+		UIStyle.style_button(_lb_streaks_tab_btn, "amber" if _leaderboard_tab == LeaderboardTab.STREAKS else "cream", 20, 12)
+
+func set_leaderboard_tab(tab: int) -> void:
+	if tab != LeaderboardTab.FASTEST and tab != LeaderboardTab.STREAKS:
+		return
+	_leaderboard_tab = tab
+	_update_leaderboard_tab_styles()
+	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
+		if is_custom_selection_valid() and not selected_scenario_code.is_empty():
+			if _custom_scores_loading.get(selected_scenario_code, false):
+				set_leaderboard_loading()
+			elif custom_scores.has(selected_scenario_code):
+				_render_custom_leaderboard(selected_scenario_code)
+			else:
+				_ensure_custom_leaderboard_loaded(selected_scenario_code)
+	else:
+		if _scores_loading.get(selected_scenario, false):
+			set_leaderboard_loading()
+		elif scores.has(selected_scenario):
+			set_leaderboard(selected_scenario)
+		else:
+			_ensure_leaderboard_loaded(selected_scenario)
 
 func _setup_custom_scenario_ui() -> void:
 	# Empty-state prompt centered inside CatsCard when Custom Scenario has 0 cats picked.
@@ -586,16 +654,34 @@ func _update_custom_controls_state() -> void:
 
 	var lb_tree: Tree = $Leaderboard/Tree
 	if not is_custom:
+		if is_instance_valid(_lb_tabs_container):
+			_lb_tabs_container.visible = true
+			_lb_tabs_container.position = Vector2(18, 68)
+			_lb_tabs_container.size = Vector2(572, 40)
+			if is_instance_valid(_lb_fastest_tab_btn):
+				_lb_fastest_tab_btn.size = Vector2(280, 40)
+			if is_instance_valid(_lb_streaks_tab_btn):
+				_lb_streaks_tab_btn.size = Vector2(280, 40)
 		lb_tree.visible = true
-		lb_tree.position = Vector2(18, 72)
-		lb_tree.size = Vector2(572, 444)
+		lb_tree.position = Vector2(18, 116)
+		lb_tree.size = Vector2(572, 400)
 		$Leaderboard/StatsLabel.text = "Scenario Leaderboard"
 	elif custom_valid:
+		if is_instance_valid(_lb_tabs_container):
+			_lb_tabs_container.visible = true
+			_lb_tabs_container.position = Vector2(18, 184)
+			_lb_tabs_container.size = Vector2(572, 38)
+			if is_instance_valid(_lb_fastest_tab_btn):
+				_lb_fastest_tab_btn.size = Vector2(280, 38)
+			if is_instance_valid(_lb_streaks_tab_btn):
+				_lb_streaks_tab_btn.size = Vector2(280, 38)
 		lb_tree.visible = true
-		lb_tree.position = Vector2(18, 194)
-		lb_tree.size = Vector2(572, 322)
+		lb_tree.position = Vector2(18, 228)
+		lb_tree.size = Vector2(572, 288)
 		$Leaderboard/StatsLabel.text = "Custom Leaderboard · %s" % selected_scenario_code
 	else:
+		if is_instance_valid(_lb_tabs_container):
+			_lb_tabs_container.visible = false
 		lb_tree.visible = false
 		$Leaderboard/StatsLabel.text = "Custom Builder"
 
@@ -700,7 +786,9 @@ func _on_profile_saved() -> void:
 		return
 	_on_stats_synced()
 	scores.clear()
+	streak_scores.clear()
 	custom_scores.clear()
+	custom_streak_scores.clear()
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
 		if is_custom_selection_valid() and not selected_scenario_code.is_empty():
 			_ensure_custom_leaderboard_loaded(selected_scenario_code)
@@ -850,6 +938,12 @@ func get_scores(scenario_id):
 	else:
 		return []
 
+func get_streak_scores(scenario_id):
+	if scenario_id in streak_scores:
+		return streak_scores[scenario_id]
+	else:
+		return []
+
 func _ensure_leaderboard_loaded(scenario_id: int) -> void:
 	if scenario_id == GameConstants.CUSTOM_SCENARIO_ID:
 		return
@@ -863,22 +957,34 @@ func _ensure_leaderboard_loaded(scenario_id: int) -> void:
 
 func fetch_scores(scenario_id):
 	var bc = get_node_or_null("/root/BackendClient")
-	var fetched: Array = []
-	if bc != null and bc.has_method("fetch_preset_leaderboard"):
-		fetched = await bc.fetch_preset_leaderboard(scenario_id)
+	var fetched_scores: Array = []
+	var fetched_streaks: Array = []
+	if bc != null and bc.has_method("fetch_preset_leaderboard_data"):
+		var bundle: Dictionary = await bc.fetch_preset_leaderboard_data(scenario_id)
+		fetched_scores = bundle.get("scores", [])
+		fetched_streaks = bundle.get("streaks", [])
+	elif bc != null and bc.has_method("fetch_preset_leaderboard"):
+		fetched_scores = await bc.fetch_preset_leaderboard(scenario_id)
 	if not is_instance_valid(self) or not is_inside_tree():
 		return []
 	_scores_loading.erase(scenario_id)
-	scores[scenario_id] = fetched
+	scores[scenario_id] = fetched_scores
+	streak_scores[scenario_id] = fetched_streaks
 	if scenario_id == selected_scenario:
 		set_leaderboard(scenario_id)
-	return fetched
+	return fetched_scores
+
+func _render_custom_leaderboard(code: String) -> void:
+	if _leaderboard_tab == LeaderboardTab.STREAKS:
+		_populate_streak_leaderboard_tree(custom_streak_scores.get(code, []))
+	else:
+		_populate_leaderboard_tree(custom_scores.get(code, []))
 
 func _ensure_custom_leaderboard_loaded(code: String) -> void:
 	if code.is_empty():
 		return
 	if custom_scores.has(code):
-		_populate_leaderboard_tree(custom_scores[code])
+		_render_custom_leaderboard(code)
 		return
 	set_leaderboard_loading()
 	if not _custom_scores_loading.get(code, false):
@@ -887,27 +993,36 @@ func _ensure_custom_leaderboard_loaded(code: String) -> void:
 
 func fetch_custom_scores(code: String):
 	var bc = get_node_or_null("/root/BackendClient")
-	var fetched: Array = []
-	if bc != null and bc.has_method("fetch_custom_leaderboard"):
-		fetched = await bc.fetch_custom_leaderboard(code)
+	var fetched_scores: Array = []
+	var fetched_streaks: Array = []
+	if bc != null and bc.has_method("fetch_custom_leaderboard_data"):
+		var bundle: Dictionary = await bc.fetch_custom_leaderboard_data(code)
+		fetched_scores = bundle.get("scores", [])
+		fetched_streaks = bundle.get("streaks", [])
+	elif bc != null and bc.has_method("fetch_custom_leaderboard"):
+		fetched_scores = await bc.fetch_custom_leaderboard(code)
 	if not is_instance_valid(self) or not is_inside_tree():
 		return []
 	_custom_scores_loading.erase(code)
-	custom_scores[code] = fetched
+	custom_scores[code] = fetched_scores
+	custom_streak_scores[code] = fetched_streaks
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and selected_scenario_code == code:
-		_populate_leaderboard_tree(fetched)
-	return fetched
+		_render_custom_leaderboard(code)
+	return fetched_scores
 
-func _init_leaderboard_columns(leaderboard: Tree) -> TreeItem:
+func _init_leaderboard_columns(leaderboard: Tree, value_title: String = "") -> TreeItem:
 	leaderboard.clear()
 	leaderboard.set_column_expand(0, true)
 	leaderboard.set_column_expand(1, false)
 	leaderboard.set_column_expand(2, true)
 	leaderboard.set_column_expand_ratio(0, 3)
 	leaderboard.set_column_expand_ratio(2, 2)
-	leaderboard.set_column_custom_minimum_width(1, 185)
+	leaderboard.set_column_custom_minimum_width(1, 175)
 	leaderboard.set_column_title(0, "Name")
-	leaderboard.set_column_title(1, "Fastest Clear")
+	var col1_title = value_title
+	if col1_title.is_empty():
+		col1_title = "Best Streak" if _leaderboard_tab == LeaderboardTab.STREAKS else "Fastest Clear"
+	leaderboard.set_column_title(1, col1_title)
 	leaderboard.set_column_title(2, "Date")
 	var root_item = leaderboard.create_item()
 	leaderboard.hide_root = true
@@ -917,7 +1032,7 @@ func set_leaderboard_loading() -> void:
 	var leaderboard: Tree = $Leaderboard/Tree
 	var root_item = _init_leaderboard_columns(leaderboard)
 	var loading_row = leaderboard.create_item(root_item)
-	loading_row.set_text(0, "Loading scores...")
+	loading_row.set_text(0, "Loading streaks..." if _leaderboard_tab == LeaderboardTab.STREAKS else "Loading scores...")
 	loading_row.set_text(1, "...")
 	loading_row.set_text(2, "")
 	loading_row.set_custom_color(0, UIStyle.INK_MUTED)
@@ -925,7 +1040,7 @@ func set_leaderboard_loading() -> void:
 
 func _populate_leaderboard_tree(highscores: Array) -> void:
 	var leaderboard: Tree = $Leaderboard/Tree
-	var root_item = _init_leaderboard_columns(leaderboard)
+	var root_item = _init_leaderboard_columns(leaderboard, "Fastest Clear")
 
 	if highscores.is_empty():
 		var empty_row = leaderboard.create_item(root_item)
@@ -946,8 +1061,32 @@ func _populate_leaderboard_tree(highscores: Array) -> void:
 		var ts = float(score.get("timestamp", 0))
 		new_score.set_text(2, Time.get_date_string_from_unix_time(ts / 1000.0) if ts > 0.0 else "")
 
+func _populate_streak_leaderboard_tree(streaks: Array) -> void:
+	var leaderboard: Tree = $Leaderboard/Tree
+	var root_item = _init_leaderboard_columns(leaderboard, "Best Streak")
+
+	if streaks.is_empty():
+		var empty_row = leaderboard.create_item(root_item)
+		empty_row.set_text(0, "No streaks yet. Be the first!")
+		empty_row.set_text(1, "-")
+		empty_row.set_text(2, "")
+		empty_row.set_custom_color(0, UIStyle.INK_MUTED)
+		empty_row.set_custom_color(1, UIStyle.INK_MUTED)
+		return
+
+	for entry in streaks:
+		var row = leaderboard.create_item(root_item)
+		row.set_text(0, str(entry.get("player_name", "")))
+		var best_streak: int = int(entry.get("best_streak", 0))
+		row.set_text(1, "%d %s" % [best_streak, "win" if best_streak == 1 else "wins"])
+		var ts = float(entry.get("timestamp", 0))
+		row.set_text(2, Time.get_date_string_from_unix_time(ts / 1000.0) if ts > 0.0 else "")
+
 func set_leaderboard(scenario_id):
-	_populate_leaderboard_tree(get_scores(scenario_id))
+	if _leaderboard_tab == LeaderboardTab.STREAKS:
+		_populate_streak_leaderboard_tree(get_streak_scores(scenario_id))
+	else:
+		_populate_leaderboard_tree(get_scores(scenario_id))
 	
 
 const SHORT_CODE_ALPHABET := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"

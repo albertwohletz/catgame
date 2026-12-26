@@ -30,6 +30,7 @@ const SCENARIO_MAP: Dictionary = {
 	11: ["tnr_cat", "copy_cat", "princess_donut", "pirate_cat", "coffee_cat", "photographer_cat", "witch_cat", "maracas_cat", "super_saiyan_cat", "bug_catcher", "fisher_cat", "stretch_cat", "cowboy_cat", "meowth"],
 }
 
+var max_days: int = GameConstants.MAX_DAYS
 var _template_cache: Dictionary = {} # key -> Cat resource
 var _key_by_name: Dictionary = {} # cat.name -> key
 
@@ -258,7 +259,7 @@ func _count_unshaken_maracas(cats: Array[Cat]) -> int:
 
 func _compute_cash_weight(day_state: Dictionary, cur_cash: int, tower_size: int, deck_size: int, stars_owned: int) -> float:
 	var day: int = int(day_state["day"])
-	var days_left: int = GameConstants.MAX_DAYS - day
+	var days_left: int = max_days - day
 	if days_left <= 0:
 		return 0.0
 	var target_t: int = mini(maxi(deck_size + 1, 16), 20)
@@ -402,9 +403,9 @@ func _should_stop_and_shake_maracas(day_state: Dictionary) -> bool:
 	var star_draw_val: float = 0.0
 	if can_win_today:
 		var stars_needed: int = GameConstants.STARS_TO_WIN - stars_in
-		if day >= GameConstants.MAX_DAYS:
+		if day >= max_days:
 			star_draw_val = 400.0
-		elif day >= GameConstants.MAX_DAYS - 1:
+		elif day >= max_days - 1:
 			star_draw_val = 140.0
 		elif stars_needed == 1:
 			star_draw_val = 160.0
@@ -700,7 +701,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 							if trouble < GameConstants.MAX_NOISE - 1 or has_unused_lib_cc:
 								sc_cc = 68.0 if tower_size < 17 else 22.0
 						Cat.AbilityType.TELEPORT:
-							if (day_state["day"] >= GameConstants.MAX_DAYS and stars < GameConstants.STARS_TO_WIN and cats_inside.size() >= tower_size - 1) or (trouble >= 2 and stars <= 1 and cats_inside.size() <= 4):
+							if (day_state["day"] >= max_days and stars < GameConstants.STARS_TO_WIN and cats_inside.size() >= tower_size - 1) or (trouble >= 2 and stars <= 1 and cats_inside.size() <= 4):
 								sc_cc = 130.0
 								urg = true
 							else:
@@ -1078,7 +1079,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 	for c in cats_inside:
 		if c.ability_type == Cat.AbilityType.TELEPORT and c.has_active_ability():
 			var should_eject = false
-			if day_state["day"] >= GameConstants.MAX_DAYS and stars < GameConstants.STARS_TO_WIN and cats_inside.size() >= tower_size - 1:
+			if day_state["day"] >= max_days and stars < GameConstants.STARS_TO_WIN and cats_inside.size() >= tower_size - 1:
 				should_eject = true
 			elif trouble >= 2 and stars <= 1 and cats_inside.size() <= 4 and _calc_noisy_outside(cats_outside) > 0:
 				should_eject = true
@@ -1274,8 +1275,8 @@ func _should_draw_another_cat(day_state: Dictionary, strategy: SimStrategyScript
 			var noisy_out = _calc_noisy_outside(cats_outside)
 			if noisy_out == 0:
 				return true
-			# On final day (Day 25), push for 4 stars if enough stars remain outside!
-			if day_state["day"] >= GameConstants.MAX_DAYS:
+			# On final day, push for 4 stars if enough stars remain outside!
+			if day_state["day"] >= max_days:
 				var stars_in = _calc_stars(cats_inside)
 				var stars_out = _calc_stars(cats_outside)
 				return stars_in + stars_out >= GameConstants.STARS_TO_WIN and cats_inside.size() + (GameConstants.STARS_TO_WIN - stars_in) <= day_state["tower_size"]
@@ -1287,12 +1288,12 @@ func _should_draw_another_cat(day_state: Dictionary, strategy: SimStrategyScript
 				return false
 			var noisy_out = _calc_noisy_outside(cats_outside)
 			var risk = float(noisy_out) / float(cats_outside.size())
-			if day_state["day"] >= GameConstants.MAX_DAYS - 1:
+			if day_state["day"] >= max_days - 1:
 				var stars_in = _calc_stars(cats_inside)
 				var stars_out = _calc_stars(cats_outside)
 				var slots_left = day_state["tower_size"] - cats_inside.size()
 				if stars_in + stars_out >= GameConstants.STARS_TO_WIN and slots_left >= GameConstants.STARS_TO_WIN - stars_in:
-					if day_state["day"] >= GameConstants.MAX_DAYS or risk <= 0.45:
+					if day_state["day"] >= max_days or risk <= 0.45:
 						return true
 			return risk <= strategy.max_bust_risk
 		_:
@@ -1400,9 +1401,9 @@ func simulate_single_run(strategy: SimStrategyScript, pool_keys: Array[String], 
 	}
 
 	var won = false
-	var final_day = GameConstants.MAX_DAYS
+	var final_day = max_days
 
-	for day_num in range(1, GameConstants.MAX_DAYS + 1):
+	for day_num in range(1, max_days + 1):
 		run_state["day"] = day_num
 		for c in deck:
 			c.ability_used = false
@@ -1485,7 +1486,7 @@ func simulate_single_run(strategy: SimStrategyScript, pool_keys: Array[String], 
 			run_state["cash"] = maxi(run_state["cash"] - GameConstants.IOU_PENALTY, 0)
 			run_state["popularity"] = 0
 
-		if day_num < GameConstants.MAX_DAYS:
+		if day_num < max_days:
 			_run_shop_phase(run_state, effective_plan, pool_keys, strategy, rng)
 
 	return {

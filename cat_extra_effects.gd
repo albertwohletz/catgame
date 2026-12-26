@@ -9,6 +9,7 @@ enum EffectKind {
 	BOOT_WATERGUN,
 	BOOT_GENERIC,
 	KIRBY_INHALE,
+	DITTO_TRANSFORM,
 	TRAMPOLINE_SWAP,
 	SILENCE_WAVE,
 	HUSH_RING,
@@ -101,6 +102,17 @@ static func create_kirby_inhale(p_kirby_pos: Vector2, p_target_pos: Vector2, p_i
 	fx.from_pos = p_kirby_pos
 	fx.to_pos = p_target_pos
 	fx.travel_duration = maxf(0.05, p_inhale_dur)
+	fx.hold_duration = maxf(0.15, p_hold)
+	fx.z_index = 972
+	fx.add_to_group("cat_extra_effects")
+	return fx
+
+static func create_ditto_transform(p_copy_pos: Vector2, p_target_pos: Vector2, p_morph_dur: float = 0.28, p_hold: float = 0.36) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.DITTO_TRANSFORM
+	fx.from_pos = p_copy_pos
+	fx.to_pos = p_target_pos
+	fx.travel_duration = maxf(0.06, p_morph_dur)
 	fx.hold_duration = maxf(0.15, p_hold)
 	fx.z_index = 972
 	fx.add_to_group("cat_extra_effects")
@@ -206,6 +218,8 @@ func _ready() -> void:
 			_setup_boot()
 		EffectKind.KIRBY_INHALE:
 			_setup_kirby()
+		EffectKind.DITTO_TRANSFORM:
+			_setup_ditto_transform()
 		EffectKind.TRAMPOLINE_SWAP:
 			_setup_trampoline()
 		EffectKind.SILENCE_WAVE:
@@ -263,6 +277,10 @@ func _setup_kirby() -> void:
 			"color": colors[i % colors.size()],
 			"is_star": i % 3 != 0,
 		})
+
+func _setup_ditto_transform() -> void:
+	# Soft lilac mimic sparkles around the target cat (no suction)
+	_spawn_burst(to_pos, [Color("#CB8EEB"), Color("#E9D5FF"), Color("#F9A8D4"), Color("#FFFFFF")], 6, "star", 36.0, 88.0)
 
 func _setup_trampoline() -> void:
 	_ghost_vel = Vector2(randf_range(-90.0, 90.0), -1180.0)
@@ -362,6 +380,9 @@ func _process(delta: float) -> void:
 		match kind:
 			EffectKind.KIRBY_INHALE:
 				_spawn_burst(from_pos, [Color("#FF85C0"), Color("#F472B6"), Color("#FDE047"), Color("#FFFFFF")], 14, "star", 95.0, 215.0)
+			EffectKind.DITTO_TRANSFORM:
+				_spawn_burst(from_pos, [Color("#CB8EEB"), Color("#E9D5FF"), Color("#F9A8D4"), Color("#FFFFFF")], 10, "puff", 55.0, 145.0)
+				_spawn_burst(from_pos, [Color("#E9D5FF"), Color("#F9A8D4"), Color("#FDE047"), Color("#FFFFFF")], 8, "star", 85.0, 185.0)
 			EffectKind.FETCH_FISHER:
 				_spawn_burst(to_pos, [Color("#38BDF8"), Color("#BAE6FD"), Color("#FFFFFF"), Color("#F5C542")], 10, "puff", 70.0, 165.0)
 			EffectKind.FETCH_LASER:
@@ -601,6 +622,40 @@ func _draw_kirby_inhale() -> void:
 		if ht < 0.45:
 			var flash_a = 1.0 - (ht / 0.45)
 			draw_circle(from_pos, 52.0 * (0.7 + 0.5 * (ht / 0.45)), Color(1.0, 0.82, 0.94, flash_a * 0.55))
+
+	_draw_particles()
+
+func _draw_ditto_transform() -> void:
+	if _elapsed < travel_duration:
+		var p = clampf(_elapsed / maxf(0.01, travel_duration), 0.0, 1.0)
+		# Gentle shimmer ring around the target cat being mimicked (no suction!)
+		var target_ring_a = sin(p * PI) * 0.72
+		draw_arc(to_pos, 34.0 + p * 26.0, 0.0, TAU, 28, Color("#CB8EEB", target_ring_a), 4.5, true)
+		draw_arc(to_pos, 24.0 + p * 16.0, 0.0, TAU, 22, Color("#F9A8D4", target_ring_a * 0.75), 2.5, true)
+
+		# Bubbly wobbly Ditto goo cloud swelling right over CopyCat as it melts and morphs
+		var swell = sin(p * PI * 0.85)
+		var base_r = lerpf(24.0, 62.0, swell)
+		var blob_a = clampf(p * 2.2, 0.0, 0.88)
+		var lobe_count = 7
+		for i in range(lobe_count):
+			var a = TAU * float(i) / float(lobe_count) + _elapsed * 5.2
+			var wobble = 1.0 + 0.16 * sin(_elapsed * 22.0 + float(i) * 1.9)
+			var offset = Vector2(cos(a), sin(a)) * (base_r * 0.42 * wobble)
+			var lobe_r = base_r * (0.46 if i % 2 == 0 else 0.38)
+			var col = Color("#CB8EEB", blob_a) if i % 2 == 0 else Color("#DFB3F7", blob_a * 0.92)
+			draw_circle(from_pos + offset, lobe_r, col)
+		draw_circle(from_pos, base_r * 0.68, Color("#E9D5FF", blob_a * 0.95))
+		draw_circle(from_pos + Vector2(-12.0, -10.0), base_r * 0.24, Color("#FFFFFF", blob_a * 0.52))
+	else:
+		# Poof! Morph complete — lavender & blush-pink shimmer rings radiate outward
+		var ht = clampf((_elapsed - travel_duration) / maxf(0.05, hold_duration), 0.0, 1.0)
+		var ring_a = 1.0 - ht
+		draw_arc(from_pos, 28.0 + ht * 82.0, 0.0, TAU, 30, Color("#CB8EEB", ring_a * 0.90), 6.5 * ring_a + 1.5, true)
+		draw_arc(from_pos, 18.0 + ht * 58.0, 0.0, TAU, 26, Color("#F9A8D4", ring_a * 0.82), 4.0 * ring_a + 1.0, true)
+		if ht < 0.42:
+			var flash_a = 1.0 - (ht / 0.42)
+			draw_circle(from_pos, 54.0 * (0.75 + 0.45 * (ht / 0.42)), Color("#E9D5FF", flash_a * 0.58))
 
 	_draw_particles()
 
@@ -898,6 +953,8 @@ func _draw() -> void:
 			_draw_boot()
 		EffectKind.KIRBY_INHALE:
 			_draw_kirby_inhale()
+		EffectKind.DITTO_TRANSFORM:
+			_draw_ditto_transform()
 		EffectKind.TRAMPOLINE_SWAP:
 			_draw_trampoline_swap()
 		EffectKind.SILENCE_WAVE:

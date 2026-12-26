@@ -26,6 +26,7 @@ func _parse_user_args() -> Dictionary:
 		"code": "",
 		"pool": [] as Array[String],
 		"trials": 1000,
+		"max_days": GameConstants.MAX_DAYS,
 		"seed": 1337,
 		"day_policy": "always_fill",
 		"max_bust_risk": 0.25,
@@ -72,6 +73,10 @@ func _parse_user_args() -> Dictionary:
 			"--trials", "-n":
 				if i + 1 < raw.size():
 					opts["trials"] = maxi(1, int(raw[i + 1]))
+					i += 1
+			"--max-days":
+				if i + 1 < raw.size():
+					opts["max_days"] = maxi(1, int(raw[i + 1]))
 					i += 1
 			"--seed":
 				if i + 1 < raw.size():
@@ -142,7 +147,8 @@ Options:
                          Omit to use a custom shop containing your --buy cats (+ Star Cat).
   --code <SHARE_CODE>    Simulate a custom scenario share code (e.g. 6CFU-GB4HT).
   --pool "<k1,k2,...>"   Explicit custom shop pool keys.
-  --trials, -n <N>       Number of full 25-day games to simulate (default: 1000).
+  --trials, -n <N>       Number of full games to simulate (default: 1000).
+  --max-days <N>         Day limit per run (default: 25).
   --seed <N>             Base RNG seed for reproducible results (default: 1337).
   --day-policy <mode>    How cats are admitted each day:
                            always_fill     (default) keep drawing until full/win/bust
@@ -388,6 +394,7 @@ func _run() -> void:
 		return
 
 	var sim = GameSimulatorScript.new()
+	sim.max_days = int(opts["max_days"])
 	var jobs: Array[Dictionary] = []
 
 	if not str(opts["config_path"]).is_empty():

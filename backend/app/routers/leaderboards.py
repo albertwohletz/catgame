@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from datetime import timezone
-from typing import List
+import uuid
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -15,6 +16,7 @@ from app.schemas import (
     PRESET_SCENARIO_IDS,
     LeaderboardEntry,
     LeaderboardResponse,
+    StreakLeaderboardEntry,
     canonicalize_scenario_code,
     make_leaderboard_key,
 )
@@ -93,6 +95,85 @@ def _query_leaderboard(db: Session, leaderboard_key: str, limit: int) -> List[Le
     return entries
 
 
+def _query_streak_leaderboard(
+    db: Session, leaderboard_key: str, limit: int
+) -> List[StreakLeaderboardEntry]:
+    stmt = (
+        select(
+            Run.player_id.label("player_id"),
+            Player.display_name.label("player_name"),
+            Run.status.label("status"),
+            Run.completed_at.label("completed_at"),
+            Run.started_at.label("started_at"),
+            Run.id.label("run_id"),
+        )
+        .join(Player, Player.id == Run.player_id)
+        .where(
+            Run.leaderboard_key == leaderboard_key,
+            Run.hidden.is_(False),
+            Run.status.in_(["won", "lost"]),
+            Player.display_name != "",
+        )
+        .order_by(
+            Run.player_id.asc(),
+            Run.completed_at.asc(),
+            Run.started_at.asc(),
+            Run.id.asc(),
+        )
+    )
+
+    rows = db.execute(stmt).all()
+    per_player: Dict[uuid.UUID, dict] = {}
+    for row in rows:
+        pid = row.player_id
+        st = per_player.get(pid)
+        if st is None:
+            st = {
+                "player_id": pid,
+                "player_name": row.player_name,
+                "wins": 0,
+                "current_streak": 0,
+                "best_streak": 0,
+                "achieved_at": None,
+            }
+            per_player[pid] = st
+
+        ts_dt: Optional[datetime] = row.completed_at or row.started_at
+        if row.status == "won":
+            st["wins"] += 1
+            st["current_streak"] += 1
+            if st["current_streak"] > st["best_streak"]:
+                st["best_streak"] = st["current_streak"]
+                st["achieved_at"] = ts_dt
+        elif row.status == "lost":
+            st["current_streak"] = 0
+
+    ranked = [st for st in per_player.values() if st["best_streak"] > 0 and st["achieved_at"] is not None]
+    ranked.sort(
+        key=lambda st: (
+            -st["best_streak"],
+            _to_epoch_ms(st["achieved_at"]),
+            str(st["player_id"]),
+        )
+    )
+
+    entries: List[StreakLeaderboardEntry] = []
+    for idx, st in enumerate(ranked[:limit], start=1):
+        entries.append(
+            StreakLeaderboardEntry(
+                rank=idx,
+                player_id=st["player_id"],
+                player_name=st["player_name"],
+                best_streak=int(st["best_streak"]),
+                current_streak=int(st["current_streak"]),
+                wins=int(st["wins"]),
+                timestamp=_to_epoch_ms(st["achieved_at"]),
+                achieved_at=st["achieved_at"],
+            )
+        )
+    return entries
+
+
 @router.get(
     "/preset/{scenario_id}",
     response_model=LeaderboardResponse,
@@ -110,11 +191,13 @@ def get_preset_leaderboard(
         )
     key = make_leaderboard_key(scenario_id)
     scores = _query_leaderboard(db, key, limit)
+    streaks = _query_streak_leaderboard(db, key, limit)
     return LeaderboardResponse(
         leaderboard_key=key,
         scenario_id=scenario_id,
         scenario_code="",
         scores=scores,
+        streaks=streaks,
     )
 
 
@@ -136,9 +219,11 @@ def get_custom_leaderboard(
         )
     key = make_leaderboard_key(CUSTOM_SCENARIO_ID, canonical)
     scores = _query_leaderboard(db, key, limit)
+    streaks = _query_streak_leaderboard(db, key, limit)
     return LeaderboardResponse(
         leaderboard_key=key,
         scenario_id=CUSTOM_SCENARIO_ID,
         scenario_code=canonical,
         scores=scores,
+        streaks=streaks,
     )

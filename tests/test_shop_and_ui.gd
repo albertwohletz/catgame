@@ -385,7 +385,7 @@ func test_bundled_ui_font_covers_all_web_symbols() -> void:
 			fonts_to_check.append(fb)
 	assert_true(fonts_to_check.size() >= 2, "UI font must bundle base font + symbol fallback for Web")
 
-	# Every non-ASCII symbol rendered across HUD, buttons, tooltips, and picker must exist without OS fallbacks
+	# Every non-ASCII symbol rendered across HUD, buttons, tooltips, graphs, and picker must exist without OS fallbacks
 	var required_symbols = ["★", "☆", "♫", "♪", "✓", "←", "→", "×", "•", "·", "–", "—", "é", "ö"]
 	for sym in required_symbols:
 		var cp = sym.unicode_at(0)
@@ -395,6 +395,43 @@ func test_bundled_ui_font_covers_all_web_symbols() -> void:
 				covered = true
 				break
 		assert_true(covered, "Bundled Web fonts must include glyph '%s' (U+%04X)" % [sym, cp])
+
+	# Dynamically verify every non-ASCII glyph in game scripts/scenes/cat resources is covered by bundled fonts
+	var dirs_to_scan = [
+		{"dir": "res://", "exts": [".gd", ".tscn"]},
+		{"dir": "res://cats/", "exts": [".tres"]},
+	]
+	for spec in dirs_to_scan:
+		var dir = DirAccess.open(spec["dir"])
+		if dir == null:
+			continue
+		dir.list_dir_begin()
+		var fname = dir.get_next()
+		while fname != "":
+			if not dir.current_is_dir():
+				var matches_ext = false
+				for ext in spec["exts"]:
+					if fname.ends_with(ext):
+						matches_ext = true
+						break
+				if matches_ext:
+					var fpath = spec["dir"] + fname
+					var txt = FileAccess.get_file_as_string(fpath)
+					for line in txt.split("\n"):
+						var trimmed = line.strip_edges()
+						if fname.ends_with(".gd") and trimmed.begins_with("#"):
+							continue
+						for ci in range(line.length()):
+							var cp = line.unicode_at(ci)
+							if cp > 127:
+								var ok = false
+								for f in fonts_to_check:
+									if f.has_char(cp):
+										ok = true
+										break
+								assert_true(ok, "%s uses glyph '%s' (U+%04X) missing from bundled Web fonts" % [fpath, line[ci], cp])
+			fname = dir.get_next()
+		dir.list_dir_end()
 
 func test_static_cats_get_basic_idle_animation_without_affecting_animated_cats() -> void:
 	var CatInHouseScript = preload("res://cat_in_house.gd")

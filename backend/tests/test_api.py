@@ -414,6 +414,91 @@ def test_preset_and_custom_leaderboards_dedup_and_retroactive_naming(client: Tes
     assert cscores[1]["days_left"] == 7
 
 
+def test_preset_and_custom_streak_leaderboards(client: TestClient) -> None:
+    p_alice = _register(client, display_name="Alice")
+    p_bob = _register(client, display_name="Bob")
+    p_loss = _register(client, display_name="LossOnly")
+    p_anon = _register(client, display_name="")
+
+    def _finish(token: str, scenario_id: int, status: str, days_played: int = 18, code: str = "") -> str:
+        hdrs = {"X-Player-Token": token}
+        s = client.post("/v1/runs", headers=hdrs, json={"scenario_id": scenario_id, "scenario_code": code})
+        assert s.status_code == 201, s.text
+        rid = s.json()["run_id"]
+        f = client.post(
+            f"/v1/runs/{rid}/finish",
+            headers=hdrs,
+            json={
+                "status": status,
+                "days_played": days_played,
+                "winning_stars": 4 if status == "won" else 0,
+            },
+        )
+        assert f.status_code == 200, f.text
+        return rid
+
+    # Alice on Scenario 0: W, W, restarted (ignored), W, L, W -> best_streak=3, current_streak=1, wins=4
+    _finish(p_alice["token"], 0, "won", 20)
+    _finish(p_alice["token"], 0, "won", 19)
+    _finish(p_alice["token"], 0, "restarted", 4)
+    _finish(p_alice["token"], 0, "won", 18)
+    _finish(p_alice["token"], 0, "lost", 25)
+    _finish(p_alice["token"], 0, "won", 21)
+
+    # Bob on Scenario 0: W, L, W, W -> best_streak=2, current_streak=2, wins=3
+    # Plus a hidden win that must NOT extend his streak to 3!
+    _finish(p_bob["token"], 0, "won", 17)
+    _finish(p_bob["token"], 0, "lost", 25)
+    _finish(p_bob["token"], 0, "won", 16)
+    _finish(p_bob["token"], 0, "won", 15)
+    hidden_win = _finish(p_bob["token"], 0, "won", 14)
+    client.post(f"/admin/api/runs/{hidden_win}/hide", auth=_admin_auth(), json={"hidden": True})
+
+    # LossOnly loses twice -> excluded from streaks
+    _finish(p_loss["token"], 0, "lost", 25)
+    _finish(p_loss["token"], 0, "lost", 25)
+
+    # Anonymous player gets a 4-win streak -> hidden until named
+    for _ in range(4):
+        _finish(p_anon["token"], 0, "won", 20)
+
+    lb = client.get("/v1/leaderboards/preset/0")
+    assert lb.status_code == 200, lb.text
+    streaks = lb.json()["streaks"]
+    assert len(streaks) == 2
+    assert streaks[0]["rank"] == 1
+    assert streaks[0]["player_name"] == "Alice"
+    assert streaks[0]["best_streak"] == 3
+    assert streaks[0]["current_streak"] == 1
+    assert streaks[0]["wins"] == 4
+    assert streaks[0]["timestamp"] > 0
+
+    assert streaks[1]["rank"] == 2
+    assert streaks[1]["player_name"] == "Bob"
+    assert streaks[1]["best_streak"] == 2
+    assert streaks[1]["current_streak"] == 2
+    assert streaks[1]["wins"] == 3
+
+    # Naming the anonymous player immediately puts them at #1 with a 4-win streak
+    client.patch("/v1/players/me", headers={"X-Player-Token": p_anon["token"]}, json={"display_name": "StreakKing"})
+    streaks_after = client.get("/v1/leaderboards/preset/0").json()["streaks"]
+    assert [s["player_name"] for s in streaks_after] == ["StreakKing", "Alice", "Bob"]
+    assert streaks_after[0]["best_streak"] == 4
+
+    # Custom scenario streak leaderboard works per scenario code
+    _finish(p_bob["token"], 6, "won", 19, code="6CFU-GB4HT")
+    _finish(p_bob["token"], 6, "won", 18, code="6cfugb4ht")
+    _finish(p_alice["token"], 6, "won", 15, code="6CFU-GB4HT")
+    clb = client.get("/v1/leaderboards/custom/6cfugb4ht")
+    assert clb.status_code == 200, clb.text
+    cstreaks = clb.json()["streaks"]
+    assert len(cstreaks) == 2
+    assert cstreaks[0]["player_name"] == "Bob"
+    assert cstreaks[0]["best_streak"] == 2
+    assert cstreaks[1]["player_name"] == "Alice"
+    assert cstreaks[1]["best_streak"] == 1
+
+
 def test_admin_analytics_dashboard_and_moderation(client: TestClient) -> None:
     # Unauthenticated admin requests are rejected
     assert client.get("/admin").status_code == 401
