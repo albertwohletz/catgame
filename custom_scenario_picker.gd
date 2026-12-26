@@ -177,7 +177,7 @@ func _build_ui() -> void:
 
 	# Star Cats section
 	_star_section_lbl = Label.new()
-	_star_section_lbl.text = "★ Star Cats — Pick 1 or 2"
+	_star_section_lbl.text = "★ Star Cats (Pick 1 or 2)"
 	_star_section_lbl.add_theme_color_override("font_color", UIStyle.POP_TEXT_ON_CREAM)
 	_star_section_lbl.add_theme_font_size_override("font_size", 26)
 	vbox.add_child(_star_section_lbl)
@@ -196,7 +196,7 @@ func _build_ui() -> void:
 
 	# Normal Cats section
 	_normal_section_lbl = Label.new()
-	_normal_section_lbl.text = "Normal Cats — Pick 12"
+	_normal_section_lbl.text = "Normal Cats (Pick 12)"
 	_normal_section_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	_normal_section_lbl.add_theme_font_size_override("font_size", 26)
 	vbox.add_child(_normal_section_lbl)
@@ -623,8 +623,8 @@ func _refresh_all_visuals() -> void:
 		("%s★ Star: %d / %d–%d" % ["✓ " if star_ok else "", star_n, GameConstants.CUSTOM_MIN_STAR_COUNT, GameConstants.CUSTOM_MAX_STAR_COUNT]),
 		star_ok, star_over)
 
-	_star_section_lbl.text = "★ Star Cats — Pick 1 or 2  (%d selected)" % star_n
-	_normal_section_lbl.text = "Normal Cats — Pick 12  (%d / 12 selected)" % normal_n
+	_star_section_lbl.text = "★ Star Cats: Pick 1 or 2 (%d selected)" % star_n
+	_normal_section_lbl.text = "Normal Cats: Pick 12 (%d / 12 selected)" % normal_n
 
 	var normal_full = normal_n >= GameConstants.CUSTOM_NORMAL_COUNT
 	var star_full = star_n >= GameConstants.CUSTOM_MAX_STAR_COUNT

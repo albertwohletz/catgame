@@ -726,6 +726,17 @@ func test_profile_modal_editable_names_and_catalogue_tracking() -> void:
 	assert_eq(bc.synced_profiles.size(), 1, "Saving profile syncs names to BackendClient")
 	assert_eq(pm.get_node("ProfilePanel/DeviceLinkCard/RecoveryCodeLabel").text, "CAT-TEST-2345-ABCD", "Profile displays permanent recovery code")
 
+	# Hovering the '?' icon next to Recovery Code shows/hides the explanatory tooltip
+	var help_btn: Button = pm.get_node("ProfilePanel/DeviceLinkCard/RecoveryHelpButton")
+	var help_popup: RichTextLabel = pm.get_node("ProfilePanel/RecoveryHelpPopup")
+	assert_eq(help_btn.text, "?")
+	assert_false(help_popup.visible, "Recovery help popup starts hidden")
+	help_btn.emit_signal("mouse_entered")
+	assert_true(help_popup.visible, "Hovering '?' reveals recovery help explanation")
+	assert_contains(help_popup.text, "another browser or device")
+	help_btn.emit_signal("mouse_exited")
+	assert_false(help_popup.visible, "Leaving '?' hides recovery help explanation")
+
 	# Linking another device via recovery code adopts names & code cleanly
 	bc.recover_responses["CAT-9999-8888-7777"] = {
 		"ok": true,

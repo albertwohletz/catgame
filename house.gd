@@ -1109,7 +1109,7 @@ func _setup_bust_banners() -> void:
 		t_card.add_child(t_title)
 
 		var t_sub = Label.new()
-		t_sub.text = "Too much Noise (3 / 3) — no Popularity or Cash earned today."
+		t_sub.text = "Too much Noise (3 / 3). No Popularity or Cash earned today."
 		t_sub.position = Vector2(24, 78)
 		t_sub.size = Vector2(712, 40)
 		t_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1156,7 +1156,7 @@ func _setup_bust_banners() -> void:
 	_overflow_card.add_child(o_title)
 
 	var o_sub = Label.new()
-	o_sub.text = "It's a Catastrophe — the tower collapsed! No Pop or Cash earned."
+	o_sub.text = "It's a Catastrophe! The tower collapsed and no Pop or Cash was earned."
 	o_sub.position = Vector2(24, 88)
 	o_sub.size = Vector2(712, 42)
 	o_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

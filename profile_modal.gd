@@ -24,6 +24,8 @@ var _scenarios_val: Label = null
 var _streak_val: Label = null
 
 var _recovery_code_lbl: Label = null
+var _recovery_help_btn: Button = null
+var _recovery_help_popup: RichTextLabel = null
 var _copy_recovery_btn: Button = null
 var _link_code_edit: LineEdit = null
 var _link_device_btn: Button = null
@@ -187,7 +189,7 @@ func _build_ui() -> void:
 	var tile_w = 184
 	var tile_gap = 12
 	var start_x = 18
-	_win_rate_val = _add_stat_tile(stats_card, "Win Rate", "—", UIStyle.CASH_TEXT_ON_CREAM, start_x, tile_w)
+	_win_rate_val = _add_stat_tile(stats_card, "Win Rate", "-", UIStyle.CASH_TEXT_ON_CREAM, start_x, tile_w)
 	_wl_val = _add_stat_tile(stats_card, "Wins / Losses", "0W – 0L", UIStyle.INK_DARK, start_x + (tile_w + tile_gap), tile_w)
 	_scenarios_val = _add_stat_tile(stats_card, "Scenarios", "0 / 10 ✓", UIStyle.POP_TEXT_ON_CREAM, start_x + (tile_w + tile_gap) * 2, tile_w)
 	_streak_val = _add_stat_tile(stats_card, "Best Streak", "★ 0", UIStyle.POP_TEXT_ON_CREAM, start_x + (tile_w + tile_gap) * 3, tile_w)
@@ -202,18 +204,31 @@ func _build_ui() -> void:
 
 	var rec_cap = Label.new()
 	rec_cap.text = "Recovery Code:"
-	rec_cap.position = Vector2(20, 12)
-	rec_cap.size = Vector2(182, 46)
+	rec_cap.position = Vector2(18, 12)
+	rec_cap.size = Vector2(166, 46)
 	rec_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	rec_cap.add_theme_color_override("font_color", UIStyle.INK_DARK)
 	rec_cap.add_theme_font_size_override("font_size", 21)
 	link_card.add_child(rec_cap)
 
+	_recovery_help_btn = Button.new()
+	_recovery_help_btn.name = "RecoveryHelpButton"
+	_recovery_help_btn.text = "?"
+	_recovery_help_btn.focus_mode = Control.FOCUS_NONE
+	_recovery_help_btn.position = Vector2(184, 19)
+	_recovery_help_btn.size = Vector2(32, 32)
+	_recovery_help_btn.mouse_default_cursor_shape = Control.CURSOR_HELP
+	UIStyle.style_button(_recovery_help_btn, "cream", 18, 16)
+	_recovery_help_btn.mouse_entered.connect(_on_recovery_help_mouse_entered)
+	_recovery_help_btn.mouse_exited.connect(_on_recovery_help_mouse_exited)
+	_recovery_help_btn.pressed.connect(_on_recovery_help_pressed)
+	link_card.add_child(_recovery_help_btn)
+
 	_recovery_code_lbl = Label.new()
 	_recovery_code_lbl.name = "RecoveryCodeLabel"
-	_recovery_code_lbl.text = "—"
-	_recovery_code_lbl.position = Vector2(204, 12)
-	_recovery_code_lbl.size = Vector2(296, 46)
+	_recovery_code_lbl.text = "-"
+	_recovery_code_lbl.position = Vector2(226, 12)
+	_recovery_code_lbl.size = Vector2(278, 46)
 	_recovery_code_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_recovery_code_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	_recovery_code_lbl.add_theme_font_size_override("font_size", 22)
@@ -222,8 +237,8 @@ func _build_ui() -> void:
 	_copy_recovery_btn = Button.new()
 	_copy_recovery_btn.name = "CopyRecoveryButton"
 	_copy_recovery_btn.text = "Copy"
-	_copy_recovery_btn.position = Vector2(506, 13)
-	_copy_recovery_btn.size = Vector2(108, 44)
+	_copy_recovery_btn.position = Vector2(510, 13)
+	_copy_recovery_btn.size = Vector2(104, 44)
 	_copy_recovery_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_copy_recovery_btn, "cream", 20, 12)
 	_copy_recovery_btn.pressed.connect(_on_copy_recovery_pressed)
@@ -281,7 +296,7 @@ func _build_ui() -> void:
 	# Bottom: Cat-alogue Header & Filter Tabs
 	_catalogue_header = Label.new()
 	_catalogue_header.name = "CatalogueHeader"
-	_catalogue_header.text = "Cat-alogue — Won with 0 / 0 Cats"
+	_catalogue_header.text = "Cat-alogue: Won with 0 / 0 Cats"
 	_catalogue_header.position = Vector2(36, 368)
 	_catalogue_header.size = Vector2(860, 48)
 	_catalogue_header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -334,8 +349,24 @@ func _build_ui() -> void:
 	_empty_filter_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_empty_filter_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	_empty_filter_lbl.add_theme_font_size_override("font_size", 28)
-	_empty_filter_lbl.text = "No cats match this filter yet — win a scenario to add cats to your Cat-alogue!"
+	_empty_filter_lbl.text = "No cats match this filter yet. Win a scenario to add cats to your Cat-alogue!"
 	cat_frame.add_child(_empty_filter_lbl)
+
+	_recovery_help_popup = RichTextLabel.new()
+	_recovery_help_popup.name = "RecoveryHelpPopup"
+	_recovery_help_popup.visible = false
+	_recovery_help_popup.z_index = 200
+	_recovery_help_popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recovery_help_popup.bbcode_enabled = true
+	_recovery_help_popup.scroll_active = false
+	_recovery_help_popup.fit_content = true
+	_recovery_help_popup.position = Vector2(170, 174)
+	_recovery_help_popup.size = Vector2(490, 104)
+	_recovery_help_popup.add_theme_stylebox_override("normal", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 14, 3, 8, 14, 10))
+	_recovery_help_popup.add_theme_color_override("default_color", UIStyle.INK_DARK)
+	_recovery_help_popup.add_theme_font_size_override("normal_font_size", 20)
+	_recovery_help_popup.text = "Copy this code and paste it into [b]Link Device[/b] on another browser or device to keep the same CatGame account and leaderboard profile."
+	panel.add_child(_recovery_help_popup)
 
 func _style_line_edit(ed: LineEdit) -> void:
 	ed.add_theme_stylebox_override("normal", UIStyle.make_panel_style(Color.WHITE, UIStyle.WOOD_BORDER, 10, 2, 0, 10, 4))
@@ -460,7 +491,7 @@ func _refresh_greeting() -> void:
 func _refresh_career_stats() -> void:
 	var overall: Dictionary = SaveManager.get_overall_stats()
 	var wr: int = int(overall.get("win_rate", -1))
-	_win_rate_val.text = "%d%%" % wr if wr >= 0 else "—"
+	_win_rate_val.text = "%d%%" % wr if wr >= 0 else "-"
 	_wl_val.text = "%dW – %dL" % [int(overall.get("total_wins", 0)), int(overall.get("total_losses", 0))]
 	_scenarios_val.text = "%d / %d ✓" % [int(overall.get("scenarios_cleared", 0)), int(overall.get("total_presets", 10))]
 	_streak_val.text = "★ %d" % int(overall.get("best_streak", 0))
@@ -500,7 +531,7 @@ func _refresh_catalogue_cards() -> void:
 			cat_node.modulate = Color(0.62, 0.56, 0.50, 0.62)
 			win_badge.visible = false
 
-	_catalogue_header.text = "Cat-alogue — Won with %d / %d Cats" % [won_count, _cat_cards.size()]
+	_catalogue_header.text = "Cat-alogue: Won with %d / %d Cats" % [won_count, _cat_cards.size()]
 	_empty_filter_lbl.visible = visible_count == 0
 	if is_instance_valid(_catalogue_scroll):
 		_catalogue_scroll.scroll_vertical = 0
@@ -524,6 +555,18 @@ func _refresh_recovery_code() -> void:
 		if is_instance_valid(_copy_recovery_btn):
 			_copy_recovery_btn.disabled = false
 
+func _on_recovery_help_mouse_entered() -> void:
+	if is_instance_valid(_recovery_help_popup):
+		_recovery_help_popup.visible = true
+
+func _on_recovery_help_mouse_exited() -> void:
+	if is_instance_valid(_recovery_help_popup):
+		_recovery_help_popup.visible = false
+
+func _on_recovery_help_pressed() -> void:
+	if is_instance_valid(_recovery_help_popup):
+		_recovery_help_popup.visible = not _recovery_help_popup.visible
+
 func open_profile() -> void:
 	_ensure_catalogue_grid_built()
 	_player_name_edit.text = SaveManager.get_username()
@@ -533,6 +576,8 @@ func open_profile() -> void:
 		_link_status_lbl.text = ""
 	if is_instance_valid(_link_code_edit):
 		_link_code_edit.text = ""
+	if is_instance_valid(_recovery_help_popup):
+		_recovery_help_popup.visible = false
 	_refresh_greeting()
 	_refresh_career_stats()
 	_refresh_recovery_code()
@@ -542,6 +587,8 @@ func open_profile() -> void:
 
 func close_profile() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	if is_instance_valid(_recovery_help_popup):
+		_recovery_help_popup.visible = false
 	visible = false
 
 func _on_save_names_pressed() -> void:

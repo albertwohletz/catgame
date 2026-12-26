@@ -20,6 +20,7 @@ func get_tests() -> Array[String]:
 		"test_schrodinger_timers_stop_when_shop_or_view_deck_closes",
 		"test_view_deck_emits_single_pick_or_cancel_signal",
 		"test_ui_stats_formatting",
+		"test_ui_hud_stat_hover_tooltips",
 		"test_cat_in_house_dbz_cat_zero_and_positive_popularity",
 		"test_cat_in_house_frees_placeholder_sprite",
 		"test_cat_in_house_uses_cpu_particles_and_isolated_dissolve_shader",
@@ -227,6 +228,35 @@ func test_ui_stats_formatting() -> void:
 	ui.update_trouble_chance(0, 0)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=green]")
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "0 / 0")
+	await free_node(ui)
+
+func test_ui_hud_stat_hover_tooltips() -> void:
+	var ui = UIScene.instantiate()
+	tree.root.add_child(ui)
+	await wait_frames(1)
+
+	var tip: RichTextLabel = ui.get_node("StatTooltip")
+	assert_not_null(tip, "House UI should include a StatTooltip popup")
+	assert_false(tip.visible, "StatTooltip should start hidden")
+
+	var checks := [
+		["PopularityHover", UIStyle.POP_HEX_ON_CREAM, "buy new cats"],
+		["CashHover", UIStyle.CASH_HEX_ON_CREAM, "upgrade your cat tower"],
+		["NoiseHover", UIStyle.NOISE_HEX, "3 Noise"],
+		["NoiseChanceHover", UIStyle.NOISE_HEX, "next cat you draw"],
+		["StarsHover", UIStyle.POP_HEX_ON_CREAM, "4 ★ Star Cats"],
+	]
+	for entry in checks:
+		var zone: Control = ui.get_node(entry[0])
+		assert_not_null(zone, "Missing hover zone %s" % entry[0])
+		zone.emit_signal("mouse_entered")
+		assert_true(tip.visible, "Hovering %s should show StatTooltip" % entry[0])
+		assert_contains(tip.text, entry[1], "%s tooltip should use semantic color %s" % [entry[0], entry[1]])
+		assert_contains(tip.text, entry[2], "%s tooltip should explain its mechanic" % entry[0])
+		assert_false(tip.text.contains("—"), "%s tooltip must not contain em dashes" % entry[0])
+		zone.emit_signal("mouse_exited")
+		assert_false(tip.visible, "Leaving %s should hide StatTooltip" % entry[0])
+
 	await free_node(ui)
 
 func test_cat_in_house_dbz_cat_zero_and_positive_popularity() -> void:

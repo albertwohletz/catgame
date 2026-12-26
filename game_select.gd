@@ -497,13 +497,13 @@ func _setup_how_to_play_modal() -> void:
 		"",
 		"[b]• Push Your Luck Each Day:[/b] Click [b]Next Cat[/b] (or press [b]Space[/b]) to draw a random cat from your deck onto the tower. Click [b]End Day[/b] (or [b]Enter[/b]) anytime to score every cat's [color=%s]Popularity[/color] and [color=%s]Cash[/color]." % [UIStyle.POP_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM],
 		"",
-		"[b]• Don't Bust![/b]  Hitting [color=%s]3 ♫ Noise[/color] wakes the top cat, and overflowing your tower slots collapses the tower — either way you earn [color=%s]0 Pop & $0[/color] for the day! (Quiet cats cancel 1 ♫ Noise.)" % [UIStyle.NOISE_HEX, UIStyle.NOISE_HEX],
+		"[b]• Don't Bust![/b]  Hitting [color=%s]3 ♫ Noise[/color] wakes the top cat, and overflowing your tower slots collapses the tower. Either way you earn [color=%s]0 Pop & $0[/color] for the day! (Quiet cats cancel 1 ♫ Noise.)" % [UIStyle.NOISE_HEX, UIStyle.NOISE_HEX],
 		"",
 		"[b]• Le Chet Shoppe:[/b] Spend [color=%s]Popularity[/color] to recruit new cats into your deck and spend [color=%s]Cash[/color] to add slots to your Cat Tower. Use [b]← Undo[/b] if you misclick!" % [UIStyle.POP_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM],
 		"",
-		"[b]• Active Abilities & I.O.U. Debt:[/b] Cats glowing [b]blue[/b] on your tower have clickable abilities (tap or hover any cat — or hold an active cat — to read its effect). Ending a day below 0 Cash costs [color=%s]-%d Popularity per -$1 Cash[/color] shortfall (below 0 Popularity costs [color=%s]-$%d Cash[/color])." % [UIStyle.NOISE_HEX, GameConstants.IOU_CASH_SHORTFALL_POP_PENALTY, UIStyle.NOISE_HEX, GameConstants.IOU_PENALTY],
+		"[b]• Active Abilities & I.O.U. Debt:[/b] Cats glowing [b]blue[/b] on your tower have clickable abilities (tap or hover any cat, or hold an active cat, to read its effect). Ending a day below 0 Cash costs [color=%s]-%d Popularity per -$1 Cash[/color] shortfall (below 0 Popularity costs [color=%s]-$%d Cash[/color])." % [UIStyle.NOISE_HEX, GameConstants.IOU_CASH_SHORTFALL_POP_PENALTY, UIStyle.NOISE_HEX, GameConstants.IOU_PENALTY],
 		"",
-		"[b]• Starting Deck:[/b] Every run begins with 10 cats — 4 Chill Cats (+1 Pop), 4 noisy Roomba Cats (+2 Pop, ♫ Noise), and 2 Fat Cats (+$1 Cash).",
+		"[b]• Starting Deck:[/b] Every run begins with 10 cats: 4 Chill Cats (+1 Pop), 4 noisy Roomba Cats (+2 Pop, ♫ Noise), and 2 Fat Cats (+$1 Cash).",
 	])
 	card.add_child(body)
 
@@ -895,7 +895,7 @@ func _populate_leaderboard_tree(highscores: Array) -> void:
 
 	if highscores.is_empty():
 		var empty_row = leaderboard.create_item(root_item)
-		empty_row.set_text(0, "No scores yet — be the first!")
+		empty_row.set_text(0, "No scores yet. Be the first!")
 		empty_row.set_text(1, "-")
 		empty_row.set_text(2, "")
 		empty_row.set_custom_color(0, UIStyle.INK_MUTED)
