@@ -1,6 +1,9 @@
 name: Deploy Web Build to itch.io
 
 on:
+  push:
+    tags:
+      - "deploy-*"
   workflow_dispatch:
     inputs:
       channel:
@@ -20,7 +23,7 @@ on:
         type: boolean
 
 concurrency:
-  group: deploy-itch-${{ inputs.channel }}
+  group: deploy-itch-${{ inputs.channel || 'html5' }}
   cancel-in-progress: false
 
 env:
@@ -96,7 +99,7 @@ jobs:
           godot --headless --path . --import
 
       - name: Run headless test suite
-        if: ${{ !inputs.skip_tests }}
+        if: ${{ inputs.skip_tests != true }}
         env:
           GODOT_BIN: godot
         run: |
@@ -128,8 +131,8 @@ jobs:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_USER: ${{ vars.ITCH_USER }}
           ITCH_GAME: ${{ vars.ITCH_GAME }}
-          ITCH_CHANNEL: ${{ inputs.channel }}
-          INPUT_VERSION: ${{ inputs.version }}
+          ITCH_CHANNEL: ${{ inputs.channel || 'html5' }}
+          INPUT_VERSION: ${{ inputs.version || '' }}
         run: |
           set -euo pipefail
           SHORT_SHA="${GITHUB_SHA::7}"
