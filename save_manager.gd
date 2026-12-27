@@ -112,6 +112,8 @@ func _default_scenario_stats() -> Dictionary:
 	return {
 		"current_streak": 0,
 		"best_streak": 0,
+		"fast_streak": 0,
+		"best_fast_streak": 0,
 		"fastest_clear": -1,
 		"wins": 0,
 		"losses": 0,
@@ -122,6 +124,11 @@ func _ensure_all_scenario_keys() -> void:
 		var key = str(i)
 		if not stats_data.has(key):
 			stats_data[key] = _default_scenario_stats()
+		else:
+			if not stats_data[key].has("fast_streak"):
+				stats_data[key]["fast_streak"] = 0
+			if not stats_data[key].has("best_fast_streak"):
+				stats_data[key]["best_fast_streak"] = 0
 
 func _ready():
 	load_stats()
@@ -357,6 +364,8 @@ func save_stats():
 		var scenario = stats_data[scenario_id]
 		scenario.current_streak = int(scenario.current_streak)
 		scenario.best_streak = int(scenario.best_streak)
+		scenario.fast_streak = int(scenario.get("fast_streak", 0))
+		scenario.best_fast_streak = int(scenario.get("best_fast_streak", 0))
 		scenario.fastest_clear = int(scenario.fastest_clear)
 		scenario.wins = int(scenario.wins)
 		scenario.losses = int(scenario.losses)
@@ -408,8 +417,15 @@ func update_after_game(scenario_id: int, player_won: bool, clear_time: int):
 	if player_won:
 		scenario.current_streak += 1
 		scenario.wins += 1
+		if clear_time > 0 and clear_time <= GameConstants.STAR_MASTERY_MAX_DAYS:
+			scenario.fast_streak = int(scenario.get("fast_streak", 0)) + 1
+			if scenario.fast_streak > int(scenario.get("best_fast_streak", 0)):
+				scenario.best_fast_streak = scenario.fast_streak
+		else:
+			scenario.fast_streak = 0
 	else:
 		scenario.current_streak = 0
+		scenario.fast_streak = 0
 		scenario.losses += 1
 		
 
@@ -443,6 +459,8 @@ func apply_remote_stats(data: Dictionary, replace_empty_names: bool = false) -> 
 					"losses": int(raw.get("losses", 0)),
 					"current_streak": int(raw.get("current_streak", 0)),
 					"best_streak": int(raw.get("best_streak", 0)),
+					"fast_streak": int(raw.get("fast_streak", 0)),
+					"best_fast_streak": int(raw.get("best_fast_streak", 0)),
 					"fastest_clear": int(raw.get("fastest_clear", -1)),
 				}
 			else:

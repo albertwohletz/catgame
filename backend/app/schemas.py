@@ -115,6 +115,8 @@ class ScenarioStatsOut(BaseModel):
     losses: int = 0
     current_streak: int = 0
     best_streak: int = 0
+    fast_streak: int = 0
+    best_fast_streak: int = 0
     fastest_clear: int = -1
 
 

@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CatGame · Player Progress</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --sand: #DEC7A7;
+      --sand-deep: #D1B48E;
+      --cream: #FFF7E8;
+      --cream-alt: #F6E9D2;
+      --wood: #7A4B2A;
+      --wood-dark: #4A2C1A;
+      --ink: #2E1D12;
+      --muted: #6E5442;
+      --pop: #F5C542;
+      --pop-dark: #9E6B00;
+      --cash: #2ECC71;
+      --cash-dark: #157A3D;
+      --coral: #E04848;
+      --coral-dark: #9F2020;
+      --border-soft: rgba(122, 75, 42, 0.24);
+      --shadow: 0 8px 24px rgba(74, 44, 26, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Comfortaa", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top center, #EAD7BC 0%, var(--sand) 65%, var(--sand-deep) 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .page-wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+
+    /* Top Header */
+    header.hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.55rem, 3vw, 2.2rem);
+      color: var(--wood-dark);
+      letter-spacing: -0.02em;
+    }
+
+    .brand .subtitle {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.92rem;
+      text-decoration: none;
+      cursor: pointer;
+      border: 3px solid var(--wood);
+      background: #FFF3DC;
+      color: var(--wood-dark);
+      box-shadow: 0 3px 0 rgba(74, 44, 26, 0.25);
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .btn:hover { background: #FFE8BE; transform: translateY(-1px); }
+    .btn:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(74, 44, 26, 0.25); }
+
+    .btn.primary {
+      background: #2EB866;
+      border-color: #1A6E3C;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(10, 48, 22, 0.45);
+    }
+    .btn.primary:hover { background: #38CE75; }
+
+    /* Cards */
+    .card {
+      background: var(--cream);
+      border: 3px solid var(--wood);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    /* Summary KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--cream);
+      border: 3px solid var(--wood);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--wood-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-value.green { color: var(--cash-dark); }
+    .kpi-value.gold { color: var(--pop-dark); }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Controls & Legend Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .toolbar-inputs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="search"], select {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--wood);
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+    }
+
+    input[type="search"] {
+      min-width: 230px;
+    }
+
+    input[type="search"]:focus, select:focus {
+      border-color: var(--pop-dark);
+      box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.28);
+    }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--border-soft);
+      background: var(--cream-alt);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--wood-dark);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-pill input { accent-color: var(--cash-dark); cursor: pointer; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+    }
+
+    /* Scenario Progress Badges */
+    .sc-strip {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .sc-pill {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1;
+      border: 2px solid transparent;
+      position: relative;
+      cursor: default;
+      flex-shrink: 0;
+    }
+
+    .sc-pill .sc-mark {
+      font-size: 0.62rem;
+      margin-top: 1px;
+    }
+
+    .sc-pill.mastered {
+      background: linear-gradient(180deg, #FFE47A 0%, #F5C542 100%);
+      border-color: #B47B00;
+      color: #4A2C1A;
+      box-shadow: 0 2px 4px rgba(180, 123, 0, 0.22);
+    }
+
+    .sc-pill.cleared {
+      background: linear-gradient(180deg, #6CE39E 0%, #2ECC71 100%);
+      border-color: #157A3D;
+      color: #0D3B1E;
+    }
+
+    .sc-pill.attempted {
+      background: #F6DFC1;
+      border-color: #C79256;
+      color: #6B4118;
+    }
+
+    .sc-pill.unplayed {
+      background: #EFE4D1;
+      border-color: rgba(122, 75, 42, 0.22);
+      color: rgba(110, 84, 66, 0.55);
+    }
+
+    .legend-swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 2px solid transparent;
+    }
+
+    .legend-swatch.mastered { background: #F5C542; border-color: #B47B00; color: #4A2C1A; }
+    .legend-swatch.cleared { background: #2ECC71; border-color: #157A3D; color: #0D3B1E; }
+    .legend-swatch.attempted { background: #F6DFC1; border-color: #C79256; color: #6B4118; }
+    .legend-swatch.unplayed { background: #EFE4D1; border-color: rgba(122, 75, 42, 0.25); color: rgba(110, 84, 66, 0.65); }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 2px solid var(--border-soft);
+      background: #FFFCF6;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    thead th {
+      background: var(--wood);
+      color: #FFF7E8;
+      text-align: left;
+      padding: 11px 12px;
+      font-size: 0.78rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    thead th.num { text-align: right; }
+
+    tbody tr.player-row {
+      border-bottom: 1px solid rgba(122, 75, 42, 0.16);
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    tbody tr.player-row:hover {
+      background: #FFF3DC;
+    }
+
+    tbody tr.player-row.expanded {
+      background: #FCEFD7;
+    }
+
+    tbody td {
+      padding: 12px;
+      vertical-align: middle;
+    }
+
+    td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .rank-cell {
+      font-weight: 700;
+      color: var(--muted);
+      width: 44px;
+      text-align: center;
+    }
+
+    .rank-1 { color: #B47B00; font-size: 1.05rem; }
+    .rank-2 { color: #6E5442; }
+    .rank-3 { color: #9C5A2B; }
+
+    .player-name-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 150px;
+    }
+
+    .player-name-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--wood-dark);
+    }
+
+    .player-name-line.anon {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--cash);
+      box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.28);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .cat-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Progress Bar + Current Target */
+    .progress-cell {
+      min-width: 230px;
+    }
+
+    .progress-counts {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .chip-cleared {
+      color: var(--cash-dark);
+      background: rgba(46, 204, 113, 0.14);
+      border: 1px solid rgba(21, 122, 61, 0.25);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .chip-mastered {
+      color: var(--pop-dark);
+      background: rgba(245, 197, 66, 0.22);
+      border: 1px solid rgba(158, 107, 0, 0.28);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .prog-bar {
+      position: relative;
+      height: 9px;
+      border-radius: 999px;
+      background: #EADCC5;
+      overflow: hidden;
+      margin-bottom: 5px;
+    }
+
+    .prog-fill-cleared {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: var(--cash);
+      border-radius: 999px;
+    }
+
+    .prog-fill-mastered {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: var(--pop);
+      border-radius: 999px;
+    }
+
+    .target-text {
+      font-size: 0.77rem;
+      color: var(--muted);
+    }
+
+    .target-text.live {
+      color: var(--cash-dark);
+      font-weight: 700;
+    }
+
+    .target-text.done {
+      color: var(--pop-dark);
+      font-weight: 700;
+    }
+
+    .wl-wins { color: var(--cash-dark); font-weight: 700; }
+    .wl-losses { color: var(--coral-dark); font-weight: 700; }
+    .wr-sub { display: block; font-size: 0.74rem; color: var(--muted); }
+
+    /* Expandable Detail Row */
+    tr.detail-row {
+      display: none;
+      background: #FAF0DD;
+      border-bottom: 2px solid var(--border-soft);
+    }
+
+    tr.detail-row.open {
+      display: table-row;
+    }
+
+    .detail-box {
+      padding: 14px 18px 16px;
+    }
+
+    .detail-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      color: var(--wood-dark);
+      font-weight: 700;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .detail-tile {
+      background: var(--cream);
+      border: 2px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+    }
+
+    .detail-tile.mastered { border-color: #C78E00; background: #FFF8DF; }
+    .detail-tile.cleared { border-color: #2EB866; background: #F0FBF4; }
+    .detail-tile.attempted { border-color: #C79256; background: #FDF3E4; }
+
+    .detail-tile-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-weight: 700;
+      color: var(--wood-dark);
+      margin-bottom: 4px;
+    }
+
+    .detail-tile-meta {
+      color: var(--muted);
+      font-size: 0.74rem;
+      line-height: 1.4;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    footer.foot {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 16px;
+    }
+
+    footer.foot a {
+      color: var(--wood-dark);
+      font-weight: 700;
+    }
+
+    @media (max-width: 1060px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .page-wrap { padding: 14px 10px 36px; }
+      .card { padding: 14px 12px; border-radius: 16px; }
+      .kpi-grid { gap: 10px; }
+      .kpi-value { font-size: 1.4rem; }
+      .detail-grid { grid-template-columns: 1fr; }
+      input[type="search"] { min-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <header class="hero">
+      <div class="brand">
+        <h1>CatGame · Player Progress</h1>
+        <div class="subtitle" id="updatedLabel">Loading live player stats...</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="refreshBtn" type="button">Refresh</button>
+        <a class="btn primary" href="/">Play CatGame &rarr;</a>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Overall Progress Summary">
+      <div class="kpi-card">
+        <div class="kpi-label">Active Players</div>
+        <div class="kpi-value" id="kpiPlayers">-</div>
+        <div class="kpi-sub" id="kpiPlayersSub">Players with at least 1 run</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Runs &amp; Wins</div>
+        <div class="kpi-value green" id="kpiWins">-</div>
+        <div class="kpi-sub" id="kpiRunsSub">Across all scenarios</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">10 / 10 Cleared</div>
+        <div class="kpi-value green" id="kpiCleared">-</div>
+        <div class="kpi-sub" id="kpiClearedSub">Beat all 10 preset scenarios</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Mastered Clears (&#9733;)</div>
+        <div class="kpi-value gold" id="kpiMastered">-</div>
+        <div class="kpi-sub" id="kpiMasteredSub">Cleared in &le; 20 days</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <div class="toolbar-inputs">
+          <input type="search" id="searchInput" placeholder="Search player or cat name..." />
+          <select id="sortSelect" aria-label="Sort players">
+            <option value="progress">Sort: Most Progress</option>
+            <option value="mastered">Sort: Most Mastered (&#9733;)</option>
+            <option value="cleared">Sort: Most Cleared (&#10003;)</option>
+            <option value="wins">Sort: Most Wins</option>
+            <option value="win_rate">Sort: Highest Win Rate</option>
+            <option value="cats">Sort: Cat-alogue Size</option>
+            <option value="recent">Sort: Most Recently Active</option>
+            <option value="name">Sort: Player Name (A-Z)</option>
+          </select>
+          <label class="toggle-pill">
+            <input type="checkbox" id="namedOnlyToggle" />
+            Named players only
+          </label>
+        </div>
+        <div class="legend" aria-label="Scenario Progress Legend">
+          <span class="legend-item"><span class="legend-swatch mastered">&#9733;</span> Mastered (&le;20d)</span>
+          <span class="legend-item"><span class="legend-swatch cleared">&#10003;</span> Cleared</span>
+          <span class="legend-item"><span class="legend-swatch attempted">&bull;</span> Attempted</span>
+          <span class="legend-item"><span class="legend-swatch unplayed">&ndash;</span> Unplayed</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="playersTable">
+          <thead>
+            <tr>
+              <th style="text-align:center;">#</th>
+              <th>Player</th>
+              <th>Current Progress</th>
+              <th>Scenarios (1&ndash;10)</th>
+              <th class="num">W / L</th>
+              <th class="num">Best Streak</th>
+              <th class="num">Cat-alogue</th>
+              <th class="num">Last Active</th>
+            </tr>
+          </thead>
+          <tbody id="playersBody">
+            <tr><td colspan="8" class="empty-state">Loading player progress...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="foot">
+      Click any player row to expand per-scenario fastest clears and streaks &middot; <a href="/">Back to CatGame</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let allPlayers = [];
+      let masteryDays = 20;
+      const expandedKeys = new Set();
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function relativeTime(iso) {
+        if (!iso) return '-';
+        const ts = Date.parse(iso);
+        if (Number.isNaN(ts)) return '-';
+        const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diffSec < 60) return 'Just now';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return diffMin + 'm ago';
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return diffHr + 'h ago';
+        const diffDay = Math.floor(diffHr / 24);
+        if (diffDay < 30) return diffDay + 'd ago';
+        return new Date(ts).toLocaleDateString();
+      }
+
+      function scenarioTooltip(sc) {
+        const parts = [sc.full_name + ' [' + sc.difficulty + ']'];
+        if (sc.status === 'mastered') {
+          parts.push('Mastered ★ (best: ' + sc.fastest_clear + ' days)');
+        } else if (sc.status === 'cleared') {
+          parts.push('Cleared ✓ (best: ' + (sc.fastest_clear || '?') + ' days)');
+        } else if (sc.status === 'attempted') {
+          parts.push('Attempted (' + sc.attempts + (sc.attempts === 1 ? ' run' : ' runs') + ', no win yet)');
+        } else {
+          parts.push('Not played yet');
+        }
+        if (sc.wins > 0 || sc.losses > 0) {
+          parts.push(sc.wins + 'W - ' + sc.losses + 'L · Best streak: ' + sc.best_streak);
+        }
+        return parts.join('\n');
+      }
+
+      function statusMark(status) {
+        if (status === 'mastered') return '★';
+        if (status === 'cleared') return '✓';
+        if (status === 'attempted') return '•';
+        return '–';
+      }
+
+      function sortPlayers(list, mode) {
+        const arr = list.slice();
+        arr.sort((a, b) => {
+          if (mode === 'mastered') {
+            return (b.scenarios_mastered - a.scenarios_mastered)
+              || (b.scenarios_cleared - a.scenarios_cleared)
+              || (b.wins - a.wins);
+          }
+          if (mode === 'cleared') {
+            return (b.scenarios_cleared - a.scenarios_cleared)
+              || (b.scenarios_mastered - a.scenarios_mastered)
+              || (b.wins - a.wins);
+          }
+          if (mode === 'wins') {
+            return (b.wins - a.wins) || (b.total_runs - a.total_runs);
+          }
+          if (mode === 'win_rate') {
+            const wa = a.win_rate == null ? -1 : a.win_rate;
+            const wb = b.win_rate == null ? -1 : b.win_rate;
+            return (wb - wa) || (b.wins - a.wins);
+          }
+          if (mode === 'cats') {
+            return (b.cats_won_count - a.cats_won_count) || (b.wins - a.wins);
+          }
+          if (mode === 'recent') {
+            return (Date.parse(b.last_played_at || 0) || 0) - (Date.parse(a.last_played_at || 0) || 0);
+          }
+          if (mode === 'name') {
+            return a.display_name.localeCompare(b.display_name);
+          }
+          // default: backend canonical progress rank
+          return a.rank - b.rank;
+        });
+        return arr;
+      }
+
+      function renderTable() {
+        const tbody = document.getElementById('playersBody');
+        const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+        const namedOnly = document.getElementById('namedOnlyToggle').checked;
+        const sortMode = document.getElementById('sortSelect').value;
+
+        let filtered = allPlayers.filter(p => {
+          if (namedOnly && !p.is_named) return false;
+          if (q) {
+            const hay = (p.display_name + ' ' + p.cat_name + ' ' + p.current_target).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered = sortPlayers(filtered, sortMode);
+
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-state">No players match your filter yet.</td></tr>';
+          return;
+        }
+
+        const htmlParts = [];
+        filtered.forEach((p, idx) => {
+          const rowKey = 'p_' + p.rank;
+          const isOpen = expandedKeys.has(rowKey);
+          const clearedPct = Math.round((p.scenarios_cleared / p.total_presets) * 100);
+          const masteredPct = Math.round((p.scenarios_mastered / p.total_presets) * 100);
+          const rankNum = sortMode === 'progress' ? p.rank : (idx + 1);
+          const rankClass = rankNum <= 3 ? (' rank-' + rankNum) : '';
+
+          const pillsHtml = p.preset_progress.map(sc =>
+            '<span class="sc-pill ' + esc(sc.status) + '" title="' + esc(scenarioTooltip(sc)) + '">' +
+              '<span>' + sc.num + '</span>' +
+              '<span class="sc-mark">' + statusMark(sc.status) + '</span>' +
+            '</span>'
+          ).join('');
+
+          const targetCls = p.active_now ? ' live' : (p.scenarios_mastered === p.total_presets ? ' done' : '');
+          const wrLabel = p.win_rate != null ? (p.win_rate.toFixed(0) + '% WR') : (p.total_runs + (p.total_runs === 1 ? ' run' : ' runs'));
+
+          htmlParts.push(
+            '<tr class="player-row' + (isOpen ? ' expanded' : '') + '" data-key="' + rowKey + '">' +
+              '<td class="rank-cell' + rankClass + '">' + rankNum + '</td>' +
+              '<td>' +
+                '<div class="player-name-box">' +
+                  '<div class="player-name-line' + (p.is_named ? '' : ' anon') + '">' +
+                    (p.active_now ? '<span class="live-dot" title="Currently playing"></span>' : '') +
+                    '<span>' + esc(p.display_name) + '</span>' +
+                  '</div>' +
+                  (p.cat_name ? '<div class="cat-sub">Cat: ' + esc(p.cat_name) + '</div>' : '') +
+                '</div>' +
+              '</td>' +
+              '<td class="progress-cell">' +
+                '<div class="progress-counts">' +
+                  '<span class="chip-cleared">' + p.scenarios_cleared + ' / ' + p.total_presets + ' &#10003;</span>' +
+                  '<span class="chip-mastered">' + p.scenarios_mastered + ' / ' + p.total_presets + ' &#9733;</span>' +
+                '</div>' +
+                '<div class="prog-bar" title="' + p.scenarios_cleared + ' cleared, ' + p.scenarios_mastered + ' mastered">' +
+                  '<div class="prog-fill-cleared" style="width:' + clearedPct + '%;"></div>' +
+                  '<div class="prog-fill-mastered" style="width:' + masteredPct + '%;"></div>' +
+                '</div>' +
+                '<div class="target-text' + targetCls + '">' + esc(p.current_target) + '</div>' +
+              '</td>' +
+              '<td><div class="sc-strip">' + pillsHtml + '</div></td>' +
+              '<td class="num">' +
+                '<span class="wl-wins">' + p.wins + 'W</span> / <span class="wl-losses">' + p.losses + 'L</span>' +
+                '<span class="wr-sub">' + esc(wrLabel) + '</span>' +
+              '</td>' +
+              '<td class="num">' + (p.best_streak > 0 ? ('&#9733; ' + p.best_streak) : '-') + '</td>' +
+              '<td class="num">' + (p.cats_won_count > 0 ? (p.cats_won_count + ' cats') : '-') + '</td>' +
+              '<td class="num" title="' + esc(p.last_played_at || '') + '">' + esc(relativeTime(p.last_played_at)) + '</td>' +
+            '</tr>'
+          );
+
+          const detailTiles = p.preset_progress.map(sc => {
+            const bestTxt = sc.fastest_clear ? ('Best: ' + sc.fastest_clear + 'd') : (sc.attempts > 0 ? (sc.attempts + (sc.attempts === 1 ? ' try' : ' tries')) : 'Unplayed');
+            const wlTxt = (sc.wins > 0 || sc.losses > 0) ? (sc.wins + 'W / ' + sc.losses + 'L · Streak ' + sc.best_streak) : sc.difficulty;
+            return (
+              '<div class="detail-tile ' + esc(sc.status) + '">' +
+                '<div class="detail-tile-top">' +
+                  '<span>' + esc(sc.num + '. ' + sc.name) + '</span>' +
+                  '<span>' + statusMark(sc.status) + '</span>' +
+                '</div>' +
+                '<div class="detail-tile-meta">' + esc(bestTxt) + '<br/>' + esc(wlTxt) + '</div>' +
+              '</div>'
+            );
+          }).join('');
+
+          const customSummary = p.custom_runs > 0
+            ? ('Custom Scenarios: ' + p.custom_wins + ' wins in ' + p.custom_runs + (p.custom_runs === 1 ? ' run' : ' runs') + (p.custom_fastest_clear ? (' · Best: ' + p.custom_fastest_clear + 'd') : ''))
+            : 'No Custom Scenario runs yet';
+
+          htmlParts.push(
+            '<tr class="detail-row' + (isOpen ? ' open' : '') + '" data-detail="' + rowKey + '">' +
+              '<td colspan="8">' +
+                '<div class="detail-box">' +
+                  '<div class="detail-header">' +
+                    '<span>' + esc(p.display_name) + (p.cat_name ? (' &amp; ' + esc(p.cat_name)) : '') + ' · ' + p.total_runs + (p.total_runs === 1 ? ' total run' : ' total runs') + '</span>' +
+                    '<span style="font-weight:500;color:var(--muted);">' + esc(customSummary) + '</span>' +
+                  '</div>' +
+                  '<div class="detail-grid">' + detailTiles + '</div>' +
+                '</div>' +
+              '</td>' +
+            '</tr>'
+          );
+        });
+
+        tbody.innerHTML = htmlParts.join('');
+
+        tbody.querySelectorAll('tr.player-row').forEach(tr => {
+          tr.addEventListener('click', () => {
+            const k = tr.getAttribute('data-key');
+            if (expandedKeys.has(k)) {
+              expandedKeys.delete(k);
+            } else {
+              expandedKeys.add(k);
+            }
+            const detail = tbody.querySelector('tr.detail-row[data-detail="' + k + '"]');
+            tr.classList.toggle('expanded');
+            if (detail) detail.classList.toggle('open');
+          });
+        });
+      }
+
+      async function loadStats() {
+        const btn = document.getElementById('refreshBtn');
+        btn.disabled = true;
+        btn.textContent = 'Refreshing...';
+        try {
+          const res = await fetch('/v1/stats/players', { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          allPlayers = data.players || [];
+          masteryDays = data.star_mastery_max_days || 20;
+
+          const s = data.summary || {};
+          document.getElementById('kpiPlayers').textContent = s.total_players ?? 0;
+          document.getElementById('kpiPlayersSub').textContent = (s.named_players ?? 0) + ' named · at least 1 run';
+          document.getElementById('kpiWins').textContent = (s.total_wins ?? 0) + ' wins';
+          document.getElementById('kpiRunsSub').textContent = (s.total_runs ?? 0) + ' total runs logged';
+          document.getElementById('kpiCleared').textContent = (s.fully_cleared_players ?? 0) + ' / ' + (s.total_players ?? 0);
+          document.getElementById('kpiClearedSub').textContent = (s.fully_mastered_players ?? 0) + ' mastered all 10 ★';
+          document.getElementById('kpiMastered').textContent = s.total_mastered_clears ?? 0;
+          document.getElementById('kpiMasteredSub').textContent = 'Cleared in ≤ ' + masteryDays + ' days';
+          document.getElementById('updatedLabel').textContent =
+            'Live progress across all 10 scenarios · Updated ' + new Date().toLocaleTimeString();
+
+          renderTable();
+        } catch (err) {
+          document.getElementById('playersBody').innerHTML =
+            '<tr><td colspan="8" class="empty-state">Could not load player stats (' + esc(err.message) + ').</td></tr>';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Refresh';
+        }
+      }
+
+      document.getElementById('refreshBtn').addEventListener('click', loadStats);
+      document.getElementById('searchInput').addEventListener('input', renderTable);
+      document.getElementById('sortSelect').addEventListener('change', renderTable);
+      document.getElementById('namedOnlyToggle').addEventListener('change', renderTable);
+
+      loadStats();
+    })();
+  </script>
+</body>
+</html>

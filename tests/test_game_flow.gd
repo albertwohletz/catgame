@@ -434,14 +434,20 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	for row_i in range(sl.item_count):
 		assert_false(sl.get_item_text(row_i).contains("Random Cats"), "Random Cats scenario should be removed")
 
-	# Select Custom Scenario -> empty state disables Start Scenario and hides Leaderboard Tree
+	# Select Custom Scenario -> empty state hides Start button & Custom Builder, moves Level Code into Start slot, keeps ScenarioList full height
 	sl.select(custom_row)
 	gs._on_scenario_list_item_selected(custom_row)
 	await wait_frames(1)
 
-	assert_false(gs.get_node("Leaderboard/Tree").visible, "Custom Scenario hides public leaderboard")
-	assert_true(gs.get_node("Leaderboard/CustomSummary").visible, "Custom Scenario shows Custom Builder summary")
+	assert_eq(sl.size.y, 368.0, "ScenarioList stays full height so Custom Scenario is never covered")
+	assert_false(gs.get_node("Leaderboard").visible, "Empty Custom Scenario hides redundant bottom-right Custom Builder panel")
+	assert_false(gs.get_node("Leaderboard/Tree").visible, "Custom Scenario hides public leaderboard while empty")
+	assert_false(gs.get_node("Button").visible, "Start Scenario button is hidden while custom selection is empty")
 	assert_true(gs.get_node("Button").disabled, "Start Scenario must disable while custom selection is empty")
+	var code_card: Panel = gs.get_node("LevelCodeCard")
+	assert_true(code_card.visible, "Level Code bar is shown in the Start button slot when Custom Scenario is empty")
+	assert_eq(code_card.position, Vector2(28, 960), "Level Code bar sits where the disabled Pick button used to be")
+	assert_true(gs.get_node("CustomEmptyPrompt/EmptyPlayRandomButton").visible, "Main section shows Play Random next to Pick Custom Cats")
 	var started_payloads: Array = []
 	gs.start_game.connect(func(c): started_payloads.append(c))
 	gs._on_button_pressed()
@@ -517,14 +523,13 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	gs.get_cats_from_code(legacy_b64)
 	assert_eq(gs.cats_out.size(), 14, "Legacy Base64 codes remain backwards-compatible")
 
-	# Fill Random produces a valid 12 + 2 build and Start emits start_game
+	# Play Random button in main section fills a valid 12 + 2 build and immediately starts the game
 	picker.clear_selection()
-	picker.fill_random()
+	gs.get_node("CustomEmptyPrompt/EmptyPlayRandomButton").emit_signal("pressed")
 	assert_eq(picker.get_counts()["normal"], 12)
 	assert_eq(picker.get_counts()["star"], 2)
 	assert_true(gs.is_custom_selection_valid())
-	gs._on_button_pressed()
-	assert_eq(started_payloads.size(), 1, "Valid custom scenario emits start_game")
+	assert_eq(started_payloads.size(), 1, "Play Random immediately emits start_game with a valid 14-cat custom build")
 	assert_eq(started_payloads[0].size(), 14)
 	await free_node(gs)
 
@@ -644,9 +649,17 @@ func test_scenario_badges_difficulty_tags_and_on_demand_leaderboard() -> void:
 	sm.reset()
 	bc.reset()
 
-	# Scenario 0 cleared once (22 days -> ✓); Scenario 1 cleared fast (16 days -> ★)
+	# Scenario 0: 21d twice -> 2-win streak, >20d -> ✓ (NOT ★)
+	# Scenario 1 (row 2): 20d, then 22d, then 19d -> non-consecutive <=20d -> regular ★ (NOT gold star!)
+	# Scenario 2 (row 3): 19d, then 20d -> twice in a row <=20d -> Gold Star! (persists even after a loss)
 	sm.update_after_game(0, true, 22)
-	sm.update_after_game(1, true, 16)
+	sm.update_after_game(0, true, 21)
+	sm.update_after_game(1, true, 20)
+	sm.update_after_game(1, true, 22)
+	sm.update_after_game(1, true, 19)
+	sm.update_after_game(2, true, 19)
+	sm.update_after_game(2, true, 20)
+	sm.update_after_game(2, false, 0)
 
 	var gs = GameSelectScene.instantiate()
 	tree.root.add_child(gs)
@@ -654,10 +667,66 @@ func test_scenario_badges_difficulty_tags_and_on_demand_leaderboard() -> void:
 
 	var sl: ItemList = gs.get_node("ScenarioList")
 	assert_eq(sl.tooltip_text, "", "Stale 'Beat scenarios to unlock more!' tooltip must be removed")
-	assert_eq(sl.get_item_text(0), "✓ 1. Classic Cat House  [Easy]", "Cleared scenario displays ✓ badge and difficulty tag")
-	assert_eq(sl.get_item_text(2), "★ 3. Cat-Aclysm  [Normal]", "Fast-cleared scenario displays ★ mastery badge and difficulty tag")
+	assert_eq(sl.get_item_text(0), "✓ 1. Classic Cat House  [Easy]", "21-day clear (even with 2+ streak) displays ✓ badge, not ★")
+	assert_null(sl.get_item_icon(0), "Cleared row does not have Gold Star icon")
+	assert_eq(sl.get_item_text(2), "★ 3. Cat-Aclysm  [Normal]", "Non-consecutive <= 20-day clears display regular ★, not Gold Star")
+	assert_null(sl.get_item_icon(2), "Regular Mastered row does not have Gold Star icon")
+	assert_eq(sl.get_item_text(3), "4. Magic & Quantum  [Normal]", "Gold Star row renders icon without duplicate text star")
+	assert_not_null(sl.get_item_icon(3), "Consecutive <= 20-day clears earn gleaming Gold Star icon")
 	assert_eq(sl.get_item_text(9), "10. Cat-ageddon  [Expert]", "Unbeaten scenario shows difficulty tag without completion badge")
-	assert_contains(gs.get_node("ScenarioCard/ScenarioHeader").text, "2 / 10 ✓", "ScenarioHeader tracks cleared preset count")
+	assert_contains(sl.get_item_tooltip(2), "Mastered: Cleared in 20 days", "Mastered scenario tooltip explains the 20-day star threshold")
+	assert_contains(sl.get_item_tooltip(3), "Gold Star: Cleared twice in a row in 20 days", "Gold Star scenario tooltip explains consecutive 20-day mastery")
+
+	var cleared_badge: Button = gs.get_node("ScenarioCard/ClearedBadge")
+	var mastered_badge: Button = gs.get_node("ScenarioCard/MasteredBadge")
+	var gold_badge: Button = gs.get_node("ScenarioCard/GoldMasteredBadge")
+	var gold_badge_rtl: RichTextLabel = gold_badge.get_node("GoldBadgeLabel")
+	var badge_tip: RichTextLabel = gs.get_node("ScenarioBadgeTooltip")
+	assert_eq(cleared_badge.text, "(3 / 10 ✓)", "ClearedBadge tracks cleared preset count")
+	assert_eq(mastered_badge.text, "(2 / 10 ★)", "MasteredBadge tracks mastered preset count (<= 20 days)")
+	assert_eq(gold_badge_rtl.get_parsed_text(), "(1 / 10 ★)", "GoldMasteredBadge tracks consecutive <= 20-day Gold Star count")
+	assert_false(badge_tip.visible, "Scenario badge tooltip starts hidden")
+
+	cleared_badge.emit_signal("mouse_entered")
+	assert_true(badge_tip.visible, "Hovering ClearedBadge reveals check explanation tooltip")
+	assert_contains(badge_tip.text, "Cleared")
+	assert_false(badge_tip.text.contains("—"), "Badge tooltip must not contain em dashes")
+	cleared_badge.emit_signal("mouse_exited")
+	assert_false(badge_tip.visible, "Leaving ClearedBadge hides tooltip")
+
+	mastered_badge.emit_signal("mouse_entered")
+	assert_true(badge_tip.visible, "Hovering MasteredBadge reveals star mastery explanation tooltip")
+	assert_contains(badge_tip.text, "Mastered")
+	assert_contains(badge_tip.text, "20 days")
+	assert_false(badge_tip.text.contains("—"), "Mastered tooltip must not contain em dashes")
+	mastered_badge.emit_signal("mouse_exited")
+	assert_false(badge_tip.visible, "Leaving MasteredBadge hides tooltip")
+
+	gold_badge.emit_signal("mouse_entered")
+	assert_true(badge_tip.visible, "Hovering GoldMasteredBadge reveals Gold Star explanation tooltip")
+	assert_contains(badge_tip.text, "Gold Star")
+	assert_contains(badge_tip.text, "twice in a row")
+	assert_false(badge_tip.text.contains("—"), "Gold Star tooltip must not contain em dashes")
+	gold_badge.emit_signal("mouse_exited")
+	assert_false(badge_tip.visible, "Leaving GoldMasteredBadge hides tooltip")
+
+	# Hovering the ★ icon on a mastered row shows "Mastered: Cleared in 20 days"
+	var row2_rect: Rect2 = sl.get_item_rect(2, true)
+	var star_hover_ev = InputEventMouseMotion.new()
+	star_hover_ev.position = Vector2(24.0, row2_rect.position.y + row2_rect.size.y * 0.5)
+	sl.emit_signal("gui_input", star_hover_ev)
+	assert_true(badge_tip.visible, "Hovering the ★ badge in ScenarioList shows mastery tooltip")
+	assert_contains(badge_tip.text, "Mastered: Cleared in 20 days")
+
+	# Hovering the Gold Star icon on row 3 shows "Gold Star: Cleared twice in a row in 20 days"
+	var row3_rect: Rect2 = sl.get_item_rect(3, true)
+	var gold_hover_ev = InputEventMouseMotion.new()
+	gold_hover_ev.position = Vector2(24.0, row3_rect.position.y + row3_rect.size.y * 0.5)
+	sl.emit_signal("gui_input", gold_hover_ev)
+	assert_true(badge_tip.visible, "Hovering the Gold Star icon in ScenarioList shows Gold Star tooltip")
+	assert_contains(badge_tip.text, "Gold Star: Cleared twice in a row in 20 days")
+	sl.emit_signal("mouse_exited")
+	assert_false(badge_tip.visible, "Leaving ScenarioList hides row star tooltip")
 
 	# On-demand leaderboard loading: only selected scenario 0 fetched initially (NOT all 11!)
 	assert_eq(bc.fetched_preset_boards.size(), 1, "Only the initially selected scenario leaderboard should be fetched on open")
@@ -1051,8 +1120,8 @@ func test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh() -> void
 		"display_name": "DbPlayer",
 		"cat_name": "DbCat",
 		"scenarios": {
-			"0": {"wins": 3, "losses": 1, "current_streak": 2, "best_streak": 2, "fastest_clear": 14},
-			"3": {"wins": 1, "losses": 0, "current_streak": 1, "best_streak": 1, "fastest_clear": 18},
+			"0": {"wins": 3, "losses": 1, "current_streak": 2, "best_streak": 2, "fast_streak": 2, "best_fast_streak": 2, "fastest_clear": 14},
+			"3": {"wins": 1, "losses": 0, "current_streak": 1, "best_streak": 1, "fast_streak": 1, "best_fast_streak": 1, "fastest_clear": 18},
 		},
 		"won_cats": {"Chill Cat": 4, "Fortune Cat": 2},
 	}
@@ -1064,7 +1133,9 @@ func test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh() -> void
 	assert_eq(sm.get_cat_win_count("Fortune Cat"), 2, "DB sync populates Cat-alogue won_cats")
 	assert_eq(sm.get_username(), "DbPlayer", "DB sync updates username")
 	assert_contains(gs_online.get_node("YourStats/Stats").text, "14 days", "YourStats panel updates live after DB sync")
-	assert_contains(gs_online.get_node("ScenarioCard/ScenarioHeader").text, "(2 / 10 ✓)", "Scenario header count updates from DB")
+	assert_eq(gs_online.get_node("ScenarioCard/ClearedBadge").text, "(2 / 10 ✓)", "Cleared header badge updates from DB")
+	assert_eq(gs_online.get_node("ScenarioCard/MasteredBadge").text, "(2 / 10 ★)", "Mastered header badge updates from DB")
+	assert_eq(gs_online.get_node("ScenarioCard/GoldMasteredBadge/GoldBadgeLabel").get_parsed_text(), "(1 / 10 ★)", "Gold Star header badge updates from DB")
 
 	# 3. Saving a leaderboard name in ProfileModal immediately refreshes the Scenario Leaderboard
 	bc.fetched_preset_boards.clear()

@@ -155,6 +155,8 @@ class TestSaveManager extends Node:
 			stats_data[str(i)] = {
 				"current_streak": 0,
 				"best_streak": 0,
+				"fast_streak": 0,
+				"best_fast_streak": 0,
 				"fastest_clear": -1,
 				"wins": 0,
 				"losses": 0,
@@ -275,6 +277,8 @@ class TestSaveManager extends Node:
 					updated[key] = {
 						"current_streak": int(raw.get("current_streak", 0)),
 						"best_streak": int(raw.get("best_streak", 0)),
+						"fast_streak": int(raw.get("fast_streak", 0)),
+						"best_fast_streak": int(raw.get("best_fast_streak", 0)),
 						"fastest_clear": int(raw.get("fastest_clear", -1)),
 						"wins": int(raw.get("wins", 0)),
 						"losses": int(raw.get("losses", 0)),
@@ -283,6 +287,8 @@ class TestSaveManager extends Node:
 					updated[key] = {
 						"current_streak": 0,
 						"best_streak": 0,
+						"fast_streak": 0,
+						"best_fast_streak": 0,
 						"fastest_clear": -1,
 						"wins": 0,
 						"losses": 0,
@@ -320,10 +326,17 @@ class TestSaveManager extends Node:
 		if player_won:
 			scenario.current_streak += 1
 			scenario.wins += 1
+			if clear_time > 0 and clear_time <= 20:
+				scenario.fast_streak = int(scenario.get("fast_streak", 0)) + 1
+				if scenario.fast_streak > int(scenario.get("best_fast_streak", 0)):
+					scenario.best_fast_streak = scenario.fast_streak
+			else:
+				scenario.fast_streak = 0
 			if scenario.fastest_clear == -1 or clear_time < scenario.fastest_clear:
 				scenario.fastest_clear = clear_time
 		else:
 			scenario.current_streak = 0
+			scenario.fast_streak = 0
 			scenario.losses += 1
 		if scenario.current_streak > scenario.best_streak:
 			scenario.best_streak = scenario.current_streak

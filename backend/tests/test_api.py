@@ -151,6 +151,8 @@ def test_player_stats_endpoint_streaks_catalogue_and_device_sync(client: TestCli
         "losses": 0,
         "current_streak": 0,
         "best_streak": 0,
+        "fast_streak": 0,
+        "best_fast_streak": 0,
         "fastest_clear": -1,
     }
     assert ed["won_cats"] == {}
@@ -172,12 +174,16 @@ def test_player_stats_endpoint_streaks_catalogue_and_device_sync(client: TestCli
         assert f.status_code == 200, f.text
         return rid
 
-    # Scenario 0: W(18), W(15), L(25), W(20), restarted(5) -> 3W/1L, current_streak=1, best_streak=2, fastest=15
+    # Scenario 0: W(18), W(15), L(25), W(20), restarted(5) -> 3W/1L, current_streak=1, best_streak=2, fast_streak=1, best_fast_streak=2, fastest=15
     _finish(0, "won", 18, ["Chill Cat", "Chill Cat", "Fortune Cat"])
     _finish(0, "won", 15, ["Chill Cat", "Party Cat"])
     _finish(0, "lost", 25, ["Chill Cat"])
     _finish(0, "won", 20, ["Fortune Cat", "Party Cat"])
     _finish(0, "restarted", 5, ["Chill Cat"])
+    # Scenario 1: W(19), W(22), W(18) -> 3-win streak, but slow win breaks fast_streak so best_fast_streak stays 1
+    _finish(1, "won", 19, ["Chill Cat"])
+    _finish(1, "won", 22, ["Chill Cat"])
+    _finish(1, "won", 18, ["Chill Cat"])
     # Hidden win should be excluded from player stats
     hidden_id = _finish(3, "won", 12, ["Pirate Cat"])
     client.post(f"/admin/api/runs/{hidden_id}/hide", auth=_admin_auth(), json={"hidden": True})
@@ -190,11 +196,22 @@ def test_player_stats_endpoint_streaks_catalogue_and_device_sync(client: TestCli
         "losses": 1,
         "current_streak": 1,
         "best_streak": 2,
+        "fast_streak": 1,
+        "best_fast_streak": 2,
         "fastest_clear": 15,
     }
+    assert st["scenarios"]["1"] == {
+        "wins": 3,
+        "losses": 0,
+        "current_streak": 3,
+        "best_streak": 3,
+        "fast_streak": 1,
+        "best_fast_streak": 1,
+        "fastest_clear": 18,
+    }
     assert st["scenarios"]["3"]["wins"] == 0
-    # Duplicate Chill Cat in a single run counts once per win (2 wins total)
-    assert st["won_cats"] == {"Chill Cat": 2, "Fortune Cat": 2, "Party Cat": 2}
+    # Duplicate Chill Cat in a single run counts once per win (5 wins total across scenarios 0 & 1)
+    assert st["won_cats"] == {"Chill Cat": 5, "Fortune Cat": 2, "Party Cat": 2}
 
     # Linking a second device gives it the exact same DB stats
     rec = client.post("/v1/players/recover", json={"recovery_code": p1["recovery_code"], "platform": "web_mobile"})
@@ -874,6 +891,118 @@ def test_admin_scenario_filtering_unbought_cats_and_player_journeys(client: Test
     assert "Player Scenario Journeys" in html_res.text
     assert "customCodeFilter" in html_res.text
     assert "approachStrip" in html_res.text
+
+
+def test_public_player_progress_stats_page_and_api(client: TestClient) -> None:
+    # Alice: 2 preset wins (1 mastered in 18d, 1 normal clear in 22d), 1 loss on Scenario 2, 1 custom win
+    alice = _register(client, display_name="Alice", cat_name="Mochi")
+    # Bob: 1 attempted (lost) run on Scenario 1
+    bob = _register(client, display_name="Bob", cat_name="Taco")
+    # Ghost: registered but 0 runs -> MUST be excluded!
+    ghost = _register(client, display_name="ZeroRuns", cat_name="Ghost")
+    # HiddenOnly: only has a hidden run -> MUST be excluded!
+    hidden_only = _register(client, display_name="HiddenOnly", cat_name="")
+
+    def _play_run(player: dict, scenario_id: int, status_val: str, days_played: int, deck: list[str], code: str = "") -> str:
+        r = client.post(
+            "/v1/runs",
+            headers={"X-Player-Token": player["token"]},
+            json={
+                "scenario_id": scenario_id,
+                "scenario_code": code,
+                "shop_cats": ["Fortune Cat", "Chef Cat", "Party Cat"],
+                "platform": "web_desktop",
+            },
+        )
+        assert r.status_code == 201, r.text
+        run_id = r.json()["run_id"]
+        if status_val != "in_progress":
+            f = client.post(
+                f"/v1/runs/{run_id}/finish",
+                headers={"X-Player-Token": player["token"]},
+                json={
+                    "status": status_val,
+                    "days_played": days_played,
+                    "days_failed": 1,
+                    "final_tower_size": 12,
+                    "final_deck": deck,
+                    "total_popularity": 120,
+                    "total_cash": 60,
+                    "best_pop_day": 18,
+                    "best_cash_day": 10,
+                    "time_seconds": 300,
+                    "winning_stars": 4 if status_val == "won" else 0,
+                },
+            )
+            assert f.status_code == 200, f.text
+        return run_id
+
+    # Alice masters Scenario 1 (id=0, 18 days <= 20), clears Scenario 2 (id=3, 22 days), attempts Scenario 3 (id=1, lost), wins Custom
+    _play_run(alice, 0, "won", 18, ["Chill Cat", "Fortune Cat", "Party Cat"])
+    _play_run(alice, 3, "won", 22, ["Chill Cat", "Stonk Cat", "Party Cat"])
+    _play_run(alice, 1, "lost", 25, ["Chill Cat"])
+    _play_run(alice, 6, "won", 19, ["CopyCat", "Party Cat"], code="6CFU-GB4HT")
+
+    # Bob loses once on Scenario 1
+    _play_run(bob, 0, "lost", 25, ["Chill Cat"])
+
+    # HiddenOnly plays a run that admin hides
+    hid_run = _play_run(hidden_only, 0, "won", 17, ["Party Cat"])
+    hide_res = client.post(f"/admin/api/runs/{hid_run}/hide", auth=_admin_auth(), json={"hidden": True})
+    assert hide_res.status_code == 200
+
+    # Public HTML page requires NO auth
+    page_res = client.get("/stats")
+    assert page_res.status_code == 200
+    assert "CatGame" in page_res.text
+    assert "/v1/stats/players" in page_res.text
+
+    # Public JSON endpoint requires NO auth and excludes 0-run / hidden-only players
+    api_res = client.get("/v1/stats/players")
+    assert api_res.status_code == 200
+    body = api_res.json()
+    assert body["star_mastery_max_days"] == 20
+    assert len(body["scenarios"]) == 10
+    assert body["summary"]["total_players"] == 2
+    assert body["summary"]["total_wins"] == 3
+    assert body["summary"]["total_mastered_clears"] == 1
+
+    names = [p["display_name"] for p in body["players"]]
+    assert names == ["Alice", "Bob"]
+    assert "ZeroRuns" not in names
+    assert "HiddenOnly" not in names
+
+    # Privacy check: recovery codes, tokens, and player IDs must NEVER leak
+    raw_json = json.dumps(body)
+    assert alice["recovery_code"] not in raw_json
+    assert bob["recovery_code"] not in raw_json
+    assert ghost["recovery_code"] not in raw_json
+    assert "recovery_code" not in raw_json
+    assert "player_id" not in raw_json
+
+    alice_row = body["players"][0]
+    assert alice_row["cat_name"] == "Mochi"
+    assert alice_row["scenarios_cleared"] == 2
+    assert alice_row["scenarios_mastered"] == 1
+    assert alice_row["wins"] == 3
+    assert alice_row["losses"] == 1
+    assert alice_row["win_rate"] == 75.0
+    assert alice_row["custom_wins"] == 1
+    assert alice_row["cats_won_count"] == 5  # Chill, Fortune, Party, Stonk, CopyCat
+    assert "3. Cat-Aclysm" in alice_row["current_target"]
+    assert alice_row["preset_progress"][0]["status"] == "mastered"
+    assert alice_row["preset_progress"][0]["fastest_clear"] == 18
+    assert alice_row["preset_progress"][1]["status"] == "cleared"
+    assert alice_row["preset_progress"][1]["fastest_clear"] == 22
+    assert alice_row["preset_progress"][2]["status"] == "attempted"
+    assert alice_row["preset_progress"][3]["status"] == "unplayed"
+
+    bob_row = body["players"][1]
+    assert bob_row["scenarios_cleared"] == 0
+    assert bob_row["scenarios_mastered"] == 0
+    assert bob_row["wins"] == 0
+    assert bob_row["losses"] == 1
+    assert "1. Classic Cat House" in bob_row["current_target"]
 
 
 def test_rate_limiter_enforces_limits(client: TestClient) -> None:

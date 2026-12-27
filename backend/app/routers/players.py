@@ -30,6 +30,7 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/v1/players", tags=["players"])
+STAR_MASTERY_MAX_DAYS = 20
 
 
 def _allocate_unique_recovery_code(db: Session) -> tuple[str, str]:
@@ -110,6 +111,8 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
             "losses": 0,
             "current_streak": 0,
             "best_streak": 0,
+            "fast_streak": 0,
+            "best_fast_streak": 0,
             "fastest_clear": -1,
         }
         for sid in range(MAX_SCENARIO_ID + 1)
@@ -124,6 +127,8 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
                 "losses": 0,
                 "current_streak": 0,
                 "best_streak": 0,
+                "fast_streak": 0,
+                "best_fast_streak": 0,
                 "fastest_clear": -1,
             }
         st = scenarios[key]
@@ -132,6 +137,12 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
             st["current_streak"] += 1
             if st["current_streak"] > st["best_streak"]:
                 st["best_streak"] = st["current_streak"]
+            if r.days_played > 0 and r.days_played <= STAR_MASTERY_MAX_DAYS:
+                st["fast_streak"] += 1
+                if st["fast_streak"] > st["best_fast_streak"]:
+                    st["best_fast_streak"] = st["fast_streak"]
+            else:
+                st["fast_streak"] = 0
             if r.days_played > 0 and (st["fastest_clear"] == -1 or r.days_played < st["fastest_clear"]):
                 st["fastest_clear"] = int(r.days_played)
             for cname in {str(c).strip() for c in (r.final_deck or []) if str(c).strip()}:
@@ -139,6 +150,7 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
         elif r.status == "lost":
             st["losses"] += 1
             st["current_streak"] = 0
+            st["fast_streak"] = 0
 
     db.commit()
     return PlayerStatsResponse(

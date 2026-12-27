@@ -13,14 +13,15 @@ var CATS_DIRECTORY = "res://cats/"
 @export var selected_scenario_code: String
 var custom_cat_keys: Array[String] = []
 var custom_picker: Control = null
-var _custom_summary: Control = null
-var _custom_normal_lbl: Label = null
-var _custom_star_lbl: Label = null
-var _custom_pick_btn: Button = null
-var _custom_fill_btn: Button = null
-var _custom_clear_btn: Button = null
-var _custom_summary_note: RichTextLabel = null
 var _custom_empty_prompt: Control = null
+var _level_code_card: Panel = null
+var _cat_code_lbl: Label = null
+var _cat_code_edit: TextEdit = null
+var _paste_code_btn: Button = null
+var _custom_actions_bar: Control = null
+var _custom_edit_btn: Button = null
+var _custom_play_random_btn: Button = null
+var _custom_clear_btn: Button = null
 enum LeaderboardTab { FASTEST = 0, STREAKS = 1 }
 
 var _leaderboard_tab: int = LeaderboardTab.FASTEST
@@ -33,6 +34,14 @@ var _how_to_play_btn: Button = null
 var _how_to_play_modal: Control = null
 var _profile_btn: Button = null
 var profile_modal: Control = null
+var _cleared_badge_btn: Button = null
+var _mastered_badge_btn: Button = null
+var _gold_mastered_badge_btn: Button = null
+var _gold_mastered_badge_rtl: RichTextLabel = null
+var _gold_star_icon: ImageTexture = null
+var _scenario_badge_tooltip: RichTextLabel = null
+var _badge_tooltip_key: String = ""
+var _muted_star_tooltip_idx: int = -1
 var meowable = true
 var _user_interacted = false
 
@@ -173,11 +182,11 @@ func _apply_theme() -> void:
 	if font:
 		sl.add_theme_font_override("font", font)
 
-	# Share code box in ScenarioCard footer (non-overlapping with scrollable ScenarioList)
+	# Share code box (lives in LevelCodeCard so it never overlaps ScenarioList)
 	var code_edit: TextEdit = $ScenarioCard/CatCode
-	var code_sb = UIStyle.make_panel_style(Color.WHITE, UIStyle.WOOD_BORDER, 10, 2, 0, 10, 4)
+	var code_sb = UIStyle.make_panel_style(Color.WHITE, UIStyle.WOOD_BORDER, 10, 2, 0, 10, 8)
 	code_edit.add_theme_stylebox_override("normal", code_sb)
-	code_edit.add_theme_stylebox_override("focus", UIStyle.make_panel_style(Color.WHITE, UIStyle.POP_TEXT_ON_CREAM, 10, 3, 0, 10, 4))
+	code_edit.add_theme_stylebox_override("focus", UIStyle.make_panel_style(Color.WHITE, UIStyle.POP_TEXT_ON_CREAM, 10, 3, 0, 10, 8))
 	code_edit.add_theme_color_override("font_color", UIStyle.INK_DARK)
 	code_edit.add_theme_color_override("font_placeholder_color", UIStyle.INK_MUTED)
 	code_edit.add_theme_color_override("caret_color", UIStyle.WOOD_DARK)
@@ -282,6 +291,276 @@ func _apply_theme() -> void:
 		lb.add_theme_font_override("title_button_font", font)
 
 	_setup_leaderboard_tabs()
+	_setup_scenario_header_badges()
+
+func _style_header_badge_button(btn: Button, text_color: Color, border_color: Color, bg_color: Color = UIStyle.CREAM_BG_ALT, hover_bg: Color = Color("#FFF0CC")) -> void:
+	var normal_sb = UIStyle.make_panel_style(bg_color, border_color, 12, 2, 0, 8, 4)
+	var hover_sb = UIStyle.make_panel_style(hover_bg, border_color, 12, 2, 2, 8, 4)
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", hover_sb)
+	btn.add_theme_stylebox_override("pressed", hover_sb)
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	btn.add_theme_color_override("font_color", text_color)
+	btn.add_theme_color_override("font_hover_color", text_color)
+	btn.add_theme_color_override("font_pressed_color", text_color)
+	btn.add_theme_color_override("font_focus_color", text_color)
+	btn.add_theme_font_size_override("font_size", 19)
+	var font = UIStyle.get_font()
+	if font:
+		btn.add_theme_font_override("font", font)
+
+static func _point_to_seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var len_sq := ab.length_squared()
+	if len_sq <= 0.00001:
+		return p.distance_to(a)
+	var t := clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+static func _create_gold_star_icon(sz: int = 24) -> ImageTexture:
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var center := Vector2(float(sz) * 0.5, float(sz) * 0.53)
+	var outer_r := float(sz) * 0.405
+	var inner_r := float(sz) * 0.175
+	var outline_w := 1.75
+	var verts: Array[Vector2] = []
+	for i in range(10):
+		var ang := -PI * 0.5 + float(i) * (PI / 5.0)
+		var rad := outer_r if (i % 2 == 0) else inner_r
+		verts.append(center + Vector2(cos(ang) * rad, sin(ang) * rad))
+
+	var gold_top := Color("#FFF380")
+	var gold_mid := Color("#FFD42A")
+	var gold_bot := Color("#E59500")
+	var outline_col := Color("#5C3200")
+	var samples := 3
+	var inv_samples := 1.0 / float(samples)
+	var inv_total := 1.0 / float(samples * samples)
+
+	for y in range(sz):
+		for x in range(sz):
+			var r_acc := 0.0
+			var g_acc := 0.0
+			var b_acc := 0.0
+			var a_acc := 0.0
+			for sy in range(samples):
+				for sx in range(samples):
+					var p := Vector2(float(x) + (float(sx) + 0.5) * inv_samples, float(y) + (float(sy) + 0.5) * inv_samples)
+					var inside := false
+					var min_d := 999.0
+					var j := 9
+					for i in range(10):
+						var vi := verts[i]
+						var vj := verts[j]
+						if ((vi.y > p.y) != (vj.y > p.y)) and (p.x < (vj.x - vi.x) * (p.y - vi.y) / (vj.y - vi.y) + vi.x):
+							inside = not inside
+						var d := _point_to_seg_dist(p, vj, vi)
+						if d < min_d:
+							min_d = d
+						j = i
+					var col := Color(0, 0, 0, 0)
+					if inside:
+						var gy := clampf((p.y - (center.y - outer_r)) / (outer_r * 1.85), 0.0, 1.0)
+						col = gold_top.lerp(gold_mid, gy * 2.0) if gy < 0.5 else gold_mid.lerp(gold_bot, (gy - 0.5) * 2.0)
+					elif min_d <= outline_w:
+						col = outline_col
+					r_acc += col.r * col.a
+					g_acc += col.g * col.a
+					b_acc += col.b * col.a
+					a_acc += col.a
+			var out_a := a_acc * inv_total
+			if out_a > 0.004:
+				img.set_pixel(x, y, Color(r_acc / a_acc, g_acc / a_acc, b_acc / a_acc, out_a))
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+func _setup_scenario_header_badges() -> void:
+	if is_instance_valid(_cleared_badge_btn):
+		return
+	if _gold_star_icon == null:
+		_gold_star_icon = _create_gold_star_icon(24)
+
+	if has_node("ScenarioCard/ScenarioHeader"):
+		$ScenarioCard/ScenarioHeader.text = "Scenarios"
+		$ScenarioCard/ScenarioHeader.offset_top = 8.0
+		$ScenarioCard/ScenarioHeader.offset_bottom = 46.0
+		$ScenarioCard/ScenarioHeader.offset_right = 186.0
+		$ScenarioCard/ScenarioHeader.add_theme_font_size_override("font_size", 30)
+
+	var cleared_tip = "[b][color=%s]✓ Cleared:[/color][/b] Win a scenario within %d days." % [UIStyle.CASH_HEX_ON_CREAM, GameConstants.MAX_DAYS]
+	var mastered_tip = "[b][color=#4A2C1A]★ Mastered:[/color][/b] Cleared in %d days or fewer (%d+ days left)." % [
+		GameConstants.STAR_MASTERY_MAX_DAYS,
+		GameConstants.MAX_DAYS - GameConstants.STAR_MASTERY_MAX_DAYS,
+	]
+	var gold_tip = "[b][color=%s]★ Gold Star:[/color][/b] Beat a scenario twice in a row in %d days or fewer." % [
+		UIStyle.POP_HEX_ON_CREAM,
+		GameConstants.STAR_MASTERY_MAX_DAYS,
+	]
+
+	_cleared_badge_btn = Button.new()
+	_cleared_badge_btn.name = "ClearedBadge"
+	_cleared_badge_btn.text = "(0 / %d ✓)" % GameConstants.PRESET_SCENARIO_IDS.size()
+	_cleared_badge_btn.focus_mode = Control.FOCUS_NONE
+	_cleared_badge_btn.mouse_default_cursor_shape = Control.CURSOR_HELP
+	_cleared_badge_btn.position = Vector2(192, 10)
+	_cleared_badge_btn.size = Vector2(148, 34)
+	_style_header_badge_button(_cleared_badge_btn, UIStyle.CASH_TEXT_ON_CREAM, Color(0.18, 0.52, 0.30, 0.55))
+	_cleared_badge_btn.mouse_entered.connect(func(): _show_scenario_badge_tooltip("cleared_header", cleared_tip, _cleared_badge_btn.global_position))
+	_cleared_badge_btn.mouse_exited.connect(func(): _hide_scenario_badge_tooltip("cleared_header"))
+	_cleared_badge_btn.pressed.connect(func():
+		if _badge_tooltip_key == "cleared_header" and is_instance_valid(_scenario_badge_tooltip) and _scenario_badge_tooltip.visible:
+			_hide_scenario_badge_tooltip("cleared_header")
+		else:
+			_show_scenario_badge_tooltip("cleared_header", cleared_tip, _cleared_badge_btn.global_position)
+	)
+	$ScenarioCard.add_child(_cleared_badge_btn)
+
+	_mastered_badge_btn = Button.new()
+	_mastered_badge_btn.name = "MasteredBadge"
+	_mastered_badge_btn.text = "(0 / %d ★)" % GameConstants.PRESET_SCENARIO_IDS.size()
+	_mastered_badge_btn.focus_mode = Control.FOCUS_NONE
+	_mastered_badge_btn.mouse_default_cursor_shape = Control.CURSOR_HELP
+	_mastered_badge_btn.position = Vector2(348, 10)
+	_mastered_badge_btn.size = Vector2(148, 34)
+	_style_header_badge_button(_mastered_badge_btn, UIStyle.WOOD_DARK, Color(0.48, 0.29, 0.16, 0.55))
+	_mastered_badge_btn.mouse_entered.connect(func(): _show_scenario_badge_tooltip("mastered_header", mastered_tip, _mastered_badge_btn.global_position))
+	_mastered_badge_btn.mouse_exited.connect(func(): _hide_scenario_badge_tooltip("mastered_header"))
+	_mastered_badge_btn.pressed.connect(func():
+		if _badge_tooltip_key == "mastered_header" and is_instance_valid(_scenario_badge_tooltip) and _scenario_badge_tooltip.visible:
+			_hide_scenario_badge_tooltip("mastered_header")
+		else:
+			_show_scenario_badge_tooltip("mastered_header", mastered_tip, _mastered_badge_btn.global_position)
+	)
+	$ScenarioCard.add_child(_mastered_badge_btn)
+
+	_gold_mastered_badge_btn = Button.new()
+	_gold_mastered_badge_btn.name = "GoldMasteredBadge"
+	_gold_mastered_badge_btn.text = ""
+	_gold_mastered_badge_btn.focus_mode = Control.FOCUS_NONE
+	_gold_mastered_badge_btn.mouse_default_cursor_shape = Control.CURSOR_HELP
+	_gold_mastered_badge_btn.position = Vector2(504, 10)
+	_gold_mastered_badge_btn.size = Vector2(158, 34)
+	_style_header_badge_button(_gold_mastered_badge_btn, UIStyle.POP_TEXT_ON_CREAM, Color("#C88A00"), Color("#FFF3C4"), Color("#FFE899"))
+	_gold_mastered_badge_btn.mouse_entered.connect(func(): _show_scenario_badge_tooltip("gold_header", gold_tip, _gold_mastered_badge_btn.global_position))
+	_gold_mastered_badge_btn.mouse_exited.connect(func(): _hide_scenario_badge_tooltip("gold_header"))
+	_gold_mastered_badge_btn.pressed.connect(func():
+		if _badge_tooltip_key == "gold_header" and is_instance_valid(_scenario_badge_tooltip) and _scenario_badge_tooltip.visible:
+			_hide_scenario_badge_tooltip("gold_header")
+		else:
+			_show_scenario_badge_tooltip("gold_header", gold_tip, _gold_mastered_badge_btn.global_position)
+	)
+	$ScenarioCard.add_child(_gold_mastered_badge_btn)
+
+	_gold_mastered_badge_rtl = RichTextLabel.new()
+	_gold_mastered_badge_rtl.name = "GoldBadgeLabel"
+	_gold_mastered_badge_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gold_mastered_badge_rtl.bbcode_enabled = true
+	_gold_mastered_badge_rtl.scroll_active = false
+	_gold_mastered_badge_rtl.position = Vector2(0, 4)
+	_gold_mastered_badge_rtl.size = Vector2(158, 28)
+	_gold_mastered_badge_rtl.add_theme_font_size_override("normal_font_size", 19)
+	var badge_font = UIStyle.get_font()
+	if badge_font:
+		_gold_mastered_badge_rtl.add_theme_font_override("normal_font", badge_font)
+	_gold_mastered_badge_btn.add_child(_gold_mastered_badge_rtl)
+
+	_scenario_badge_tooltip = RichTextLabel.new()
+	_scenario_badge_tooltip.name = "ScenarioBadgeTooltip"
+	_scenario_badge_tooltip.visible = false
+	_scenario_badge_tooltip.top_level = true
+	_scenario_badge_tooltip.z_index = 2500
+	_scenario_badge_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scenario_badge_tooltip.bbcode_enabled = true
+	_scenario_badge_tooltip.scroll_active = false
+	_scenario_badge_tooltip.fit_content = true
+	_scenario_badge_tooltip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_scenario_badge_tooltip.size = Vector2(400, 0)
+	_scenario_badge_tooltip.add_theme_stylebox_override("normal", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 14, 3, 8, 14, 10))
+	_scenario_badge_tooltip.add_theme_color_override("default_color", UIStyle.INK_DARK)
+	_scenario_badge_tooltip.add_theme_font_size_override("normal_font_size", 20)
+	_scenario_badge_tooltip.add_theme_font_size_override("bold_font_size", 20)
+	var font = UIStyle.get_font()
+	if font:
+		_scenario_badge_tooltip.add_theme_font_override("normal_font", font)
+		_scenario_badge_tooltip.add_theme_font_override("bold_font", font)
+	add_child(_scenario_badge_tooltip)
+
+	var sl: ItemList = $ScenarioList
+	sl.icon_scale = 1.0
+	sl.add_theme_constant_override("h_separation", 6)
+	if not sl.gui_input.is_connected(_on_scenario_list_gui_input):
+		sl.gui_input.connect(_on_scenario_list_gui_input)
+	if not sl.mouse_exited.is_connected(_on_scenario_list_mouse_exited):
+		sl.mouse_exited.connect(_on_scenario_list_mouse_exited)
+
+func _show_scenario_badge_tooltip(key: String, bbcode_text: String, anchor_global: Vector2) -> void:
+	if not is_instance_valid(_scenario_badge_tooltip):
+		return
+	_badge_tooltip_key = key
+	var tip_w: float = 390.0 if key.begins_with("gold_row_") else (340.0 if key.begins_with("star_row_") else 420.0)
+	_scenario_badge_tooltip.size = Vector2(tip_w, 0.0)
+	_scenario_badge_tooltip.text = bbcode_text
+	var tip_h: float = maxf(46.0, _scenario_badge_tooltip.get_content_height() + 22.0)
+	var vp_w: float = get_viewport_rect().size.x if get_viewport() != null else 1920.0
+	var x: float = clampf(anchor_global.x, 12.0, maxf(12.0, vp_w - tip_w - 12.0))
+	var y: float = maxf(12.0, anchor_global.y - tip_h - 8.0)
+	_scenario_badge_tooltip.global_position = Vector2(x, y)
+	_scenario_badge_tooltip.visible = true
+
+func _hide_scenario_badge_tooltip(key: String = "") -> void:
+	if not is_instance_valid(_scenario_badge_tooltip):
+		return
+	if not key.is_empty() and _badge_tooltip_key != key:
+		return
+	_badge_tooltip_key = ""
+	_scenario_badge_tooltip.visible = false
+
+func _restore_muted_star_row_tooltip() -> void:
+	if _muted_star_tooltip_idx >= 0 and has_node("ScenarioList"):
+		var sl: ItemList = $ScenarioList
+		if _muted_star_tooltip_idx < sl.item_count:
+			sl.set_item_tooltip_enabled(_muted_star_tooltip_idx, true)
+	_muted_star_tooltip_idx = -1
+
+func _on_scenario_list_gui_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseMotion):
+		return
+	var sl: ItemList = $ScenarioList
+	var idx: int = sl.get_item_at_position(event.position, true)
+	if idx >= 0 and event.position.x <= 50.0:
+		var sid = get_scenario_id_for_list_index(idx)
+		var st = SaveManager.get_stats_for_scenario(sid)
+		if is_scenario_gold_mastered(st):
+			if _muted_star_tooltip_idx != idx:
+				_restore_muted_star_row_tooltip()
+				sl.set_item_tooltip_enabled(idx, false)
+				_muted_star_tooltip_idx = idx
+			var item_rect: Rect2 = sl.get_item_rect(idx, true)
+			var scroll_y: float = sl.get_v_scroll_bar().value if sl.get_v_scroll_bar() != null and sl.get_v_scroll_bar().visible else 0.0
+			var anchor: Vector2 = sl.global_position + Vector2(8.0, item_rect.position.y - scroll_y)
+			var gold_row_tip = "[outline_size=3][outline_color=#5C3200][color=#FFE047]★[/color][/outline_color][/outline_size] Gold Star: Cleared twice in a row in %d days" % GameConstants.STAR_MASTERY_MAX_DAYS
+			_show_scenario_badge_tooltip("gold_row_%d" % idx, gold_row_tip, anchor)
+			return
+		elif is_scenario_mastered(st):
+			if _muted_star_tooltip_idx != idx:
+				_restore_muted_star_row_tooltip()
+				sl.set_item_tooltip_enabled(idx, false)
+				_muted_star_tooltip_idx = idx
+			var item_rect: Rect2 = sl.get_item_rect(idx, true)
+			var scroll_y: float = sl.get_v_scroll_bar().value if sl.get_v_scroll_bar() != null and sl.get_v_scroll_bar().visible else 0.0
+			var anchor: Vector2 = sl.global_position + Vector2(8.0, item_rect.position.y - scroll_y)
+			var star_tip = "[b][color=#4A2C1A]★[/color][/b] Mastered: Cleared in %d days" % GameConstants.STAR_MASTERY_MAX_DAYS
+			_show_scenario_badge_tooltip("star_row_%d" % idx, star_tip, anchor)
+			return
+	_restore_muted_star_row_tooltip()
+	if _badge_tooltip_key.begins_with("star_row_") or _badge_tooltip_key.begins_with("gold_row_"):
+		_hide_scenario_badge_tooltip()
+
+func _on_scenario_list_mouse_exited() -> void:
+	_restore_muted_star_row_tooltip()
+	if _badge_tooltip_key.begins_with("star_row_") or _badge_tooltip_key.begins_with("gold_row_"):
+		_hide_scenario_badge_tooltip()
 
 func _setup_leaderboard_tabs() -> void:
 	if is_instance_valid(_lb_tabs_container):
@@ -375,91 +654,106 @@ func _setup_custom_scenario_ui() -> void:
 	var empty_pick_btn = Button.new()
 	empty_pick_btn.name = "EmptyPickCatsButton"
 	empty_pick_btn.text = "Pick Custom Cats"
-	empty_pick_btn.position = Vector2(762, 232)
+	empty_pick_btn.position = Vector2(578, 232)
 	empty_pick_btn.size = Vector2(340, 74)
 	empty_pick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(empty_pick_btn, "amber", 32, 18)
 	empty_pick_btn.pressed.connect(open_custom_picker)
 	_custom_empty_prompt.add_child(empty_pick_btn)
 
-	# One-click Copy button next to ScenarioCard/CatCode (for Random & Custom scenarios)
+	var empty_play_random_btn = Button.new()
+	empty_play_random_btn.name = "EmptyPlayRandomButton"
+	empty_play_random_btn.text = "Play Random"
+	empty_play_random_btn.position = Vector2(946, 232)
+	empty_play_random_btn.size = Vector2(340, 74)
+	empty_play_random_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(empty_play_random_btn, "green", 32, 18)
+	empty_play_random_btn.pressed.connect(_on_play_random_pressed)
+	_custom_empty_prompt.add_child(empty_play_random_btn)
+
+	# Dedicated Level Code bar (sits in the Start button slot when Custom Scenario is empty,
+	# and moves into the bottom of YourStats once a valid custom scenario is loaded so ScenarioList is never covered).
+	_level_code_card = Panel.new()
+	_level_code_card.name = "LevelCodeCard"
+	_level_code_card.visible = false
+	_level_code_card.position = Vector2(28, 960)
+	_level_code_card.size = Vector2(688, 92)
+	_level_code_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 20, 4, 8, 0, 0))
+	add_child(_level_code_card)
+
+	_cat_code_lbl = $ScenarioCard/CatCodeLabel
+	_cat_code_edit = $ScenarioCard/CatCode
+	_cat_code_lbl.reparent(_level_code_card, false)
+	_cat_code_edit.reparent(_level_code_card, false)
+	_cat_code_lbl.visible = true
+	_cat_code_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_cat_code_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cat_code_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_cat_code_lbl.add_theme_font_size_override("font_size", 24)
+	_cat_code_edit.visible = true
+	_cat_code_edit.placeholder_text = "Paste Level Code..."
+	_cat_code_edit.add_theme_font_size_override("font_size", 23)
+
+	_paste_code_btn = Button.new()
+	_paste_code_btn.name = "PasteCodeButton"
+	_paste_code_btn.text = "Paste"
+	_paste_code_btn.focus_mode = Control.FOCUS_NONE
+	_paste_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_paste_code_btn, "cream", 20, 12)
+	_paste_code_btn.pressed.connect(_on_paste_code_pressed)
+	_level_code_card.add_child(_paste_code_btn)
+
 	_copy_code_btn = Button.new()
 	_copy_code_btn.name = "CopyCodeButton"
 	_copy_code_btn.text = "Copy"
-	_copy_code_btn.visible = false
-	_copy_code_btn.position = Vector2(560, 362)
-	_copy_code_btn.size = Vector2(102, 50)
 	_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_copy_code_btn, "cream", 20, 12)
 	_copy_code_btn.pressed.connect(_on_copy_code_pressed)
-	$ScenarioCard.add_child(_copy_code_btn)
+	_level_code_card.add_child(_copy_code_btn)
 
-	# Custom Builder summary panel inside the Leaderboard card (shown when Custom Scenario is selected)
-	_custom_summary = Control.new()
-	_custom_summary.name = "CustomSummary"
-	_custom_summary.visible = false
-	_custom_summary.position = Vector2(20, 72)
-	_custom_summary.size = Vector2(568, 444)
-	$Leaderboard.add_child(_custom_summary)
+	# Compact custom controls shown at the bottom of YourStats ONLY once a valid custom scenario is built
+	_custom_actions_bar = Control.new()
+	_custom_actions_bar.name = "CustomActionsBar"
+	_custom_actions_bar.visible = false
+	_custom_actions_bar.position = Vector2(22, 344)
+	_custom_actions_bar.size = Vector2(480, 178)
+	$YourStats.add_child(_custom_actions_bar)
 
-	var summary_div = ColorRect.new()
-	summary_div.position = Vector2(4, -4)
-	summary_div.size = Vector2(560, 3)
-	summary_div.color = Color(0.48, 0.29, 0.16, 0.28)
-	_custom_summary.add_child(summary_div)
+	var actions_div = ColorRect.new()
+	actions_div.position = Vector2(2, 12)
+	actions_div.size = Vector2(476, 3)
+	actions_div.color = Color(0.48, 0.29, 0.16, 0.24)
+	_custom_actions_bar.add_child(actions_div)
 
-	_custom_normal_lbl = Label.new()
-	_custom_normal_lbl.position = Vector2(10, 18)
-	_custom_normal_lbl.size = Vector2(548, 44)
-	_custom_normal_lbl.add_theme_font_size_override("font_size", 28)
-	_custom_summary.add_child(_custom_normal_lbl)
+	_custom_edit_btn = Button.new()
+	_custom_edit_btn.name = "EditCustomCatsButton"
+	_custom_edit_btn.text = "Edit Cats"
+	_custom_edit_btn.position = Vector2(0, 114)
+	_custom_edit_btn.size = Vector2(166, 52)
+	_custom_edit_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_custom_edit_btn, "amber", 21, 14)
+	_custom_edit_btn.pressed.connect(open_custom_picker)
+	_custom_actions_bar.add_child(_custom_edit_btn)
 
-	_custom_star_lbl = Label.new()
-	_custom_star_lbl.position = Vector2(10, 68)
-	_custom_star_lbl.size = Vector2(548, 44)
-	_custom_star_lbl.add_theme_font_size_override("font_size", 28)
-	_custom_summary.add_child(_custom_star_lbl)
-
-	_custom_pick_btn = Button.new()
-	_custom_pick_btn.name = "PickCatsButton"
-	_custom_pick_btn.text = "Pick / Edit Cats"
-	_custom_pick_btn.position = Vector2(10, 140)
-	_custom_pick_btn.size = Vector2(548, 76)
-	_custom_pick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_custom_pick_btn, "amber", 32, 18)
-	_custom_pick_btn.pressed.connect(open_custom_picker)
-	_custom_summary.add_child(_custom_pick_btn)
-
-	_custom_fill_btn = Button.new()
-	_custom_fill_btn.name = "SummaryFillRandomButton"
-	_custom_fill_btn.text = "Fill Random"
-	_custom_fill_btn.position = Vector2(10, 232)
-	_custom_fill_btn.size = Vector2(320, 62)
-	_custom_fill_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_custom_fill_btn, "cream", 26, 16)
-	_custom_fill_btn.pressed.connect(func(): custom_picker.fill_random())
-	_custom_summary.add_child(_custom_fill_btn)
+	_custom_play_random_btn = Button.new()
+	_custom_play_random_btn.name = "CustomPlayRandomButton"
+	_custom_play_random_btn.text = "Play Random"
+	_custom_play_random_btn.position = Vector2(176, 114)
+	_custom_play_random_btn.size = Vector2(186, 52)
+	_custom_play_random_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_custom_play_random_btn, "cream", 21, 14)
+	_custom_play_random_btn.pressed.connect(_on_play_random_pressed)
+	_custom_actions_bar.add_child(_custom_play_random_btn)
 
 	_custom_clear_btn = Button.new()
-	_custom_clear_btn.name = "SummaryClearButton"
+	_custom_clear_btn.name = "CustomClearButton"
 	_custom_clear_btn.text = "Clear"
-	_custom_clear_btn.position = Vector2(346, 232)
-	_custom_clear_btn.size = Vector2(212, 62)
+	_custom_clear_btn.position = Vector2(372, 114)
+	_custom_clear_btn.size = Vector2(108, 52)
 	_custom_clear_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_custom_clear_btn, "coral", 26, 16)
+	UIStyle.style_button(_custom_clear_btn, "coral", 21, 14)
 	_custom_clear_btn.pressed.connect(func(): custom_picker.clear_selection())
-	_custom_summary.add_child(_custom_clear_btn)
-
-	_custom_summary_note = RichTextLabel.new()
-	_custom_summary_note.bbcode_enabled = false
-	_custom_summary_note.scroll_active = false
-	_custom_summary_note.fit_content = true
-	_custom_summary_note.text = "Pick 12 Normal + 1–2 ★ Star Cats (or paste a friend's Level Code) to share and compete on a Custom Leaderboard!"
-	_custom_summary_note.position = Vector2(10, 320)
-	_custom_summary_note.size = Vector2(548, 112)
-	_custom_summary_note.add_theme_color_override("default_color", UIStyle.INK_MUTED)
-	_custom_summary_note.add_theme_font_size_override("normal_font_size", 21)
-	_custom_summary.add_child(_custom_summary_note)
+	_custom_actions_bar.add_child(_custom_clear_btn)
 
 	# Build the full-screen Custom Cat Picker overlay LAST so it is always topmost in GUI hit-testing!
 	custom_picker = CustomScenarioPicker.new()
@@ -508,6 +802,7 @@ func _setup_profile_modal() -> void:
 
 func open_profile() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	_hide_scenario_badge_tooltip()
 	if is_instance_valid(profile_modal):
 		profile_modal.open_profile()
 
@@ -532,8 +827,8 @@ func _setup_how_to_play_modal() -> void:
 
 	var card = Panel.new()
 	card.name = "HowToPlayCard"
-	card.position = Vector2(360, 130)
-	card.size = Vector2(1200, 820)
+	card.position = Vector2(360, 90)
+	card.size = Vector2(1200, 900)
 	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 24, 5, 16, 0, 0))
 	_how_to_play_modal.add_child(card)
 
@@ -558,7 +853,7 @@ func _setup_how_to_play_modal() -> void:
 	body.bbcode_enabled = true
 	body.scroll_active = false
 	body.position = Vector2(48, 114)
-	body.size = Vector2(1104, 588)
+	body.size = Vector2(1104, 672)
 	body.add_theme_color_override("default_color", UIStyle.INK_DARK)
 	body.add_theme_font_size_override("normal_font_size", 24)
 	body.add_theme_font_size_override("bold_font_size", 25)
@@ -571,7 +866,9 @@ func _setup_how_to_play_modal() -> void:
 		"",
 		"[b]• Le Chet Shoppe:[/b] Spend [color=%s]Popularity[/color] to recruit new cats into your deck and spend [color=%s]Cash[/color] to add slots to your Cat Tower. Use [b]← Undo[/b] if you misclick!" % [UIStyle.POP_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM],
 		"",
-		"[b]• Active Abilities & I.O.U. Debt:[/b] Cats glowing [b]blue[/b] on your tower have clickable abilities (tap or hover any cat, or hold an active cat, to read its effect). Ending a day below 0 Cash costs [color=%s]-%d Popularity per -$1 Cash[/color] shortfall (below 0 Popularity costs [color=%s]-$%d Cash[/color])." % [UIStyle.NOISE_HEX, GameConstants.IOU_CASH_SHORTFALL_POP_PENALTY, UIStyle.NOISE_HEX, GameConstants.IOU_PENALTY],
+		"[b]• Active Abilities:[/b] Cats glowing [b]blue[/b] on your tower have clickable abilities (tap or hover any cat, or hold an active cat, to read its effect).",
+		"",
+		"[b]• I.O.U. Debt:[/b] Ending a day below 0 Cash costs [color=%s]-%d Popularity per -$1 Cash[/color] shortfall (below 0 Popularity costs [color=%s]-$%d Cash[/color])." % [UIStyle.NOISE_HEX, GameConstants.IOU_CASH_SHORTFALL_POP_PENALTY, UIStyle.NOISE_HEX, GameConstants.IOU_PENALTY],
 		"",
 		"[b]• Starting Deck:[/b] Every run begins with 10 cats: 4 Chill Cats (+1 Pop), 4 noisy Roomba Cats (+2 Pop, ♫ Noise), and 2 Fat Cats (+$1 Cash).",
 	])
@@ -580,7 +877,7 @@ func _setup_how_to_play_modal() -> void:
 	var close_btn = Button.new()
 	close_btn.name = "CloseHowToPlayButton"
 	close_btn.text = "Got It!"
-	close_btn.position = Vector2(460, 722)
+	close_btn.position = Vector2(460, 804)
 	close_btn.size = Vector2(280, 68)
 	close_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(close_btn, "green", 34, 18)
@@ -589,12 +886,15 @@ func _setup_how_to_play_modal() -> void:
 
 func open_how_to_play() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	_hide_scenario_badge_tooltip()
 	if is_instance_valid(_how_to_play_modal):
 		_how_to_play_modal.move_to_front()
 		_how_to_play_modal.visible = true
 
 func _on_copy_code_pressed() -> void:
-	var code = $ScenarioCard/CatCode.text.strip_edges()
+	if not is_instance_valid(_cat_code_edit):
+		return
+	var code = _cat_code_edit.text.strip_edges()
 	if code.is_empty():
 		return
 	DisplayServer.clipboard_set(code)
@@ -604,6 +904,27 @@ func _on_copy_code_pressed() -> void:
 			if is_instance_valid(_copy_code_btn):
 				_copy_code_btn.text = "Copy"
 		)
+
+func _on_paste_code_pressed() -> void:
+	var bc = get_node_or_null("/root/BackendClient")
+	if OS.has_feature("web") and bc != null and bc.has_method("request_web_paste"):
+		bc.request_web_paste(Callable(self, "_apply_pasted_level_code"), "Paste Level Code", "Paste share code...")
+	else:
+		_apply_pasted_level_code(DisplayServer.clipboard_get())
+
+func _apply_pasted_level_code(raw_text: String) -> void:
+	var cleaned: String = raw_text.replace("\r", "").replace("\n", "").replace("\t", "").strip_edges()
+	if cleaned.is_empty():
+		return
+	if is_instance_valid(_cat_code_edit):
+		_cat_code_edit.text = cleaned
+	get_cats_from_code(cleaned)
+
+func _on_play_random_pressed() -> void:
+	if is_instance_valid(custom_picker):
+		custom_picker.fill_random()
+	if is_custom_selection_valid():
+		_on_button_pressed()
 
 func open_custom_picker() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
@@ -638,22 +959,67 @@ func _refresh_custom_preview() -> void:
 	if custom_cat_keys.is_empty():
 		set_cats_available([])
 	selected_scenario_code = code
-	if $ScenarioCard/CatCode.text != code:
-		$ScenarioCard/CatCode.text = code
+	if is_instance_valid(_cat_code_edit) and _cat_code_edit.text != code:
+		_cat_code_edit.text = code
 	if is_instance_valid(custom_picker):
 		custom_picker.set_share_code(code if is_custom_selection_valid() else "")
 	_update_custom_controls_state()
 
+func _layout_level_code_card(compact_in_stats: bool) -> void:
+	if not is_instance_valid(_level_code_card):
+		return
+	if compact_in_stats:
+		_level_code_card.position = Vector2(760, 882)
+		_level_code_card.size = Vector2(480, 62)
+		_level_code_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		if is_instance_valid(_cat_code_lbl):
+			_cat_code_lbl.text = "Code:"
+			_cat_code_lbl.position = Vector2(0, 8)
+			_cat_code_lbl.size = Vector2(76, 46)
+			_cat_code_lbl.add_theme_font_size_override("font_size", 21)
+		if is_instance_valid(_cat_code_edit):
+			_cat_code_edit.position = Vector2(80, 8)
+			_cat_code_edit.size = Vector2(228, 46)
+			_cat_code_edit.add_theme_font_size_override("font_size", 21)
+		if is_instance_valid(_paste_code_btn):
+			_paste_code_btn.position = Vector2(316, 8)
+			_paste_code_btn.size = Vector2(78, 46)
+			UIStyle.style_button(_paste_code_btn, "cream", 18, 10)
+		if is_instance_valid(_copy_code_btn):
+			_copy_code_btn.position = Vector2(402, 8)
+			_copy_code_btn.size = Vector2(78, 46)
+			UIStyle.style_button(_copy_code_btn, "cream", 18, 10)
+	else:
+		_level_code_card.position = Vector2(28, 960)
+		_level_code_card.size = Vector2(688, 92)
+		_level_code_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 20, 4, 8, 0, 0))
+		if is_instance_valid(_cat_code_lbl):
+			_cat_code_lbl.text = "Level Code:"
+			_cat_code_lbl.position = Vector2(18, 21)
+			_cat_code_lbl.size = Vector2(148, 50)
+			_cat_code_lbl.add_theme_font_size_override("font_size", 24)
+		if is_instance_valid(_cat_code_edit):
+			_cat_code_edit.position = Vector2(172, 21)
+			_cat_code_edit.size = Vector2(310, 50)
+			_cat_code_edit.add_theme_font_size_override("font_size", 23)
+		if is_instance_valid(_paste_code_btn):
+			_paste_code_btn.position = Vector2(492, 21)
+			_paste_code_btn.size = Vector2(88, 50)
+			UIStyle.style_button(_paste_code_btn, "cream", 20, 12)
+		if is_instance_valid(_copy_code_btn):
+			_copy_code_btn.position = Vector2(588, 21)
+			_copy_code_btn.size = Vector2(82, 50)
+			UIStyle.style_button(_copy_code_btn, "cream", 20, 12)
+
 func _update_custom_controls_state() -> void:
 	var is_custom = selected_scenario == GameConstants.CUSTOM_SCENARIO_ID
 	var custom_valid = is_custom and is_custom_selection_valid() and not selected_scenario_code.is_empty()
-	$ScenarioList.size.y = 304.0 if is_custom else 368.0
-	if is_instance_valid(_custom_summary):
-		_custom_summary.visible = is_custom
-		_custom_summary.size.y = 112.0 if custom_valid else 444.0
+	# Always keep ScenarioList full height so "Custom Scenario" is never covered by the Level Code bar
+	$ScenarioList.size.y = 368.0
 
 	var lb_tree: Tree = $Leaderboard/Tree
 	if not is_custom:
+		$Leaderboard.visible = true
 		if is_instance_valid(_lb_tabs_container):
 			_lb_tabs_container.visible = true
 			_lb_tabs_container.position = Vector2(18, 68)
@@ -665,92 +1031,62 @@ func _update_custom_controls_state() -> void:
 		lb_tree.visible = true
 		lb_tree.position = Vector2(18, 116)
 		lb_tree.size = Vector2(572, 400)
+		$Leaderboard/StatsLabel.scroll_active = false
+		$Leaderboard/StatsLabel.add_theme_font_size_override("normal_font_size", 32)
 		$Leaderboard/StatsLabel.text = "Scenario Leaderboard"
 	elif custom_valid:
+		$Leaderboard.visible = true
 		if is_instance_valid(_lb_tabs_container):
 			_lb_tabs_container.visible = true
-			_lb_tabs_container.position = Vector2(18, 184)
-			_lb_tabs_container.size = Vector2(572, 38)
+			_lb_tabs_container.position = Vector2(18, 68)
+			_lb_tabs_container.size = Vector2(572, 40)
 			if is_instance_valid(_lb_fastest_tab_btn):
-				_lb_fastest_tab_btn.size = Vector2(280, 38)
+				_lb_fastest_tab_btn.size = Vector2(280, 40)
 			if is_instance_valid(_lb_streaks_tab_btn):
-				_lb_streaks_tab_btn.size = Vector2(280, 38)
+				_lb_streaks_tab_btn.size = Vector2(280, 40)
 		lb_tree.visible = true
-		lb_tree.position = Vector2(18, 228)
-		lb_tree.size = Vector2(572, 288)
+		lb_tree.position = Vector2(18, 116)
+		lb_tree.size = Vector2(572, 400)
+		$Leaderboard/StatsLabel.scroll_active = false
+		$Leaderboard/StatsLabel.add_theme_font_size_override("normal_font_size", 26)
 		$Leaderboard/StatsLabel.text = "Custom Leaderboard · %s" % selected_scenario_code
 	else:
+		# Hide bottom-right Custom Builder card when Custom Scenario is empty (redundant with main card)
+		$Leaderboard.visible = false
 		if is_instance_valid(_lb_tabs_container):
 			_lb_tabs_container.visible = false
 		lb_tree.visible = false
-		$Leaderboard/StatsLabel.text = "Custom Builder"
 
 	var picker_open = is_instance_valid(custom_picker) and custom_picker.visible
 	if is_instance_valid(_custom_empty_prompt):
 		_custom_empty_prompt.visible = is_custom and custom_cat_keys.is_empty() and not picker_open
 
+	if is_instance_valid(_level_code_card):
+		_level_code_card.visible = is_custom
+		if is_custom:
+			_layout_level_code_card(custom_valid)
+
+	if is_instance_valid(_custom_actions_bar):
+		_custom_actions_bar.visible = custom_valid
+
 	if is_instance_valid(_copy_code_btn):
-		var has_code = is_custom and not $ScenarioCard/CatCode.text.strip_edges().is_empty()
+		var has_code = is_custom and is_instance_valid(_cat_code_edit) and not _cat_code_edit.text.strip_edges().is_empty()
 		_copy_code_btn.visible = is_custom
 		_copy_code_btn.disabled = not has_code
 		_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if has_code else Control.CURSOR_ARROW
 
 	if is_custom:
-		var counts = custom_picker.get_counts() if is_instance_valid(custom_picker) else {"normal": 0, "star": 0}
-		var n: int = counts["normal"]
-		var s: int = counts["star"]
-		var n_ok = n == GameConstants.CUSTOM_NORMAL_COUNT
-		var s_ok = s >= GameConstants.CUSTOM_MIN_STAR_COUNT and s <= GameConstants.CUSTOM_MAX_STAR_COUNT
-		if is_instance_valid(_custom_normal_lbl):
-			_custom_normal_lbl.text = "%sNormal: %d/%d" % ["✓ " if n_ok else "• ", n, GameConstants.CUSTOM_NORMAL_COUNT] if custom_valid else "%sNormal Cats: %d / %d" % ["✓ " if n_ok else "• ", n, GameConstants.CUSTOM_NORMAL_COUNT]
-			_custom_normal_lbl.position = Vector2(10, 6) if custom_valid else Vector2(10, 18)
-			_custom_normal_lbl.size = Vector2(270, 34) if custom_valid else Vector2(548, 44)
-			_custom_normal_lbl.add_theme_font_size_override("font_size", 22 if custom_valid else 28)
-			_custom_normal_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM if n_ok else UIStyle.INK_DARK)
-		if is_instance_valid(_custom_star_lbl):
-			_custom_star_lbl.text = "%s★ Stars: %d/%d–%d" % ["✓ " if s_ok else "• ", s, GameConstants.CUSTOM_MIN_STAR_COUNT, GameConstants.CUSTOM_MAX_STAR_COUNT] if custom_valid else "%s★ Star Cats: %d / %d–%d" % ["✓ " if s_ok else "• ", s, GameConstants.CUSTOM_MIN_STAR_COUNT, GameConstants.CUSTOM_MAX_STAR_COUNT]
-			_custom_star_lbl.position = Vector2(288, 6) if custom_valid else Vector2(10, 68)
-			_custom_star_lbl.size = Vector2(270, 34) if custom_valid else Vector2(548, 44)
-			_custom_star_lbl.add_theme_font_size_override("font_size", 22 if custom_valid else 28)
-			_custom_star_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM if s_ok else UIStyle.POP_TEXT_ON_CREAM)
-
-		if is_instance_valid(_custom_pick_btn) and is_instance_valid(_custom_fill_btn) and is_instance_valid(_custom_clear_btn):
-			if custom_valid:
-				_custom_pick_btn.text = "Edit Cats"
-				_custom_pick_btn.position = Vector2(10, 48)
-				_custom_pick_btn.size = Vector2(224, 52)
-				UIStyle.style_button(_custom_pick_btn, "amber", 22, 14)
-				_custom_fill_btn.text = "Random"
-				_custom_fill_btn.position = Vector2(246, 48)
-				_custom_fill_btn.size = Vector2(174, 52)
-				UIStyle.style_button(_custom_fill_btn, "cream", 22, 14)
-				_custom_clear_btn.position = Vector2(432, 48)
-				_custom_clear_btn.size = Vector2(126, 52)
-				UIStyle.style_button(_custom_clear_btn, "coral", 22, 14)
-			else:
-				_custom_pick_btn.text = "Pick / Edit Cats"
-				_custom_pick_btn.position = Vector2(10, 140)
-				_custom_pick_btn.size = Vector2(548, 76)
-				UIStyle.style_button(_custom_pick_btn, "amber", 32, 18)
-				_custom_fill_btn.text = "Fill Random"
-				_custom_fill_btn.position = Vector2(10, 232)
-				_custom_fill_btn.size = Vector2(320, 62)
-				UIStyle.style_button(_custom_fill_btn, "cream", 26, 16)
-				_custom_clear_btn.position = Vector2(346, 232)
-				_custom_clear_btn.size = Vector2(212, 62)
-				UIStyle.style_button(_custom_clear_btn, "coral", 26, 16)
-		if is_instance_valid(_custom_summary_note):
-			_custom_summary_note.visible = not custom_valid
-
 		var valid = is_custom_selection_valid()
+		$Button.visible = valid
 		$Button.disabled = not valid
-		$Button.text = "Start Scenario" if valid else "Pick 12 Normal & 1–2 ★"
-		$Button.add_theme_font_size_override("font_size", 44 if valid else 34)
+		$Button.text = "Start Scenario"
+		$Button.add_theme_font_size_override("font_size", 44)
 		$Button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if valid else Control.CURSOR_ARROW
 
 		if custom_valid:
 			_ensure_custom_leaderboard_loaded(selected_scenario_code)
 	else:
+		$Button.visible = true
 		$Button.disabled = false
 		$Button.text = "Start Scenario"
 		$Button.add_theme_font_size_override("font_size", 44)
@@ -795,16 +1131,30 @@ func _on_profile_saved() -> void:
 	else:
 		_ensure_leaderboard_loaded(selected_scenario)
 
+static func is_scenario_mastered(st: Variant) -> bool:
+	if st == null:
+		return false
+	var wins: int = int(st.get("wins", 0))
+	var fastest: int = int(st.get("fastest_clear", -1))
+	return wins > 0 and fastest > 0 and fastest <= GameConstants.STAR_MASTERY_MAX_DAYS
+
+static func is_scenario_gold_mastered(st: Variant) -> bool:
+	if st == null:
+		return false
+	var wins: int = int(st.get("wins", 0))
+	var best_fast: int = int(st.get("best_fast_streak", 0))
+	return wins > 0 and best_fast >= GameConstants.GOLD_STAR_STREAK
+
 func format_scenario_list_entry(scenario_id: int) -> String:
 	var base_name: String = GameConstants.SCENARIO_NAMES.get(scenario_id, "Scenario %d" % (scenario_id + 1))
 	var diff: String = GameConstants.SCENARIO_DIFFICULTY.get(scenario_id, "")
 	var st = SaveManager.get_stats_for_scenario(scenario_id)
 	var wins: int = int(st.get("wins", 0)) if st != null else 0
-	var fastest: int = int(st.get("fastest_clear", -1)) if st != null else -1
-	var best_streak: int = int(st.get("best_streak", 0)) if st != null else 0
 	var badge = ""
 	if wins > 0:
-		if best_streak >= 2 or (fastest > 0 and fastest <= 18):
+		if is_scenario_gold_mastered(st):
+			badge = "" # Rendered via the gleaming Gold Star icon on the ItemList row
+		elif is_scenario_mastered(st):
 			badge = "★ "
 		else:
 			badge = "✓ "
@@ -815,23 +1165,52 @@ func format_scenario_list_entry(scenario_id: int) -> String:
 func refresh_scenario_list_labels() -> void:
 	var sl: ItemList = $ScenarioList
 	sl.tooltip_text = ""
+	_restore_muted_star_row_tooltip()
+	if _gold_star_icon == null:
+		_gold_star_icon = _create_gold_star_icon(24)
 	var cleared_presets = 0
+	var mastered_presets = 0
+	var gold_presets = 0
+	var total_presets = GameConstants.PRESET_SCENARIO_IDS.size()
 	for i in range(sl.item_count):
 		var sid = get_scenario_id_for_list_index(i)
-		sl.set_item_text(i, format_scenario_list_entry(sid))
 		var st = SaveManager.get_stats_for_scenario(sid)
 		var wins: int = int(st.get("wins", 0)) if st != null else 0
 		var fastest: int = int(st.get("fastest_clear", -1)) if st != null else -1
+		var gold_mastered: bool = is_scenario_gold_mastered(st)
+		var mastered: bool = gold_mastered or is_scenario_mastered(st)
+		sl.set_item_text(i, format_scenario_list_entry(sid))
+		sl.set_item_icon(i, _gold_star_icon if gold_mastered else null)
+		sl.set_item_tooltip_enabled(i, true)
 		var diff: String = GameConstants.SCENARIO_DIFFICULTY.get(sid, "")
 		if sid in GameConstants.PRESET_SCENARIO_IDS and wins > 0:
 			cleared_presets += 1
-		if wins > 0:
-			var clear_txt = "Cleared (%d wins, best: %d days)" % [wins, fastest] if fastest > 0 else "Cleared (%d wins)" % wins
+			if mastered:
+				mastered_presets += 1
+			if gold_mastered:
+				gold_presets += 1
+		if gold_mastered:
+			var win_word = "win" if wins == 1 else "wins"
+			var gold_txt = "Gold Star: Cleared twice in a row in %d days (%d %s, best: %d days)" % [GameConstants.STAR_MASTERY_MAX_DAYS, wins, win_word, fastest]
+			sl.set_item_tooltip(i, "%s · %s" % [diff, gold_txt] if not diff.is_empty() else gold_txt)
+		elif mastered:
+			var win_word = "win" if wins == 1 else "wins"
+			var mast_txt = "Mastered: Cleared in %d days (%d %s, best: %d days)" % [GameConstants.STAR_MASTERY_MAX_DAYS, wins, win_word, fastest]
+			sl.set_item_tooltip(i, "%s · %s" % [diff, mast_txt] if not diff.is_empty() else mast_txt)
+		elif wins > 0:
+			var win_word = "win" if wins == 1 else "wins"
+			var clear_txt = "Cleared (%d %s, best: %d days)" % [wins, win_word, fastest] if fastest > 0 else "Cleared (%d %s)" % [wins, win_word]
 			sl.set_item_tooltip(i, "%s · %s" % [diff, clear_txt] if not diff.is_empty() else clear_txt)
 		else:
 			sl.set_item_tooltip(i, "Difficulty: %s · Not cleared yet" % diff if not diff.is_empty() else "")
 	if has_node("ScenarioCard/ScenarioHeader"):
-		$ScenarioCard/ScenarioHeader.text = "Scenarios   (%d / %d ✓)" % [cleared_presets, GameConstants.PRESET_SCENARIO_IDS.size()]
+		$ScenarioCard/ScenarioHeader.text = "Scenarios"
+	if is_instance_valid(_cleared_badge_btn):
+		_cleared_badge_btn.text = "(%d / %d ✓)" % [cleared_presets, total_presets]
+	if is_instance_valid(_mastered_badge_btn):
+		_mastered_badge_btn.text = "(%d / %d ★)" % [mastered_presets, total_presets]
+	if is_instance_valid(_gold_mastered_badge_rtl):
+		_gold_mastered_badge_rtl.text = "[center][color=#8A5600](%d / %d [/color][outline_size=4][outline_color=#5C3200][color=#FFE047]★[/color][/outline_color][/outline_size][color=#8A5600])[/color][/center]" % [gold_presets, total_presets]
 	
 func clear_node_children(target_node: Node):
 	# Basic check to ensure the target node is valid
@@ -885,17 +1264,11 @@ func load_cats(cats_list) -> Array[Cat]:
 func load_scenario(scenario_id: int) :
 	selected_scenario = scenario_id
 	if scenario_id == GameConstants.CUSTOM_SCENARIO_ID:
-		$ScenarioCard/CatCode.visible = true
-		if has_node("ScenarioCard/CatCodeLabel"):
-			$ScenarioCard/CatCodeLabel.visible = true
 		if is_instance_valid(custom_picker):
 			custom_picker.set_selected_keys(custom_cat_keys)
 		_refresh_custom_preview()
 		return
 
-	$ScenarioCard/CatCode.visible = false
-	if has_node("ScenarioCard/CatCodeLabel"):
-		$ScenarioCard/CatCodeLabel.visible = false
 	var cats_list = scenario_map[scenario_id]
 	load_cat_list(cats_list)
 	_update_custom_controls_state()
@@ -1183,8 +1556,10 @@ func _on_button_pressed() -> void:
 	emit_signal("start_game", cats_out)
 
 func _on_text_edit_text_changed() -> void:
-	get_cats_from_code($ScenarioCard/CatCode.text)
+	if is_instance_valid(_cat_code_edit):
+		get_cats_from_code(_cat_code_edit.text)
 
 
 func _on_text_edit_text_set() -> void:
-	get_cats_from_code($ScenarioCard/CatCode.text)
+	if is_instance_valid(_cat_code_edit):
+		get_cats_from_code(_cat_code_edit.text)

@@ -3,6 +3,8 @@ extends Object
 const MAX_POPULARITY: int = 65
 const MAX_CASH: int = 30
 const MAX_DAYS: int = 25
+const STAR_MASTERY_MAX_DAYS: int = 20
+const GOLD_STAR_STREAK: int = 2
 const MAX_NOISE: int = 3
 const STARS_TO_WIN: int = 4
 const IOU_PENALTY: int = 10

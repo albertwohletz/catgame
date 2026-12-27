@@ -210,9 +210,13 @@ func apply_pasted_text(raw_text: String) -> bool:
 			focused.insert_text_at_caret(clean_line)
 		return true
 	if focused is TextEdit and focused.editable:
-		if focused.has_selection():
-			focused.delete_selection()
-		focused.insert_text_at_caret(raw_text)
+		if focused.name == "CatCode":
+			focused.text = raw_text.replace("\r", "").replace("\n", "").replace("\t", "").strip_edges()
+			focused.text_changed.emit()
+		else:
+			if focused.has_selection():
+				focused.delete_selection()
+			focused.insert_text_at_caret(raw_text)
 		return true
 	return false
 

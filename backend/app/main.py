@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.routers import admin, leaderboards, players, runs
+from app.routers import admin, leaderboards, players, runs, stats
 
 
 def create_app() -> FastAPI:
@@ -34,6 +34,7 @@ def create_app() -> FastAPI:
     app.include_router(players.router)
     app.include_router(runs.router)
     app.include_router(leaderboards.router)
+    app.include_router(stats.router)
     app.include_router(admin.router)
     return app
 
