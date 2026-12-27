@@ -29,6 +29,7 @@ func get_tests() -> Array[String]:
 		"test_backend_telemetry_actions_and_restart_abandon",
 		"test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh",
 		"test_leaderboard_streaks_tab_switching_and_custom_layout",
+		"test_victory_mvps_highlights_and_timeline_header_layout",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -1243,3 +1244,154 @@ func test_leaderboard_streaks_tab_switching_and_custom_layout() -> void:
 	sm.reset()
 	bc.reset()
 	await free_node(gs)
+
+
+func test_victory_mvps_highlights_and_timeline_header_layout() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+	sm.save_username("MvpTester")
+
+	# 1. Verify RunStats MVP aggregation, CopyCat self-credit, and conditional highlights
+	var rs = RunStats.new()
+	rs.scenario = 10 # 8. Purr-erty Taxes (long scenario name)
+	rs.days = 22
+	rs.cat_tower_size = 23
+	rs.days_failed = 4
+	rs.total_popularity = 305
+	rs.total_cash = 187
+	rs.best_pop_day = 43
+	rs.best_cash_day = 28
+	rs.time_seconds = 267
+
+	var stretch = load_cat_copy("stretch_cat")
+	var fortune1 = load_cat_copy("fortune_cat")
+	var fortune2 = load_cat_copy("fortune_cat")
+	var dj = load_cat_copy("dj_cat")
+	var fisher = load_cat_copy("fisher_cat")
+	var police = load_cat_copy("police_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var copycat = load_cat_copy("copy_cat")
+	rs.cats.assign([stretch, fortune1, fortune2, dj, fisher, police, roomba, copycat])
+
+	# Multiple Fortune Cats combine into one species total ($96 > DJ's $60)
+	rs.record_cat_score(fortune1, 0, 48)
+	rs.record_cat_score(fortune2, 0, 48)
+	rs.record_cat_score(dj, 0, 60)
+	rs.record_cat_score(stretch, 118, 0)
+	# CopyCat while transformed still credits "CopyCat"
+	copycat.name = "CopyCat (Stretch Cat)"
+	rs.record_cat_score(copycat, 42, 0)
+	copycat.name = "CopyCat"
+
+	assert_eq(rs.get_pop_mvp().get("name", ""), "Stretch Cat", "Pop MVP picks top species")
+	assert_eq(int(rs.get_pop_mvp().get("value", 0)), 118)
+	assert_eq(int(rs.cat_pop_totals.get("CopyCat", 0)), 42, "Transformed CopyCat credits CopyCat itself")
+	assert_eq(rs.get_cash_mvp().get("name", ""), "Fortune Cat", "Cash MVP sums across duplicate copies")
+	assert_eq(int(rs.get_cash_mvp().get("value", 0)), 96)
+	assert_eq(int(rs.get_cash_mvp().get("copies", 0)), 2)
+
+	# No optional events yet -> highlights should be empty
+	assert_eq(rs.get_highlights(3).size(), 0, "Optional highlights stay hidden when none occurred")
+
+	# Add Risked Busting + Ability MVP + Most Booted -> all 3 appear in priority order
+	rs.record_ability_use(fisher)
+	rs.record_ability_use(fisher)
+	rs.record_ability_use(police)
+	rs.record_risky_draw(true)
+	rs.record_risky_draw(true)
+	rs.record_risky_draw(false)
+	rs.record_cat_booted(roomba)
+	rs.record_cat_booted(roomba)
+	var hi = rs.get_highlights(3)
+	assert_eq(hi.size(), 3)
+	assert_eq(str(hi[0]["id"]), "ability_mvp")
+	assert_eq(str(hi[0]["name"]), "Fisher Cat")
+	assert_eq(str(hi[1]["id"]), "risked_busting")
+	assert_eq(str(hi[1]["name"]), "3× at 2/3 Noise")
+	assert_eq(str(hi[1]["detail"]), "2 survived")
+	assert_eq(str(hi[2]["id"]), "most_booted")
+	assert_eq(str(hi[2]["name"]), "Roomba Cat")
+
+	# Fallback highlights appear when top 3 aren't all filled
+	var rs_fallback = RunStats.new()
+	rs_fallback.record_cat_bust(roomba)
+	rs_fallback.record_noise_cancelled(load_cat_copy("quiet_cat"), 4)
+	var fb = rs_fallback.get_highlights(3)
+	assert_eq(fb.size(), 2, "Troublemaker and Peacekeeper fill unused highlight slots")
+	assert_eq(str(fb[0]["id"]), "troublemaker")
+	assert_eq(str(fb[1]["id"]), "peacekeeper")
+
+	# 2. Verify live House hooks record risky draws, boots, abilities, and per-cat scores
+	var HouseScene = preload("res://house.tscn")
+	var live_rs = RunStats.new()
+	var h = HouseScene.instantiate()
+	var r1 = load_cat_copy("troublemaker_cat")
+	var r2 = load_cat_copy("troublemaker_cat")
+	var r3 = load_cat_copy("troublemaker_cat")
+	var safe_cat = load_cat_copy("chef_cat")
+	var pol = load_cat_copy("police_cat")
+	h.cat_resources.assign([r1, r2, r3, safe_cat, pol])
+	h.cat_tower_size = 6
+	h.run_stats = live_rs
+	h.score_animation_delay = 0.01
+	tree.root.add_child(h)
+	await wait_frames(1)
+
+	# Bring 2 Roombas inside -> Noise = 2/3, 1 Roomba still outside!
+	h.next_cat = r1
+	h.cats_outside.erase(r1)
+	h.open_door()
+	h.next_cat = r2
+	h.cats_outside.erase(r2)
+	h.open_door()
+	assert_eq(h.trouble, 2)
+	assert_eq(live_rs.risky_draws_attempted, 0, "Draws below 2/3 Noise or peeked are not risky draws")
+
+	# Force a blind draw at 2/3 Noise with Roomba #3 still in cats_outside (put only safe_cat & r3 outside; draw safe_cat via rigged deck? Use 2-step check)
+	# First verify blind draw when noisy cat outside counts as risky draw:
+	h.cats_outside.assign([r3])
+	h.next_cat = null
+	h.open_door() # draws r3 -> busts!
+	assert_eq(live_rs.risky_draws_attempted, 1, "Blind draw at 2/3 Noise with noisy cat outside counts as risky draw")
+	assert_eq(live_rs.risky_draws_survived, 0, "Busting on risky draw does not increment survived")
+	assert_eq(int(live_rs.cat_bust_counts.get("Roomba Cat", 0)), 1, "Busting Roomba recorded as Troublemaker")
+	await free_node(h)
+
+	# Verify Victory screen renders MVP cards, Highlights, and unclipped timeline subtitle
+	for day_i in range(1, 23):
+		var busted = day_i in [3, 11, 12, 15]
+		rs.record_day_house(day_i, 0 if busted else (10 + day_i), 0 if busted else (5 + day_i), busted, day_i == 22)
+		if day_i <= 15:
+			rs.record_day_shop(day_i, [load_cat_copy("fortune_cat")], 1)
+	var WinScene = preload("res://win_game.tscn")
+	var wg = WinScene.instantiate()
+	tree.root.add_child(wg)
+	wg.set_stats(rs)
+	await wait_frames(2)
+
+	var pop_card = wg.get_node_or_null("MvpBox/PopMvpCard")
+	var cash_card = wg.get_node_or_null("MvpBox/CashMvpCard")
+	assert_true(pop_card != null, "Victory screen builds PopMvpCard")
+	assert_true(cash_card != null, "Victory screen builds CashMvpCard")
+	var stretch_icon = RunStatsGraphScript.get_cat_icon_texture(stretch)
+	assert_true(RunStatsGraphScript._texture_has_visible_pixels(stretch_icon), "Stretch Cat icon texture region must have visible pixels (not blank Top frame 0)")
+	assert_eq(pop_card.get_node("HBoxContainer/VBoxContainer/CatNameLabel").text if pop_card.has_node("HBoxContainer/VBoxContainer/CatNameLabel") else pop_card.find_child("CatNameLabel", true, false).text, "Stretch Cat")
+	assert_eq(cash_card.find_child("CatNameLabel", true, false).text, "Fortune Cat")
+	assert_eq(wg.get_node("HighlightsBox").get_child_count(), 3, "Victory screen renders 3 applicable highlights")
+
+	var sv = wg.get_node("StatsView")
+	var sub_lbl: Label = sv.get_node("HeaderBar/TitleRow/SubtitleLabel")
+	var legend_box: Control = sv.get_node("HeaderBar/LegendBox")
+	assert_contains(sub_lbl.text, "15 Cats Bought", "Timeline subtitle contains Cats Bought")
+	assert_contains(sub_lbl.text, "+15 Tower", "Timeline subtitle contains Tower upgrades")
+	var font = sub_lbl.get_theme_font("font")
+	var fsize = sub_lbl.get_theme_font_size("font_size")
+	var text_w = font.get_string_size(sub_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+	assert_true(text_w <= sub_lbl.size.x + 2.0, "Timeline subtitle fits inside SubtitleLabel without clipping (text_w=%.1f, box_w=%.1f)" % [text_w, sub_lbl.size.x])
+	assert_true(sv.get_node("HeaderBar/TitleRow").size.x + 12.0 <= legend_box.position.x, "TitleRow does not overlap LegendBox")
+
+	sm.reset()
+	bc.reset()
+	await free_node(wg)

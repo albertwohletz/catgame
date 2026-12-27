@@ -194,16 +194,11 @@ func _apply_theme() -> void:
 	# Primary Start Scenario button
 	UIStyle.style_button($Button, "green", 44, 22)
 
-	# Top-right toolbar (How to Play, future Profile button, Mute) on Scenario Select
+	# Top-right toolbar (How to Play, Profile button, Mute) on Scenario Select
 	if has_node("HeaderSubtitle"):
 		$HeaderSubtitle.offset_left = 292.0
 		$HeaderSubtitle.offset_right = 760.0
 		$HeaderSubtitle.add_theme_font_size_override("font_size", 22)
-	if has_node("StatLegend"):
-		$StatLegend.offset_left = 758.0
-		$StatLegend.offset_right = 1396.0
-		$StatLegend.add_theme_font_size_override("normal_font_size", 19)
-		$StatLegend.text = "[right][outline_size=4][outline_color=#3B2314][color=%s]Popularity[/color][/outline_color][/outline_size]  •  [outline_size=4][outline_color=#123B22][color=%s]Cash[/color][/outline_color][/outline_size]  •  [color=#6E5442]Tap or hover cats for info[/color][/right]" % [UIStyle.POP_HEX_BRIGHT, UIStyle.CASH_HEX_BRIGHT]
 
 	# Give CatsAvailable real 180x176 cell hitboxes while preserving the exact 252x194 grid stride
 	if has_node("CatsAvailable"):

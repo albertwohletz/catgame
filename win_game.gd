@@ -7,11 +7,18 @@ const RunStatsGraphScript = preload("res://run_stats_graph.gd")
 
 var run_stats
 var _stats_view: Control = null
+var _summary_panel: PanelContainer = null
+var _summary_grid: GridContainer = null
+var _mvp_section_lbl: Label = null
+var _mvp_box: VBoxContainer = null
+var _highlights_section_lbl: Label = null
+var _highlights_box: VBoxContainer = null
 
 signal new_game
 
 func _ready() -> void:
 	_setup_stats_view()
+	_setup_victory_breakdown()
 	_apply_theme()
 
 func _setup_stats_view() -> void:
@@ -24,16 +31,115 @@ func _setup_stats_view() -> void:
 	if has_node("CatsCard"):
 		move_child(_stats_view, $CatsCard.get_index() + 1)
 
+func _setup_victory_breakdown() -> void:
+	var font = UIStyle.get_font()
+	var card_x: float = 1412.0
+	var card_w: float = 464.0
+
+	# Compact 2-column summary grid inside the right Victory card
+	_summary_panel = PanelContainer.new()
+	_summary_panel.name = "SummaryPanel"
+	_summary_panel.position = Vector2(card_x, 128.0)
+	_summary_panel.size = Vector2(card_w, 192.0)
+	_summary_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
+		UIStyle.CREAM_BG_ALT,
+		Color(0.48, 0.29, 0.16, 0.34),
+		14,
+		2,
+		0,
+		14,
+		10
+	))
+	add_child(_summary_panel)
+
+	_summary_grid = GridContainer.new()
+	_summary_grid.name = "SummaryGrid"
+	_summary_grid.columns = 2
+	_summary_grid.add_theme_constant_override("h_separation", 28)
+	_summary_grid.add_theme_constant_override("v_separation", 6)
+	_summary_panel.add_child(_summary_grid)
+
+	# MVPs section
+	_mvp_section_lbl = Label.new()
+	_mvp_section_lbl.name = "MvpSectionLabel"
+	_mvp_section_lbl.text = "RUN MVPS"
+	_mvp_section_lbl.position = Vector2(card_x + 2.0, 330.0)
+	_mvp_section_lbl.size = Vector2(card_w - 4.0, 24.0)
+	_mvp_section_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_mvp_section_lbl.add_theme_font_size_override("font_size", 15)
+	if font:
+		_mvp_section_lbl.add_theme_font_override("font", font)
+	add_child(_mvp_section_lbl)
+
+	_mvp_box = VBoxContainer.new()
+	_mvp_box.name = "MvpBox"
+	_mvp_box.position = Vector2(card_x, 358.0)
+	_mvp_box.size = Vector2(card_w, 174.0)
+	_mvp_box.add_theme_constant_override("separation", 10)
+	add_child(_mvp_box)
+
+	# Conditional Highlights section
+	_highlights_section_lbl = Label.new()
+	_highlights_section_lbl.name = "HighlightsSectionLabel"
+	_highlights_section_lbl.text = "RUN HIGHLIGHTS"
+	_highlights_section_lbl.position = Vector2(card_x + 2.0, 544.0)
+	_highlights_section_lbl.size = Vector2(card_w - 4.0, 24.0)
+	_highlights_section_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_highlights_section_lbl.add_theme_font_size_override("font_size", 15)
+	if font:
+		_highlights_section_lbl.add_theme_font_override("font", font)
+	add_child(_highlights_section_lbl)
+
+	_highlights_box = VBoxContainer.new()
+	_highlights_box.name = "HighlightsBox"
+	_highlights_box.position = Vector2(card_x, 572.0)
+	_highlights_box.size = Vector2(card_w, 250.0)
+	_highlights_box.add_theme_constant_override("separation", 8)
+	add_child(_highlights_box)
+
+	# Keep NamePopup on top of all right-card elements
+	if has_node("NamePopup"):
+		move_child($NamePopup, get_child_count() - 1)
+
 func _apply_theme() -> void:
 	for card_name in ["CatsCard", "StatsCard"]:
 		var card = get_node_or_null(card_name)
 		if card is Panel:
 			card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 20, 4, 8, 16, 12))
 
-	UIStyle.style_pop_label($Text, 76, 8)
+	$Text.offset_top = 36.0
+	$Text.offset_bottom = 122.0
+	UIStyle.style_pop_label($Text, 72, 8)
+	$RunStatsText.visible = false
 	$RunStatsText.add_theme_color_override("default_color", UIStyle.INK_DARK)
 	$RunStatsText.add_theme_font_size_override("normal_font_size", 28)
 	UIStyle.style_button($NewGameButton, "green", 44, 22)
+
+	# Sleek bottom 1-row Level Code bar on Custom Scenarios (fits cleanly beneath 3 highlights)
+	if has_node("CodeLabel"):
+		$CodeLabel.offset_left = 1412.0
+		$CodeLabel.offset_top = 846.0
+		$CodeLabel.offset_right = 1560.0
+		$CodeLabel.offset_bottom = 900.0
+		$CodeLabel.text = "Level Code:"
+		$CodeLabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		$CodeLabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		$CodeLabel.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+		$CodeLabel.add_theme_font_size_override("font_size", 20)
+		if has_node("CodeLabel/Label"):
+			$CodeLabel/Label.position = Vector2(138.0, 0.0)
+			$CodeLabel/Label.size = Vector2(220.0, 54.0)
+			$CodeLabel/Label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			$CodeLabel/Label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+			$CodeLabel/Label.add_theme_font_size_override("font_size", 22)
+		if has_node("CodeLabel/CopyButton"):
+			$CodeLabel/CopyButton.icon = null
+			$CodeLabel/CopyButton.scale = Vector2.ONE
+			$CodeLabel/CopyButton.position = Vector2(368.0, 5.0)
+			$CodeLabel/CopyButton.size = Vector2(96.0, 44.0)
+			$CodeLabel/CopyButton.text = "Copy"
+			$CodeLabel/CopyButton.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			UIStyle.style_button($CodeLabel/CopyButton, "cream", 18, 12)
 
 	if $NamePopup is Panel:
 		$NamePopup.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 14, 16, 16))
@@ -57,21 +163,317 @@ func format_duration(seconds: int) -> String:
 	var clamped = max(0, seconds)
 	return "%d:%02d" % [clamped / 60, clamped % 60]
 
+func _clear_container(box: Node) -> void:
+	if not is_instance_valid(box):
+		return
+	for ch in box.get_children():
+		box.remove_child(ch)
+		ch.queue_free()
+
+func _make_summary_cell(label_text: String, value_text: String, val_color: Color) -> HBoxContainer:
+	var row = HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 6)
+
+	var lbl = Label.new()
+	lbl.text = label_text
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	lbl.add_theme_font_size_override("font_size", 18)
+	row.add_child(lbl)
+
+	var val = Label.new()
+	val.text = value_text
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val.add_theme_color_override("font_color", val_color)
+	val.add_theme_font_size_override("font_size", 20)
+	row.add_child(val)
+	return row
+
+func _get_accent_palette(accent: String) -> Dictionary:
+	match accent:
+		"pop":
+			return {
+				"bg": Color("#FFF8E1"),
+				"border": Color("#D99B16"),
+				"tag": UIStyle.POP_TEXT_ON_CREAM,
+				"val": UIStyle.POP_TEXT_ON_CREAM,
+				"tile_bg": Color("#FFF2C2"),
+			}
+		"cash", "green":
+			return {
+				"bg": Color("#ECFBF1"),
+				"border": Color("#2E9E5B"),
+				"tag": UIStyle.CASH_TEXT_ON_CREAM,
+				"val": UIStyle.CASH_TEXT_ON_CREAM,
+				"tile_bg": Color("#D7F5E3"),
+			}
+		"purple":
+			return {
+				"bg": Color("#F6EEFE"),
+				"border": Color("#8B5CF6"),
+				"tag": Color(UIStyle.ABILITY_HEX_ON_CREAM),
+				"val": Color(UIStyle.ABILITY_HEX_ON_CREAM),
+				"tile_bg": Color("#EAD9FD"),
+			}
+		"coral", "red":
+			return {
+				"bg": Color("#FFF0EE"),
+				"border": Color("#D9534F"),
+				"tag": UIStyle.NOISE_COLOR,
+				"val": UIStyle.NOISE_COLOR,
+				"tile_bg": Color("#FFE0DC"),
+			}
+		_:
+			return {
+				"bg": Color("#FFF4E0"),
+				"border": Color("#D97706"),
+				"tag": Color("#B45309"),
+				"val": Color("#B45309"),
+				"tile_bg": Color("#FDE6BC"),
+			}
+
+func _make_portrait_tile(cat: Cat, badge_text: String, tile_size: float, palette: Dictionary) -> PanelContainer:
+	var tile = PanelContainer.new()
+	tile.custom_minimum_size = Vector2(tile_size, tile_size)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
+		palette["tile_bg"],
+		palette["border"],
+		12,
+		2,
+		0,
+		4,
+		4
+	))
+
+	var tex: Texture2D = RunStatsGraphScript.get_cat_icon_texture(cat) if cat != null else null
+	if tex != null:
+		var tr = TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tile.add_child(tr)
+	else:
+		var lbl = Label.new()
+		lbl.text = badge_text if not badge_text.is_empty() else "★"
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_color_override("font_color", palette["val"])
+		lbl.add_theme_font_size_override("font_size", 20 if tile_size <= 54.0 else 24)
+		tile.add_child(lbl)
+	return tile
+
+func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_text: String, value_text: String, cat: Cat, accent: String) -> PanelContainer:
+	var pal = _get_accent_palette(accent)
+	var card = PanelContainer.new()
+	card.name = card_name
+	card.custom_minimum_size = Vector2(0, 82)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
+		pal["bg"],
+		pal["border"],
+		14,
+		2,
+		2,
+		10,
+		8
+	))
+
+	var hbox = HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 12)
+	card.add_child(hbox)
+
+	hbox.add_child(_make_portrait_tile(cat, "★" if accent == "pop" else "$", 62.0, pal))
+
+	var mid = VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", 1)
+	hbox.add_child(mid)
+
+	var tag = Label.new()
+	tag.text = tag_text
+	tag.add_theme_color_override("font_color", pal["tag"])
+	tag.add_theme_font_size_override("font_size", 13)
+	mid.add_child(tag)
+
+	var title = Label.new()
+	title.name = "CatNameLabel"
+	title.text = cat_name
+	title.clip_text = true
+	title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	title.add_theme_font_size_override("font_size", 21)
+	mid.add_child(title)
+
+	if not sub_text.is_empty():
+		var sub = Label.new()
+		sub.text = sub_text
+		sub.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+		sub.add_theme_font_size_override("font_size", 14)
+		mid.add_child(sub)
+
+	var val = Label.new()
+	val.name = "ValueLabel"
+	val.text = value_text
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	val.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	val.add_theme_color_override("font_color", pal["val"])
+	val.add_theme_font_size_override("font_size", 24)
+	hbox.add_child(val)
+	return card
+
+func _make_highlight_card(item: Dictionary) -> PanelContainer:
+	var pal = _get_accent_palette(str(item.get("accent", "amber")))
+	var card = PanelContainer.new()
+	card.name = "Highlight_" + str(item.get("id", "item"))
+	card.custom_minimum_size = Vector2(0, 70)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
+		pal["bg"],
+		pal["border"],
+		12,
+		2,
+		0,
+		10,
+		6
+	))
+
+	var hbox = HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 10)
+	card.add_child(hbox)
+
+	hbox.add_child(_make_portrait_tile(item.get("cat", null), str(item.get("badge_text", "★")), 52.0, pal))
+
+	var mid = VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", 1)
+	hbox.add_child(mid)
+
+	var tag = Label.new()
+	tag.text = str(item.get("title", ""))
+	tag.add_theme_color_override("font_color", pal["tag"])
+	tag.add_theme_font_size_override("font_size", 13)
+	mid.add_child(tag)
+
+	var main_lbl = Label.new()
+	main_lbl.name = "MainLabel"
+	main_lbl.text = str(item.get("name", ""))
+	main_lbl.clip_text = true
+	main_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	main_lbl.add_theme_font_size_override("font_size", 19)
+	mid.add_child(main_lbl)
+
+	var detail_str: String = str(item.get("detail", ""))
+	if not detail_str.is_empty():
+		var val = Label.new()
+		val.name = "DetailLabel"
+		val.text = detail_str
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		val.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		val.add_theme_color_override("font_color", pal["val"])
+		val.add_theme_font_size_override("font_size", 18)
+		hbox.add_child(val)
+	return card
+
+func _rebuild_victory_breakdown() -> void:
+	if run_stats == null:
+		return
+	_clear_container(_summary_grid)
+	_clear_container(_mvp_box)
+	_clear_container(_highlights_box)
+
+	var days_left: int = GameConstants.MAX_DAYS - run_stats.days
+	var bought_total: int = run_stats.get_total_cats_bought()
+	var failed_color: Color = UIStyle.NOISE_COLOR if run_stats.days_failed > 0 else UIStyle.CASH_TEXT_ON_CREAM
+
+	_summary_grid.add_child(_make_summary_cell("Days Left:", str(days_left), UIStyle.WOOD_DARK))
+	_summary_grid.add_child(_make_summary_cell("Time:", format_duration(run_stats.time_seconds), UIStyle.WOOD_DARK))
+	_summary_grid.add_child(_make_summary_cell("Tower Size:", str(run_stats.cat_tower_size), UIStyle.WOOD_DARK))
+	_summary_grid.add_child(_make_summary_cell("Deck Size:", str(run_stats.cats.size()), UIStyle.WOOD_DARK))
+	_summary_grid.add_child(_make_summary_cell("Total Pop:", str(run_stats.total_popularity), UIStyle.POP_TEXT_ON_CREAM))
+	_summary_grid.add_child(_make_summary_cell("Best Pop Day:", str(run_stats.best_pop_day), UIStyle.POP_TEXT_ON_CREAM))
+	_summary_grid.add_child(_make_summary_cell("Total Cash:", "$%d" % run_stats.total_cash, UIStyle.CASH_TEXT_ON_CREAM))
+	_summary_grid.add_child(_make_summary_cell("Best Cash Day:", "$%d" % run_stats.best_cash_day, UIStyle.CASH_TEXT_ON_CREAM))
+	_summary_grid.add_child(_make_summary_cell("Days Failed:", str(run_stats.days_failed), failed_color))
+	_summary_grid.add_child(_make_summary_cell("Cats Bought:", str(bought_total), UIStyle.WOOD_DARK))
+
+	var pop_mvp: Dictionary = run_stats.get_pop_mvp()
+	if not pop_mvp.is_empty():
+		var pop_copies: int = int(pop_mvp.get("copies", 0))
+		var pop_sub: String = "across %d copies" % pop_copies if pop_copies > 1 else ""
+		_mvp_box.add_child(_make_mvp_card(
+			"PopMvpCard",
+			"POPULARITY MVP",
+			str(pop_mvp["name"]),
+			pop_sub,
+			"+%d Pop" % int(pop_mvp["value"]),
+			pop_mvp.get("cat", null),
+			"pop"
+		))
+	else:
+		_mvp_box.add_child(_make_mvp_card(
+			"PopMvpCard",
+			"POPULARITY MVP",
+			"No Popularity scored",
+			"",
+			"-",
+			null,
+			"pop"
+		))
+
+	var cash_mvp: Dictionary = run_stats.get_cash_mvp()
+	if not cash_mvp.is_empty():
+		var cash_copies: int = int(cash_mvp.get("copies", 0))
+		var cash_sub: String = "across %d copies" % cash_copies if cash_copies > 1 else ""
+		_mvp_box.add_child(_make_mvp_card(
+			"CashMvpCard",
+			"CASH MVP",
+			str(cash_mvp["name"]),
+			cash_sub,
+			"+$%d" % int(cash_mvp["value"]),
+			cash_mvp.get("cat", null),
+			"cash"
+		))
+	else:
+		_mvp_box.add_child(_make_mvp_card(
+			"CashMvpCard",
+			"CASH MVP",
+			"No Cash scored",
+			"",
+			"-",
+			null,
+			"cash"
+		))
+
+	var highlights: Array[Dictionary] = run_stats.get_highlights(3)
+	var has_highlights: bool = not highlights.is_empty()
+	_highlights_section_lbl.visible = has_highlights
+	_highlights_box.visible = has_highlights
+	for item in highlights:
+		_highlights_box.add_child(_make_highlight_card(item))
+
 func set_stats(stats: RunStats):
 	$WinGameMeow.play()
 	run_stats = stats
-	visible = true 
-	var str = "Days Left: %d\n" % (GameConstants.MAX_DAYS - run_stats.days)
-	str += "Tower Size: %d\n" % run_stats.cat_tower_size
-	str += "Cats: %d\n" % run_stats.cats.size()
-	str += "Days Failed: %d\n" % run_stats.days_failed
-	str += "[color=%s]Total Popularity: %d[/color]\n" % [UIStyle.POP_HEX_ON_CREAM, run_stats.total_popularity]
-	str += "[color=%s]Total Cash: %d[/color]\n" % [UIStyle.CASH_HEX_ON_CREAM, run_stats.total_cash]
-	str += "Time: %s\n" % format_duration(run_stats.time_seconds)
-	str += "[color=%s]Best Day (Pop): %d[/color]\n" % [UIStyle.POP_HEX_ON_CREAM, run_stats.best_pop_day]
-	str += "[color=%s]Best Day (Cash): %d[/color]\n" % [UIStyle.CASH_HEX_ON_CREAM, run_stats.best_cash_day]
-	
-	$RunStatsText.text = str
+	visible = true
+	var summary_txt = "Days Left: %d\n" % (GameConstants.MAX_DAYS - run_stats.days)
+	summary_txt += "Tower Size: %d\n" % run_stats.cat_tower_size
+	summary_txt += "Cats: %d\n" % run_stats.cats.size()
+	summary_txt += "Days Failed: %d\n" % run_stats.days_failed
+	summary_txt += "[color=%s]Total Popularity: %d[/color]\n" % [UIStyle.POP_HEX_ON_CREAM, run_stats.total_popularity]
+	summary_txt += "[color=%s]Total Cash: %d[/color]\n" % [UIStyle.CASH_HEX_ON_CREAM, run_stats.total_cash]
+	summary_txt += "Time: %s\n" % format_duration(run_stats.time_seconds)
+	summary_txt += "[color=%s]Best Day (Pop): %d[/color]\n" % [UIStyle.POP_HEX_ON_CREAM, run_stats.best_pop_day]
+	summary_txt += "[color=%s]Best Day (Cash): %d[/color]\n" % [UIStyle.CASH_HEX_ON_CREAM, run_stats.best_cash_day]
+	$RunStatsText.text = summary_txt
+
+	_rebuild_victory_breakdown()
 
 	var username = SaveManager.get_username().strip_edges()
 	if not username.is_empty():
@@ -82,10 +484,12 @@ func set_stats(stats: RunStats):
 		$NamePopup.visible = true
 		$NamePopup/PartyCat.play()
 		$NamePopup/PartyCat2.play()
-	
+
 	if run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID:
 		$CodeLabel.show()
 		$CodeLabel/Label.text = run_stats.scenario_code
+		if has_node("CodeLabel/CopyButton"):
+			$CodeLabel/CopyButton.text = "Copy"
 	else:
 		$CodeLabel.hide()
 
@@ -130,3 +534,9 @@ func _on_skip_button_pressed() -> void:
 
 func _on_copy_button_pressed() -> void:
 	DisplayServer.clipboard_set(run_stats.scenario_code)
+	if has_node("CodeLabel/CopyButton"):
+		$CodeLabel/CopyButton.text = "Copied!"
+		get_tree().create_timer(1.2).timeout.connect(func():
+			if is_instance_valid(self) and has_node("CodeLabel/CopyButton"):
+				$CodeLabel/CopyButton.text = "Copy"
+		)

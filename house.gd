@@ -108,6 +108,8 @@ func extra_cat(num_cat : int, source_cat_node: Node = null):
 	num_cat = min(num_cat, available_outside)
 	if len(cats_inside) + num_cat > cat_tower_size:
 		house_full = true
+		if run_stats != null and is_instance_valid(source_cat_node) and "cat" in source_cat_node and source_cat_node.cat != null:
+			run_stats.record_cat_bust(source_cat_node.cat)
 		refresh_ui()
 	else:
 		for i in range(num_cat):
@@ -143,6 +145,11 @@ func open_door():
 		return
 
 	var was_peeked: bool = (next_cat != null)
+	var was_risky_draw: bool = (
+		starting_trouble == GameConstants.MAX_NOISE - 1
+		and not was_peeked
+		and calculate_trouble_chance() > 0
+	)
 	var cat = get_next_cat()
 	clear_next_cat()
 	
@@ -160,6 +167,11 @@ func open_door():
 				noise_after += c.trouble
 			if c.star:
 				stars_after += 1
+	if run_stats != null:
+		if not cat.silenced and cat.trouble < 0 and starting_trouble > 0:
+			run_stats.record_noise_cancelled(cat, mini(starting_trouble, -cat.trouble))
+		if noise_after >= GameConstants.MAX_NOISE:
+			run_stats.record_cat_bust(cat)
 	_log_house_action("open_door", {
 		"cat": cat.name,
 		"was_peeked": was_peeked,
@@ -190,6 +202,9 @@ func open_door():
 		extra_cat(2, cat_in_house)
 		cat.ability_used = true
 
+	if run_stats != null and was_risky_draw:
+		run_stats.record_risky_draw(noise_after < GameConstants.MAX_NOISE and not house_full)
+
 	_play_entry_passive_animations(cat, cat_in_house, starting_trouble > 0)
 	
 	refresh_ui()
@@ -219,6 +234,8 @@ func display_cat_new(cat : Cat, cat_index : int):
 	return cat_in_house_instance
 
 func boot_cat(cat: Cat):
+	if run_stats != null:
+		run_stats.record_cat_booted(cat)
 	cat.reset_bongo_noise()
 	cats_inside.erase(cat)
 	display_cats(cats_inside)
@@ -775,6 +792,11 @@ func _on_click_cat(cat: Cat, cat_object):
 					if not targeting_cat.silenced and targeting_cat.trouble > 0 and trouble_before_copy < GameConstants.MAX_NOISE - 1 and trouble_before_copy + targeting_cat.trouble == GameConstants.MAX_NOISE - 1:
 						$Sounds/Alert.play()
 						$CatTower.show_trouble_exclamation()
+					if run_stats != null and not targeting_cat.silenced:
+						if targeting_cat.trouble < 0 and trouble_before_copy > 0:
+							run_stats.record_noise_cancelled(targeting_cat, mini(trouble_before_copy, -targeting_cat.trouble))
+						elif trouble_before_copy + targeting_cat.trouble >= GameConstants.MAX_NOISE:
+							run_stats.record_cat_bust(targeting_cat)
 					var kirby_sp = _find_sprite_for_cat(targeting_cat)
 					if is_instance_valid(kirby_sp):
 						kirby_sp.update_ability_icon()
@@ -807,6 +829,8 @@ func _on_click_cat(cat: Cat, cat_object):
 					targeting_cat.ability_used = false
 
 		if ab_succeeded:
+			if run_stats != null:
+				run_stats.record_ability_use(targeting_cat)
 			_log_house_action("use_ability", {
 				"source_cat": log_src_name,
 				"ability": log_ab_name,
@@ -874,6 +898,8 @@ func _on_click_cat(cat: Cat, cat_object):
 			_fetching_source_sprite = cat_object
 			pick_cat()
 		Cat.AbilityType.TELEPORT:
+			if run_stats != null:
+				run_stats.record_ability_use(cat)
 			_log_house_action("use_ability", untargeted_payload)
 			should_log_untargeted = false
 			cat.ability_used = true
@@ -916,12 +942,17 @@ func _on_click_cat(cat: Cat, cat_object):
 		Cat.AbilityType.SILENCE_CATS:
 			$Sounds/Shh.play()
 			var silenced_sprites: Array[Node] = []
+			var noise_silenced: int = 0
 			for sprite in cat_sprites:
 				var c: Cat = sprite.cat
 				if c.is_silenceable():
 					if not c.silenced:
 						silenced_sprites.append(sprite)
+						if c.trouble > 0:
+							noise_silenced += c.trouble
 					c.silenced = true
+			if run_stats != null and noise_silenced > 0:
+				run_stats.record_noise_cancelled(cat, noise_silenced)
 			untargeted_payload["silenced_count"] = silenced_sprites.size()
 			_play_silence_animation(cat_object, silenced_sprites)
 		Cat.AbilityType.SCORE_NEXT_CAT:
@@ -946,11 +977,15 @@ func _on_click_cat(cat: Cat, cat_object):
 			if starting_trouble == 1 and cat.trouble > 0 and not cat.silenced:
 				$Sounds/Alert.play()
 				$CatTower.show_trouble_exclamation()
+			if run_stats != null and not cat.silenced and starting_trouble + cat.trouble >= GameConstants.MAX_NOISE:
+				run_stats.record_cat_bust(cat)
 			_play_maracas_shake_animation(cat_object)
 		_:
 			should_log_untargeted = false
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	if should_log_untargeted:
+		if run_stats != null:
+			run_stats.record_ability_use(cat)
 		_log_house_action("use_ability", untargeted_payload)
 	cat.ability_used = true
 	refresh_ui()
@@ -1683,6 +1718,8 @@ func score_cats():
 		if pop != 0:
 			total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
 			scored_pop += pop
+			if run_stats != null:
+				run_stats.record_cat_score(cat_in_house.cat, pop, 0)
 			_highlight_synergies_for(cat_in_house.cat)
 			_play_synergy_accent_for(cat_in_house, false)
 			cat_in_house.score_popularity_animation(pop, score_animation_delay)
@@ -1698,6 +1735,8 @@ func score_cats():
 		total_cash = min(GameConstants.MAX_CASH, total_cash + cash)
 		scored_cash += cash
 		if cash != 0:
+			if run_stats != null:
+				run_stats.record_cat_score(cat_in_house.cat, 0, cash)
 			_highlight_synergies_for(cat_in_house.cat)
 			_play_synergy_accent_for(cat_in_house, true)
 		cat_in_house.score_cash_animation(cash, score_animation_delay)
@@ -1715,6 +1754,8 @@ func score_cat(cat_in_house: Variant, animation_duration):
 		_play_synergy_accent_for(cat_in_house, false)
 		cat_in_house.score_popularity_animation(pop, animation_duration)
 		scored_pop += pop
+		if run_stats != null:
+			run_stats.record_cat_score(cat, pop, 0)
 		await get_tree().create_timer(animation_duration).timeout
 		if not is_inside_tree():
 			return
@@ -1728,6 +1769,8 @@ func score_cat(cat_in_house: Variant, animation_duration):
 			_play_synergy_accent_for(live_sp, true)
 			live_sp.score_cash_animation(cash, animation_duration)
 		scored_cash += cash
+		if run_stats != null:
+			run_stats.record_cat_score(cat, 0, cash)
 		await get_tree().create_timer(animation_duration).timeout
 		if not is_inside_tree():
 			return
@@ -1796,6 +1839,10 @@ func end_day() -> void:
 	if trouble < GameConstants.MAX_NOISE and not house_full and not day_over:
 		if star_count >= GameConstants.STARS_TO_WIN:
 			var board_score = get_current_board_score()
+			if run_stats != null:
+				for c in cats_inside:
+					if c != null:
+						run_stats.record_cat_score(c, c.get_popularity(cats_inside, cat_tower_size), c.get_cash(cats_inside))
 			winning_day_pop = scored_pop + int(board_score.get("pop", 0))
 			winning_day_cash = scored_cash + int(board_score.get("cash", 0))
 			_has_winning_day_score = true
@@ -1839,6 +1886,8 @@ func view_deck(pick_cat : bool):
 		
 func _on_door_button_pressed() -> void:
 	var kicked_name: String = next_cat.name if next_cat != null else ""
+	if next_cat != null and run_stats != null:
+		run_stats.record_cat_booted(next_cat)
 	if not kicked_name.is_empty():
 		_log_house_action("kick_peeked", {"cat": kicked_name})
 	if is_instance_valid(door_cat):
@@ -1867,8 +1916,11 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 			targeting_cat = null
 			refresh_ui()
 	else:
+		var fetch_actor: Cat = fetch_cat if fetch_cat != null else targeting_cat
+		if run_stats != null and fetch_actor != null:
+			run_stats.record_ability_use(fetch_actor)
 		_log_house_action("use_ability", {
-			"source_cat": fetch_cat.name if fetch_cat != null else (targeting_cat.name if targeting_cat != null else "Fetch"),
+			"source_cat": fetch_actor.name if fetch_actor != null else "Fetch",
 			"ability": "FETCH",
 			"target_cat": cat.name,
 		})

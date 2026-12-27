@@ -11,7 +11,7 @@ cost = 5
 popularity = 6
 cash = 0
 trouble = 0
-ability_description = "On enter, set [color=red]Noise ♫[/color] to 2 (or [color=red]+2 Noise[/color] if Noise < 0)."
+ability_description = "On enter, set [color=red]Noise ♫[/color] to 2 (or [color=red]+2 Noise[/color] if [color=red]Noise[/color] < 0)."
 animated_sprite = ExtResource("1_uyefq")
 ability_used = false
 star = false

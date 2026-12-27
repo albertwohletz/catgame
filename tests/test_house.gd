@@ -1965,7 +1965,7 @@ func test_bongo_cat_set_noise_to_two_all_levels_and_interactions() -> void:
 	assert_true(card.get_node("NoiseCountLabel").visible, "Shop/Deck Bongo shows ->2 badge")
 	assert_eq(card.get_node("NoiseCountLabel").text, "→2")
 	assert_contains(card.get_cat_tooltip_text(), "Sets Noise to 2")
-	assert_contains(card.get_cat_tooltip_text(), "Noise < 0")
+	assert_contains(card.get_cat_tooltip_text(), "[color=red]Noise[/color] < 0")
 	await free_node(card)
 
 func test_tnr_cat_permanently_removes_quiet_cat_and_respects_restrictions() -> void:

@@ -36,16 +36,6 @@ theme_override_font_sizes/font_size = 24
 text = "Choose a scenario to preview its cats"
 vertical_alignment = 1
 
-[node name="StatLegend" type="RichTextLabel" parent="."]
-offset_left = 1020.0
-offset_top = 24.0
-offset_right = 1888.0
-offset_bottom = 70.0
-theme_override_font_sizes/normal_font_size = 22
-bbcode_enabled = true
-text = "[right][outline_size=4][outline_color=#3B2314][color=#F5C542]Popularity[/color][/outline_color][/outline_size]  •  [outline_size=4][outline_color=#123B22][color=#2ECC71]Cash[/color][/outline_color][/outline_size]  •  [color=#6E5442]Hover any cat for abilities[/color][/right]"
-vertical_alignment = 1
-
 [node name="CatsCard" type="Panel" parent="."]
 offset_left = 28.0
 offset_top = 84.0

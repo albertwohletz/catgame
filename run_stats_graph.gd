@@ -33,7 +33,7 @@ var _hovering_purchase_item: bool = false
 var _last_layout_size: Vector2 = Vector2.ZERO
 
 var _header_bar: Control = null
-var _title_row: HBoxContainer = null
+var _title_row: VBoxContainer = null
 var _title_lbl: Label = null
 var _subtitle_lbl: Label = null
 var _legend_box: HBoxContainer = null
@@ -153,7 +153,30 @@ static func group_purchased_cats(cats_bought: Array) -> Array[Dictionary]:
 		result.append(grouped[key])
 	return result
 
-static func _extract_texture_from_node(node: Node) -> Texture2D:
+static func _get_texture_region_image(tex: Texture2D) -> Image:
+	if tex == null:
+		return null
+	if tex is AtlasTexture:
+		var at: AtlasTexture = tex
+		if at.atlas == null:
+			return null
+		var full_img: Image = at.atlas.get_image()
+		if full_img == null or full_img.is_empty():
+			return null
+		var reg := Rect2i(at.region).intersection(Rect2i(Vector2i.ZERO, full_img.get_size()))
+		if not reg.has_area():
+			return null
+		return full_img.get_region(reg)
+	return tex.get_image()
+
+static func _texture_has_visible_pixels(tex: Texture2D) -> bool:
+	var img: Image = _get_texture_region_image(tex)
+	if img == null or img.is_empty():
+		return false
+	var used: Rect2i = img.get_used_rect()
+	return used.size.x >= 8 and used.size.y >= 8
+
+static func _extract_texture_from_node(node: Node, allow_non_zero_frame: bool = false) -> Texture2D:
 	if node == null:
 		return null
 	if node is AnimatedSprite2D:
@@ -168,16 +191,25 @@ static func _extract_texture_from_node(node: Node) -> Texture2D:
 					var names = sf.get_animation_names()
 					if not names.is_empty():
 						anim_name = names[0]
-			if sf.has_animation(anim_name) and sf.get_frame_count(anim_name) > 0:
-				var tex = sf.get_frame_texture(anim_name, 0)
-				if tex != null:
-					return tex
+			if sf.has_animation(anim_name):
+				var fc: int = sf.get_frame_count(anim_name)
+				if fc > 0:
+					if not allow_non_zero_frame:
+						var tex0 = sf.get_frame_texture(anim_name, 0)
+						if _texture_has_visible_pixels(tex0):
+							return tex0
+					else:
+						for idx in [0, fc / 2, fc - 1]:
+							if idx >= 0 and idx < fc:
+								var texp = sf.get_frame_texture(anim_name, idx)
+								if _texture_has_visible_pixels(texp):
+									return texp
 	elif node is Sprite2D:
 		var s2d: Sprite2D = node
-		if s2d.texture != null:
+		if _texture_has_visible_pixels(s2d.texture):
 			return s2d.texture
 	for child in node.get_children():
-		var found = _extract_texture_from_node(child)
+		var found = _extract_texture_from_node(child, allow_non_zero_frame)
 		if found != null:
 			return found
 	return null
@@ -191,7 +223,9 @@ static func get_cat_icon_texture(cat: Cat) -> Texture2D:
 	if _cat_texture_cache.has(cache_key):
 		return _cat_texture_cache[cache_key]
 	var inst = cat.animated_sprite.instantiate()
-	var tex: Texture2D = _extract_texture_from_node(inst)
+	var tex: Texture2D = _extract_texture_from_node(inst, false)
+	if tex == null:
+		tex = _extract_texture_from_node(inst, true)
 	if inst != null:
 		inst.free()
 	_cat_texture_cache[cache_key] = tex
@@ -204,9 +238,9 @@ func _build_ui() -> void:
 	_header_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_header_bar)
 
-	_title_row = HBoxContainer.new()
+	_title_row = VBoxContainer.new()
 	_title_row.name = "TitleRow"
-	_title_row.add_theme_constant_override("separation", 14)
+	_title_row.add_theme_constant_override("separation", 0)
 	_title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_header_bar.add_child(_title_row)
 
@@ -214,7 +248,7 @@ func _build_ui() -> void:
 	_title_lbl.name = "TitleLabel"
 	_title_lbl.text = "Run Stats Timeline"
 	_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	var font = UIStyle.get_font()
 	if font:
@@ -226,7 +260,6 @@ func _build_ui() -> void:
 	_subtitle_lbl.text = ""
 	_subtitle_lbl.clip_text = true
 	_subtitle_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_subtitle_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_subtitle_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_subtitle_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	if font:
@@ -381,22 +414,24 @@ func _apply_layout() -> void:
 
 	var compact = h < 720.0
 	var pad_x = 14.0 if compact else 18.0
-	var pad_top = 8.0 if compact else 12.0
+	var pad_top = 6.0 if compact else 10.0
 	var pad_bottom = 10.0 if compact else 14.0
-	var header_h = 42.0 if compact else 50.0
+	var header_h = 54.0 if compact else 64.0
 	var inner_w = w - pad_x * 2.0
 
 	_header_bar.position = Vector2(pad_x, pad_top)
 	_header_bar.size = Vector2(inner_w, header_h)
 
-	var legend_w = 460.0
+	var legend_min_w: float = _legend_box.get_combined_minimum_size().x
+	var legend_w: float = clampf(maxf(legend_min_w + 8.0, 260.0), 260.0, inner_w * 0.44)
 	_title_row.position = Vector2(2, 0)
-	_title_row.size = Vector2(maxf(200.0, inner_w - legend_w - 14.0), header_h)
-	_title_lbl.add_theme_font_size_override("font_size", 26 if compact else 31)
-	_subtitle_lbl.add_theme_font_size_override("font_size", 16 if compact else 19)
+	_title_row.size = Vector2(maxf(200.0, inner_w - legend_w - 16.0), header_h)
+	_title_lbl.add_theme_font_size_override("font_size", 24 if compact else 28)
+	_subtitle_lbl.add_theme_font_size_override("font_size", 15 if compact else 17)
 
-	_legend_box.position = Vector2(inner_w - legend_w, 4)
-	_legend_box.size = Vector2(legend_w, header_h - 8.0)
+	var legend_h: float = 34.0 if compact else 38.0
+	_legend_box.position = Vector2(inner_w - legend_w, (header_h - legend_h) * 0.5)
+	_legend_box.size = Vector2(legend_w, legend_h)
 
 	var chart_y = pad_top + header_h + (6.0 if compact else 10.0)
 	var remaining_h = h - chart_y - pad_bottom
@@ -437,6 +472,7 @@ func _rebuild_all() -> void:
 	_empty_label.visible = _days.is_empty()
 	_legend_bust_chip.visible = bust_count > 0
 	_legend_win_chip.visible = has_win
+	_apply_layout()
 
 	if _days.is_empty():
 		_subtitle_lbl.text = ""
@@ -459,7 +495,7 @@ func _rebuild_all() -> void:
 		parts.append("%d Cats Bought" % total_bought_cats)
 		if total_tower_ups > 0:
 			parts.append("+%d Tower" % total_tower_ups)
-		_subtitle_lbl.text = "·  " + "  ·  ".join(parts)
+		_subtitle_lbl.text = "  ·  ".join(parts)
 
 	_rebuild_purchases_grid()
 	_chart_canvas.queue_redraw()
