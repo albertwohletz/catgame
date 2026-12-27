@@ -46,6 +46,8 @@ var _purchases_scroll: ScrollContainer = null
 var _purchases_content: Control = null
 var _purchases_bg: Control = null
 var _purchases_caption: Label = null
+var _badges_bar: HBoxContainer = null
+var _end_badges: Array[Dictionary] = []
 var _tooltip: PanelContainer = null
 
 func _ready() -> void:
@@ -343,6 +345,13 @@ func _build_ui() -> void:
 	_purchases_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_purchases_frame.add_child(_purchases_caption)
 
+	# Optional end-of-run badge strip (shown on Game Over when funny/novel badges trigger)
+	_badges_bar = HBoxContainer.new()
+	_badges_bar.name = "BadgesBar"
+	_badges_bar.visible = false
+	_badges_bar.add_theme_constant_override("separation", 10)
+	add_child(_badges_bar)
+
 	# Shared rich tooltip (snappy hover & touch inspection)
 	_tooltip = CatTooltipScene.instantiate()
 	_tooltip.name = "StatsTooltip"
@@ -434,9 +443,12 @@ func _apply_layout() -> void:
 	_legend_box.size = Vector2(legend_w, legend_h)
 
 	var chart_y = pad_top + header_h + (6.0 if compact else 10.0)
-	var remaining_h = h - chart_y - pad_bottom
+	var show_badges: bool = is_instance_valid(_badges_bar) and _badges_bar.visible
+	var badges_h: float = 64.0 if show_badges else 0.0
+	var badges_gap: float = 8.0 if show_badges else 0.0
+	var remaining_h = h - chart_y - pad_bottom - badges_h - badges_gap
 	var gap_y = 8.0 if compact else 12.0
-	var chart_h = clampf((remaining_h - gap_y) * (0.56 if compact else 0.54), 220.0, 520.0)
+	var chart_h = clampf((remaining_h - gap_y) * (0.56 if compact else 0.54), 190.0, 520.0)
 
 	_chart_canvas.position = Vector2(pad_x, chart_y)
 	_chart_canvas.size = Vector2(inner_w, chart_h)
@@ -444,7 +456,7 @@ func _apply_layout() -> void:
 	_empty_label.size = Vector2(inner_w - 48.0, chart_h - 48.0)
 
 	var purch_y = chart_y + chart_h + gap_y
-	var purch_h = maxf(130.0, h - purch_y - pad_bottom)
+	var purch_h = maxf(120.0, remaining_h - chart_h - gap_y)
 	_purchases_frame.position = Vector2(pad_x, purch_y)
 	_purchases_frame.size = Vector2(inner_w, purch_h)
 
@@ -453,6 +465,10 @@ func _apply_layout() -> void:
 
 	_purchases_caption.position = Vector2(4, 6)
 	_purchases_caption.size = Vector2(PLOT_LEFT - 8.0, 26.0)
+
+	if is_instance_valid(_badges_bar):
+		_badges_bar.position = Vector2(pad_x, purch_y + purch_h + badges_gap)
+		_badges_bar.size = Vector2(inner_w, badges_h)
 
 func _rebuild_all() -> void:
 	_apply_layout()
@@ -472,6 +488,7 @@ func _rebuild_all() -> void:
 	_empty_label.visible = _days.is_empty()
 	_legend_bust_chip.visible = bust_count > 0
 	_legend_win_chip.visible = has_win
+	_rebuild_badges_bar()
 	_apply_layout()
 
 	if _days.is_empty():
@@ -500,6 +517,120 @@ func _rebuild_all() -> void:
 	_rebuild_purchases_grid()
 	_chart_canvas.queue_redraw()
 	_purchases_bg.queue_redraw()
+
+func set_end_badges(badges: Array[Dictionary]) -> void:
+	_end_badges = badges.duplicate()
+	if is_node_ready():
+		_rebuild_badges_bar()
+		_apply_layout()
+		_rebuild_purchases_grid()
+		if is_instance_valid(_chart_canvas):
+			_chart_canvas.queue_redraw()
+
+static func _badge_palette(accent: String) -> Dictionary:
+	match accent:
+		"pop":
+			return {"bg": Color("#FFF8E1"), "border": Color("#D99B16"), "tag": UIStyle.POP_TEXT_ON_CREAM, "tile": Color("#FFF2C2")}
+		"cash", "green":
+			return {"bg": Color("#ECFBF1"), "border": Color("#2E9E5B"), "tag": UIStyle.CASH_TEXT_ON_CREAM, "tile": Color("#D7F5E3")}
+		"purple":
+			return {"bg": Color("#F6EEFE"), "border": Color("#8B5CF6"), "tag": Color(UIStyle.ABILITY_HEX_ON_CREAM), "tile": Color("#EAD9FD")}
+		"coral", "red":
+			return {"bg": Color("#FFF0EE"), "border": Color("#D9534F"), "tag": UIStyle.NOISE_COLOR, "tile": Color("#FFE0DC")}
+		_:
+			return {"bg": Color("#FFF4E0"), "border": Color("#D97706"), "tag": Color("#B45309"), "tile": Color("#FDE6BC")}
+
+func _rebuild_badges_bar() -> void:
+	if not is_instance_valid(_badges_bar):
+		return
+	for ch in _badges_bar.get_children():
+		_badges_bar.remove_child(ch)
+		ch.queue_free()
+	if _end_badges.is_empty():
+		_badges_bar.visible = false
+		return
+	_badges_bar.visible = true
+
+	var cap = Label.new()
+	cap.text = "BADGES"
+	cap.custom_minimum_size = Vector2(PLOT_LEFT - 10.0, 0)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cap.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	cap.add_theme_font_size_override("font_size", 13)
+	_badges_bar.add_child(cap)
+
+	for item in _end_badges:
+		var pal = _badge_palette(str(item.get("accent", "amber")))
+		var card = PanelContainer.new()
+		card.name = "Badge_" + str(item.get("id", "item"))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 12, 2, 0, 10, 5))
+
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 9)
+		card.add_child(row)
+
+		var tile = PanelContainer.new()
+		tile.custom_minimum_size = Vector2(46, 46)
+		tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tile.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["tile"], pal["border"], 10, 2, 0, 3, 3))
+		var cat_obj = item.get("cat", null)
+		var tex: Texture2D = get_cat_icon_texture(cat_obj) if cat_obj is Cat else null
+		if tex != null:
+			var tr = TextureRect.new()
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			tile.add_child(tr)
+		else:
+			var bl = Label.new()
+			bl.text = str(item.get("badge_text", "★"))
+			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			bl.add_theme_color_override("font_color", pal["tag"])
+			bl.add_theme_font_size_override("font_size", 17)
+			tile.add_child(bl)
+		row.add_child(tile)
+
+		var mid = VBoxContainer.new()
+		mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mid.add_theme_constant_override("separation", 0)
+		row.add_child(mid)
+
+		var title = Label.new()
+		title.name = "BadgeTitle"
+		title.text = str(item.get("name", ""))
+		title.clip_text = true
+		title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+		title.add_theme_font_size_override("font_size", 16)
+		mid.add_child(title)
+
+		var sub = Label.new()
+		sub.name = "BadgeSub"
+		sub.text = str(item.get("subtitle", ""))
+		sub.clip_text = true
+		sub.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+		sub.add_theme_font_size_override("font_size", 13)
+		mid.add_child(sub)
+
+		var detail_str = str(item.get("detail", ""))
+		if not detail_str.is_empty():
+			var pill = Label.new()
+			pill.text = detail_str
+			pill.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			pill.add_theme_color_override("font_color", pal["tag"])
+			pill.add_theme_font_size_override("font_size", 15)
+			row.add_child(pill)
+
+		_badges_bar.add_child(card)
 
 func _get_plot_rect() -> Rect2:
 	var cw = _chart_canvas.size.x

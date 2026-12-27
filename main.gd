@@ -181,6 +181,8 @@ func win_game():
 	run_stats.cats = cats
 	run_stats.time_seconds = int(Time.get_unix_time_from_system() - start_time)
 	run_stats.cat_tower_size = tree_size
+	if run_stats.winning_stars < win_stars:
+		run_stats.winning_stars = win_stars
 
 	var bc = _get_backend()
 	if bc != null:

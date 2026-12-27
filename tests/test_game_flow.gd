@@ -30,6 +30,7 @@ func get_tests() -> Array[String]:
 		"test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh",
 		"test_leaderboard_streaks_tab_switching_and_custom_layout",
 		"test_victory_mvps_highlights_and_timeline_header_layout",
+		"test_end_game_badges_victory_and_game_over",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -1395,3 +1396,155 @@ func test_victory_mvps_highlights_and_timeline_header_layout() -> void:
 	sm.reset()
 	bc.reset()
 	await free_node(wg)
+
+
+func test_end_game_badges_victory_and_game_over() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+	sm.save_username("BadgeTester")
+
+	# 1. Rare/funny Victory badges take up to 2 slots + deduplicated stat highlight fills slot 3
+	var rs = RunStats.new()
+	rs.scenario = 1
+	rs.days = 25
+	rs.days_failed = 4
+	rs.cat_tower_size = 22
+	rs.total_popularity = 260
+	rs.total_cash = 140
+	var mew = load_cat_copy("mew_cat")
+	var knife = load_cat_copy("knife_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	rs.cats.assign([mew, knife, roomba])
+	rs.record_won_with_mew(mew)
+	rs.record_tower_collapse(load_cat_copy("love_cat"))
+	rs.record_ability_use(knife)
+	rs.record_ability_use(knife)
+	rs.record_cat_booted(roomba)
+
+	var vh = rs.get_victory_highlights(3)
+	assert_eq(vh.size(), 3, "Victory highlights fills 3 slots")
+	assert_eq(str(vh[0]["id"]), "mew_miracle", "Mew Miracle takes top priority")
+	assert_eq(str(vh[1]["id"]), "buzzer_beater", "Buzzer Beater (Day 25) takes second rare slot")
+	assert_eq(str(vh[2]["id"]), "ability_mvp", "Third slot reserved for stat highlight when 2 rare badges selected")
+
+	# 2. Bustin' Makes Me Feel Good triggers on >=4 busted days win + uses Ghostbuster Cat sprite
+	var rs_bustin = RunStats.new()
+	rs_bustin.days = 21
+	rs_bustin.days_failed = 4
+	rs_bustin.record_ability_use(knife)
+	var bh = rs_bustin.get_victory_highlights(3)
+	assert_eq(str(bh[0]["id"]), "bustin_feel_good")
+	assert_eq(str(bh[0]["name"]), "Bustin' Makes Me Feel Good")
+	assert_true(bh[0]["cat"] != null and str(bh[0]["cat"].name) == "Ghostbuster Cat", "Bustin' badge uses Ghostbuster Cat portrait")
+
+	# 3. Deduplication: Nine Lives suppresses redundant Risked Busting stat card; milestones capped at 1 slot
+	var rs_dedup = RunStats.new()
+	rs_dedup.days = 14
+	rs_dedup.days_failed = 0
+	rs_dedup.cat_tower_size = 21
+	for i in range(4):
+		rs_dedup.record_risky_draw(true)
+	rs_dedup.record_ability_use(knife)
+	rs_dedup.record_cat_booted(roomba)
+	var dh = rs_dedup.get_victory_highlights(3)
+	var dh_ids: Array[String] = []
+	for item in dh:
+		dh_ids.append(str(item["id"]))
+	assert_true(dh_ids.has("nine_lives"), "4 consecutive risky survivals grants Nine Lives")
+	assert_false(dh_ids.has("risked_busting"), "Nine Lives suppresses duplicate Risked Busting card")
+	assert_true(dh_ids.has("ability_mvp"))
+	assert_true(dh_ids.has("most_booted"))
+
+	# Milestone-only run gets at most 1 milestone badge + 2 stat highlights
+	var rs_mile = RunStats.new()
+	rs_mile.days = 14
+	rs_mile.days_failed = 0
+	rs_mile.cat_tower_size = 8
+	rs_mile.cats.assign([knife, roomba])
+	rs_mile.record_ability_use(knife)
+	rs_mile.record_cat_booted(roomba)
+	var mh = rs_mile.get_victory_highlights(3)
+	assert_eq(str(mh[0]["kind"]), "badge")
+	assert_eq(str(mh[0]["id"]), "untouchable")
+	assert_eq(str(mh[1]["kind"]), "stat", "Second slot stays a stat highlight when only milestones triggered")
+	assert_eq(str(mh[2]["kind"]), "stat")
+
+	# 4. Cat-specific novel badges: Over 9000, Quantum Cursed/Blessed, Identity Crisis, Overcaffeinated, Paparazzi, Debt Collector
+	var rs_novel = RunStats.new()
+	rs_novel.days = 20
+	rs_novel.record_day_house(5, 0, -2, false, false, "cash", 14)
+	var dbz = load_cat_copy("super_saiyan_cat")
+	dbz.popularity = 11
+	rs_novel.record_cat_base_pop(dbz)
+	var sch = load_cat_copy("shrodinger_cat")
+	for i in range(4):
+		rs_novel.record_quantum_roll(sch, true)
+	var cc = load_cat_copy("copy_cat")
+	rs_novel.record_copy_species(cc, "Bongo Cat")
+	rs_novel.record_copy_species(cc, "DJ Cat")
+	rs_novel.record_copy_species(cc, "Fisher Cat")
+	rs_novel.record_barista_refresh(load_cat_copy("coffee_cat"), 3)
+	var photo = load_cat_copy("photographer_cat")
+	for i in range(5):
+		rs_novel.record_ability_use(photo)
+	var all_rare: Array[Dictionary] = rs_novel._evaluate_end_badges(true)["rare"]
+	var rare_ids: Array[String] = []
+	for b in all_rare:
+		rare_ids.append(str(b["id"]))
+	for expected_id in ["debt_collector", "over_9000", "quantum_cursed", "identity_crisis", "overcaffeinated", "paparazzi"]:
+		assert_true(rare_ids.has(expected_id), "Expected rare badge '%s' to trigger" % expected_id)
+
+	# 5. Live House hooks for Shook Too Hard (Maracas bust) and Jenga Master (overflow)
+	var HouseScene = preload("res://house.tscn")
+	var live_rs = RunStats.new()
+	var h = HouseScene.instantiate()
+	var m_cat = load_cat_copy("maracas_cat")
+	var r1 = load_cat_copy("troublemaker_cat")
+	var r2 = load_cat_copy("troublemaker_cat")
+	h.cat_resources.assign([r1, r2, m_cat])
+	h.cat_tower_size = 5
+	h.run_stats = live_rs
+	h.score_animation_delay = 0.01
+	tree.root.add_child(h)
+	await wait_frames(1)
+	for c_in in [r1, r2, m_cat]:
+		h.next_cat = c_in
+		h.cats_outside.erase(c_in)
+		h.open_door()
+	var m_sp = h.cat_sprites[h.cats_inside.find(m_cat)]
+	h._on_click_cat(m_cat, m_sp)
+	assert_eq(live_rs.maracas_busts, 1, "Shaking Maracas at 2/3 Noise records maracas_busts")
+	await free_node(h)
+
+	# 6. Game Over screen renders earned consolation badges in StatsView/BadgesBar and hides when empty
+	var rs_loss = RunStats.new()
+	rs_loss.scenario = 10
+	rs_loss.days = 25
+	rs_loss.days_failed = 6
+	rs_loss.record_final_day_stars(3)
+	rs_loss.record_maracas_bust(load_cat_copy("maracas_cat"))
+	rs_loss.record_day_house(1, 4, 2, false, false)
+	var GoScene = preload("res://game_over.tscn")
+	var go = GoScene.instantiate()
+	tree.root.add_child(go)
+	go.set_stats(rs_loss)
+	await wait_frames(2)
+	var bbar: Control = go.get_node("StatsGraphCard/StatsView/BadgesBar")
+	assert_true(bbar.visible, "GameOver shows BadgesBar when consolation badges earned")
+	assert_true(bbar.has_node("Badge_so_close"), "GameOver renders So Close! badge")
+	assert_true(bbar.has_node("Badge_shook_too_hard"), "GameOver renders Shook Too Hard badge")
+	assert_true(bbar.has_node("Badge_bust_magnet"), "GameOver renders Bust Magnet badge")
+
+	var rs_plain_loss = RunStats.new()
+	rs_plain_loss.days = 25
+	rs_plain_loss.days_failed = 1
+	rs_plain_loss.record_day_house(1, 4, 2, false, false)
+	go.set_stats(rs_plain_loss)
+	await wait_frames(2)
+	assert_false(bbar.visible, "GameOver hides BadgesBar when no badges triggered")
+
+	sm.reset()
+	bc.reset()
+	await free_node(go)

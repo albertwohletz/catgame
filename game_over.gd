@@ -87,6 +87,7 @@ func set_stats(stats: RunStats) -> void:
 
 	if is_instance_valid(_stats_view):
 		_stats_view.set_run_stats(run_stats)
+		_stats_view.set_end_badges(run_stats.get_end_badges(false, 3))
 		_stats_view.visible = true
 
 func _on_retry_button_pressed() -> void:

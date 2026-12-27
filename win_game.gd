@@ -329,9 +329,10 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 
 func _make_highlight_card(item: Dictionary) -> PanelContainer:
 	var pal = _get_accent_palette(str(item.get("accent", "amber")))
+	var is_badge: bool = str(item.get("kind", "")) == "badge"
 	var card = PanelContainer.new()
 	card.name = "Highlight_" + str(item.get("id", "item"))
-	card.custom_minimum_size = Vector2(0, 70)
+	card.custom_minimum_size = Vector2(0, 74 if is_badge else 70)
 	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
 		pal["bg"],
 		pal["border"],
@@ -351,22 +352,34 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 	var mid = VBoxContainer.new()
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mid.add_theme_constant_override("separation", 1)
+	mid.add_theme_constant_override("separation", 0 if is_badge else 1)
 	hbox.add_child(mid)
 
 	var tag = Label.new()
-	tag.text = str(item.get("title", ""))
+	tag.text = ("★ " + str(item.get("title", ""))) if is_badge else str(item.get("title", ""))
 	tag.add_theme_color_override("font_color", pal["tag"])
-	tag.add_theme_font_size_override("font_size", 13)
+	tag.add_theme_font_size_override("font_size", 11 if is_badge else 13)
 	mid.add_child(tag)
 
+	var main_str: String = str(item.get("name", ""))
 	var main_lbl = Label.new()
 	main_lbl.name = "MainLabel"
-	main_lbl.text = str(item.get("name", ""))
+	main_lbl.text = main_str
 	main_lbl.clip_text = true
 	main_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-	main_lbl.add_theme_font_size_override("font_size", 19)
+	var name_size: int = 16 if main_str.length() >= 22 else (17 if is_badge else 19)
+	main_lbl.add_theme_font_size_override("font_size", name_size)
 	mid.add_child(main_lbl)
+
+	var sub_str: String = str(item.get("subtitle", ""))
+	if not sub_str.is_empty():
+		var sub_lbl = Label.new()
+		sub_lbl.name = "SubtitleLabel"
+		sub_lbl.text = sub_str
+		sub_lbl.clip_text = true
+		sub_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+		sub_lbl.add_theme_font_size_override("font_size", 13)
+		mid.add_child(sub_lbl)
 
 	var detail_str: String = str(item.get("detail", ""))
 	if not detail_str.is_empty():
@@ -377,7 +390,7 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 		val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		val.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		val.add_theme_color_override("font_color", pal["val"])
-		val.add_theme_font_size_override("font_size", 18)
+		val.add_theme_font_size_override("font_size", 16 if is_badge else 18)
 		hbox.add_child(val)
 	return card
 
@@ -451,7 +464,7 @@ func _rebuild_victory_breakdown() -> void:
 			"cash"
 		))
 
-	var highlights: Array[Dictionary] = run_stats.get_highlights(3)
+	var highlights: Array[Dictionary] = run_stats.get_victory_highlights(3)
 	var has_highlights: bool = not highlights.is_empty()
 	_highlights_section_lbl.visible = has_highlights
 	_highlights_box.visible = has_highlights

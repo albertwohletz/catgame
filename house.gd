@@ -108,8 +108,13 @@ func extra_cat(num_cat : int, source_cat_node: Node = null):
 	num_cat = min(num_cat, available_outside)
 	if len(cats_inside) + num_cat > cat_tower_size:
 		house_full = true
-		if run_stats != null and is_instance_valid(source_cat_node) and "cat" in source_cat_node and source_cat_node.cat != null:
-			run_stats.record_cat_bust(source_cat_node.cat)
+		var culprit: Cat = null
+		if is_instance_valid(source_cat_node) and "cat" in source_cat_node and source_cat_node.cat != null:
+			culprit = source_cat_node.cat
+		if run_stats != null:
+			run_stats.record_tower_collapse(culprit)
+			if culprit != null:
+				run_stats.record_cat_bust(culprit)
 		refresh_ui()
 	else:
 		for i in range(num_cat):
@@ -168,6 +173,11 @@ func open_door():
 			if c.star:
 				stars_after += 1
 	if run_stats != null:
+		run_stats.record_cat_base_pop(cat)
+		if cat.is_quantum():
+			run_stats.record_quantum_roll(cat, cat.trouble > 0)
+		if day >= GameConstants.MAX_DAYS:
+			run_stats.record_final_day_stars(stars_after)
 		if not cat.silenced and cat.trouble < 0 and starting_trouble > 0:
 			run_stats.record_noise_cancelled(cat, mini(starting_trouble, -cat.trouble))
 		if noise_after >= GameConstants.MAX_NOISE:
@@ -768,6 +778,8 @@ func _on_click_cat(cat: Cat, cat_object):
 				targeting_cat.ability_used = true
 				ab_succeeded = true
 				cat.popularity += 1
+				if run_stats != null:
+					run_stats.record_cat_base_pop(cat)
 				$Sounds/BuffCat.play()
 				_play_witch_buff_animation(caster_sprite, cat_object)
 			Cat.AbilityType.STAR_SWAP:
@@ -786,6 +798,10 @@ func _on_click_cat(cat: Cat, cat_object):
 				var trouble_before_copy = trouble
 				if targeting_cat.has_method("copy_from") and targeting_cat.copy_from(cat):
 					ab_succeeded = true
+					if run_stats != null:
+						var copied_src: String = str(targeting_cat.get("copied_from_name")) if ("copied_from_name" in targeting_cat) else cat.name
+						run_stats.record_copy_species(targeting_cat, copied_src)
+						run_stats.record_cat_base_pop(targeting_cat)
 					$Sounds/BuffCat.play()
 					if targeting_cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not targeting_cat.silenced:
 						targeting_cat.apply_bongo_enter_noise(trouble_before_copy)
@@ -937,6 +953,8 @@ func _on_click_cat(cat: Cat, cat_object):
 					c.ability_used = false
 					if was_used and c.has_active_ability():
 						refreshed_sprites.append(sprite)
+			if run_stats != null and refreshed_sprites.size() > 0:
+				run_stats.record_barista_refresh(cat, refreshed_sprites.size())
 			untargeted_payload["refreshed_count"] = refreshed_sprites.size()
 			_play_coffee_refresh_animation(cat_object, refreshed_sprites)
 		Cat.AbilityType.SILENCE_CATS:
@@ -979,6 +997,7 @@ func _on_click_cat(cat: Cat, cat_object):
 				$CatTower.show_trouble_exclamation()
 			if run_stats != null and not cat.silenced and starting_trouble + cat.trouble >= GameConstants.MAX_NOISE:
 				run_stats.record_cat_bust(cat)
+				run_stats.record_maracas_bust(cat)
 			_play_maracas_shake_animation(cat_object)
 		_:
 			should_log_untargeted = false
@@ -1714,6 +1733,8 @@ func score_cats():
 	for cat_in_house in cat_sprites.duplicate():
 		if not is_instance_valid(cat_in_house) or cat_in_house.cat == null:
 			continue
+		if run_stats != null:
+			run_stats.record_cat_base_pop(cat_in_house.cat)
 		var pop = cat_in_house.cat.get_popularity(cats_inside, cat_tower_size)
 		if pop != 0:
 			total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
@@ -1840,8 +1861,12 @@ func end_day() -> void:
 		if star_count >= GameConstants.STARS_TO_WIN:
 			var board_score = get_current_board_score()
 			if run_stats != null:
+				run_stats.winning_stars = star_count
 				for c in cats_inside:
 					if c != null:
+						run_stats.record_cat_base_pop(c)
+						if c.name == "Mew Cat":
+							run_stats.record_won_with_mew(c)
 						run_stats.record_cat_score(c, c.get_popularity(cats_inside, cat_tower_size), c.get_cash(cats_inside))
 			winning_day_pop = scored_pop + int(board_score.get("pop", 0))
 			winning_day_cash = scored_cash + int(board_score.get("cash", 0))
@@ -1864,6 +1889,8 @@ func end_day() -> void:
 		if not is_inside_tree():
 			return
 
+	if day >= GameConstants.MAX_DAYS and run_stats != null:
+		run_stats.record_final_day_stars(star_count)
 	var day_outcome: String = "bust_overflow" if house_full else ("bust_noise" if trouble >= GameConstants.MAX_NOISE else "scored")
 	_log_house_action("day_end", {
 		"outcome": day_outcome,
