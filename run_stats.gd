@@ -618,7 +618,7 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"[b]Untouchable[/b]\nCompleted the entire winning run with 0 noise busts and 0 tower crashes."
 		))
 
-	if won and days > 0 and days <= 15:
+	if won and days > 0 and days <= 20:
 		milestones.append(_make_badge_item(
 			"speedrunner",
 			"Speedrunner",
@@ -629,7 +629,7 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"pop",
 			"milestone",
 			null,
-			"[b]Speedrunner[/b]\nWon the scenario in %d days (15 days or fewer)." % days
+			"[b]Speedrunner[/b]\nWon the scenario in %d days (20 days or fewer)." % days
 		))
 
 	var roomba_boots: int = int(cat_boot_counts.get("Roomba Cat", 0))
@@ -946,10 +946,10 @@ static func get_badge_catalog() -> Array[Dictionary]:
 		{
 			"id": "speedrunner",
 			"name": "Speedrunner",
-			"description": "Won a scenario in 15 days or fewer.",
+			"description": "Won a scenario in 20 days or fewer.",
 			"cat_tres": "",
 			"icon_path": "",
-			"badge_text": "15d",
+			"badge_text": "20d",
 			"accent": "pop",
 			"tier": "milestone",
 		},

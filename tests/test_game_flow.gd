@@ -1640,13 +1640,16 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	var avail: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("party_cat")]
 	main._on_start_game_start_game(avail)
 	await wait_frames(1)
-	main.day = 15
+	main.day = 20
 	main.win_game()
 	await wait_frames(2)
 
 	assert_true(sm.get_badge_count("untouchable") >= 1, "Zero-bust win records Untouchable badge in SaveManager")
-	assert_true(sm.get_badge_count("speedrunner") >= 1, "Day-15 win records Speedrunner badge in SaveManager")
+	assert_true(sm.get_badge_count("speedrunner") >= 1, "Day-20 win records Speedrunner badge in SaveManager")
 	assert_true(sm.get_badge_count("scaredy_cat") >= 1, "Zero-risk win records Scaredy Cat badge in SaveManager")
+	var rs_slow = RunStats.new()
+	rs_slow.days = 21
+	assert_false(rs_slow.get_all_earned_badge_ids(true).has("speedrunner"), "Day-21 win does not qualify for Speedrunner")
 	assert_eq(bc.finished_runs.size(), 1)
 	var sent_badges: Array = bc.finished_runs[0]["summary"].get("badges_earned", [])
 	assert_true(sent_badges.has("untouchable"), "finish_run summary includes earned badges for DB persistence")

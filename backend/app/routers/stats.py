@@ -64,7 +64,7 @@ BADGE_CATALOG: List[Dict[str, str]] = [
     {"id": "scaredy_cat", "name": "Scaredy Cat", "description": "Never admitted a cat at 2/3 Noise while noisy cats remained outside.", "badge_text": "0×", "accent": "amber", "tier": "rare"},
     {"id": "bust_magnet", "name": "Bust Magnet", "description": "Failed 6 or more days during a lost run.", "badge_text": "×6", "accent": "red", "tier": "rare"},
     {"id": "untouchable", "name": "Untouchable", "description": "Won an entire run with 0 noise busts and 0 tower crashes.", "badge_text": "✓", "accent": "green", "tier": "milestone"},
-    {"id": "speedrunner", "name": "Speedrunner", "description": "Won a scenario in 15 days or fewer.", "badge_text": "15d", "accent": "pop", "tier": "milestone"},
+    {"id": "speedrunner", "name": "Speedrunner", "description": "Won a scenario in 20 days or fewer.", "badge_text": "20d", "accent": "pop", "tier": "milestone"},
     {"id": "bouncer", "name": "Bouncer", "description": "Booted or door-kicked Roomba Cat 5+ times in one run.", "badge_text": "×5", "accent": "coral", "tier": "milestone"},
     {"id": "tiny_house", "name": "Tiny House", "description": "Won with a Cat Tower of 8 slots or fewer.", "badge_text": "8", "accent": "amber", "tier": "milestone"},
     {"id": "skyscraper", "name": "Skyscraper", "description": "Upgraded your Cat Tower to 20 or more slots.", "badge_text": "20", "accent": "amber", "tier": "milestone"},
