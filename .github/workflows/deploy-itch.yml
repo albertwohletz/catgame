@@ -110,9 +110,11 @@ jobs:
         run: |
           mkdir -p build/web
           godot --headless --path . --export-release "Web" build/web/index.html
+          cp web/manifest.webmanifest web/*.png build/web/
           test -s build/web/index.html
           test -s build/web/index.pck
           test -s build/web/index.wasm
+          test -s build/web/manifest.webmanifest
           ls -lh build/web
 
       - name: Install itch.io butler

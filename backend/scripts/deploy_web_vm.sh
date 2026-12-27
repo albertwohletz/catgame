@@ -22,6 +22,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 echo "1/3 Exporting Godot Web release build..."
 mkdir -p "$TMP_DIR/web"
 "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "Web" "$TMP_DIR/web/index.html"
+cp "$PROJECT_DIR"/web/manifest.webmanifest "$PROJECT_DIR"/web/*.png "$TMP_DIR/web/"
 
 echo "2/3 Compressing Web build..."
 COPYFILE_DISABLE=1 tar -czf "$TMP_DIR/catgame_web.tar.gz" -C "$TMP_DIR/web" .
