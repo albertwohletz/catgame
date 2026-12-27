@@ -283,7 +283,7 @@ func _make_badge_item(id: String, name_txt: String, subtitle: String, pill: Stri
 		"id": id,
 		"kind": "badge",
 		"tier": tier,
-		"title": "BADGE" if tier == "rare" else "MILESTONE",
+		"title": "BADGE" if tier == "rare" else "CHALLENGE",
 		"name": name_txt,
 		"subtitle": subtitle,
 		"detail": pill,
@@ -296,7 +296,7 @@ func _make_badge_item(id: String, name_txt: String, subtitle: String, pill: Stri
 
 func _evaluate_end_badges(won: bool) -> Dictionary:
 	var rare: Array[Dictionary] = []
-	var milestones: Array[Dictionary] = []
+	var challenges: Array[Dictionary] = []
 
 	# --- Tier 1 & 2: Rare, novel, or funny events ---
 	if won and won_with_mew:
@@ -589,6 +589,20 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"[b]Scaredy Cat[/b]\nNever admitted a cat when Noise was 2/3 while noisy cats remained outside. Safe draws with 0 noisy cats left do not break this."
 		))
 
+	if won and days > 0 and days <= 20:
+		rare.append(_make_badge_item(
+			"speedrunner",
+			"Speedrunner",
+			"Cleared in %d days!" % days,
+			"%d days" % days,
+			null,
+			"%dd" % days,
+			"pop",
+			"rare",
+			null,
+			"[b]Speedrunner[/b]\nWon the scenario in %d days (20 days or fewer)." % days
+		))
+
 	if not won and days_failed >= 6:
 		rare.append(_make_badge_item(
 			"bust_magnet",
@@ -603,9 +617,23 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"[b]Bust Magnet[/b]\nFailed %d days across the run from busts or tower crashes (6+ required)." % days_failed
 		))
 
-	# --- Tier 3: Fun playstyle & milestone badges ---
+	# --- Tier 3: Playstyle Challenges ---
+	if won and days > 0 and days <= 15:
+		challenges.append(_make_badge_item(
+			"fastest_in_west",
+			"Fastest Cat in the West",
+			"Cleared in just %d days!" % days,
+			"%d days" % days,
+			_get_cat_for_badge("Cowboy Cat", "res://cats/cowboy_cat.tres"),
+			"%dd" % days,
+			"pop",
+			"challenge",
+			null,
+			"[b]Fastest Cat in the West[/b]\nWon the scenario in %d days (15 days or fewer)." % days
+		))
+
 	if won and days_failed == 0 and days > 0:
-		milestones.append(_make_badge_item(
+		challenges.append(_make_badge_item(
 			"untouchable",
 			"Untouchable",
 			"Zero busts all run!",
@@ -613,42 +641,13 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"✓",
 			"green",
-			"milestone",
+			"challenge",
 			null,
 			"[b]Untouchable[/b]\nCompleted the entire winning run with 0 noise busts and 0 tower crashes."
 		))
 
-	if won and days > 0 and days <= 20:
-		milestones.append(_make_badge_item(
-			"speedrunner",
-			"Speedrunner",
-			"Cleared in just %d days!" % days,
-			"%d days" % days,
-			null,
-			"%dd" % days,
-			"pop",
-			"milestone",
-			null,
-			"[b]Speedrunner[/b]\nWon the scenario in %d days (20 days or fewer)." % days
-		))
-
-	var roomba_boots: int = int(cat_boot_counts.get("Roomba Cat", 0))
-	if roomba_boots >= 5:
-		milestones.append(_make_badge_item(
-			"bouncer",
-			"Bouncer",
-			"Kicked Roomba Cat out %d times!" % roomba_boots,
-			"%d×" % roomba_boots,
-			_get_cat_for_badge("Roomba Cat", "res://cats/troublemaker_cat.tres"),
-			"×%d" % roomba_boots,
-			"coral",
-			"milestone",
-			null,
-			"[b]Bouncer[/b]\nBooted or door-kicked Roomba Cat %d times across the run (5+ required)." % roomba_boots
-		))
-
 	if won and cat_tower_size > 0 and cat_tower_size <= 8:
-		milestones.append(_make_badge_item(
+		challenges.append(_make_badge_item(
 			"tiny_house",
 			"Tiny House",
 			"Won with only %d tower slots!" % cat_tower_size,
@@ -656,27 +655,13 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"%d" % cat_tower_size,
 			"amber",
-			"milestone",
+			"challenge",
 			null,
 			"[b]Tiny House[/b]\nWon the run with a Cat Tower of only %d slots (8 slots or fewer)." % cat_tower_size
 		))
 
-	if cat_tower_size >= 20:
-		milestones.append(_make_badge_item(
-			"skyscraper",
-			"Skyscraper",
-			"Built a %d-slot Cat Tower!" % cat_tower_size,
-			"%d slots" % cat_tower_size,
-			null,
-			"%d" % cat_tower_size,
-			"amber",
-			"milestone",
-			null,
-			"[b]Skyscraper[/b]\nUpgraded your Cat Tower to %d slots (20+ required)." % cat_tower_size
-		))
-
 	if won and cats.size() > 0 and cats.size() <= 14:
-		milestones.append(_make_badge_item(
+		challenges.append(_make_badge_item(
 			"minimalist",
 			"Minimalist",
 			"Won with just %d cats in deck!" % cats.size(),
@@ -684,13 +669,42 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"%d" % cats.size(),
 			"green",
-			"milestone",
+			"challenge",
 			null,
 			"[b]Minimalist[/b]\nWon the run with a lean deck of only %d cats (14 or fewer)." % cats.size()
 		))
 
+	var roomba_boots: int = int(cat_boot_counts.get("Roomba Cat", 0))
+	if roomba_boots >= 5:
+		challenges.append(_make_badge_item(
+			"bouncer",
+			"Bouncer",
+			"Kicked Roomba Cat out %d times!" % roomba_boots,
+			"%d×" % roomba_boots,
+			_get_cat_for_badge("Roomba Cat", "res://cats/troublemaker_cat.tres"),
+			"×%d" % roomba_boots,
+			"coral",
+			"challenge",
+			null,
+			"[b]Bouncer[/b]\nBooted or door-kicked Roomba Cat %d times across the run (5+ required)." % roomba_boots
+		))
+
+	if cat_tower_size >= 20:
+		challenges.append(_make_badge_item(
+			"skyscraper",
+			"Skyscraper",
+			"Built a %d-slot Cat Tower!" % cat_tower_size,
+			"%d slots" % cat_tower_size,
+			null,
+			"%d" % cat_tower_size,
+			"amber",
+			"challenge",
+			null,
+			"[b]Skyscraper[/b]\nUpgraded your Cat Tower to %d slots (20+ required)." % cat_tower_size
+		))
+
 	if cats.size() >= 25:
-		milestones.append(_make_badge_item(
+		challenges.append(_make_badge_item(
 			"cat_hoarder",
 			"Cat Hoarder",
 			"Finished with %d cats in deck!" % cats.size(),
@@ -698,32 +712,35 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"%d" % cats.size(),
 			"purple",
-			"milestone",
+			"challenge",
 			null,
 			"[b]Cat Hoarder[/b]\nBuilt a huge deck of %d cats by the end of the run (25+ required)." % cats.size()
 		))
 
-	return {"rare": rare, "milestones": milestones}
+	return {"rare": rare, "challenges": challenges}
 
 func get_end_badges(won: bool, max_count: int = 3) -> Array[Dictionary]:
 	var eval = _evaluate_end_badges(won)
 	var rare: Array[Dictionary] = eval["rare"]
-	var milestones: Array[Dictionary] = eval["milestones"]
+	var challenges: Array[Dictionary] = eval["challenges"]
 	var out: Array[Dictionary] = []
+	# Completed challenges always earn a featured spot first
+	if not challenges.is_empty() and max_count > 0:
+		out.append(challenges[0])
+	var has_fastest: bool = not out.is_empty() and str(out[0].get("id", "")) == "fastest_in_west"
 	for item in rare:
 		if out.size() >= max_count:
 			break
+		if has_fastest and str(item.get("id", "")) == "speedrunner":
+			continue
 		out.append(item)
-	# Cap milestone badges to at most 1 when room remains
-	if out.size() < max_count and not milestones.is_empty():
-		out.append(milestones[0])
 	return out
 
 func get_all_earned_badge_ids(won: bool) -> Array[String]:
 	var eval = _evaluate_end_badges(won)
 	var out: Array[String] = []
 	var seen: Dictionary = {}
-	for group in [eval["rare"], eval["milestones"]]:
+	for group in [eval["rare"], eval["challenges"]]:
 		for item in group:
 			var bid: String = str(item.get("id", "")).strip_edges().to_lower()
 			if not bid.is_empty() and not seen.has(bid):
@@ -924,6 +941,16 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"tier": "rare",
 		},
 		{
+			"id": "speedrunner",
+			"name": "Speedrunner",
+			"description": "Won a scenario in 20 days or fewer.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "20d",
+			"accent": "pop",
+			"tier": "rare",
+		},
+		{
 			"id": "bust_magnet",
 			"name": "Bust Magnet",
 			"description": "Failed 6 or more days during a lost run.",
@@ -934,6 +961,16 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"tier": "rare",
 		},
 		{
+			"id": "fastest_in_west",
+			"name": "Fastest Cat in the West",
+			"description": "Won a scenario in 15 days or fewer.",
+			"cat_tres": "res://cats/cowboy_cat.tres",
+			"icon_path": "",
+			"badge_text": "15d",
+			"accent": "pop",
+			"tier": "challenge",
+		},
+		{
 			"id": "untouchable",
 			"name": "Untouchable",
 			"description": "Won an entire run with 0 noise busts and 0 tower crashes.",
@@ -941,17 +978,7 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"icon_path": "",
 			"badge_text": "✓",
 			"accent": "green",
-			"tier": "milestone",
-		},
-		{
-			"id": "speedrunner",
-			"name": "Speedrunner",
-			"description": "Won a scenario in 20 days or fewer.",
-			"cat_tres": "",
-			"icon_path": "",
-			"badge_text": "20d",
-			"accent": "pop",
-			"tier": "milestone",
+			"tier": "challenge",
 		},
 		{
 			"id": "bouncer",
@@ -961,7 +988,7 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"icon_path": "",
 			"badge_text": "×5",
 			"accent": "coral",
-			"tier": "milestone",
+			"tier": "challenge",
 		},
 		{
 			"id": "tiny_house",
@@ -971,7 +998,7 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"icon_path": "",
 			"badge_text": "8",
 			"accent": "amber",
-			"tier": "milestone",
+			"tier": "challenge",
 		},
 		{
 			"id": "skyscraper",
@@ -981,7 +1008,7 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"icon_path": "",
 			"badge_text": "20",
 			"accent": "amber",
-			"tier": "milestone",
+			"tier": "challenge",
 		},
 		{
 			"id": "minimalist",
@@ -991,7 +1018,7 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"icon_path": "",
 			"badge_text": "14",
 			"accent": "green",
-			"tier": "milestone",
+			"tier": "challenge",
 		},
 		{
 			"id": "cat_hoarder",
@@ -1001,7 +1028,7 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"icon_path": "",
 			"badge_text": "25",
 			"accent": "purple",
-			"tier": "milestone",
+			"tier": "challenge",
 		},
 	]
 
@@ -1121,20 +1148,26 @@ func get_highlights(max_count: int = 3) -> Array[Dictionary]:
 	return get_stat_highlights(max_count)
 
 func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
-	# Rare/funny badges take up to 2 slots; milestones take at most 1 slot when no rare badge triggered;
-	# remaining slots (always >= 1 when max_count >= 3) fill with deduplicated stat highlights.
+	# Completed Challenges always feature first in Run Highlights (in gold with sparkles!).
+	# Up to 2 slots total go to Challenges + Badges (at most 1 Challenge so a top rare Badge and
+	# at least 1 deduplicated Stat Highlight still shine alongside it).
 	var eval = _evaluate_end_badges(true)
 	var rare: Array[Dictionary] = eval["rare"]
-	var milestones: Array[Dictionary] = eval["milestones"]
+	var challenges: Array[Dictionary] = eval["challenges"]
 
 	var chosen_badges: Array[Dictionary] = []
 	var max_badges: int = mini(2, max_count)
+	var has_fastest: bool = false
+	if not challenges.is_empty() and max_badges > 0:
+		chosen_badges.append(challenges[0])
+		has_fastest = str(challenges[0].get("id", "")) == "fastest_in_west"
+
 	for b in rare:
 		if chosen_badges.size() >= max_badges:
 			break
+		if has_fastest and str(b.get("id", "")) == "speedrunner":
+			continue
 		chosen_badges.append(b)
-	if chosen_badges.is_empty() and not milestones.is_empty() and max_badges > 0:
-		chosen_badges.append(milestones[0])
 
 	var suppress: Dictionary = {}
 	var ab_mvp = get_ability_mvp()
@@ -1159,12 +1192,14 @@ func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
 	if remaining > 0:
 		for st in get_stat_highlights(remaining, suppress):
 			out.append(st)
-	# If still room (e.g. a passive win with no stat highlights), allow extra earned badges to fill cleanly
+	# If still room (e.g. a passive win with no stat highlights), allow extra earned challenges/badges to fill cleanly
 	if out.size() < max_count:
 		var used_ids: Dictionary = {}
 		for existing in out:
 			used_ids[str(existing.get("id", ""))] = true
-		for b in rare + milestones:
+		if has_fastest:
+			used_ids["speedrunner"] = true
+		for b in challenges + rare:
 			if out.size() >= max_count:
 				break
 			var bid = str(b.get("id", ""))

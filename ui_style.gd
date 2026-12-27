@@ -228,3 +228,96 @@ static func remap_bbcode_for_cream(text: String) -> String:
 		.replace("[color=purple]", "[color=%s]" % ABILITY_HEX_ON_CREAM)
 		.replace("[color=red]", "[color=%s]" % NOISE_HEX)
 	)
+
+static func get_challenge_gold_palette() -> Dictionary:
+	return {
+		"bg": Color("#FFF0B8"),
+		"border": Color("#D48F00"),
+		"tag": Color("#945A00"),
+		"val": Color("#945A00"),
+		"tile_bg": Color("#FFE17D"),
+		"tile": Color("#FFE17D"),
+	}
+
+static func make_challenge_gold_style(radius: int = 12, pad_h: int = 10, pad_v: int = 6) -> StyleBoxFlat:
+	var s = make_panel_style(Color("#FFF0B8"), Color("#D48F00"), radius, 3, 5, pad_h, pad_v)
+	s.shadow_color = Color(0.95, 0.72, 0.06, 0.36)
+	s.shadow_offset = Vector2(0, 2)
+	return s
+
+class ChallengeSparkleOverlay extends Control:
+	var _t: float = 0.0
+	# Normalized positions (x, y), base radius, phase offset, twinkle speed
+	const SPARKLES := [
+		[0.04, 0.18, 8.5, 0.2, 2.6],
+		[0.14, 0.84, 6.0, 1.9, 3.1],
+		[0.24, 0.14, 5.5, 3.4, 2.8],
+		[0.54, 0.14, 7.0, 0.9, 2.4],
+		[0.74, 0.84, 6.5, 2.6, 3.0],
+		[0.86, 0.18, 9.0, 0.6, 2.5],
+		[0.95, 0.76, 7.5, 1.4, 2.9],
+		[0.93, 0.26, 5.0, 4.1, 3.3],
+	]
+
+	func _init() -> void:
+		name = "ChallengeSparkles"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			return
+		_t += delta
+		queue_redraw()
+
+	func _draw_four_point_star(center: Vector2, outer_r: float, inner_r: float, col: Color, rot: float = 0.0) -> void:
+		var pts := PackedVector2Array()
+		pts.resize(8)
+		for i in range(8):
+			var ang: float = rot + float(i) * (PI * 0.25)
+			var r: float = outer_r if (i % 2 == 0) else inner_r
+			pts[i] = center + Vector2(cos(ang) * r, sin(ang) * r)
+		draw_colored_polygon(pts, col)
+
+	func _draw() -> void:
+		var w: float = size.x
+		var h: float = size.y
+		if w <= 8.0 or h <= 8.0:
+			return
+
+		# Subtle diagonal golden foil sheen gliding across the card
+		var cycle: float = fmod(_t, 2.8) / 2.8
+		if cycle < 0.45:
+			var prog: float = cycle / 0.45
+			var sx: float = lerpf(-w * 0.25, w * 1.25, prog)
+			var band_w: float = maxf(26.0, w * 0.14)
+			var slant: float = h * 0.45
+			var sheen_pts := PackedVector2Array([
+				Vector2(sx - band_w * 0.5, 0.0),
+				Vector2(sx + band_w * 0.5, 0.0),
+				Vector2(sx + band_w * 0.5 - slant, h),
+				Vector2(sx - band_w * 0.5 - slant, h),
+			])
+			var sheen_alpha: float = sin(prog * PI) * 0.22
+			draw_colored_polygon(sheen_pts, Color(1.0, 0.99, 0.88, sheen_alpha))
+
+		# Twinkling 4-pointed golden & white sparkles
+		for sp in SPARKLES:
+			var pos := Vector2(w * float(sp[0]), h * float(sp[1]))
+			var base_r: float = float(sp[2])
+			var phase: float = float(sp[3])
+			var spd: float = float(sp[4])
+			var wave: float = 0.5 + 0.5 * sin(_t * spd + phase)
+			var pulse: float = 0.35 + 0.65 * pow(wave, 1.35)
+			var alpha: float = 0.30 + 0.70 * wave
+			var r: float = base_r * pulse
+			var rot: float = 0.12 * sin(_t * 1.2 + phase)
+			draw_circle(pos, r * 1.05, Color(1.0, 0.84, 0.16, alpha * 0.26))
+			_draw_four_point_star(pos, r, r * 0.30, Color(0.96, 0.68, 0.0, alpha * 0.92), rot)
+			_draw_four_point_star(pos, r * 0.68, r * 0.18, Color(1.0, 1.0, 0.95, alpha), rot)
+
+static func create_challenge_sparkle_overlay() -> Control:
+	return ChallengeSparkleOverlay.new()

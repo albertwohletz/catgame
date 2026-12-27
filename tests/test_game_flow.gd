@@ -1410,18 +1410,21 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	bc.reset()
 	sm.save_username("BadgeTester")
 
-	# 1. Rare/funny Victory badges take up to 2 slots + deduplicated stat highlight fills slot 3
+	# 1. Rare/funny Victory badges take up to 2 slots + deduplicated stat highlight fills slot 3 (when no Challenge completed)
 	var rs = RunStats.new()
 	rs.scenario = 1
 	rs.days = 25
 	rs.days_failed = 4
-	rs.cat_tower_size = 22
+	rs.cat_tower_size = 15
 	rs.total_popularity = 260
 	rs.total_cash = 140
 	var mew = load_cat_copy("mew_cat")
 	var knife = load_cat_copy("knife_cat")
 	var roomba = load_cat_copy("troublemaker_cat")
-	rs.cats.assign([mew, knife, roomba])
+	var filler_deck: Array[Cat] = [mew, knife, roomba]
+	for _i in range(12):
+		filler_deck.append(load_cat_copy("chill_cat"))
+	rs.cats.assign(filler_deck)
 	rs.record_won_with_mew(mew)
 	rs.record_tower_collapse(load_cat_copy("love_cat"))
 	rs.record_ability_use(knife)
@@ -1438,6 +1441,7 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	var rs_bustin = RunStats.new()
 	rs_bustin.days = 21
 	rs_bustin.days_failed = 4
+	rs_bustin.cat_tower_size = 15
 	rs_bustin.record_ability_use(knife)
 	var bh = rs_bustin.get_victory_highlights(3)
 	assert_eq(str(bh[0]["id"]), "bustin_feel_good")
@@ -1446,9 +1450,9 @@ func test_end_game_badges_victory_and_game_over() -> void:
 
 	# 3. Deduplication: Risk Taker (4-8 streak) upgrades to Nine Lives (9+ streak); both suppress Risked Busting card
 	var rs_dedup = RunStats.new()
-	rs_dedup.days = 14
-	rs_dedup.days_failed = 0
-	rs_dedup.cat_tower_size = 21
+	rs_dedup.days = 22
+	rs_dedup.days_failed = 1
+	rs_dedup.cat_tower_size = 15
 	for i in range(8):
 		rs_dedup.record_risky_draw(true)
 	rs_dedup.record_ability_use(knife)
@@ -1471,9 +1475,9 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	assert_true(dh_ids.has("ability_mvp"))
 	assert_true(dh_ids.has("most_booted"))
 
-	# Milestone-only run gets at most 1 milestone badge + 2 stat highlights
+	# Challenge-only run gets at most 1 challenge card + 2 stat highlights
 	var rs_mile = RunStats.new()
-	rs_mile.days = 14
+	rs_mile.days = 22
 	rs_mile.days_failed = 0
 	rs_mile.cat_tower_size = 8
 	rs_mile.cats.assign([knife, roomba])
@@ -1483,18 +1487,65 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	var mh = rs_mile.get_victory_highlights(3)
 	assert_eq(str(mh[0]["kind"]), "badge")
 	assert_eq(str(mh[0]["id"]), "untouchable")
-	assert_eq(str(mh[1]["kind"]), "stat", "Second slot stays a stat highlight when only milestones triggered")
+	assert_eq(str(mh[0]["title"]), "CHALLENGE", "Challenge tier displays CHALLENGE label")
+	assert_eq(str(mh[1]["kind"]), "stat", "Second slot stays a stat highlight when only challenges triggered")
 	assert_eq(str(mh[2]["kind"]), "stat")
+
+	# Speedrunner (Badge <=20d) vs Fastest Cat in the West (Challenge <=15d)
+	var rs_fast20 = RunStats.new()
+	rs_fast20.days = 18
+	rs_fast20.days_failed = 1
+	rs_fast20.record_risky_draw(true)
+	rs_fast20.record_ability_use(knife)
+	var fh20 = rs_fast20.get_victory_highlights(3)
+	assert_eq(str(fh20[0]["id"]), "speedrunner", "Day-18 win shows Speedrunner badge")
+	assert_eq(str(fh20[0]["title"]), "BADGE", "Speedrunner is a Badge tier")
+	assert_false(rs_fast20.get_all_earned_badge_ids(true).has("fastest_in_west"), "Day-18 win does not earn Fastest Cat in the West")
+
+	var rs_fast15 = RunStats.new()
+	rs_fast15.days = 15
+	rs_fast15.days_failed = 1
+	rs_fast15.record_risky_draw(true)
+	rs_fast15.record_ability_use(knife)
+	var fh15 = rs_fast15.get_victory_highlights(3)
+	assert_eq(str(fh15[0]["id"]), "fastest_in_west", "Day-15 win upgrades Victory card to Fastest Cat in the West challenge")
+	assert_eq(str(fh15[0]["title"]), "CHALLENGE")
+	assert_true(fh15[0].get("cat", null) != null, "Fastest Cat in the West uses Cowboy Cat portrait")
+	var all_fast15_ids = rs_fast15.get_all_earned_badge_ids(true)
+	assert_true(all_fast15_ids.has("fastest_in_west") and all_fast15_ids.has("speedrunner"), "Day-15 win credits both Fastest Cat in the West and Speedrunner")
 
 	# Scaredy Cat badge: never admitted a cat at 2/3 Noise while noise cats remained
 	var rs_scared = RunStats.new()
 	rs_scared.days = 18
-	rs_scared.days_failed = 0
+	rs_scared.days_failed = 1
 	rs_scared.record_ability_use(knife)
 	var sh = rs_scared.get_victory_highlights(3)
 	assert_eq(str(sh[0]["id"]), "scaredy_cat", "Zero risky 2-noise draws awards Scaredy Cat")
 	assert_eq(str(sh[0]["name"]), "Scaredy Cat")
 	assert_true(sh[0].get("icon_texture", null) is Texture2D, "Scaredy Cat uses sweating cat icon")
+
+	# Completed Challenge always surfaces first in Run Highlights (even alongside rare badges) and renders gold + sparkles!
+	var rs_chal_win = RunStats.new()
+	rs_chal_win.days = 14
+	rs_chal_win.days_failed = 0
+	rs_chal_win.record_won_with_mew(mew)
+	rs_chal_win.record_ability_use(knife)
+	var cw = rs_chal_win.get_victory_highlights(3)
+	assert_eq(str(cw[0]["id"]), "fastest_in_west", "Completed Challenge takes top Run Highlights slot even alongside Mew Miracle")
+	assert_eq(str(cw[1]["id"]), "mew_miracle", "Top rare Badge fills second slot alongside Challenge")
+	var WinSceneGold = preload("res://win_game.tscn")
+	var wg_gold = WinSceneGold.instantiate()
+	tree.root.add_child(wg_gold)
+	wg_gold.set_stats(rs_chal_win)
+	await wait_frames(2)
+	var gold_card: PanelContainer = wg_gold.get_node("HighlightsBox/Highlight_fastest_in_west")
+	assert_true(bool(gold_card.get_meta("is_challenge")), "Challenge card flagged as challenge")
+	assert_true(gold_card.has_node("ChallengeSparkles"), "Challenge card renders gold sparkle overlay in Run Highlights")
+	var gold_sb: StyleBoxFlat = gold_card.get_theme_stylebox("panel")
+	assert_eq(gold_sb.border_color, Color("#D48F00"), "Challenge card uses gleaming gold border")
+	var mew_card: PanelContainer = wg_gold.get_node("HighlightsBox/Highlight_mew_miracle")
+	assert_false(mew_card.has_node("ChallengeSparkles"), "Regular badge card does not attach ChallengeSparkles")
+	await free_node(wg_gold)
 
 	# Live House check: admitting a cat at 2/3 Noise with NO noisy cats outside keeps Scaredy Cat eligible
 	var HouseSceneScared = preload("res://house.tscn")
@@ -1694,11 +1745,11 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
 	assert_true(pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").visible)
 	assert_false(pm.get_node("ProfilePanel/FilterAllButton").visible, "Cat-alogue filters hide on Badges tab")
-	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Badges: 4 / 27 Seen")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Badges: 4 / 28 Seen")
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "7 Total")
 
 	var bgrid: GridContainer = pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").find_child("BadgesGrid", true, false)
-	assert_eq(bgrid.get_child_count(), 27, "Badges grid renders all 27 catalog badges (achieved on top, ghostly unachieved below)")
+	assert_eq(bgrid.get_child_count(), 28, "Badges grid renders all 28 catalog badges/challenges (achieved on top, ghostly unachieved below)")
 	assert_eq(bgrid.get_child(0).name, "BadgeCard_bustin_feel_good", "Highest-count achieved badge sorts first")
 	assert_true(bool(bgrid.get_child(0).get_meta("achieved")), "Top badge is marked achieved")
 	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×3")
@@ -1708,6 +1759,8 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_true(bool(bgrid.get_child(3).get_meta("achieved")), "4th badge is still achieved")
 	assert_false(bool(bgrid.get_child(4).get_meta("achieved")), "5th badge is the first ghostly unachieved badge below achieved ones")
 	assert_eq(bgrid.get_child(4).find_child("CountLabel", true, false).text, "×0")
+	assert_eq(bgrid.get_node("BadgeCard_speedrunner").find_child("TierLabel", true, false).text, "★ BADGE")
+	assert_eq(bgrid.get_node("BadgeCard_fastest_in_west").find_child("TierLabel", true, false).text, "★ CHALLENGE")
 
 	# Switch back to Cat-alogue tab
 	pm.get_node("ProfilePanel/TabCatalogueButton").emit_signal("pressed")
@@ -1716,11 +1769,11 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_true(pm.get_node("ProfilePanel/FilterAllButton").visible)
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Cat-alogue: Won with 2 /")
 
-	# When 0 badges discovered, all 27 badges render in ghostly state
+	# When 0 badges discovered, all 28 badges render in ghostly state
 	sm.reset()
 	pm.set_active_tab(pm.ProfileTab.BADGES)
 	await wait_frames(1)
-	assert_eq(bgrid.get_child_count(), 27, "All 27 badges still render ghostly when 0 seen")
+	assert_eq(bgrid.get_child_count(), 28, "All 28 badges still render ghostly when 0 seen")
 	assert_false(bool(bgrid.get_child(0).get_meta("achieved")))
 	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×0")
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/EmptyBadgesLabel").visible)

@@ -866,7 +866,7 @@
         const p = data.player;
         const masteryDays = data.star_mastery_max_days || 20;
         const totalPlayers = data.total_players || 1;
-        const totalCatalogBadges = data.total_badges_catalog || 27;
+        const totalCatalogBadges = data.total_badges_catalog || 28;
 
         document.title = 'CatGame · ' + p.display_name + ' · Player Stats';
         document.getElementById('pageTitle').innerHTML =
@@ -931,7 +931,7 @@
               '<div class="badge-card ' + cls + '">' +
                 '<div class="badge-icon-tile">' + esc(b.badge_text || '★') + '</div>' +
                 '<div class="badge-body">' +
-                  '<div class="badge-tier">&#9733; ' + (b.tier === 'milestone' ? 'Milestone' : 'Badge') + '</div>' +
+                  '<div class="badge-tier">&#9733; ' + (b.tier === 'challenge' ? 'Challenge' : 'Badge') + '</div>' +
                   '<div class="badge-name">' + esc(b.name) + '</div>' +
                   (b.description ? '<div class="badge-desc">' + esc(b.description) + '</div>' : '') +
                 '</div>' +

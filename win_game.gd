@@ -383,20 +383,25 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 	return card
 
 func _make_highlight_card(item: Dictionary) -> PanelContainer:
-	var pal = _get_accent_palette(str(item.get("accent", "amber")))
 	var is_badge: bool = str(item.get("kind", "")) == "badge"
+	var is_challenge: bool = is_badge and str(item.get("tier", "")) == "challenge"
+	var pal: Dictionary = UIStyle.get_challenge_gold_palette() if is_challenge else _get_accent_palette(str(item.get("accent", "amber")))
 	var card = PanelContainer.new()
 	card.name = "Highlight_" + str(item.get("id", "item"))
+	card.set_meta("is_challenge", is_challenge)
 	card.custom_minimum_size = Vector2(0, 74 if is_badge else 70)
-	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
-		pal["bg"],
-		pal["border"],
-		12,
-		2,
-		0,
-		10,
-		6
-	))
+	if is_challenge:
+		card.add_theme_stylebox_override("panel", UIStyle.make_challenge_gold_style(12, 10, 6))
+	else:
+		card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
+			pal["bg"],
+			pal["border"],
+			12,
+			2,
+			0,
+			10,
+			6
+		))
 
 	var hbox = HBoxContainer.new()
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -414,7 +419,12 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 
 	var tag = Label.new()
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.text = ("★ " + str(item.get("title", ""))) if is_badge else str(item.get("title", ""))
+	if is_challenge:
+		tag.text = "★ CHALLENGE ★"
+	elif is_badge:
+		tag.text = "★ " + str(item.get("title", ""))
+	else:
+		tag.text = str(item.get("title", ""))
 	tag.add_theme_color_override("font_color", pal["tag"])
 	tag.add_theme_font_size_override("font_size", 11 if is_badge else 13)
 	mid.add_child(tag)
@@ -453,6 +463,8 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 		val.add_theme_color_override("font_color", pal["val"])
 		val.add_theme_font_size_override("font_size", 16 if is_badge else 18)
 		hbox.add_child(val)
+	if is_challenge:
+		card.add_child(UIStyle.create_challenge_sparkle_overlay())
 	_attach_card_tooltip(card, str(item.get("tooltip", "")))
 	return card
 

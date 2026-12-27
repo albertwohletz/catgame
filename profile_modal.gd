@@ -735,7 +735,8 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 	hbox.add_child(mid)
 
 	var tier_lbl = Label.new()
-	tier_lbl.text = "★ BADGE" if str(meta.get("tier", "rare")) == "rare" else "★ MILESTONE"
+	tier_lbl.name = "TierLabel"
+	tier_lbl.text = "★ BADGE" if str(meta.get("tier", "rare")) == "rare" else "★ CHALLENGE"
 	tier_lbl.add_theme_color_override("font_color", pal["tag"] if achieved else ghost_tag)
 	tier_lbl.add_theme_font_size_override("font_size", 12)
 	mid.add_child(tier_lbl)

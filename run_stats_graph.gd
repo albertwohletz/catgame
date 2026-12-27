@@ -561,13 +561,18 @@ func _rebuild_badges_bar() -> void:
 	_badges_bar.add_child(cap)
 
 	for item in _end_badges:
-		var pal = _badge_palette(str(item.get("accent", "amber")))
+		var is_challenge: bool = str(item.get("tier", "")) == "challenge"
+		var pal: Dictionary = UIStyle.get_challenge_gold_palette() if is_challenge else _badge_palette(str(item.get("accent", "amber")))
 		var card = PanelContainer.new()
 		card.name = "Badge_" + str(item.get("id", "item"))
+		card.set_meta("is_challenge", is_challenge)
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 12, 2, 0, 10, 5))
+		if is_challenge:
+			card.add_theme_stylebox_override("panel", UIStyle.make_challenge_gold_style(12, 10, 5))
+		else:
+			card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 12, 2, 0, 10, 5))
 
 		var row = HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -639,6 +644,9 @@ func _rebuild_badges_bar() -> void:
 			pill.add_theme_color_override("font_color", pal["tag"])
 			pill.add_theme_font_size_override("font_size", 15)
 			row.add_child(pill)
+
+		if is_challenge:
+			card.add_child(UIStyle.create_challenge_sparkle_overlay())
 
 		var tip_txt: String = str(item.get("tooltip", ""))
 		if not tip_txt.is_empty():
