@@ -137,6 +137,7 @@ def start_run(
         player_id=player.id,
         scenario_id=req.scenario_id,
         scenario_code=canonical_code,
+        is_random=bool(req.is_random) and req.scenario_id == CUSTOM_SCENARIO_ID,
         leaderboard_key=leaderboard_key,
         shop_cats=req.shop_cats,
         status="in_progress",

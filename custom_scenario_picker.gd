@@ -31,6 +31,7 @@ var _code_pill: PanelContainer
 var _code_pill_lbl: Label
 var _copy_code_btn: Button
 var _share_code: String = ""
+var last_selection_was_pure_random: bool = false
 var _start_btn: Button
 var _done_btn: Button
 var _fill_btn: Button
@@ -500,6 +501,7 @@ func get_selected_keys() -> Array[String]:
 	return result
 
 func set_selected_keys(keys: Array[String]) -> void:
+	last_selection_was_pure_random = false
 	_selected_set.clear()
 	for key in keys:
 		if _cat_is_star.has(key):
@@ -510,6 +512,7 @@ func toggle_cat(key: String) -> bool:
 	if not _cat_is_star.has(key):
 		return false
 	if _selected_set.has(key):
+		last_selection_was_pure_random = false
 		_selected_set.erase(key)
 		_refresh_all_visuals()
 		selection_changed.emit(get_selected_keys())
@@ -522,6 +525,7 @@ func toggle_cat(key: String) -> bool:
 	if not is_star and counts["normal"] >= GameConstants.CUSTOM_NORMAL_COUNT:
 		return false
 
+	last_selection_was_pure_random = false
 	_selected_set[key] = true
 	_refresh_all_visuals()
 	selection_changed.emit(get_selected_keys())
@@ -529,6 +533,7 @@ func toggle_cat(key: String) -> bool:
 
 func fill_random() -> void:
 	var counts = get_counts()
+	var pure_random: bool = is_selection_valid() or (counts["normal"] == 0 and counts["star"] == 0)
 	# If already complete & valid, roll a brand-new random 12 + 2 lineup
 	if is_selection_valid():
 		_selected_set.clear()
@@ -555,10 +560,12 @@ func fill_random() -> void:
 	for i in range(mini(need_star, avail_star.size())):
 		_selected_set[avail_star[i]] = true
 
+	last_selection_was_pure_random = pure_random
 	_refresh_all_visuals()
 	selection_changed.emit(get_selected_keys())
 
 func clear_selection() -> void:
+	last_selection_was_pure_random = false
 	_selected_set.clear()
 	_refresh_all_visuals()
 	selection_changed.emit(get_selected_keys())

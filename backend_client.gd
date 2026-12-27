@@ -407,7 +407,7 @@ func recover_account(code: String) -> Dictionary:
 	}
 
 
-func begin_run(scenario_id: int, scenario_code: String, shop_cats: Array[String]) -> void:
+func begin_run(scenario_id: int, scenario_code: String, shop_cats: Array[String], is_random: bool = false) -> void:
 	active_run_id = ""
 	_starting_run = false
 	_flushing = false
@@ -420,10 +420,10 @@ func begin_run(scenario_id: int, scenario_code: String, shop_cats: Array[String]
 
 	if not is_configured():
 		return
-	_start_run_async(scenario_id, scenario_code, shop_cats.duplicate())
+	_start_run_async(scenario_id, scenario_code, shop_cats.duplicate(), is_random)
 
 
-func _start_run_async(scenario_id: int, scenario_code: String, shop_cats: Array[String]) -> void:
+func _start_run_async(scenario_id: int, scenario_code: String, shop_cats: Array[String], is_random: bool = false) -> void:
 	_starting_run = true
 	if player_token.is_empty():
 		await ensure_registered()
@@ -437,6 +437,7 @@ func _start_run_async(scenario_id: int, scenario_code: String, shop_cats: Array[
 		{
 			"scenario_id": scenario_id,
 			"scenario_code": scenario_code,
+			"is_random": is_random,
 			"shop_cats": shop_cats,
 			"platform": get_platform(),
 		},

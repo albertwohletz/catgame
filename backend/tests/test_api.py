@@ -1028,11 +1028,11 @@ def test_public_single_player_stats_page_and_api(client: TestClient) -> None:
     bob = _register(client, display_name="Bob Cat", cat_name="Noodle")
     anon = _register(client, display_name="")
 
-    def _finish(player: dict, sid: int, status_val: str, days_played: int, deck: list[str], badges: list[str] | None = None, code: str = "") -> None:
+    def _finish(player: dict, sid: int, status_val: str, days_played: int, deck: list[str], badges: list[str] | None = None, code: str = "", is_random: bool = False) -> None:
         s = client.post(
             "/v1/runs",
             headers={"X-Player-Token": player["token"]},
-            json={"scenario_id": sid, "scenario_code": code},
+            json={"scenario_id": sid, "scenario_code": code, "is_random": is_random},
         )
         assert s.status_code == 201, s.text
         rid = s.json()["run_id"]
@@ -1057,54 +1057,83 @@ def test_public_single_player_stats_page_and_api(client: TestClient) -> None:
         assert f.status_code == 200, f.text
 
     _finish(al, 0, "won", 19, ["Chill Cat", "Fortune Cat", "Party Cat"], ["untouchable", "scaredy_cat"])
-    _finish(al, 11, "won", 15, ["Chill Cat", "DJ Cat", "Party Cat"], ["untouchable", "speedrunner"])
-    _finish(al, 6, "lost", 25, ["Chill Cat"], ["so_close"], code="6CFU-GB4HT")
+    _finish(al, 11, "won", 15, ["Chill Cat", "DJ Cat", "Party Cat"], ["untouchable", "speedrunner", "fastest_in_west"])
+    _finish(al, 6, "won", 18, ["Chill Cat", "Party Cat"], ["random_win_1"], code="6CFU-GB4HT", is_random=True)
+    _finish(al, 6, "lost", 25, ["Chill Cat"], ["so_close"], code="6CFU-GB4HT", is_random=False)
     _finish(bob, 0, "won", 22, ["Chill Cat", "Party Cat"], ["risk_taker"])
     _finish(anon, 0, "won", 18, ["Chill Cat"], ["untouchable"])
 
-    # Case-insensitive HTML page returns 200 and embeds canonical player name
+    # Case-insensitive HTML page returns 200 and includes separate Challenges and Badges sections
     html_res = client.get("/stats/al")
     assert html_res.status_code == 200
     assert "Al" in html_res.text
     assert "/v1/stats/players/" in html_res.text
+    assert "challengesCard" in html_res.text
+    assert "badgesCard" in html_res.text
 
     # Trailing slash on /stats/ redirects cleanly
     slash_res = client.get("/stats/", follow_redirects=False)
     assert slash_res.status_code == 307
     assert slash_res.headers["location"] == "/stats"
 
-    # Case-insensitive API lookup returns rich player profile with rank, scenarios, badges, cats, and recent runs
+    # Case-insensitive API lookup returns rich player profile with separated challenges/badges and random streaks
     api_res = client.get("/v1/stats/players/al")
     assert api_res.status_code == 200, api_res.text
     data = api_res.json()
     assert data["total_players"] == 3
-    assert data["total_badges_catalog"] == 28
-    assert len(data["badge_catalog"]) == 28
+    assert data["total_badges_catalog"] == 32
+    assert data["total_challenges_catalog"] == 8
+    assert data["total_badges_only_catalog"] == 24
+    assert len(data["badge_catalog"]) == 32
     by_id = {b["id"]: b for b in data["badge_catalog"]}
     assert by_id["speedrunner"]["tier"] == "rare"
+    assert by_id["bouncer"]["tier"] == "rare"
+    assert by_id["cat_hoarder"]["tier"] == "rare"
+    assert by_id["skyscraper"]["tier"] == "rare"
     assert by_id["fastest_in_west"]["tier"] == "challenge"
     assert by_id["untouchable"]["tier"] == "challenge"
+    assert by_id["ultimate_meowist"]["tier"] == "challenge"
+    assert by_id["random_win_1"]["tier"] == "challenge"
+    assert by_id["random_streak_5"]["tier"] == "challenge"
+    assert by_id["random_streak_10"]["tier"] == "challenge"
     p = data["player"]
     assert p["rank"] == 1
     assert p["display_name"] == "Al"
     assert p["cat_name"] == "Rain + Churchie"
     assert p["scenarios_cleared"] == 2
     assert p["scenarios_mastered"] == 2
-    assert p["wins"] == 2
+    assert p["wins"] == 3
     assert p["losses"] == 1
-    assert p["custom_runs"] == 1
-    assert p["custom_wins"] == 0
+    assert p["custom_runs"] == 2
+    assert p["custom_wins"] == 1
+    assert p["random_wins"] == 1
+    assert p["random_current_streak"] == 1
+    assert p["random_best_streak"] == 1
     assert p["fastest_overall_win"]["days"] == 15
     assert p["best_pop_day"] == 36
     assert p["best_cash_day"] == 22
-    assert p["badges_seen_count"] == 4
-    assert p["badges_total_count"] == 5
+    assert p["challenges_seen_count"] == 3
+    assert p["challenges_total_count"] == 4
+    assert p["badges_only_seen_count"] == 3
+    assert p["badges_only_total_count"] == 3
+    assert p["badges_seen_count"] == 6
+    assert p["badges_total_count"] == 7
     assert p["badges_earned"][0]["id"] == "untouchable"
     assert p["badges_earned"][0]["count"] == 2
     assert p["won_cats"][0]["name"] == "Chill Cat"
-    assert p["won_cats"][0]["wins"] == 2
-    assert len(p["recent_runs"]) == 3
+    assert p["won_cats"][0]["wins"] == 3
+    assert len(p["recent_runs"]) == 4
     assert len(p["preset_progress"]) == 10
+
+    # /v1/players/me/stats syncs random_stats streaks (restarting a random run resets current streak!)
+    me_stats = client.get("/v1/players/me/stats", headers={"X-Player-Token": al["token"]}).json()
+    assert me_stats["random_stats"]["wins"] == 1
+    assert me_stats["random_stats"]["current_streak"] == 1
+    assert me_stats["random_stats"]["best_streak"] == 1
+    _finish(al, 6, "restarted", 3, ["Chill Cat"], [], code="6CFU-GB4HT", is_random=True)
+    me_stats_after = client.get("/v1/players/me/stats", headers={"X-Player-Token": al["token"]}).json()
+    assert me_stats_after["random_stats"]["current_streak"] == 0
+    assert me_stats_after["random_stats"]["best_streak"] == 1
 
     # Privacy check: never expose recovery codes, tokens, or player IDs
     raw_json = json.dumps(data)

@@ -11,6 +11,8 @@ var CATS_DIRECTORY = "res://cats/"
 @export var cat_in_house: PackedScene
 @export var selected_scenario: int
 @export var selected_scenario_code: String
+var selected_is_random: bool = false
+var _syncing_code_text: bool = false
 var custom_cat_keys: Array[String] = []
 var custom_picker: Control = null
 var _custom_empty_prompt: Control = null
@@ -917,7 +919,10 @@ func _apply_pasted_level_code(raw_text: String) -> void:
 
 func _on_play_random_pressed() -> void:
 	if is_instance_valid(custom_picker):
+		if not custom_picker.is_selection_valid():
+			custom_picker.clear_selection()
 		custom_picker.fill_random()
+	selected_is_random = true
 	if is_custom_selection_valid():
 		_on_button_pressed()
 
@@ -946,6 +951,7 @@ func is_custom_selection_valid() -> bool:
 
 func _on_custom_selection_changed(keys: Array[String]) -> void:
 	custom_cat_keys = keys.duplicate()
+	selected_is_random = is_instance_valid(custom_picker) and custom_picker.last_selection_was_pure_random
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
 		_refresh_custom_preview()
 
@@ -955,7 +961,9 @@ func _refresh_custom_preview() -> void:
 		set_cats_available([])
 	selected_scenario_code = code
 	if is_instance_valid(_cat_code_edit) and _cat_code_edit.text != code:
+		_syncing_code_text = true
 		_cat_code_edit.text = code
+		_syncing_code_text = false
 	if is_instance_valid(custom_picker):
 		custom_picker.set_share_code(code if is_custom_selection_valid() else "")
 	_update_custom_controls_state()
@@ -1298,6 +1306,11 @@ func set_stats(current_stats):
 		lines.append("[color=#6E5442]Fastest Clear:[/color]  [color=%s]%d days[/color]" % [UIStyle.POP_HEX_ON_CREAM, current_stats["fastest_clear"]])
 	else:
 		lines.append("\n[font_size=24][color=#8C7360]Beat this scenario to track streaks & fastest clear![/color][/font_size]")
+	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and SaveManager.has_method("get_random_current_streak"):
+		var r_cur: int = SaveManager.get_random_current_streak()
+		var r_best: int = SaveManager.get_random_best_streak()
+		if r_cur > 0 or r_best > 0:
+			lines.append("[color=#6E5442]Random Streak:[/color]  [color=%s]%d[/color] [color=#8C7360](Best: %d)[/color]" % [UIStyle.POP_HEX_ON_CREAM, r_cur, r_best])
 	stats_label.text = "\n".join(lines)
 
 func get_scores(scenario_id):
@@ -1518,6 +1531,7 @@ func get_cats_from_code(code): # -> Array[Cat]:
 		return
 	var canonical = encode_short_bitmask(bitmask)
 	selected_scenario_code = canonical
+	selected_is_random = false
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
 		custom_cat_keys = selected_cats.duplicate()
 		if is_instance_valid(custom_picker):
@@ -1538,6 +1552,7 @@ func get_list_index_for_scenario_id(scenario_id: int) -> int:
 	return GameConstants.SCENARIO_LIST_IDS.find(scenario_id)
 
 func _on_scenario_list_item_selected(index: int) -> void:
+	selected_is_random = false
 	var scenario_id = get_scenario_id_for_list_index(index)
 	load_scenario(scenario_id)
 	set_stats(SaveManager.get_stats_for_scenario(scenario_id))
@@ -1551,10 +1566,14 @@ func _on_button_pressed() -> void:
 	emit_signal("start_game", cats_out)
 
 func _on_text_edit_text_changed() -> void:
+	if _syncing_code_text:
+		return
 	if is_instance_valid(_cat_code_edit):
 		get_cats_from_code(_cat_code_edit.text)
 
 
 func _on_text_edit_text_set() -> void:
+	if _syncing_code_text:
+		return
 	if is_instance_valid(_cat_code_edit):
 		get_cats_from_code(_cat_code_edit.text)

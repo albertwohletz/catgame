@@ -100,7 +100,7 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
         .where(
             Run.player_id == player.id,
             Run.hidden.is_(False),
-            Run.status.in_(["won", "lost"]),
+            Run.status.in_(["won", "lost", "restarted", "abandoned"]),
         )
         .order_by(Run.completed_at.asc(), Run.started_at.asc(), Run.id.asc())
     ).all()
@@ -117,10 +117,44 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
         }
         for sid in range(MAX_SCENARIO_ID + 1)
     }
+    random_st: dict[str, int] = {
+        "wins": 0,
+        "losses": 0,
+        "current_streak": 0,
+        "best_streak": 0,
+        "fast_streak": 0,
+        "best_fast_streak": 0,
+        "fastest_clear": -1,
+    }
     won_cats: Counter[str] = Counter()
     earned_badges: Counter[str] = Counter()
 
     for r in runs:
+        if r.is_random:
+            if r.status == "won":
+                random_st["wins"] += 1
+                random_st["current_streak"] += 1
+                if random_st["current_streak"] > random_st["best_streak"]:
+                    random_st["best_streak"] = random_st["current_streak"]
+                if r.days_played > 0 and r.days_played <= STAR_MASTERY_MAX_DAYS:
+                    random_st["fast_streak"] += 1
+                    if random_st["fast_streak"] > random_st["best_fast_streak"]:
+                        random_st["best_fast_streak"] = random_st["fast_streak"]
+                else:
+                    random_st["fast_streak"] = 0
+                if r.days_played > 0 and (random_st["fastest_clear"] == -1 or r.days_played < random_st["fastest_clear"]):
+                    random_st["fastest_clear"] = int(r.days_played)
+            elif r.status == "lost":
+                random_st["losses"] += 1
+                random_st["current_streak"] = 0
+                random_st["fast_streak"] = 0
+            elif r.status in ("restarted", "abandoned"):
+                random_st["current_streak"] = 0
+                random_st["fast_streak"] = 0
+
+        if r.status not in ("won", "lost"):
+            continue
+
         key = str(r.scenario_id)
         if key not in scenarios:
             scenarios[key] = {
@@ -161,6 +195,7 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
         display_name=player.display_name,
         cat_name=player.cat_name,
         scenarios={k: ScenarioStatsOut(**v) for k, v in scenarios.items()},
+        random_stats=ScenarioStatsOut(**random_st),
         won_cats={k: int(v) for k, v in sorted(won_cats.items())},
         earned_badges={k: int(v) for k, v in sorted(earned_badges.items())},
     )

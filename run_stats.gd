@@ -12,6 +12,8 @@ extends Resource
 @export var best_cash_day: int = 0
 @export var scenario: int = 0
 @export var scenario_code: String = ""
+@export var is_random_scenario: bool = false
+@export var random_win_streak: int = 0
 # Per-day timeline entries:
 # {
 #   "day": int,
@@ -603,6 +605,49 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"[b]Speedrunner[/b]\nWon the scenario in %d days (20 days or fewer)." % days
 		))
 
+	var roomba_boots: int = int(cat_boot_counts.get("Roomba Cat", 0))
+	if roomba_boots >= 5:
+		rare.append(_make_badge_item(
+			"bouncer",
+			"Bouncer",
+			"Kicked Roomba Cat out %d times!" % roomba_boots,
+			"%d×" % roomba_boots,
+			_get_cat_for_badge("Roomba Cat", "res://cats/troublemaker_cat.tres"),
+			"×%d" % roomba_boots,
+			"coral",
+			"rare",
+			null,
+			"[b]Bouncer[/b]\nBooted or door-kicked Roomba Cat %d times across the run (5+ required)." % roomba_boots
+		))
+
+	if cats.size() >= 25:
+		rare.append(_make_badge_item(
+			"cat_hoarder",
+			"Cat Hoarder",
+			"Finished with %d cats in deck!" % cats.size(),
+			"%d cats" % cats.size(),
+			null,
+			"%d" % cats.size(),
+			"purple",
+			"rare",
+			null,
+			"[b]Cat Hoarder[/b]\nBuilt a huge deck of %d cats by the end of the run (25+ required)." % cats.size()
+		))
+
+	if cat_tower_size >= 20:
+		rare.append(_make_badge_item(
+			"skyscraper",
+			"Skyscraper",
+			"Built a %d-slot Cat Tower!" % cat_tower_size,
+			"%d slots" % cat_tower_size,
+			null,
+			"%d" % cat_tower_size,
+			"amber",
+			"rare",
+			null,
+			"[b]Skyscraper[/b]\nUpgraded your Cat Tower to %d slots (20+ required)." % cat_tower_size
+		))
+
 	if not won and days_failed >= 6:
 		rare.append(_make_badge_item(
 			"bust_magnet",
@@ -617,7 +662,35 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"[b]Bust Magnet[/b]\nFailed %d days across the run from busts or tower crashes (6+ required)." % days_failed
 		))
 
-	# --- Tier 3: Playstyle Challenges ---
+	# --- Tier 3: Playstyle & Streak Challenges ---
+	if won and is_random_scenario and random_win_streak >= 10:
+		challenges.append(_make_badge_item(
+			"random_streak_10",
+			"Master of Chaos",
+			"%d consecutive Random wins!" % random_win_streak,
+			"%d streak" % random_win_streak,
+			null,
+			"10×",
+			"pop",
+			"challenge",
+			null,
+			"[b]Master of Chaos[/b]\nWon %d consecutive Random Scenarios in a row (10+ required)." % random_win_streak
+		))
+
+	if won and is_random_scenario and random_win_streak >= 5:
+		challenges.append(_make_badge_item(
+			"random_streak_5",
+			"Chaos Tamer",
+			"%d consecutive Random wins!" % random_win_streak,
+			"%d streak" % random_win_streak,
+			null,
+			"5×",
+			"pop",
+			"challenge",
+			null,
+			"[b]Chaos Tamer[/b]\nWon %d consecutive Random Scenarios in a row (5+ required)." % random_win_streak
+		))
+
 	if won and days > 0 and days <= 15:
 		challenges.append(_make_badge_item(
 			"fastest_in_west",
@@ -644,6 +717,20 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"challenge",
 			null,
 			"[b]Untouchable[/b]\nCompleted the entire winning run with 0 noise busts and 0 tower crashes."
+		))
+
+	if won and cat_tower_size > 0 and cat_tower_size <= 8 and cats.size() > 0 and cats.size() <= 14:
+		challenges.append(_make_badge_item(
+			"ultimate_meowist",
+			"Ultimate Meowist Challenge",
+			"Won with %d slots & %d cats!" % [cat_tower_size, cats.size()],
+			"%ds · %dc" % [cat_tower_size, cats.size()],
+			null,
+			"8/14",
+			"pop",
+			"challenge",
+			null,
+			"[b]Ultimate Meowist Challenge[/b]\nCompleted both Tiny House (%d tower slots, 8 or fewer) and Minimalist (%d cats in deck, 14 or fewer) in the same winning run!" % [cat_tower_size, cats.size()]
 		))
 
 	if won and cat_tower_size > 0 and cat_tower_size <= 8:
@@ -674,47 +761,18 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"[b]Minimalist[/b]\nWon the run with a lean deck of only %d cats (14 or fewer)." % cats.size()
 		))
 
-	var roomba_boots: int = int(cat_boot_counts.get("Roomba Cat", 0))
-	if roomba_boots >= 5:
+	if won and is_random_scenario:
 		challenges.append(_make_badge_item(
-			"bouncer",
-			"Bouncer",
-			"Kicked Roomba Cat out %d times!" % roomba_boots,
-			"%d×" % roomba_boots,
-			_get_cat_for_badge("Roomba Cat", "res://cats/troublemaker_cat.tres"),
-			"×%d" % roomba_boots,
-			"coral",
+			"random_win_1",
+			"Wild Card",
+			"Beat a Random Scenario!",
+			"Random",
+			null,
+			"1×",
+			"pop",
 			"challenge",
 			null,
-			"[b]Bouncer[/b]\nBooted or door-kicked Roomba Cat %d times across the run (5+ required)." % roomba_boots
-		))
-
-	if cat_tower_size >= 20:
-		challenges.append(_make_badge_item(
-			"skyscraper",
-			"Skyscraper",
-			"Built a %d-slot Cat Tower!" % cat_tower_size,
-			"%d slots" % cat_tower_size,
-			null,
-			"%d" % cat_tower_size,
-			"amber",
-			"challenge",
-			null,
-			"[b]Skyscraper[/b]\nUpgraded your Cat Tower to %d slots (20+ required)." % cat_tower_size
-		))
-
-	if cats.size() >= 25:
-		challenges.append(_make_badge_item(
-			"cat_hoarder",
-			"Cat Hoarder",
-			"Finished with %d cats in deck!" % cats.size(),
-			"%d cats" % cats.size(),
-			null,
-			"%d" % cats.size(),
-			"purple",
-			"challenge",
-			null,
-			"[b]Cat Hoarder[/b]\nBuilt a huge deck of %d cats by the end of the run (25+ required)." % cats.size()
+			"[b]Wild Card[/b]\nBeat a Random Scenario%s." % ((" (%d win streak)" % random_win_streak) if random_win_streak >= 2 else "")
 		))
 
 	return {"rare": rare, "challenges": challenges}
@@ -951,6 +1009,36 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"tier": "rare",
 		},
 		{
+			"id": "bouncer",
+			"name": "Bouncer",
+			"description": "Booted or door-kicked Roomba Cat 5+ times in one run.",
+			"cat_tres": "res://cats/troublemaker_cat.tres",
+			"icon_path": "",
+			"badge_text": "×5",
+			"accent": "coral",
+			"tier": "rare",
+		},
+		{
+			"id": "cat_hoarder",
+			"name": "Cat Hoarder",
+			"description": "Finished a run with 25 or more cats in your deck.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "25",
+			"accent": "purple",
+			"tier": "rare",
+		},
+		{
+			"id": "skyscraper",
+			"name": "Skyscraper",
+			"description": "Upgraded your Cat Tower to 20 or more slots.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "20",
+			"accent": "amber",
+			"tier": "rare",
+		},
+		{
 			"id": "bust_magnet",
 			"name": "Bust Magnet",
 			"description": "Failed 6 or more days during a lost run.",
@@ -981,13 +1069,13 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"tier": "challenge",
 		},
 		{
-			"id": "bouncer",
-			"name": "Bouncer",
-			"description": "Booted or door-kicked Roomba Cat 5+ times in one run.",
-			"cat_tres": "res://cats/troublemaker_cat.tres",
+			"id": "ultimate_meowist",
+			"name": "Ultimate Meowist Challenge",
+			"description": "Won with a Cat Tower of 8 slots or fewer and a deck of 14 or fewer cats.",
+			"cat_tres": "",
 			"icon_path": "",
-			"badge_text": "×5",
-			"accent": "coral",
+			"badge_text": "8/14",
+			"accent": "pop",
 			"tier": "challenge",
 		},
 		{
@@ -997,16 +1085,6 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"cat_tres": "",
 			"icon_path": "",
 			"badge_text": "8",
-			"accent": "amber",
-			"tier": "challenge",
-		},
-		{
-			"id": "skyscraper",
-			"name": "Skyscraper",
-			"description": "Upgraded your Cat Tower to 20 or more slots.",
-			"cat_tres": "",
-			"icon_path": "",
-			"badge_text": "20",
 			"accent": "amber",
 			"tier": "challenge",
 		},
@@ -1021,13 +1099,33 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"tier": "challenge",
 		},
 		{
-			"id": "cat_hoarder",
-			"name": "Cat Hoarder",
-			"description": "Finished a run with 25 or more cats in your deck.",
+			"id": "random_win_1",
+			"name": "Wild Card",
+			"description": "Beat a Random Scenario.",
 			"cat_tres": "",
 			"icon_path": "",
-			"badge_text": "25",
-			"accent": "purple",
+			"badge_text": "1×",
+			"accent": "pop",
+			"tier": "challenge",
+		},
+		{
+			"id": "random_streak_5",
+			"name": "Chaos Tamer",
+			"description": "Win 5 consecutive Random Scenarios in a row.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "5×",
+			"accent": "pop",
+			"tier": "challenge",
+		},
+		{
+			"id": "random_streak_10",
+			"name": "Master of Chaos",
+			"description": "Win 10 consecutive Random Scenarios in a row.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "10×",
+			"accent": "pop",
 			"tier": "challenge",
 		},
 	]

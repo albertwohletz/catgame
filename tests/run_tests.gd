@@ -71,10 +71,11 @@ class MockBackendClient extends Node:
 			return resp
 		return {"ok": false, "error": "Recovery code not found."}
 
-	func begin_run(scenario_id: int, scenario_code: String, shop_cats: Array[String]) -> void:
+	func begin_run(scenario_id: int, scenario_code: String, shop_cats: Array[String], is_random: bool = false) -> void:
 		started_runs.append({
 			"scenario_id": scenario_id,
 			"scenario_code": scenario_code,
+			"is_random": is_random,
 			"shop_cats": shop_cats.duplicate(),
 		})
 
@@ -130,6 +131,7 @@ class TestSaveManager extends Node:
 	var manual_uploads: Array = []
 	var uploaded_scores: Array = []
 	var stats_data: Dictionary = {}
+	var random_stats: Dictionary = {}
 	var won_cats: Dictionary = {}
 	var earned_badges: Dictionary = {}
 	var settings_data: Dictionary = {
@@ -145,6 +147,15 @@ class TestSaveManager extends Node:
 		uploaded_scores.clear()
 		won_cats.clear()
 		earned_badges.clear()
+		random_stats = {
+			"current_streak": 0,
+			"best_streak": 0,
+			"fast_streak": 0,
+			"best_fast_streak": 0,
+			"fastest_clear": -1,
+			"wins": 0,
+			"losses": 0,
+		}
 		settings_data = {
 			"meow_freq": 3.0,
 			"master_volume": 1.0,
@@ -214,6 +225,39 @@ class TestSaveManager extends Node:
 			if int(earned_badges[k]) > 0:
 				count += 1
 		return count
+
+	func get_random_stats() -> Dictionary:
+		return random_stats
+
+	func get_random_current_streak() -> int:
+		return int(random_stats.get("current_streak", 0))
+
+	func get_random_best_streak() -> int:
+		return int(random_stats.get("best_streak", 0))
+
+	func update_random_after_game(player_won: bool, clear_time: int = 0, break_streak_only: bool = false) -> void:
+		if break_streak_only:
+			random_stats["current_streak"] = 0
+			random_stats["fast_streak"] = 0
+			return
+		if player_won:
+			random_stats["wins"] = int(random_stats.get("wins", 0)) + 1
+			random_stats["current_streak"] = int(random_stats.get("current_streak", 0)) + 1
+			if random_stats["current_streak"] > int(random_stats.get("best_streak", 0)):
+				random_stats["best_streak"] = random_stats["current_streak"]
+			if clear_time > 0 and clear_time <= 20:
+				random_stats["fast_streak"] = int(random_stats.get("fast_streak", 0)) + 1
+				if random_stats["fast_streak"] > int(random_stats.get("best_fast_streak", 0)):
+					random_stats["best_fast_streak"] = random_stats["fast_streak"]
+			else:
+				random_stats["fast_streak"] = 0
+			var prev_fast: int = int(random_stats.get("fastest_clear", -1))
+			if clear_time > 0 and (prev_fast == -1 or clear_time < prev_fast):
+				random_stats["fastest_clear"] = clear_time
+		else:
+			random_stats["losses"] = int(random_stats.get("losses", 0)) + 1
+			random_stats["current_streak"] = 0
+			random_stats["fast_streak"] = 0
 
 	func get_overall_stats() -> Dictionary:
 		var total_wins = 0
@@ -325,6 +369,17 @@ class TestSaveManager extends Node:
 				var cnt = int(remote_cats[k])
 				if cnt > 0:
 					won_cats[str(k)] = cnt
+		var remote_random = data.get("random_stats", null)
+		if remote_random is Dictionary:
+			random_stats = {
+				"wins": int(remote_random.get("wins", 0)),
+				"losses": int(remote_random.get("losses", 0)),
+				"current_streak": int(remote_random.get("current_streak", 0)),
+				"best_streak": int(remote_random.get("best_streak", 0)),
+				"fast_streak": int(remote_random.get("fast_streak", 0)),
+				"best_fast_streak": int(remote_random.get("best_fast_streak", 0)),
+				"fastest_clear": int(remote_random.get("fastest_clear", -1)),
+			}
 		var remote_badges = data.get("earned_badges", null)
 		if remote_badges is Dictionary:
 			earned_badges = {}

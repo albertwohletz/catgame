@@ -69,6 +69,7 @@ class Run(Base):
     )
     scenario_id: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     scenario_code: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    is_random: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     leaderboard_key: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     shop_cats: Mapped[List[str]] = mapped_column(JSONType, nullable=False, default=list)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="in_progress")

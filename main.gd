@@ -22,6 +22,7 @@ var _waiting_for_iou : bool = false
 var _starting_deck_templates : Array[Cat] = []
 var _current_scenario : int = 0
 var _current_scenario_code : String = ""
+var _current_is_random : bool = false
 var _available_shop_cat_names : Array[String] = []
 var _active_run_finished : bool = true
 var _day_start_pop : int = 0
@@ -70,9 +71,12 @@ func _build_finish_summary(winning_stars: int = 0, badges_earned: Array[String] 
 
 func restart_current_run() -> void:
 	var bc = _get_backend()
-	if not _active_run_finished and bc != null:
-		bc.log_action(day, "run", "run_control", {"control": "restart"})
-		bc.finish_run("restarted", _build_finish_summary(0))
+	if not _active_run_finished:
+		if _current_is_random and SaveManager.has_method("update_random_after_game"):
+			SaveManager.update_random_after_game(false, 0, true)
+		if bc != null:
+			bc.log_action(day, "run", "run_control", {"control": "restart"})
+			bc.finish_run("restarted", _build_finish_summary(0))
 	if current_scene and is_instance_valid(current_scene):
 		var old_scene = current_scene
 		current_scene = null
@@ -83,6 +87,8 @@ func restart_current_run() -> void:
 	$WinGame.hide()
 	$IOUScene.hide()
 	_waiting_for_iou = false
+	# Replaying the exact same rolled cats is no longer a fresh blind Random Scenario
+	_current_is_random = false
 	cats = _make_fresh_starting_deck()
 	tree_size = 5
 	popularity = 0
@@ -92,17 +98,21 @@ func restart_current_run() -> void:
 	run_stats = RunStats.new()
 	run_stats.scenario = _current_scenario
 	run_stats.scenario_code = _current_scenario_code
+	run_stats.is_random_scenario = false
 	start_time = Time.get_unix_time_from_system()
 	_active_run_finished = false
 	if bc != null:
-		bc.begin_run(_current_scenario, _current_scenario_code, _available_shop_cat_names)
+		bc.begin_run(_current_scenario, _current_scenario_code, _available_shop_cat_names, false)
 	load_house()
 
 func return_to_scenarios() -> void:
 	var bc = _get_backend()
-	if not _active_run_finished and bc != null:
-		bc.log_action(day, "run", "run_control", {"control": "exit_to_scenarios"})
-		bc.finish_run("abandoned", _build_finish_summary(0))
+	if not _active_run_finished:
+		if _current_is_random and SaveManager.has_method("update_random_after_game"):
+			SaveManager.update_random_after_game(false, 0, true)
+		if bc != null:
+			bc.log_action(day, "run", "run_control", {"control": "exit_to_scenarios"})
+			bc.finish_run("abandoned", _build_finish_summary(0))
 		_active_run_finished = true
 	get_tree().reload_current_scene()
 
@@ -184,6 +194,11 @@ func win_game():
 	run_stats.cat_tower_size = tree_size
 	if run_stats.winning_stars < win_stars:
 		run_stats.winning_stars = win_stars
+	run_stats.is_random_scenario = _current_is_random
+	if _current_is_random and SaveManager.has_method("get_random_current_streak"):
+		run_stats.random_win_streak = SaveManager.get_random_current_streak() + 1
+	else:
+		run_stats.random_win_streak = 0
 
 	var earned_badges: Array[String] = run_stats.get_all_earned_badge_ids(true)
 
@@ -211,6 +226,8 @@ func win_game():
 
 	$WinGame.set_stats(run_stats)
 	SaveManager.update_after_game(run_stats.scenario, true, day)
+	if _current_is_random and SaveManager.has_method("update_random_after_game"):
+		SaveManager.update_random_after_game(true, day)
 	SaveManager.record_won_cats(cats)
 	SaveManager.record_earned_badges(earned_badges)
 	
@@ -309,6 +326,8 @@ func _on_house_switch_scene(lost: bool):
 			bc.finish_run("lost", _build_finish_summary(0, loss_badges))
 		$GameOver.set_stats(run_stats)
 		SaveManager.update_after_game(run_stats.scenario, false, 0)
+		if _current_is_random and SaveManager.has_method("update_random_after_game"):
+			SaveManager.update_random_after_game(false, 0)
 		SaveManager.record_earned_badges(loss_badges)
 	
 func _on_shop_switch_scene():
@@ -333,14 +352,16 @@ func _on_start_game_start_game(cats: Variant) -> void:
 	_available_shop_cat_names = _collect_cat_names(available_cat_types)
 	_current_scenario = $StartGame.selected_scenario
 	_current_scenario_code = $StartGame.selected_scenario_code
+	_current_is_random = (_current_scenario == GameConstants.CUSTOM_SCENARIO_ID and bool($StartGame.selected_is_random))
 	run_stats.scenario = _current_scenario
 	run_stats.scenario_code = _current_scenario_code
+	run_stats.is_random_scenario = _current_is_random
 	$StartGame.queue_free()
 	start_time = Time.get_unix_time_from_system()
 	_active_run_finished = false
 	var bc = _get_backend()
 	if bc != null:
-		bc.begin_run(_current_scenario, _current_scenario_code, _available_shop_cat_names)
+		bc.begin_run(_current_scenario, _current_scenario_code, _available_shop_cat_names, _current_is_random)
 	load_house()
 
 

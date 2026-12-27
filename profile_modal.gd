@@ -665,7 +665,8 @@ func _resolve_badge_icon_texture(meta: Dictionary) -> Texture2D:
 
 func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelContainer:
 	var achieved: bool = earned_count > 0
-	var pal = _badge_palette(str(meta.get("accent", "amber")))
+	var is_challenge: bool = str(meta.get("tier", "rare")) == "challenge"
+	var pal = UIStyle.get_challenge_gold_palette() if is_challenge else _badge_palette(str(meta.get("accent", "amber")))
 	var card = PanelContainer.new()
 	card.name = "BadgeCard_" + str(meta.get("id", "unknown"))
 	card.set_meta("achieved", achieved)
@@ -681,7 +682,9 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 	var ghost_desc = Color(0.45, 0.36, 0.29, 0.58)
 	var ghost_icon_mod = Color(0.58, 0.52, 0.46, 0.46)
 
-	if achieved:
+	if achieved and is_challenge:
+		card.add_theme_stylebox_override("panel", UIStyle.make_challenge_gold_style(14, 12, 8))
+	elif achieved:
 		card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 14, 2, 2, 12, 8))
 	else:
 		card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(ghost_bg, ghost_border, 14, 2, 0, 12, 8))

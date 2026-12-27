@@ -1514,6 +1514,18 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	var all_fast15_ids = rs_fast15.get_all_earned_badge_ids(true)
 	assert_true(all_fast15_ids.has("fastest_in_west") and all_fast15_ids.has("speedrunner"), "Day-15 win credits both Fastest Cat in the West and Speedrunner")
 
+	# Ultimate Meowist Challenge: winning with both Tiny House (<=8 slots) and Minimalist (<=14 cats)
+	var rs_ult = RunStats.new()
+	rs_ult.days = 22
+	rs_ult.days_failed = 1
+	rs_ult.cat_tower_size = 8
+	rs_ult.cats.assign([knife, roomba])
+	rs_ult.record_risky_draw(true)
+	rs_ult.record_ability_use(knife)
+	var ult_ids = rs_ult.get_all_earned_badge_ids(true)
+	assert_true(ult_ids.has("ultimate_meowist") and ult_ids.has("tiny_house") and ult_ids.has("minimalist"), "Tiny House + Minimalist win awards Ultimate Meowist Challenge")
+	assert_eq(str(rs_ult.get_victory_highlights(3)[0]["id"]), "ultimate_meowist", "Ultimate Meowist Challenge takes top Run Highlights slot above Tiny House/Minimalist")
+
 	# Scaredy Cat badge: never admitted a cat at 2/3 Noise while noise cats remained
 	var rs_scared = RunStats.new()
 	rs_scared.days = 18
@@ -1745,11 +1757,11 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
 	assert_true(pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").visible)
 	assert_false(pm.get_node("ProfilePanel/FilterAllButton").visible, "Cat-alogue filters hide on Badges tab")
-	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Badges: 4 / 28 Seen")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Badges: 4 / 32 Seen")
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "7 Total")
 
 	var bgrid: GridContainer = pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").find_child("BadgesGrid", true, false)
-	assert_eq(bgrid.get_child_count(), 28, "Badges grid renders all 28 catalog badges/challenges (achieved on top, ghostly unachieved below)")
+	assert_eq(bgrid.get_child_count(), 32, "Badges grid renders all 32 catalog badges/challenges (achieved on top, ghostly unachieved below)")
 	assert_eq(bgrid.get_child(0).name, "BadgeCard_bustin_feel_good", "Highest-count achieved badge sorts first")
 	assert_true(bool(bgrid.get_child(0).get_meta("achieved")), "Top badge is marked achieved")
 	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×3")
@@ -1760,7 +1772,14 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_false(bool(bgrid.get_child(4).get_meta("achieved")), "5th badge is the first ghostly unachieved badge below achieved ones")
 	assert_eq(bgrid.get_child(4).find_child("CountLabel", true, false).text, "×0")
 	assert_eq(bgrid.get_node("BadgeCard_speedrunner").find_child("TierLabel", true, false).text, "★ BADGE")
+	assert_eq(bgrid.get_node("BadgeCard_bouncer").find_child("TierLabel", true, false).text, "★ BADGE")
+	assert_eq(bgrid.get_node("BadgeCard_cat_hoarder").find_child("TierLabel", true, false).text, "★ BADGE")
+	assert_eq(bgrid.get_node("BadgeCard_skyscraper").find_child("TierLabel", true, false).text, "★ BADGE")
 	assert_eq(bgrid.get_node("BadgeCard_fastest_in_west").find_child("TierLabel", true, false).text, "★ CHALLENGE")
+	assert_eq(bgrid.get_node("BadgeCard_ultimate_meowist").find_child("TierLabel", true, false).text, "★ CHALLENGE")
+	assert_eq(bgrid.get_node("BadgeCard_random_win_1").find_child("TierLabel", true, false).text, "★ CHALLENGE")
+	assert_eq(bgrid.get_node("BadgeCard_random_streak_5").find_child("TierLabel", true, false).text, "★ CHALLENGE")
+	assert_eq(bgrid.get_node("BadgeCard_random_streak_10").find_child("TierLabel", true, false).text, "★ CHALLENGE")
 
 	# Switch back to Cat-alogue tab
 	pm.get_node("ProfilePanel/TabCatalogueButton").emit_signal("pressed")
@@ -1769,14 +1788,51 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_true(pm.get_node("ProfilePanel/FilterAllButton").visible)
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Cat-alogue: Won with 2 /")
 
-	# When 0 badges discovered, all 28 badges render in ghostly state
+	# When 0 badges discovered, all 32 badges render in ghostly state
 	sm.reset()
 	pm.set_active_tab(pm.ProfileTab.BADGES)
 	await wait_frames(1)
-	assert_eq(bgrid.get_child_count(), 28, "All 28 badges still render ghostly when 0 seen")
+	assert_eq(bgrid.get_child_count(), 32, "All 32 badges still render ghostly when 0 seen")
 	assert_false(bool(bgrid.get_child(0).get_meta("achieved")))
 	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×0")
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/EmptyBadgesLabel").visible)
+
+	# 3. Random Scenario streak Challenges (1, 5, 10 consecutive wins) and anti-cheese manual/restart resets
+	var rs_r1 = RunStats.new()
+	rs_r1.days = 22
+	rs_r1.days_failed = 1
+	rs_r1.cat_tower_size = 15
+	rs_r1.is_random_scenario = true
+	rs_r1.random_win_streak = 1
+	var r1_ids = rs_r1.get_all_earned_badge_ids(true)
+	assert_true(r1_ids.has("random_win_1"), "Beating a Random Scenario unlocks Wild Card challenge")
+	assert_false(r1_ids.has("random_streak_5"))
+	assert_eq(str(rs_r1.get_victory_highlights(3)[0]["id"]), "random_win_1", "Wild Card surfaces in Run Highlights as a Challenge")
+
+	rs_r1.random_win_streak = 5
+	var r5_ids = rs_r1.get_all_earned_badge_ids(true)
+	assert_true(r5_ids.has("random_win_1") and r5_ids.has("random_streak_5"), "5-win random streak unlocks Chaos Tamer")
+	assert_false(r5_ids.has("random_streak_10"))
+	assert_eq(str(rs_r1.get_victory_highlights(3)[0]["id"]), "random_streak_5", "Chaos Tamer takes top Challenge slot at 5 streak")
+
+	rs_r1.random_win_streak = 10
+	var r10_ids = rs_r1.get_all_earned_badge_ids(true)
+	assert_true(r10_ids.has("random_streak_10"), "10-win random streak unlocks Master of Chaos")
+	assert_eq(str(rs_r1.get_victory_highlights(3)[0]["id"]), "random_streak_10", "Master of Chaos takes top Challenge slot at 10 streak")
+
+	# Verify Play Random marks selected_is_random=true while pasting a code or manual toggle clears it
+	gs._on_scenario_list_item_selected(10)
+	gs.custom_picker.fill_random()
+	assert_true(gs.selected_is_random, "Pure Fill Random marks Custom Scenario as Random Scenario")
+	gs.get_cats_from_code("6CFU-GB4HT")
+	assert_false(gs.selected_is_random, "Loading a share code clears selected_is_random")
+
+	# Verify DB sync restores random_stats streaks
+	sm.apply_remote_stats({
+		"random_stats": {"wins": 6, "losses": 1, "current_streak": 5, "best_streak": 5, "fastest_clear": 16}
+	})
+	assert_eq(sm.get_random_current_streak(), 5)
+	assert_eq(sm.get_random_best_streak(), 5)
 
 	sm.reset()
 	bc.reset()

@@ -63,14 +63,18 @@ BADGE_CATALOG: List[Dict[str, str]] = [
     {"id": "no_buttons", "name": "No Buttons Needed", "description": "Won an entire run without clicking any active cat ability.", "badge_text": "0", "accent": "green", "tier": "rare"},
     {"id": "scaredy_cat", "name": "Scaredy Cat", "description": "Never admitted a cat at 2/3 Noise while noisy cats remained outside.", "badge_text": "0×", "accent": "amber", "tier": "rare"},
     {"id": "speedrunner", "name": "Speedrunner", "description": "Won a scenario in 20 days or fewer.", "badge_text": "20d", "accent": "pop", "tier": "rare"},
+    {"id": "bouncer", "name": "Bouncer", "description": "Booted or door-kicked Roomba Cat 5+ times in one run.", "badge_text": "×5", "accent": "coral", "tier": "rare"},
+    {"id": "cat_hoarder", "name": "Cat Hoarder", "description": "Finished a run with 25 or more cats in your deck.", "badge_text": "25", "accent": "purple", "tier": "rare"},
+    {"id": "skyscraper", "name": "Skyscraper", "description": "Upgraded your Cat Tower to 20 or more slots.", "badge_text": "20", "accent": "amber", "tier": "rare"},
     {"id": "bust_magnet", "name": "Bust Magnet", "description": "Failed 6 or more days during a lost run.", "badge_text": "×6", "accent": "red", "tier": "rare"},
     {"id": "fastest_in_west", "name": "Fastest Cat in the West", "description": "Won a scenario in 15 days or fewer.", "badge_text": "15d", "accent": "pop", "tier": "challenge"},
     {"id": "untouchable", "name": "Untouchable", "description": "Won an entire run with 0 noise busts and 0 tower crashes.", "badge_text": "✓", "accent": "green", "tier": "challenge"},
-    {"id": "bouncer", "name": "Bouncer", "description": "Booted or door-kicked Roomba Cat 5+ times in one run.", "badge_text": "×5", "accent": "coral", "tier": "challenge"},
+    {"id": "ultimate_meowist", "name": "Ultimate Meowist Challenge", "description": "Won with a Cat Tower of 8 slots or fewer and a deck of 14 or fewer cats.", "badge_text": "8/14", "accent": "pop", "tier": "challenge"},
     {"id": "tiny_house", "name": "Tiny House", "description": "Won with a Cat Tower of 8 slots or fewer.", "badge_text": "8", "accent": "amber", "tier": "challenge"},
-    {"id": "skyscraper", "name": "Skyscraper", "description": "Upgraded your Cat Tower to 20 or more slots.", "badge_text": "20", "accent": "amber", "tier": "challenge"},
     {"id": "minimalist", "name": "Minimalist", "description": "Won with a lean deck of 14 or fewer cats.", "badge_text": "14", "accent": "green", "tier": "challenge"},
-    {"id": "cat_hoarder", "name": "Cat Hoarder", "description": "Finished a run with 25 or more cats in your deck.", "badge_text": "25", "accent": "purple", "tier": "challenge"},
+    {"id": "random_win_1", "name": "Wild Card", "description": "Beat a Random Scenario.", "badge_text": "1×", "accent": "pop", "tier": "challenge"},
+    {"id": "random_streak_5", "name": "Chaos Tamer", "description": "Win 5 consecutive Random Scenarios in a row.", "badge_text": "5×", "accent": "pop", "tier": "challenge"},
+    {"id": "random_streak_10", "name": "Master of Chaos", "description": "Win 10 consecutive Random Scenarios in a row.", "badge_text": "10×", "accent": "pop", "tier": "challenge"},
 ]
 BADGE_BY_ID: Dict[str, Dict[str, str]] = {b["id"]: b for b in BADGE_CATALOG}
 BADGE_ORDER: Dict[str, int] = {b["id"]: idx for idx, b in enumerate(BADGE_CATALOG)}
@@ -154,6 +158,10 @@ def _compute_player_progress_snapshot(
 
         won_cats_counter: Counter[str] = Counter()
         badges_counter: Counter[str] = Counter()
+        random_wins = 0
+        random_losses = 0
+        random_current_streak = 0
+        random_best_streak = 0
         total_wins = 0
         total_losses = 0
         total_pop_earned = 0
@@ -240,6 +248,18 @@ def _compute_player_progress_snapshot(
             if r.status in ("won", "lost"):
                 for bid in {str(b).strip().lower() for b in (r.badges_earned or []) if str(b).strip()}:
                     badges_counter[bid] += 1
+
+            if r.is_random:
+                if r.status == "won":
+                    random_wins += 1
+                    random_current_streak += 1
+                    if random_current_streak > random_best_streak:
+                        random_best_streak = random_current_streak
+                elif r.status == "lost":
+                    random_losses += 1
+                    random_current_streak = 0
+                elif r.status in ("restarted", "abandoned"):
+                    random_current_streak = 0
 
         preset_progress: List[Dict[str, Any]] = []
         scenarios_cleared = 0
@@ -426,6 +446,14 @@ def _compute_player_progress_snapshot(
             "won_cats": won_cats_list,
             "badges_earned": badges_list,
             "badges_total_count": int(sum(badges_counter.values())),
+            "challenges_seen_count": sum(1 for b in badges_list if b.get("tier") == "challenge"),
+            "challenges_total_count": sum(int(b.get("count", 0)) for b in badges_list if b.get("tier") == "challenge"),
+            "badges_only_seen_count": sum(1 for b in badges_list if b.get("tier") != "challenge"),
+            "badges_only_total_count": sum(int(b.get("count", 0)) for b in badges_list if b.get("tier") != "challenge"),
+            "random_wins": random_wins,
+            "random_losses": random_losses,
+            "random_current_streak": random_current_streak,
+            "random_best_streak": random_best_streak,
             "total_popularity_earned": total_pop_earned,
             "total_cash_earned": total_cash_earned,
             "best_pop_day": best_pop_day,
@@ -541,11 +569,15 @@ def public_single_player_stats(player_name: str, db: Session = Depends(get_db)) 
         )
 
     extra = details_by_rank.get(matched["rank"], {})
+    total_challenges_catalog = sum(1 for b in BADGE_CATALOG if b.get("tier") == "challenge")
+    total_badges_only_catalog = len(BADGE_CATALOG) - total_challenges_catalog
     return {
         "generated_at": now.isoformat(),
         "star_mastery_max_days": STAR_MASTERY_MAX_DAYS,
         "total_players": summary["total_players"],
         "total_badges_catalog": len(BADGE_CATALOG),
+        "total_challenges_catalog": total_challenges_catalog,
+        "total_badges_only_catalog": total_badges_only_catalog,
         "badge_catalog": BADGE_CATALOG,
         "scenarios": catalog,
         "player": {

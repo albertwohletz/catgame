@@ -8,6 +8,7 @@ const SAVE_PATH = "user://save_data.json"
 const SETTINGS_PATH = "user://settings.json"
 const CATALOGUE_PATH = "user://catalogue.json"
 const BADGES_PATH = "user://badges.json"
+const RANDOM_STATS_PATH = "user://random_stats.json"
 const NAME_PATH = "user://name.text"
 const CAT_PATH = "user://cat.text"
 
@@ -16,6 +17,15 @@ signal stats_synced
 var username = ""
 var won_cats: Dictionary = {}
 var earned_badges: Dictionary = {}
+var random_stats: Dictionary = {
+	"current_streak": 0,
+	"best_streak": 0,
+	"fast_streak": 0,
+	"best_fast_streak": 0,
+	"fastest_clear": -1,
+	"wins": 0,
+	"losses": 0,
+}
 var settings_data: Dictionary = {
 	"meow_freq": 3.0,
 	"master_volume": 1.0,
@@ -137,6 +147,7 @@ func _ready():
 	load_settings()
 	load_catalogue()
 	load_badges()
+	load_random_stats()
 
 func load_settings() -> void:
 	if FileAccess.file_exists(SETTINGS_PATH):
@@ -343,6 +354,68 @@ func get_discovered_badge_count() -> int:
 			count += 1
 	return count
 
+func load_random_stats() -> void:
+	random_stats = _default_scenario_stats()
+	if not FileAccess.file_exists(RANDOM_STATS_PATH):
+		return
+	var file = FileAccess.open(RANDOM_STATS_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed is Dictionary:
+		random_stats = {
+			"wins": int(parsed.get("wins", 0)),
+			"losses": int(parsed.get("losses", 0)),
+			"current_streak": int(parsed.get("current_streak", 0)),
+			"best_streak": int(parsed.get("best_streak", 0)),
+			"fast_streak": int(parsed.get("fast_streak", 0)),
+			"best_fast_streak": int(parsed.get("best_fast_streak", 0)),
+			"fastest_clear": int(parsed.get("fastest_clear", -1)),
+		}
+
+func save_random_stats() -> void:
+	var file = FileAccess.open(RANDOM_STATS_PATH, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(random_stats, "\t"))
+	file.close()
+
+func get_random_stats() -> Dictionary:
+	return random_stats
+
+func get_random_current_streak() -> int:
+	return int(random_stats.get("current_streak", 0))
+
+func get_random_best_streak() -> int:
+	return int(random_stats.get("best_streak", 0))
+
+func update_random_after_game(player_won: bool, clear_time: int = 0, break_streak_only: bool = false) -> void:
+	if break_streak_only:
+		random_stats["current_streak"] = 0
+		random_stats["fast_streak"] = 0
+		save_random_stats()
+		return
+	if player_won:
+		random_stats["wins"] = int(random_stats.get("wins", 0)) + 1
+		random_stats["current_streak"] = int(random_stats.get("current_streak", 0)) + 1
+		if random_stats["current_streak"] > int(random_stats.get("best_streak", 0)):
+			random_stats["best_streak"] = random_stats["current_streak"]
+		if clear_time > 0 and clear_time <= GameConstants.STAR_MASTERY_MAX_DAYS:
+			random_stats["fast_streak"] = int(random_stats.get("fast_streak", 0)) + 1
+			if random_stats["fast_streak"] > int(random_stats.get("best_fast_streak", 0)):
+				random_stats["best_fast_streak"] = random_stats["fast_streak"]
+		else:
+			random_stats["fast_streak"] = 0
+		var prev_fast: int = int(random_stats.get("fastest_clear", -1))
+		if clear_time > 0 and (prev_fast == -1 or clear_time < prev_fast):
+			random_stats["fastest_clear"] = clear_time
+	else:
+		random_stats["losses"] = int(random_stats.get("losses", 0)) + 1
+		random_stats["current_streak"] = 0
+		random_stats["fast_streak"] = 0
+	save_random_stats()
+
 func get_overall_stats() -> Dictionary:
 	var total_wins = 0
 	var total_losses = 0
@@ -529,6 +602,19 @@ func apply_remote_stats(data: Dictionary, replace_empty_names: bool = false) -> 
 				updated_cats[str(k)] = cnt
 		won_cats = updated_cats
 		save_catalogue()
+
+	var remote_random = data.get("random_stats", null)
+	if remote_random is Dictionary:
+		random_stats = {
+			"wins": int(remote_random.get("wins", 0)),
+			"losses": int(remote_random.get("losses", 0)),
+			"current_streak": int(remote_random.get("current_streak", 0)),
+			"best_streak": int(remote_random.get("best_streak", 0)),
+			"fast_streak": int(remote_random.get("fast_streak", 0)),
+			"best_fast_streak": int(remote_random.get("best_fast_streak", 0)),
+			"fastest_clear": int(remote_random.get("fastest_clear", -1)),
+		}
+		save_random_stats()
 
 	var remote_badges = data.get("earned_badges", null)
 	if remote_badges is Dictionary:

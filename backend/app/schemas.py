@@ -125,6 +125,7 @@ class PlayerStatsResponse(BaseModel):
     display_name: str
     cat_name: str
     scenarios: Dict[str, ScenarioStatsOut]
+    random_stats: ScenarioStatsOut = Field(default_factory=ScenarioStatsOut)
     won_cats: Dict[str, int]
     earned_badges: Dict[str, int] = Field(default_factory=dict)
 
@@ -152,6 +153,7 @@ class RecoverResponse(BaseModel):
 class RunStartRequest(BaseModel):
     scenario_id: int = Field(..., ge=0, le=MAX_SCENARIO_ID)
     scenario_code: str = ""
+    is_random: bool = False
     shop_cats: List[str] = Field(default_factory=list, max_length=32)
     platform: str = "unknown"
 

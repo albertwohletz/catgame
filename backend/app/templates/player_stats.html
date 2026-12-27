@@ -520,6 +520,23 @@
     .badge-card.accent-purple { background: #F6EEFE; border-color: #8B5CF6; }
     .badge-card.accent-coral, .badge-card.accent-red { background: #FFF0EE; border-color: #D9534F; }
 
+    .badge-card.challenge-earned {
+      background: linear-gradient(135deg, #FFF5C8 0%, #FFEC9E 100%);
+      border-color: #D48F00;
+      box-shadow: 0 3px 12px rgba(212, 143, 0, 0.24);
+    }
+
+    .badge-card.challenge-earned .badge-icon-tile,
+    .badge-card.challenge-earned .badge-count {
+      background: #FFE17D;
+      border-color: #C88700;
+      color: #8A5200;
+    }
+
+    .badge-card.challenge-earned .badge-tier {
+      color: #945A00;
+    }
+
     .badge-card.unseen {
       background: #EFE4D1;
       border-color: rgba(122, 75, 42, 0.24);
@@ -866,7 +883,11 @@
         const p = data.player;
         const masteryDays = data.star_mastery_max_days || 20;
         const totalPlayers = data.total_players || 1;
-        const totalCatalogBadges = data.total_badges_catalog || 28;
+        const catalogAll = data.badge_catalog || [];
+        const challengeCatalog = catalogAll.filter(b => b.tier === 'challenge');
+        const badgeCatalogOnly = catalogAll.filter(b => b.tier !== 'challenge');
+        const totalChallengeCatalog = data.total_challenges_catalog || challengeCatalog.length || 8;
+        const totalBadgeOnlyCatalog = data.total_badges_only_catalog || badgeCatalogOnly.length || 24;
 
         document.title = 'CatGame · ' + p.display_name + ' · Player Stats';
         document.getElementById('pageTitle').innerHTML =
@@ -914,24 +935,31 @@
           : '-';
         const totalTimeTxt = p.total_play_time_seconds > 0 ? formatDuration(p.total_play_time_seconds) : '-';
 
-        // Badges section: achieved on top (sorted by count desc), unachieved ghostly below
-        const earnedBadges = p.badges_earned || [];
-        const earnedIds = new Set(earnedBadges.map(b => b.id));
-        const catalogBadges = data.badge_catalog || [];
-        const unseenBadges = catalogBadges
-          .filter(b => !earnedIds.has(b.id))
-          .map(b => Object.assign({}, b, { count: 0 }));
-        const orderedBadges = earnedBadges.concat(unseenBadges);
-        let badgesInner = '';
-        if (orderedBadges.length > 0) {
-          badgesInner = '<div class="badges-grid">' + orderedBadges.map(b => {
+        // Separate Challenges and Badges: achieved on top (sorted by count desc), unachieved ghostly below
+        const allEarned = p.badges_earned || [];
+        const earnedChallenges = allEarned.filter(b => b.tier === 'challenge');
+        const earnedBadgesOnly = allEarned.filter(b => b.tier !== 'challenge');
+
+        function renderCollectionGrid(earnedList, catalogList, isChallengeGrid) {
+          const earnedIds = new Set(earnedList.map(b => b.id));
+          const unseenList = catalogList
+            .filter(b => !earnedIds.has(b.id))
+            .map(b => Object.assign({}, b, { count: 0 }));
+          const ordered = earnedList.concat(unseenList);
+          if (!ordered.length) {
+            return '<div class="empty-note">None available.</div>';
+          }
+          return '<div class="badges-grid">' + ordered.map(b => {
             const isSeen = (b.count || 0) > 0;
-            const cls = isSeen ? ('accent-' + esc(b.accent || 'amber')) : 'unseen';
+            const cls = isSeen
+              ? (isChallengeGrid ? 'challenge-earned' : ('accent-' + esc(b.accent || 'amber')))
+              : 'unseen';
+            const tierText = isChallengeGrid ? '&#9733; Challenge' : '&#9733; Badge';
             return (
               '<div class="badge-card ' + cls + '">' +
                 '<div class="badge-icon-tile">' + esc(b.badge_text || '★') + '</div>' +
                 '<div class="badge-body">' +
-                  '<div class="badge-tier">&#9733; ' + (b.tier === 'challenge' ? 'Challenge' : 'Badge') + '</div>' +
+                  '<div class="badge-tier">' + tierText + '</div>' +
                   '<div class="badge-name">' + esc(b.name) + '</div>' +
                   (b.description ? '<div class="badge-desc">' + esc(b.description) + '</div>' : '') +
                 '</div>' +
@@ -939,9 +967,17 @@
               '</div>'
             );
           }).join('') + '</div>';
-        } else {
-          badgesInner = '<div class="empty-note">No badges available.</div>';
         }
+
+        const challengesInner = renderCollectionGrid(earnedChallenges, challengeCatalog, true);
+        const badgesInner = renderCollectionGrid(earnedBadgesOnly, badgeCatalogOnly, false);
+        const chalSeen = p.challenges_seen_count != null ? p.challenges_seen_count : earnedChallenges.length;
+        const chalTotal = p.challenges_total_count != null ? p.challenges_total_count : earnedChallenges.reduce((s, b) => s + (b.count || 0), 0);
+        const badgeOnlySeen = p.badges_only_seen_count != null ? p.badges_only_seen_count : earnedBadgesOnly.length;
+        const badgeOnlyTotal = p.badges_only_total_count != null ? p.badges_only_total_count : earnedBadgesOnly.reduce((s, b) => s + (b.count || 0), 0);
+        const randomStreakSub = (p.random_best_streak > 0 || p.random_current_streak > 0)
+          ? (' &middot; Random Streak: ' + (p.random_current_streak || 0) + ' (Best: ' + (p.random_best_streak || 0) + ')')
+          : '';
 
         // Cat-alogue section
         const wonCats = p.won_cats || [];
@@ -1055,9 +1091,9 @@
               '<div class="kpi-sub">Total: ' + (p.total_popularity_earned || 0) + ' Pop · $' + (p.total_cash_earned || 0) + '</div>' +
             '</div>' +
             '<div class="kpi-card">' +
-              '<div class="kpi-label">Badges Seen</div>' +
-              '<div class="kpi-value purple">' + (p.badges_seen_count || 0) + ' / ' + totalCatalogBadges + '</div>' +
-              '<div class="kpi-sub">' + (p.badges_total_count || 0) + ' total earned</div>' +
+              '<div class="kpi-label">Challenges &amp; Badges</div>' +
+              '<div class="kpi-value purple">' + chalSeen + '/' + totalChallengeCatalog + ' &middot; ' + badgeOnlySeen + '/' + totalBadgeOnlyCatalog + '</div>' +
+              '<div class="kpi-sub">' + chalSeen + ' challenges &middot; ' + badgeOnlySeen + ' badges seen</div>' +
             '</div>' +
             '<div class="kpi-card">' +
               '<div class="kpi-label">Play Time</div>' +
@@ -1066,10 +1102,18 @@
             '</div>' +
           '</section>' +
 
-          '<section class="card">' +
+          '<section class="card" id="challengesCard">' +
+            '<div class="section-title-row">' +
+              '<h2 class="section-title">&#9733; Challenges</h2>' +
+              '<span class="section-sub">' + chalSeen + ' / ' + totalChallengeCatalog + ' completed &middot; ' + chalTotal + ' total' + randomStreakSub + '</span>' +
+            '</div>' +
+            challengesInner +
+          '</section>' +
+
+          '<section class="card" id="badgesCard">' +
             '<div class="section-title-row">' +
               '<h2 class="section-title">&#9733; End-Game Badges</h2>' +
-              '<span class="section-sub">' + (p.badges_seen_count || 0) + ' / ' + totalCatalogBadges + ' seen &middot; ' + (p.badges_total_count || 0) + ' total</span>' +
+              '<span class="section-sub">' + badgeOnlySeen + ' / ' + totalBadgeOnlyCatalog + ' seen &middot; ' + badgeOnlyTotal + ' total</span>' +
             '</div>' +
             badgesInner +
           '</section>' +
