@@ -520,6 +520,24 @@
     .badge-card.accent-purple { background: #F6EEFE; border-color: #8B5CF6; }
     .badge-card.accent-coral, .badge-card.accent-red { background: #FFF0EE; border-color: #D9534F; }
 
+    .badge-card.unseen {
+      background: #EFE4D1;
+      border-color: rgba(122, 75, 42, 0.24);
+      opacity: 0.56;
+      filter: grayscale(0.68);
+    }
+
+    .badge-card.unseen .badge-icon-tile,
+    .badge-card.unseen .badge-count {
+      background: #E5D8C2;
+      border-color: rgba(122, 75, 42, 0.2);
+      color: var(--muted);
+    }
+
+    .badge-card.unseen .badge-tier {
+      color: var(--muted);
+    }
+
     .badge-icon-tile {
       width: 50px;
       height: 50px;
@@ -896,23 +914,33 @@
           : '-';
         const totalTimeTxt = p.total_play_time_seconds > 0 ? formatDuration(p.total_play_time_seconds) : '-';
 
-        // Badges section
-        const badges = p.badges_earned || [];
+        // Badges section: achieved on top (sorted by count desc), unachieved ghostly below
+        const earnedBadges = p.badges_earned || [];
+        const earnedIds = new Set(earnedBadges.map(b => b.id));
+        const catalogBadges = data.badge_catalog || [];
+        const unseenBadges = catalogBadges
+          .filter(b => !earnedIds.has(b.id))
+          .map(b => Object.assign({}, b, { count: 0 }));
+        const orderedBadges = earnedBadges.concat(unseenBadges);
         let badgesInner = '';
-        if (badges.length > 0) {
-          badgesInner = '<div class="badges-grid">' + badges.map(b =>
-            '<div class="badge-card accent-' + esc(b.accent || 'amber') + '">' +
-              '<div class="badge-icon-tile">' + esc(b.badge_text || '★') + '</div>' +
-              '<div class="badge-body">' +
-                '<div class="badge-tier">&#9733; ' + (b.tier === 'milestone' ? 'Milestone' : 'Badge') + '</div>' +
-                '<div class="badge-name">' + esc(b.name) + '</div>' +
-                (b.description ? '<div class="badge-desc">' + esc(b.description) + '</div>' : '') +
-              '</div>' +
-              '<div class="badge-count">&times;' + esc(b.count) + '</div>' +
-            '</div>'
-          ).join('') + '</div>';
+        if (orderedBadges.length > 0) {
+          badgesInner = '<div class="badges-grid">' + orderedBadges.map(b => {
+            const isSeen = (b.count || 0) > 0;
+            const cls = isSeen ? ('accent-' + esc(b.accent || 'amber')) : 'unseen';
+            return (
+              '<div class="badge-card ' + cls + '">' +
+                '<div class="badge-icon-tile">' + esc(b.badge_text || '★') + '</div>' +
+                '<div class="badge-body">' +
+                  '<div class="badge-tier">&#9733; ' + (b.tier === 'milestone' ? 'Milestone' : 'Badge') + '</div>' +
+                  '<div class="badge-name">' + esc(b.name) + '</div>' +
+                  (b.description ? '<div class="badge-desc">' + esc(b.description) + '</div>' : '') +
+                '</div>' +
+                '<div class="badge-count">&times;' + esc(b.count || 0) + '</div>' +
+              '</div>'
+            );
+          }).join('') + '</div>';
         } else {
-          badgesInner = '<div class="empty-note">No end-game badges recorded yet. Finish runs on the latest version of CatGame to unlock and track badges!</div>';
+          badgesInner = '<div class="empty-note">No badges available.</div>';
         }
 
         // Cat-alogue section

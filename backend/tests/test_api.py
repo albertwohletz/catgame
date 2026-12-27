@@ -1079,6 +1079,7 @@ def test_public_single_player_stats_page_and_api(client: TestClient) -> None:
     data = api_res.json()
     assert data["total_players"] == 3
     assert data["total_badges_catalog"] == 27
+    assert len(data["badge_catalog"]) == 27
     p = data["player"]
     assert p["rank"] == 1
     assert p["display_name"] == "Al"

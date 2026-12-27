@@ -664,12 +664,27 @@ func _resolve_badge_icon_texture(meta: Dictionary) -> Texture2D:
 	return null
 
 func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelContainer:
+	var achieved: bool = earned_count > 0
 	var pal = _badge_palette(str(meta.get("accent", "amber")))
 	var card = PanelContainer.new()
 	card.name = "BadgeCard_" + str(meta.get("id", "unknown"))
+	card.set_meta("achieved", achieved)
 	card.custom_minimum_size = Vector2(506, 102)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 14, 2, 2, 12, 8))
+
+	var ghost_bg = Color("#EFE4D1")
+	var ghost_border = Color(0.48, 0.29, 0.16, 0.24)
+	var ghost_tile_bg = Color("#E5D8C2")
+	var ghost_tile_border = Color(0.48, 0.29, 0.16, 0.20)
+	var ghost_tag = Color(0.46, 0.36, 0.28, 0.58)
+	var ghost_title = Color(0.35, 0.25, 0.18, 0.64)
+	var ghost_desc = Color(0.45, 0.36, 0.29, 0.58)
+	var ghost_icon_mod = Color(0.58, 0.52, 0.46, 0.46)
+
+	if achieved:
+		card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 14, 2, 2, 12, 8))
+	else:
+		card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(ghost_bg, ghost_border, 14, 2, 0, 12, 8))
 
 	var hbox = HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 12)
@@ -678,7 +693,18 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 	var tile = PanelContainer.new()
 	tile.custom_minimum_size = Vector2(66, 66)
 	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tile.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["tile"], pal["border"], 12, 2, 0, 4, 4))
+	tile.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_panel_style(
+			pal["tile"] if achieved else ghost_tile_bg,
+			pal["border"] if achieved else ghost_tile_border,
+			12,
+			2,
+			0,
+			4,
+			4
+		)
+	)
 	var tex: Texture2D = _resolve_badge_icon_texture(meta)
 	if tex != null:
 		var tr = TextureRect.new()
@@ -687,6 +713,8 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if not achieved:
+			tr.modulate = ghost_icon_mod
 		tile.add_child(tr)
 	else:
 		var bl = Label.new()
@@ -695,7 +723,7 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 		bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		bl.add_theme_color_override("font_color", pal["tag"])
+		bl.add_theme_color_override("font_color", pal["tag"] if achieved else ghost_tag)
 		bl.add_theme_font_size_override("font_size", 22)
 		tile.add_child(bl)
 	hbox.add_child(tile)
@@ -708,7 +736,7 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 
 	var tier_lbl = Label.new()
 	tier_lbl.text = "★ BADGE" if str(meta.get("tier", "rare")) == "rare" else "★ MILESTONE"
-	tier_lbl.add_theme_color_override("font_color", pal["tag"])
+	tier_lbl.add_theme_color_override("font_color", pal["tag"] if achieved else ghost_tag)
 	tier_lbl.add_theme_font_size_override("font_size", 12)
 	mid.add_child(tier_lbl)
 
@@ -717,7 +745,7 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 	title_lbl.name = "BadgeNameLabel"
 	title_lbl.text = name_str
 	title_lbl.clip_text = true
-	title_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	title_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK if achieved else ghost_title)
 	title_lbl.add_theme_font_size_override("font_size", 17 if name_str.length() >= 22 else 20)
 	mid.add_child(title_lbl)
 
@@ -725,7 +753,7 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 	desc_lbl.name = "BadgeDescLabel"
 	desc_lbl.text = str(meta.get("description", ""))
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	desc_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED if achieved else ghost_desc)
 	desc_lbl.add_theme_font_size_override("font_size", 14)
 	mid.add_child(desc_lbl)
 
@@ -733,13 +761,24 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 	count_pill.name = "CountPill"
 	count_pill.custom_minimum_size = Vector2(64, 42)
 	count_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	count_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["tile"], pal["border"], 12, 2, 0, 10, 4))
+	count_pill.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_panel_style(
+			pal["tile"] if achieved else ghost_tile_bg,
+			pal["border"] if achieved else ghost_tile_border,
+			12,
+			2,
+			0,
+			10,
+			4
+		)
+	)
 	var count_lbl = Label.new()
 	count_lbl.name = "CountLabel"
 	count_lbl.text = "×%d" % earned_count
 	count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	count_lbl.add_theme_color_override("font_color", pal["tag"])
+	count_lbl.add_theme_color_override("font_color", pal["tag"] if achieved else ghost_tag)
 	count_lbl.add_theme_font_size_override("font_size", 20)
 	count_pill.add_child(count_lbl)
 	hbox.add_child(count_pill)
@@ -763,6 +802,7 @@ func _refresh_badges_tab() -> void:
 		order_index[bid] = i
 
 	var discovered: Array[Dictionary] = []
+	var discovered_ids: Dictionary = {}
 	var total_times: int = 0
 	for raw_id in earned_map.keys():
 		var bid: String = str(raw_id).strip_edges().to_lower()
@@ -770,6 +810,7 @@ func _refresh_badges_tab() -> void:
 		if cnt <= 0:
 			continue
 		total_times += cnt
+		discovered_ids[bid] = true
 		var meta: Dictionary
 		if catalog_by_id.has(bid):
 			meta = catalog_by_id[bid]
@@ -801,18 +842,25 @@ func _refresh_badges_tab() -> void:
 	if is_instance_valid(_tab_badges_btn):
 		_tab_badges_btn.text = "★ Badges (%d)" % disc_count if disc_count > 0 else "★ Badges"
 
+	# Show achieved badges on top, then all unachieved badges below in ghostly form
 	for entry in discovered:
 		_badges_grid.add_child(_make_badge_collection_card(entry["meta"], int(entry["count"])))
+	for meta in catalog:
+		var bid: String = str(meta["id"])
+		if not discovered_ids.has(bid):
+			_badges_grid.add_child(_make_badge_collection_card(meta, 0))
 
 	if _active_tab == ProfileTab.BADGES:
 		if total_times > disc_count:
 			_catalogue_header.text = "Badges: %d / %d Seen  ·  %d Total" % [disc_count, total_catalog, total_times]
 		else:
 			_catalogue_header.text = "Badges: %d / %d Seen" % [disc_count, total_catalog]
-		_empty_badges_lbl.visible = disc_count == 0
+		_empty_badges_lbl.visible = false
 		_empty_filter_lbl.visible = false
 	else:
 		_empty_badges_lbl.visible = false
+	if is_instance_valid(_badges_scroll):
+		_badges_scroll.scroll_vertical = 0
 	if is_instance_valid(_badges_scroll):
 		_badges_scroll.scroll_vertical = 0
 

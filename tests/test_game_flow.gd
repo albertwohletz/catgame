@@ -1695,11 +1695,16 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "7 Total")
 
 	var bgrid: GridContainer = pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").find_child("BadgesGrid", true, false)
-	assert_eq(bgrid.get_child_count(), 4, "Badges grid renders only discovered badges (4)")
-	assert_eq(bgrid.get_child(0).name, "BadgeCard_bustin_feel_good", "Highest-count badge sorts first")
+	assert_eq(bgrid.get_child_count(), 27, "Badges grid renders all 27 catalog badges (achieved on top, ghostly unachieved below)")
+	assert_eq(bgrid.get_child(0).name, "BadgeCard_bustin_feel_good", "Highest-count achieved badge sorts first")
+	assert_true(bool(bgrid.get_child(0).get_meta("achieved")), "Top badge is marked achieved")
 	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×3")
 	assert_eq(bgrid.get_child(1).name, "BadgeCard_scaredy_cat")
+	assert_true(bool(bgrid.get_child(1).get_meta("achieved")))
 	assert_eq(bgrid.get_child(1).find_child("CountLabel", true, false).text, "×2")
+	assert_true(bool(bgrid.get_child(3).get_meta("achieved")), "4th badge is still achieved")
+	assert_false(bool(bgrid.get_child(4).get_meta("achieved")), "5th badge is the first ghostly unachieved badge below achieved ones")
+	assert_eq(bgrid.get_child(4).find_child("CountLabel", true, false).text, "×0")
 
 	# Switch back to Cat-alogue tab
 	pm.get_node("ProfilePanel/TabCatalogueButton").emit_signal("pressed")
@@ -1708,12 +1713,14 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_true(pm.get_node("ProfilePanel/FilterAllButton").visible)
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Cat-alogue: Won with 2 /")
 
-	# Empty state when 0 badges discovered
+	# When 0 badges discovered, all 27 badges render in ghostly state
 	sm.reset()
 	pm.set_active_tab(pm.ProfileTab.BADGES)
 	await wait_frames(1)
-	assert_eq(bgrid.get_child_count(), 0)
-	assert_true(pm.get_node("ProfilePanel/CollectionFrame/EmptyBadgesLabel").visible, "EmptyBadgesLabel shows when 0 badges seen")
+	assert_eq(bgrid.get_child_count(), 27, "All 27 badges still render ghostly when 0 seen")
+	assert_false(bool(bgrid.get_child(0).get_meta("achieved")))
+	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×0")
+	assert_false(pm.get_node("ProfilePanel/CollectionFrame/EmptyBadgesLabel").visible)
 
 	sm.reset()
 	bc.reset()

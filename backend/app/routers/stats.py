@@ -545,6 +545,7 @@ def public_single_player_stats(player_name: str, db: Session = Depends(get_db)) 
         "star_mastery_max_days": STAR_MASTERY_MAX_DAYS,
         "total_players": summary["total_players"],
         "total_badges_catalog": len(BADGE_CATALOG),
+        "badge_catalog": BADGE_CATALOG,
         "scenarios": catalog,
         "player": {
             **matched,
