@@ -387,6 +387,34 @@
       font-style: italic;
     }
 
+    a.player-link {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    a.player-link:hover {
+      color: var(--pop-dark);
+      text-decoration: underline;
+    }
+
+    .detail-profile-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 10px;
+      border: 2px solid var(--wood);
+      background: #FFF3DC;
+      color: var(--wood-dark);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .detail-profile-link:hover {
+      background: #FFE8BE;
+    }
+
     .live-dot {
       width: 9px;
       height: 9px;
@@ -789,6 +817,11 @@
           const targetCls = p.active_now ? ' live' : (p.scenarios_mastered === p.total_presets ? ' done' : '');
           const wrLabel = p.win_rate != null ? (p.win_rate.toFixed(0) + '% WR') : (p.total_runs + (p.total_runs === 1 ? ' run' : ' runs'));
 
+          const profileHref = p.is_named ? ('/stats/' + encodeURIComponent(p.display_name)) : '';
+          const nameMarkup = p.is_named
+            ? ('<a class="player-link" href="' + profileHref + '" onclick="event.stopPropagation()">' + esc(p.display_name) + '</a>')
+            : ('<span>' + esc(p.display_name) + '</span>');
+
           htmlParts.push(
             '<tr class="player-row' + (isOpen ? ' expanded' : '') + '" data-key="' + rowKey + '">' +
               '<td class="rank-cell' + rankClass + '">' + rankNum + '</td>' +
@@ -796,7 +829,7 @@
                 '<div class="player-name-box">' +
                   '<div class="player-name-line' + (p.is_named ? '' : ' anon') + '">' +
                     (p.active_now ? '<span class="live-dot" title="Currently playing"></span>' : '') +
-                    '<span>' + esc(p.display_name) + '</span>' +
+                    nameMarkup +
                   '</div>' +
                   (p.cat_name ? '<div class="cat-sub">Cat: ' + esc(p.cat_name) + '</div>' : '') +
                 '</div>' +
@@ -841,13 +874,19 @@
             ? ('Custom Scenarios: ' + p.custom_wins + ' wins in ' + p.custom_runs + (p.custom_runs === 1 ? ' run' : ' runs') + (p.custom_fastest_clear ? (' · Best: ' + p.custom_fastest_clear + 'd') : ''))
             : 'No Custom Scenario runs yet';
 
+          const detailRight =
+            '<span style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+              '<span style="font-weight:500;color:var(--muted);">' + esc(customSummary) + '</span>' +
+              (profileHref ? ('<a class="detail-profile-link" href="' + profileHref + '">Full Stats Page &rarr;</a>') : '') +
+            '</span>';
+
           htmlParts.push(
             '<tr class="detail-row' + (isOpen ? ' open' : '') + '" data-detail="' + rowKey + '">' +
               '<td colspan="8">' +
                 '<div class="detail-box">' +
                   '<div class="detail-header">' +
                     '<span>' + esc(p.display_name) + (p.cat_name ? (' &amp; ' + esc(p.cat_name)) : '') + ' · ' + p.total_runs + (p.total_runs === 1 ? ' total run' : ' total runs') + '</span>' +
-                    '<span style="font-weight:500;color:var(--muted);">' + esc(customSummary) + '</span>' +
+                    detailRight +
                   '</div>' +
                   '<div class="detail-grid">' + detailTiles + '</div>' +
                 '</div>' +

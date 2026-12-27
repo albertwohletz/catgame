@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CatGame · __PLAYER_TITLE__ · Player Stats</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --sand: #DEC7A7;
+      --sand-deep: #D1B48E;
+      --cream: #FFF7E8;
+      --cream-alt: #F6E9D2;
+      --cream-warm: #FCEFD7;
+      --cream-detail: #FAF0DD;
+      --wood: #7A4B2A;
+      --wood-dark: #4A2C1A;
+      --ink: #2E1D12;
+      --muted: #6E5442;
+      --pop: #F5C542;
+      --pop-dark: #9E6B00;
+      --cash: #2ECC71;
+      --cash-dark: #157A3D;
+      --coral: #E04848;
+      --coral-dark: #9F2020;
+      --purple-dark: #6D28D9;
+      --border-soft: rgba(122, 75, 42, 0.24);
+      --shadow: 0 8px 24px rgba(74, 44, 26, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Comfortaa", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top center, #EAD7BC 0%, var(--sand) 65%, var(--sand-deep) 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .page-wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+
+    /* Top Header */
+    header.hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .brand-eyebrow a {
+      color: var(--wood-dark);
+      text-decoration: none;
+    }
+
+    .brand-eyebrow a:hover {
+      text-decoration: underline;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 3vw, 2.15rem);
+      color: var(--wood-dark);
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand .subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.9rem;
+      text-decoration: none;
+      cursor: pointer;
+      border: 3px solid var(--wood);
+      background: #FFF3DC;
+      color: var(--wood-dark);
+      box-shadow: 0 3px 0 rgba(74, 44, 26, 0.25);
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .btn:hover { background: #FFE8BE; transform: translateY(-1px); }
+    .btn:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(74, 44, 26, 0.25); }
+
+    .btn.primary {
+      background: #2EB866;
+      border-color: #1A6E3C;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(10, 48, 22, 0.45);
+    }
+    .btn.primary:hover { background: #38CE75; }
+
+    /* Cards */
+    .card {
+      background: var(--cream);
+      border: 3px solid var(--wood);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .card.flush {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .section-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 1.12rem;
+      color: var(--wood-dark);
+    }
+
+    .section-sub {
+      font-size: 0.84rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Main Showcase Strip (mirrors /stats expanded row) */
+    .player-summary-strip {
+      background: var(--cream-warm);
+      padding: 18px 22px;
+      border-bottom: 2px solid var(--border-soft);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .strip-identity {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 190px;
+    }
+
+    .rank-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 54px;
+      padding: 6px 10px;
+      border-radius: 14px;
+      background: rgba(255, 247, 232, 0.9);
+      border: 2px solid var(--border-soft);
+    }
+
+    .rank-badge .rank-num {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--muted);
+      line-height: 1.1;
+    }
+
+    .rank-badge.rank-1 { border-color: #C78E00; background: #FFF8DF; }
+    .rank-badge.rank-1 .rank-num { color: #B47B00; }
+    .rank-badge.rank-2 .rank-num { color: #6E5442; }
+    .rank-badge.rank-3 .rank-num { color: #9C5A2B; }
+
+    .rank-badge .rank-of {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .player-name-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .player-name-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 1.22rem;
+      color: var(--wood-dark);
+    }
+
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--cash);
+      box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.28);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .cat-sub {
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .strip-progress {
+      min-width: 220px;
+      flex: 1 1 230px;
+      max-width: 300px;
+    }
+
+    .progress-counts {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .chip-cleared {
+      color: var(--cash-dark);
+      background: rgba(46, 204, 113, 0.14);
+      border: 1px solid rgba(21, 122, 61, 0.25);
+      border-radius: 999px;
+      padding: 3px 9px;
+    }
+
+    .chip-mastered {
+      color: var(--pop-dark);
+      background: rgba(245, 197, 66, 0.22);
+      border: 1px solid rgba(158, 107, 0, 0.28);
+      border-radius: 999px;
+      padding: 3px 9px;
+    }
+
+    .prog-bar {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: #EADCC5;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .prog-fill-cleared {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: var(--cash);
+      border-radius: 999px;
+    }
+
+    .prog-fill-mastered {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: var(--pop);
+      border-radius: 999px;
+    }
+
+    .target-text {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .target-text.live { color: var(--cash-dark); font-weight: 700; }
+    .target-text.done { color: var(--pop-dark); font-weight: 700; }
+
+    /* Scenario Pills */
+    .sc-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .sc-pill {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      line-height: 1;
+      border: 2px solid transparent;
+      cursor: default;
+      flex-shrink: 0;
+    }
+
+    .sc-pill .sc-mark {
+      font-size: 0.64rem;
+      margin-top: 1px;
+    }
+
+    .sc-pill.mastered {
+      background: linear-gradient(180deg, #FFE47A 0%, #F5C542 100%);
+      border-color: #B47B00;
+      color: #4A2C1A;
+      box-shadow: 0 2px 4px rgba(180, 123, 0, 0.22);
+    }
+
+    .sc-pill.cleared {
+      background: linear-gradient(180deg, #6CE39E 0%, #2ECC71 100%);
+      border-color: #157A3D;
+      color: #0D3B1E;
+    }
+
+    .sc-pill.attempted {
+      background: #F6DFC1;
+      border-color: #C79256;
+      color: #6B4118;
+    }
+
+    .sc-pill.unplayed {
+      background: #EFE4D1;
+      border-color: rgba(122, 75, 42, 0.22);
+      color: rgba(110, 84, 66, 0.55);
+    }
+
+    .strip-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 20px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.25;
+    }
+
+    .metric-main {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--wood-dark);
+      white-space: nowrap;
+    }
+
+    .metric-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .wl-wins { color: var(--cash-dark); font-weight: 700; }
+    .wl-losses { color: var(--coral-dark); font-weight: 700; }
+
+    /* Scenario Grid Section (exact match to /stats detail subpage) */
+    .detail-box {
+      background: var(--cream-detail);
+      padding: 18px 22px 22px;
+    }
+
+    .detail-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
+      color: var(--wood-dark);
+      font-weight: 700;
+    }
+
+    .detail-header .custom-meta {
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .detail-tile {
+      background: var(--cream);
+      border: 2px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+
+    .detail-tile.mastered { border-color: #C78E00; background: #FFF8DF; }
+    .detail-tile.cleared { border-color: #2EB866; background: #F0FBF4; }
+    .detail-tile.attempted { border-color: #C79256; background: #FDF3E4; }
+
+    .detail-tile-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 700;
+      color: var(--wood-dark);
+      margin-bottom: 5px;
+    }
+
+    .detail-tile-meta {
+      color: var(--muted);
+      font-size: 0.77rem;
+      line-height: 1.45;
+    }
+
+    /* Career KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--cream);
+      border: 3px solid var(--wood);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--wood-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-value.green { color: var(--cash-dark); }
+    .kpi-value.gold { color: var(--pop-dark); }
+    .kpi-value.purple { color: var(--purple-dark); }
+
+    .kpi-sub {
+      font-size: 0.79rem;
+      color: var(--muted);
+    }
+
+    /* Badges Grid */
+    .badges-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .badge-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      border: 2px solid #D97706;
+      background: #FFF4E0;
+    }
+
+    .badge-card.accent-pop { background: #FFF8E1; border-color: #D99B16; }
+    .badge-card.accent-cash, .badge-card.accent-green { background: #ECFBF1; border-color: #2E9E5B; }
+    .badge-card.accent-purple { background: #F6EEFE; border-color: #8B5CF6; }
+    .badge-card.accent-coral, .badge-card.accent-red { background: #FFF0EE; border-color: #D9534F; }
+
+    .badge-icon-tile {
+      width: 50px;
+      height: 50px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1rem;
+      flex-shrink: 0;
+      border: 2px solid rgba(0, 0, 0, 0.14);
+      background: rgba(255, 255, 255, 0.65);
+      color: var(--wood-dark);
+    }
+
+    .badge-body {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .badge-tier {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #B45309;
+    }
+
+    .badge-card.accent-cash .badge-tier,
+    .badge-card.accent-green .badge-tier { color: var(--cash-dark); }
+    .badge-card.accent-purple .badge-tier { color: var(--purple-dark); }
+    .badge-card.accent-coral .badge-tier,
+    .badge-card.accent-red .badge-tier { color: var(--coral-dark); }
+    .badge-card.accent-pop .badge-tier { color: var(--pop-dark); }
+
+    .badge-name {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--wood-dark);
+      margin: 1px 0 2px;
+    }
+
+    .badge-desc {
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .badge-count {
+      padding: 6px 11px;
+      border-radius: 11px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.72);
+      border: 2px solid rgba(0, 0, 0, 0.12);
+      color: var(--wood-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Cat-alogue Pills */
+    .cat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #F0FBF4;
+      border: 2px solid rgba(46, 184, 102, 0.45);
+      font-size: 0.83rem;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .cat-pill .cat-cnt {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #1E6B40;
+      color: #FFF7E8;
+      font-size: 0.73rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Recent Runs Table */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 2px solid var(--border-soft);
+      background: #FFFCF6;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    thead th {
+      background: var(--wood);
+      color: #FFF7E8;
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 0.75rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    thead th.num { text-align: right; }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(122, 75, 42, 0.14);
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+
+    tbody td {
+      padding: 10px 12px;
+      vertical-align: middle;
+    }
+
+    td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .status-chip.won-star { background: #FFF2C2; color: #8A5A00; border: 1px solid #C78E00; }
+    .status-chip.won { background: #E3F9EC; color: var(--cash-dark); border: 1px solid #2EB866; }
+    .status-chip.lost { background: #FDEAEA; color: var(--coral-dark); border: 1px solid #E04848; }
+    .status-chip.in_progress { background: #E8F4FD; color: #1A5C8A; border: 1px solid #4A9FD6; }
+    .status-chip.restarted, .status-chip.abandoned { background: #EFE4D1; color: var(--muted); border: 1px solid var(--border-soft); }
+
+    .pop-num { color: var(--pop-dark); font-weight: 700; }
+    .cash-num { color: var(--cash-dark); font-weight: 700; }
+
+    .empty-note {
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 8px 2px;
+    }
+
+    .state-card {
+      text-align: center;
+      padding: 48px 24px;
+    }
+
+    .state-card h2 {
+      margin: 0 0 8px;
+      color: var(--wood-dark);
+    }
+
+    .state-card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+    }
+
+    footer.foot {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 16px;
+    }
+
+    footer.foot a {
+      color: var(--wood-dark);
+      font-weight: 700;
+    }
+
+    @media (max-width: 1060px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .page-wrap { padding: 14px 10px 36px; }
+      .card { padding: 14px 12px; border-radius: 16px; }
+      .player-summary-strip { padding: 14px; }
+      .detail-box { padding: 14px; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .badges-grid { grid-template-columns: 1fr; }
+      .metric-item { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <header class="hero">
+      <div class="brand">
+        <div class="brand-eyebrow">
+          <a href="/stats">&larr; All Players</a>
+          <span>&middot;</span>
+          <span>CatGame Stats</span>
+        </div>
+        <h1 id="pageTitle">__PLAYER_TITLE__</h1>
+        <div class="subtitle" id="updatedLabel">Loading player stats...</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="copyLinkBtn" type="button">Copy Link</button>
+        <button class="btn" id="refreshBtn" type="button">Refresh</button>
+        <a class="btn primary" href="/">Play CatGame &rarr;</a>
+      </div>
+    </header>
+
+    <div id="contentRoot">
+      <section class="card state-card">
+        <h2>Loading player stats...</h2>
+        <p>Fetching live progress from CatGame.</p>
+      </section>
+    </div>
+
+    <footer class="foot">
+      <a href="/stats">View All Players</a> &middot; <a href="/">Play CatGame</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const TARGET_PLAYER_NAME = __PLAYER_NAME_JSON__;
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function relativeTime(iso) {
+        if (!iso) return '-';
+        const ts = Date.parse(iso);
+        if (Number.isNaN(ts)) return '-';
+        const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diffSec < 60) return 'Just now';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return diffMin + 'm ago';
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return diffHr + 'h ago';
+        const diffDay = Math.floor(diffHr / 24);
+        if (diffDay < 30) return diffDay + 'd ago';
+        return new Date(ts).toLocaleDateString();
+      }
+
+      function formatDuration(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        if (s < 60) return s + 's';
+        const m = Math.floor(s / 60);
+        const remS = s % 60;
+        if (m < 60) return m + 'm ' + (remS < 10 ? '0' : '') + remS + 's';
+        const h = Math.floor(m / 60);
+        const remM = m % 60;
+        return h + 'h ' + remM + 'm';
+      }
+
+      function statusMark(status) {
+        if (status === 'mastered') return '★';
+        if (status === 'cleared') return '✓';
+        if (status === 'attempted') return '•';
+        return '–';
+      }
+
+      function scenarioTooltip(sc) {
+        const parts = [sc.full_name + ' [' + sc.difficulty + ']'];
+        if (sc.status === 'mastered') {
+          parts.push('Mastered ★ (best: ' + sc.fastest_clear + ' days)');
+        } else if (sc.status === 'cleared') {
+          parts.push('Cleared ✓ (best: ' + (sc.fastest_clear || '?') + ' days)');
+        } else if (sc.status === 'attempted') {
+          parts.push('Attempted (' + sc.attempts + (sc.attempts === 1 ? ' run' : ' runs') + ', no win yet)');
+        } else {
+          parts.push('Not played yet');
+        }
+        if (sc.wins > 0 || sc.losses > 0) {
+          parts.push(sc.wins + 'W / ' + sc.losses + 'L · Best streak: ' + sc.best_streak);
+        }
+        return parts.join('\n');
+      }
+
+      function runStatusChip(run, masteryDays) {
+        if (run.status === 'won') {
+          if (run.days_played > 0 && run.days_played <= masteryDays) {
+            return '<span class="status-chip won-star">&#9733; Won</span>';
+          }
+          return '<span class="status-chip won">&#10003; Won</span>';
+        }
+        if (run.status === 'lost') return '<span class="status-chip lost">Lost</span>';
+        if (run.status === 'in_progress') return '<span class="status-chip in_progress">Playing</span>';
+        if (run.status === 'restarted') return '<span class="status-chip restarted">Restarted</span>';
+        return '<span class="status-chip abandoned">' + esc(run.status) + '</span>';
+      }
+
+      function renderNotFound(name) {
+        document.title = 'CatGame · Player Not Found';
+        document.getElementById('pageTitle').textContent = name || 'Player Not Found';
+        document.getElementById('updatedLabel').textContent = 'No matching player profile found';
+        document.getElementById('contentRoot').innerHTML =
+          '<section class="card state-card">' +
+            '<h2>Player &ldquo;' + esc(name) + '&rdquo; not found</h2>' +
+            '<p>Make sure the player has set their leaderboard name in CatGame and finished or started at least one run.</p>' +
+            '<a class="btn primary" href="/stats">&larr; Browse All Players</a>' +
+          '</section>';
+      }
+
+      function renderPlayer(data) {
+        const p = data.player;
+        const masteryDays = data.star_mastery_max_days || 20;
+        const totalPlayers = data.total_players || 1;
+        const totalCatalogBadges = data.total_badges_catalog || 27;
+
+        document.title = 'CatGame · ' + p.display_name + ' · Player Stats';
+        document.getElementById('pageTitle').innerHTML =
+          (p.active_now ? '<span class="live-dot" title="Currently playing"></span>' : '') +
+          '<span>' + esc(p.display_name) + '</span>';
+        document.getElementById('updatedLabel').textContent =
+          (p.cat_name ? ('Cat: ' + p.cat_name + ' · ') : '') +
+          'Rank #' + p.rank + ' of ' + totalPlayers + ' · Updated ' + new Date().toLocaleTimeString();
+
+        const clearedPct = Math.round((p.scenarios_cleared / p.total_presets) * 100);
+        const masteredPct = Math.round((p.scenarios_mastered / p.total_presets) * 100);
+        const rankClass = p.rank <= 3 ? (' rank-' + p.rank) : '';
+        const targetCls = p.active_now ? ' live' : (p.scenarios_mastered === p.total_presets ? ' done' : '');
+        const wrLabel = p.win_rate != null ? (p.win_rate.toFixed(0) + '% WR') : (p.total_runs + (p.total_runs === 1 ? ' run' : ' runs'));
+
+        const pillsHtml = p.preset_progress.map(sc =>
+          '<span class="sc-pill ' + esc(sc.status) + '" title="' + esc(scenarioTooltip(sc)) + '">' +
+            '<span>' + sc.num + '</span>' +
+            '<span class="sc-mark">' + statusMark(sc.status) + '</span>' +
+          '</span>'
+        ).join('');
+
+        const detailTiles = p.preset_progress.map(sc => {
+          const bestTxt = sc.fastest_clear ? ('Best: ' + sc.fastest_clear + 'd') : (sc.attempts > 0 ? (sc.attempts + (sc.attempts === 1 ? ' try' : ' tries')) : 'Unplayed');
+          const wlTxt = (sc.wins > 0 || sc.losses > 0) ? (sc.wins + 'W / ' + sc.losses + 'L · Streak ' + sc.best_streak) : sc.difficulty;
+          return (
+            '<div class="detail-tile ' + esc(sc.status) + '">' +
+              '<div class="detail-tile-top">' +
+                '<span>' + esc(sc.num + '. ' + sc.name) + '</span>' +
+                '<span>' + statusMark(sc.status) + '</span>' +
+              '</div>' +
+              '<div class="detail-tile-meta">' + esc(bestTxt) + '<br/>' + esc(wlTxt) + '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        const customSummary = p.custom_runs > 0
+          ? ('Custom Scenarios: ' + p.custom_wins + ' ' + (p.custom_wins === 1 ? 'win' : 'wins') + ' in ' + p.custom_runs + (p.custom_runs === 1 ? ' run' : ' runs') + (p.custom_fastest_clear ? (' · Best: ' + p.custom_fastest_clear + 'd') : ''))
+          : 'No Custom Scenario runs yet';
+
+        const fastestWinVal = p.fastest_overall_win ? (p.fastest_overall_win.days + ' days') : '-';
+        const fastestWinSub = p.fastest_overall_win ? p.fastest_overall_win.scenario_name : 'No wins logged yet';
+        const bestDayVal = (p.best_pop_day > 0 || p.best_cash_day > 0)
+          ? (p.best_pop_day + ' Pop · $' + p.best_cash_day)
+          : '-';
+        const totalTimeTxt = p.total_play_time_seconds > 0 ? formatDuration(p.total_play_time_seconds) : '-';
+
+        // Badges section
+        const badges = p.badges_earned || [];
+        let badgesInner = '';
+        if (badges.length > 0) {
+          badgesInner = '<div class="badges-grid">' + badges.map(b =>
+            '<div class="badge-card accent-' + esc(b.accent || 'amber') + '">' +
+              '<div class="badge-icon-tile">' + esc(b.badge_text || '★') + '</div>' +
+              '<div class="badge-body">' +
+                '<div class="badge-tier">&#9733; ' + (b.tier === 'milestone' ? 'Milestone' : 'Badge') + '</div>' +
+                '<div class="badge-name">' + esc(b.name) + '</div>' +
+                (b.description ? '<div class="badge-desc">' + esc(b.description) + '</div>' : '') +
+              '</div>' +
+              '<div class="badge-count">&times;' + esc(b.count) + '</div>' +
+            '</div>'
+          ).join('') + '</div>';
+        } else {
+          badgesInner = '<div class="empty-note">No end-game badges recorded yet. Finish runs on the latest version of CatGame to unlock and track badges!</div>';
+        }
+
+        // Cat-alogue section
+        const wonCats = p.won_cats || [];
+        let catsInner = '';
+        if (wonCats.length > 0) {
+          catsInner = '<div class="cat-pills">' + wonCats.map(c =>
+            '<span class="cat-pill">' +
+              '<span>' + esc(c.name) + '</span>' +
+              '<span class="cat-cnt">&times;' + esc(c.wins) + '</span>' +
+            '</span>'
+          ).join('') + '</div>';
+        } else {
+          catsInner = '<div class="empty-note">No winning cats recorded yet.</div>';
+        }
+
+        // Recent runs section
+        const recentRuns = p.recent_runs || [];
+        let runsInner = '';
+        if (recentRuns.length > 0) {
+          const runRows = recentRuns.map(r =>
+            '<tr>' +
+              '<td><strong>' + esc(r.scenario_name) + '</strong></td>' +
+              '<td>' + runStatusChip(r, masteryDays) + '</td>' +
+              '<td class="num">' + (r.days_played > 0 ? (r.days_played + 'd') : '-') + (r.days_failed > 0 ? (' <span style="color:var(--muted);font-size:0.76rem;">(' + r.days_failed + ' fail)</span>') : '') + '</td>' +
+              '<td class="num">' + (r.final_tower_size > 0 ? (r.final_tower_size + ' slots') : '-') + (r.deck_size > 0 ? (' · ' + r.deck_size + ' cats') : '') + '</td>' +
+              '<td class="num"><span class="pop-num">' + r.total_popularity + ' Pop</span> · <span class="cash-num">$' + r.total_cash + '</span></td>' +
+              '<td class="num" title="' + esc(r.played_at || '') + '">' + esc(relativeTime(r.played_at)) + '</td>' +
+            '</tr>'
+          ).join('');
+          runsInner =
+            '<div class="table-wrap"><table>' +
+              '<thead><tr>' +
+                '<th>Scenario</th>' +
+                '<th>Result</th>' +
+                '<th class="num">Days</th>' +
+                '<th class="num">Tower / Deck</th>' +
+                '<th class="num">Totals</th>' +
+                '<th class="num">When</th>' +
+              '</tr></thead>' +
+              '<tbody>' + runRows + '</tbody>' +
+            '</table></div>';
+        } else {
+          runsInner = '<div class="empty-note">No runs logged yet.</div>';
+        }
+
+        document.getElementById('contentRoot').innerHTML =
+          '<section class="card flush">' +
+            '<div class="player-summary-strip">' +
+              '<div class="strip-identity">' +
+                '<div class="rank-badge' + rankClass + '">' +
+                  '<span class="rank-num">#' + p.rank + '</span>' +
+                  '<span class="rank-of">of ' + totalPlayers + '</span>' +
+                '</div>' +
+                '<div class="player-name-box">' +
+                  '<div class="player-name-line">' +
+                    (p.active_now ? '<span class="live-dot" title="Currently playing"></span>' : '') +
+                    '<span>' + esc(p.display_name) + '</span>' +
+                  '</div>' +
+                  (p.cat_name ? '<div class="cat-sub">Cat: ' + esc(p.cat_name) + '</div>' : '') +
+                '</div>' +
+              '</div>' +
+              '<div class="strip-progress">' +
+                '<div class="progress-counts">' +
+                  '<span class="chip-cleared">' + p.scenarios_cleared + ' / ' + p.total_presets + ' &#10003;</span>' +
+                  '<span class="chip-mastered">' + p.scenarios_mastered + ' / ' + p.total_presets + ' &#9733;</span>' +
+                '</div>' +
+                '<div class="prog-bar" title="' + p.scenarios_cleared + ' cleared, ' + p.scenarios_mastered + ' mastered">' +
+                  '<div class="prog-fill-cleared" style="width:' + clearedPct + '%;"></div>' +
+                  '<div class="prog-fill-mastered" style="width:' + masteredPct + '%;"></div>' +
+                '</div>' +
+                '<div class="target-text' + targetCls + '">' + esc(p.current_target) + '</div>' +
+              '</div>' +
+              '<div class="sc-strip">' + pillsHtml + '</div>' +
+              '<div class="strip-metrics">' +
+                '<div class="metric-item">' +
+                  '<span class="metric-main"><span class="wl-wins">' + p.wins + 'W</span> / <span class="wl-losses">' + p.losses + 'L</span></span>' +
+                  '<span class="metric-sub">' + esc(wrLabel) + '</span>' +
+                '</div>' +
+                '<div class="metric-item">' +
+                  '<span class="metric-main">' + (p.best_streak > 0 ? ('&#9733; ' + p.best_streak) : '-') + '</span>' +
+                  '<span class="metric-sub">Best Streak</span>' +
+                '</div>' +
+                '<div class="metric-item">' +
+                  '<span class="metric-main">' + p.cats_won_count + ' cats</span>' +
+                  '<span class="metric-sub">Cat-alogue</span>' +
+                '</div>' +
+                '<div class="metric-item" title="' + esc(p.last_played_at || '') + '">' +
+                  '<span class="metric-main">' + esc(relativeTime(p.last_played_at)) + '</span>' +
+                  '<span class="metric-sub">Last Active</span>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="detail-box">' +
+              '<div class="detail-header">' +
+                '<span>' + esc(p.display_name) + (p.cat_name ? (' &amp; ' + esc(p.cat_name)) : '') + ' &middot; ' + p.total_runs + (p.total_runs === 1 ? ' total run' : ' total runs') + '</span>' +
+                '<span class="custom-meta">' + esc(customSummary) + '</span>' +
+              '</div>' +
+              '<div class="detail-grid">' + detailTiles + '</div>' +
+            '</div>' +
+          '</section>' +
+
+          '<section class="kpi-grid" aria-label="Player Career Highlights">' +
+            '<div class="kpi-card">' +
+              '<div class="kpi-label">Fastest Clear</div>' +
+              '<div class="kpi-value gold">' + esc(fastestWinVal) + '</div>' +
+              '<div class="kpi-sub">' + esc(fastestWinSub) + '</div>' +
+            '</div>' +
+            '<div class="kpi-card">' +
+              '<div class="kpi-label">Best Single Day</div>' +
+              '<div class="kpi-value green">' + esc(bestDayVal) + '</div>' +
+              '<div class="kpi-sub">Total: ' + (p.total_popularity_earned || 0) + ' Pop · $' + (p.total_cash_earned || 0) + '</div>' +
+            '</div>' +
+            '<div class="kpi-card">' +
+              '<div class="kpi-label">Badges Seen</div>' +
+              '<div class="kpi-value purple">' + (p.badges_seen_count || 0) + ' / ' + totalCatalogBadges + '</div>' +
+              '<div class="kpi-sub">' + (p.badges_total_count || 0) + ' total earned</div>' +
+            '</div>' +
+            '<div class="kpi-card">' +
+              '<div class="kpi-label">Play Time</div>' +
+              '<div class="kpi-value">' + esc(totalTimeTxt) + '</div>' +
+              '<div class="kpi-sub">Across ' + p.total_runs + (p.total_runs === 1 ? ' run' : ' runs') + '</div>' +
+            '</div>' +
+          '</section>' +
+
+          '<section class="card">' +
+            '<div class="section-title-row">' +
+              '<h2 class="section-title">&#9733; End-Game Badges</h2>' +
+              '<span class="section-sub">' + (p.badges_seen_count || 0) + ' / ' + totalCatalogBadges + ' seen &middot; ' + (p.badges_total_count || 0) + ' total</span>' +
+            '</div>' +
+            badgesInner +
+          '</section>' +
+
+          '<section class="card">' +
+            '<div class="section-title-row">' +
+              '<h2 class="section-title">Cat-alogue (Winning Cats)</h2>' +
+              '<span class="section-sub">' + wonCats.length + (wonCats.length === 1 ? ' cat' : ' cats') + ' on winning decks</span>' +
+            '</div>' +
+            catsInner +
+          '</section>' +
+
+          '<section class="card">' +
+            '<div class="section-title-row">' +
+              '<h2 class="section-title">Recent Runs</h2>' +
+              '<span class="section-sub">Latest ' + recentRuns.length + ' of ' + p.total_runs + '</span>' +
+            '</div>' +
+            runsInner +
+          '</section>';
+      }
+
+      async function loadPlayer() {
+        const btn = document.getElementById('refreshBtn');
+        btn.disabled = true;
+        btn.textContent = 'Refreshing...';
+        try {
+          const url = '/v1/stats/players/' + encodeURIComponent(TARGET_PLAYER_NAME);
+          const res = await fetch(url, { cache: 'no-store' });
+          if (res.status === 404) {
+            renderNotFound(TARGET_PLAYER_NAME);
+            return;
+          }
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          renderPlayer(data);
+        } catch (err) {
+          document.getElementById('contentRoot').innerHTML =
+            '<section class="card state-card">' +
+              '<h2>Could not load stats</h2>' +
+              '<p>' + esc(err.message) + '</p>' +
+              '<a class="btn" href="/stats">&larr; Back to All Players</a>' +
+            '</section>';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Refresh';
+        }
+      }
+
+      document.getElementById('refreshBtn').addEventListener('click', loadPlayer);
+      document.getElementById('copyLinkBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('copyLinkBtn');
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = 'Copy Link'; }, 1800);
+        } catch (_) {
+          btn.textContent = 'Copy URL';
+          setTimeout(() => { btn.textContent = 'Copy Link'; }, 1800);
+        }
+      });
+
+      loadPlayer();
+    })();
+  </script>
+</body>
+</html>

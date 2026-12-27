@@ -1023,6 +1023,103 @@ def test_public_player_progress_stats_page_and_api(client: TestClient) -> None:
     assert "1. Classic Cat House" in bob_row["current_target"]
 
 
+def test_public_single_player_stats_page_and_api(client: TestClient) -> None:
+    al = _register(client, display_name="Al", cat_name="Rain + Churchie")
+    bob = _register(client, display_name="Bob Cat", cat_name="Noodle")
+    anon = _register(client, display_name="")
+
+    def _finish(player: dict, sid: int, status_val: str, days_played: int, deck: list[str], badges: list[str] | None = None, code: str = "") -> None:
+        s = client.post(
+            "/v1/runs",
+            headers={"X-Player-Token": player["token"]},
+            json={"scenario_id": sid, "scenario_code": code},
+        )
+        assert s.status_code == 201, s.text
+        rid = s.json()["run_id"]
+        f = client.post(
+            f"/v1/runs/{rid}/finish",
+            headers={"X-Player-Token": player["token"]},
+            json={
+                "status": status_val,
+                "days_played": days_played,
+                "days_failed": 0 if status_val == "won" else 4,
+                "final_tower_size": 18,
+                "final_deck": deck,
+                "total_popularity": 210,
+                "total_cash": 140,
+                "best_pop_day": 36,
+                "best_cash_day": 22,
+                "time_seconds": 420,
+                "winning_stars": 4 if status_val == "won" else 0,
+                "badges_earned": badges or [],
+            },
+        )
+        assert f.status_code == 200, f.text
+
+    _finish(al, 0, "won", 19, ["Chill Cat", "Fortune Cat", "Party Cat"], ["untouchable", "scaredy_cat"])
+    _finish(al, 11, "won", 15, ["Chill Cat", "DJ Cat", "Party Cat"], ["untouchable", "speedrunner"])
+    _finish(al, 6, "lost", 25, ["Chill Cat"], ["so_close"], code="6CFU-GB4HT")
+    _finish(bob, 0, "won", 22, ["Chill Cat", "Party Cat"], ["risk_taker"])
+    _finish(anon, 0, "won", 18, ["Chill Cat"], ["untouchable"])
+
+    # Case-insensitive HTML page returns 200 and embeds canonical player name
+    html_res = client.get("/stats/al")
+    assert html_res.status_code == 200
+    assert "Al" in html_res.text
+    assert "/v1/stats/players/" in html_res.text
+
+    # Trailing slash on /stats/ redirects cleanly
+    slash_res = client.get("/stats/", follow_redirects=False)
+    assert slash_res.status_code == 307
+    assert slash_res.headers["location"] == "/stats"
+
+    # Case-insensitive API lookup returns rich player profile with rank, scenarios, badges, cats, and recent runs
+    api_res = client.get("/v1/stats/players/al")
+    assert api_res.status_code == 200, api_res.text
+    data = api_res.json()
+    assert data["total_players"] == 3
+    assert data["total_badges_catalog"] == 27
+    p = data["player"]
+    assert p["rank"] == 1
+    assert p["display_name"] == "Al"
+    assert p["cat_name"] == "Rain + Churchie"
+    assert p["scenarios_cleared"] == 2
+    assert p["scenarios_mastered"] == 2
+    assert p["wins"] == 2
+    assert p["losses"] == 1
+    assert p["custom_runs"] == 1
+    assert p["custom_wins"] == 0
+    assert p["fastest_overall_win"]["days"] == 15
+    assert p["best_pop_day"] == 36
+    assert p["best_cash_day"] == 22
+    assert p["badges_seen_count"] == 4
+    assert p["badges_total_count"] == 5
+    assert p["badges_earned"][0]["id"] == "untouchable"
+    assert p["badges_earned"][0]["count"] == 2
+    assert p["won_cats"][0]["name"] == "Chill Cat"
+    assert p["won_cats"][0]["wins"] == 2
+    assert len(p["recent_runs"]) == 3
+    assert len(p["preset_progress"]) == 10
+
+    # Privacy check: never expose recovery codes, tokens, or player IDs
+    raw_json = json.dumps(data)
+    assert al["recovery_code"] not in raw_json
+    assert "recovery_code" not in raw_json
+    assert "player_id" not in raw_json
+
+    # URL-encoded names with spaces work cleanly
+    space_res = client.get("/v1/stats/players/Bob%20Cat")
+    assert space_res.status_code == 200
+    assert space_res.json()["player"]["display_name"] == "Bob Cat"
+
+    # Unknown and anonymous players return 404 (and HTML page still renders friendly not-found view with 404 status)
+    assert client.get("/v1/stats/players/NobodyHere").status_code == 404
+    assert client.get("/v1/stats/players/Anonymous%20Cat").status_code == 404
+    missing_html = client.get("/stats/NobodyHere")
+    assert missing_html.status_code == 404
+    assert "NobodyHere" in missing_html.text
+
+
 def test_rate_limiter_enforces_limits(client: TestClient) -> None:
     os.environ["RATE_LIMIT_ENABLED"] = "true"
     get_settings.cache_clear()
