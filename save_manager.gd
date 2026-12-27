@@ -7,6 +7,7 @@ const GameConstants = preload("res://game_constants.gd")
 const SAVE_PATH = "user://save_data.json"
 const SETTINGS_PATH = "user://settings.json"
 const CATALOGUE_PATH = "user://catalogue.json"
+const BADGES_PATH = "user://badges.json"
 const NAME_PATH = "user://name.text"
 const CAT_PATH = "user://cat.text"
 
@@ -14,6 +15,7 @@ signal stats_synced
 
 var username = ""
 var won_cats: Dictionary = {}
+var earned_badges: Dictionary = {}
 var settings_data: Dictionary = {
 	"meow_freq": 3.0,
 	"master_volume": 1.0,
@@ -134,6 +136,7 @@ func _ready():
 	load_stats()
 	load_settings()
 	load_catalogue()
+	load_badges()
 
 func load_settings() -> void:
 	if FileAccess.file_exists(SETTINGS_PATH):
@@ -291,6 +294,54 @@ func get_cat_win_count(cat_name: String) -> int:
 
 func has_won_with_cat(cat_name: String) -> bool:
 	return get_cat_win_count(cat_name) > 0
+
+func load_badges() -> void:
+	if not FileAccess.file_exists(BADGES_PATH):
+		earned_badges = {}
+		return
+	var file = FileAccess.open(BADGES_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed is Dictionary:
+		earned_badges = {}
+		for k in parsed.keys():
+			var cnt = int(parsed[k])
+			if cnt > 0:
+				earned_badges[str(k).strip_edges().to_lower()] = cnt
+
+func save_badges() -> void:
+	var file = FileAccess.open(BADGES_PATH, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(earned_badges, "\t"))
+	file.close()
+
+func record_earned_badges(badge_ids: Array) -> void:
+	var unique_ids: Dictionary = {}
+	for raw in badge_ids:
+		var bid = str(raw).strip_edges().to_lower()
+		if not bid.is_empty():
+			unique_ids[bid] = true
+	if unique_ids.is_empty():
+		return
+	for bid in unique_ids.keys():
+		earned_badges[bid] = int(earned_badges.get(bid, 0)) + 1
+	save_badges()
+
+func get_earned_badges() -> Dictionary:
+	return earned_badges
+
+func get_badge_count(badge_id: String) -> int:
+	return int(earned_badges.get(badge_id.strip_edges().to_lower(), 0))
+
+func get_discovered_badge_count() -> int:
+	var count: int = 0
+	for k in earned_badges.keys():
+		if int(earned_badges[k]) > 0:
+			count += 1
+	return count
 
 func get_overall_stats() -> Dictionary:
 	var total_wins = 0
@@ -478,6 +529,16 @@ func apply_remote_stats(data: Dictionary, replace_empty_names: bool = false) -> 
 				updated_cats[str(k)] = cnt
 		won_cats = updated_cats
 		save_catalogue()
+
+	var remote_badges = data.get("earned_badges", null)
+	if remote_badges is Dictionary:
+		var updated_badges: Dictionary = {}
+		for k in remote_badges.keys():
+			var cnt = int(remote_badges[k])
+			if cnt > 0:
+				updated_badges[str(k).strip_edges().to_lower()] = cnt
+		earned_badges = updated_badges
+		save_badges()
 
 	if data.has("display_name"):
 		var remote_user = str(data.get("display_name", "")).strip_edges()

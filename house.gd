@@ -150,11 +150,26 @@ func open_door():
 		return
 
 	var was_peeked: bool = (next_cat != null)
+	var has_noise_outside: bool = calculate_trouble_chance() > 0
+	if not has_noise_outside:
+		for out_cat in cats_outside:
+			if out_cat != null and out_cat.is_quantum():
+				has_noise_outside = true
+				break
 	var was_risky_draw: bool = (
 		starting_trouble == GameConstants.MAX_NOISE - 1
 		and not was_peeked
 		and calculate_trouble_chance() > 0
 	)
+	var was_scaredy_disqualifier: bool = false
+	if starting_trouble == GameConstants.MAX_NOISE - 1:
+		if not was_peeked:
+			was_scaredy_disqualifier = has_noise_outside
+		elif next_cat != null:
+			was_scaredy_disqualifier = (
+				next_cat.get_enter_noise_delta(starting_trouble) > 0
+				or next_cat.is_quantum()
+			)
 	var cat = get_next_cat()
 	clear_next_cat()
 	
@@ -212,8 +227,11 @@ func open_door():
 		extra_cat(2, cat_in_house)
 		cat.ability_used = true
 
-	if run_stats != null and was_risky_draw:
-		run_stats.record_risky_draw(noise_after < GameConstants.MAX_NOISE and not house_full)
+	if run_stats != null:
+		if was_risky_draw:
+			run_stats.record_risky_draw(noise_after < GameConstants.MAX_NOISE and not house_full)
+		elif was_scaredy_disqualifier:
+			run_stats.record_noise_two_risky_admit()
 
 	_play_entry_passive_animations(cat, cat_in_house, starting_trouble > 0)
 	

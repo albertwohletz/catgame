@@ -594,6 +594,7 @@ func _finish_run_async(status: String, summary: Dictionary) -> void:
 		"days_failed": int(summary.get("days_failed", 0)),
 		"final_tower_size": int(summary.get("final_tower_size", 5)),
 		"final_deck": summary.get("final_deck", []),
+		"badges_earned": summary.get("badges_earned", []),
 		"total_popularity": int(summary.get("total_popularity", 0)),
 		"total_cash": int(summary.get("total_cash", 0)),
 		"best_pop_day": int(summary.get("best_pop_day", 0)),

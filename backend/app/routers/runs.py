@@ -223,6 +223,7 @@ def finish_run(
     run.days_failed = req.days_failed
     run.final_tower_size = req.final_tower_size
     run.final_deck = req.final_deck
+    run.badges_earned = req.badges_earned
     run.total_popularity = req.total_popularity
     run.total_cash = req.total_cash
     run.best_pop_day = req.best_pop_day

@@ -118,6 +118,7 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
         for sid in range(MAX_SCENARIO_ID + 1)
     }
     won_cats: Counter[str] = Counter()
+    earned_badges: Counter[str] = Counter()
 
     for r in runs:
         key = str(r.scenario_id)
@@ -151,6 +152,8 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
             st["losses"] += 1
             st["current_streak"] = 0
             st["fast_streak"] = 0
+        for bid in {str(b).strip().lower() for b in (r.badges_earned or []) if str(b).strip()}:
+            earned_badges[bid] += 1
 
     db.commit()
     return PlayerStatsResponse(
@@ -159,6 +162,7 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
         cat_name=player.cat_name,
         scenarios={k: ScenarioStatsOut(**v) for k, v in scenarios.items()},
         won_cats={k: int(v) for k, v in sorted(won_cats.items())},
+        earned_badges={k: int(v) for k, v in sorted(earned_badges.items())},
     )
 
 

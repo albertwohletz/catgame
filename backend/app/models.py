@@ -77,6 +77,7 @@ class Run(Base):
     days_failed: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     final_tower_size: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=5)
     final_deck: Mapped[List[str]] = mapped_column(JSONType, nullable=False, default=list)
+    badges_earned: Mapped[List[str]] = mapped_column(JSONType, nullable=False, default=list)
     total_popularity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_cash: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     best_pop_day: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

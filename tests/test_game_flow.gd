@@ -31,6 +31,7 @@ func get_tests() -> Array[String]:
 		"test_leaderboard_streaks_tab_switching_and_custom_layout",
 		"test_victory_mvps_highlights_and_timeline_header_layout",
 		"test_end_game_badges_victory_and_game_over",
+		"test_profile_modal_badges_tab_and_db_sync",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -1363,7 +1364,8 @@ func test_victory_mvps_highlights_and_timeline_header_layout() -> void:
 	# Verify Victory screen renders MVP cards, Highlights, and unclipped timeline subtitle
 	for day_i in range(1, 23):
 		var busted = day_i in [3, 11, 12, 15]
-		rs.record_day_house(day_i, 0 if busted else (10 + day_i), 0 if busted else (5 + day_i), busted, day_i == 22)
+		var reason = "overflow" if day_i == 12 else ("noise" if busted else "")
+		rs.record_day_house(day_i, 0 if busted else (10 + day_i), 0 if busted else (5 + day_i), busted, day_i == 22, "", 0, reason)
 		if day_i <= 15:
 			rs.record_day_shop(day_i, [load_cat_copy("fortune_cat")], 1)
 	var WinScene = preload("res://win_game.tscn")
@@ -1383,6 +1385,9 @@ func test_victory_mvps_highlights_and_timeline_header_layout() -> void:
 	assert_eq(wg.get_node("HighlightsBox").get_child_count(), 3, "Victory screen renders 3 applicable highlights")
 
 	var sv = wg.get_node("StatsView")
+	assert_contains(sv.build_day_tooltip_text(2), "× BUSTED", "Noise bust day tooltip displays BUSTED")
+	assert_contains(sv.build_day_tooltip_text(11), "× CRASHED", "Tower overflow day tooltip displays CRASHED")
+	assert_false(sv.build_day_tooltip_text(11).contains("BUSTED"), "Tower overflow day tooltip does not say BUSTED")
 	var sub_lbl: Label = sv.get_node("HeaderBar/TitleRow/SubtitleLabel")
 	var legend_box: Control = sv.get_node("HeaderBar/LegendBox")
 	assert_contains(sub_lbl.text, "15 Cats Bought", "Timeline subtitle contains Cats Bought")
@@ -1439,20 +1444,29 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	assert_eq(str(bh[0]["name"]), "Bustin' Makes Me Feel Good")
 	assert_true(bh[0]["cat"] != null and str(bh[0]["cat"].name) == "Ghostbuster Cat", "Bustin' badge uses Ghostbuster Cat portrait")
 
-	# 3. Deduplication: Nine Lives suppresses redundant Risked Busting stat card; milestones capped at 1 slot
+	# 3. Deduplication: Risk Taker (4-8 streak) upgrades to Nine Lives (9+ streak); both suppress Risked Busting card
 	var rs_dedup = RunStats.new()
 	rs_dedup.days = 14
 	rs_dedup.days_failed = 0
 	rs_dedup.cat_tower_size = 21
-	for i in range(4):
+	for i in range(8):
 		rs_dedup.record_risky_draw(true)
 	rs_dedup.record_ability_use(knife)
 	rs_dedup.record_cat_booted(roomba)
+	var dh8_ids: Array[String] = []
+	for item in rs_dedup.get_victory_highlights(3):
+		dh8_ids.append(str(item["id"]))
+	assert_true(dh8_ids.has("risk_taker"), "4-8 consecutive risky survivals grants Risk Taker")
+	assert_false(dh8_ids.has("nine_lives"), "8 consecutive risky survivals is not enough for Nine Lives")
+	assert_false(dh8_ids.has("risked_busting"), "Risk Taker suppresses duplicate Risked Busting card")
+	rs_dedup.record_risky_draw(true) # 9th in a row upgrades to Nine Lives!
 	var dh = rs_dedup.get_victory_highlights(3)
 	var dh_ids: Array[String] = []
 	for item in dh:
 		dh_ids.append(str(item["id"]))
-	assert_true(dh_ids.has("nine_lives"), "4 consecutive risky survivals grants Nine Lives")
+	assert_true(dh_ids.has("nine_lives"), "9 consecutive risky survivals upgrades to Nine Lives")
+	assert_contains(str(dh[0].get("tooltip", "")), "Made 9 risky draws at 2/3 Noise and survived 9 of them", "Nine Lives hover tooltip explains total risky draws and survivals")
+	assert_false(dh_ids.has("risk_taker"), "Nine Lives replaces Risk Taker at 9+ streak")
 	assert_false(dh_ids.has("risked_busting"), "Nine Lives suppresses duplicate Risked Busting card")
 	assert_true(dh_ids.has("ability_mvp"))
 	assert_true(dh_ids.has("most_booted"))
@@ -1463,6 +1477,7 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	rs_mile.days_failed = 0
 	rs_mile.cat_tower_size = 8
 	rs_mile.cats.assign([knife, roomba])
+	rs_mile.record_risky_draw(true)
 	rs_mile.record_ability_use(knife)
 	rs_mile.record_cat_booted(roomba)
 	var mh = rs_mile.get_victory_highlights(3)
@@ -1470,6 +1485,46 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	assert_eq(str(mh[0]["id"]), "untouchable")
 	assert_eq(str(mh[1]["kind"]), "stat", "Second slot stays a stat highlight when only milestones triggered")
 	assert_eq(str(mh[2]["kind"]), "stat")
+
+	# Scaredy Cat badge: never admitted a cat at 2/3 Noise while noise cats remained
+	var rs_scared = RunStats.new()
+	rs_scared.days = 18
+	rs_scared.days_failed = 0
+	rs_scared.record_ability_use(knife)
+	var sh = rs_scared.get_victory_highlights(3)
+	assert_eq(str(sh[0]["id"]), "scaredy_cat", "Zero risky 2-noise draws awards Scaredy Cat")
+	assert_eq(str(sh[0]["name"]), "Scaredy Cat")
+	assert_true(sh[0].get("icon_texture", null) is Texture2D, "Scaredy Cat uses sweating cat icon")
+
+	# Live House check: admitting a cat at 2/3 Noise with NO noisy cats outside keeps Scaredy Cat eligible
+	var HouseSceneScared = preload("res://house.tscn")
+	var safe_rs = RunStats.new()
+	safe_rs.days = 18
+	var h_safe = HouseSceneScared.instantiate()
+	var sr1 = load_cat_copy("troublemaker_cat")
+	var sr2 = load_cat_copy("troublemaker_cat")
+	var chill_safe = load_cat_copy("chill_cat")
+	h_safe.cat_resources.assign([sr1, sr2, chill_safe])
+	h_safe.cat_tower_size = 5
+	h_safe.run_stats = safe_rs
+	h_safe.score_animation_delay = 0.01
+	tree.root.add_child(h_safe)
+	await wait_frames(1)
+	for c_in in [sr1, sr2]:
+		h_safe.next_cat = c_in
+		h_safe.cats_outside.erase(c_in)
+		h_safe.open_door()
+	assert_eq(h_safe.trouble, 2)
+	# Only chill_cat remains outside (0 noisy cats left!) -> admitting it does NOT void Scaredy Cat
+	h_safe.next_cat = null
+	h_safe.open_door()
+	assert_eq(safe_rs.risky_draws_attempted, 0)
+	assert_eq(safe_rs.noise_two_risky_admits, 0, "Admitting at 2 Noise with 0 noisy cats outside keeps Scaredy Cat")
+	var safe_rare_ids: Array[String] = []
+	for b in safe_rs._evaluate_end_badges(true)["rare"]:
+		safe_rare_ids.append(str(b["id"]))
+	assert_true(safe_rare_ids.has("scaredy_cat"), "Scaredy Cat still earned after drawing at 2 Noise with no noisy cats remaining")
+	await free_node(h_safe)
 
 	# 4. Cat-specific novel badges: Over 9000, Quantum Cursed/Blessed, Identity Crisis, Overcaffeinated, Paparazzi, Debt Collector
 	var rs_novel = RunStats.new()
@@ -1536,6 +1591,28 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	assert_true(bbar.has_node("Badge_so_close"), "GameOver renders So Close! badge")
 	assert_true(bbar.has_node("Badge_shook_too_hard"), "GameOver renders Shook Too Hard badge")
 	assert_true(bbar.has_node("Badge_bust_magnet"), "GameOver renders Bust Magnet badge")
+	var sc_badge = bbar.get_node("Badge_so_close")
+	sc_badge.emit_signal("mouse_entered")
+	var go_tip = go.get_node("StatsGraphCard/StatsView/StatsTooltip")
+	assert_true(go_tip.visible, "Hovering a GameOver badge shows its hover tooltip")
+	assert_contains(go_tip.get_node("RichTextLabel").text, "So Close!")
+	sc_badge.emit_signal("mouse_exited")
+	assert_false(go_tip.visible, "Mouse exit hides GameOver badge tooltip")
+
+	# Verify Victory badge hover tooltip shows description on hover
+	var WinSceneTip = preload("res://win_game.tscn")
+	var wg_tip = WinSceneTip.instantiate()
+	tree.root.add_child(wg_tip)
+	wg_tip.set_stats(rs_dedup)
+	await wait_frames(2)
+	var nl_card = wg_tip.get_node("HighlightsBox/Highlight_nine_lives")
+	nl_card.emit_signal("mouse_entered")
+	var win_tip = wg_tip.get_node("BadgeTooltip")
+	assert_true(win_tip.visible, "Hovering a Victory badge shows BadgeTooltip")
+	assert_contains(win_tip.get_node("RichTextLabel").text, "Made 9 risky draws at 2/3 Noise and survived 9 of them")
+	nl_card.emit_signal("mouse_exited")
+	assert_false(win_tip.visible, "Mouse exit hides Victory BadgeTooltip")
+	await free_node(wg_tip)
 
 	var rs_plain_loss = RunStats.new()
 	rs_plain_loss.days = 25
@@ -1548,3 +1625,96 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	sm.reset()
 	bc.reset()
 	await free_node(go)
+
+
+func test_profile_modal_badges_tab_and_db_sync() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+
+	# 1. Verify winning via Main records earned badges into SaveManager and sends them to backend finish_run
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(1)
+	var avail: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("party_cat")]
+	main._on_start_game_start_game(avail)
+	await wait_frames(1)
+	main.day = 15
+	main.win_game()
+	await wait_frames(2)
+
+	assert_true(sm.get_badge_count("untouchable") >= 1, "Zero-bust win records Untouchable badge in SaveManager")
+	assert_true(sm.get_badge_count("speedrunner") >= 1, "Day-15 win records Speedrunner badge in SaveManager")
+	assert_true(sm.get_badge_count("scaredy_cat") >= 1, "Zero-risk win records Scaredy Cat badge in SaveManager")
+	assert_eq(bc.finished_runs.size(), 1)
+	var sent_badges: Array = bc.finished_runs[0]["summary"].get("badges_earned", [])
+	assert_true(sent_badges.has("untouchable"), "finish_run summary includes earned badges for DB persistence")
+	await free_node(main)
+
+	# 2. Verify DB-first stats sync updates SaveManager.earned_badges and renders in ProfileModal Badges tab
+	sm.reset()
+	bc.reset()
+	bc.remote_stats_response = {
+		"display_name": "BadgeCollector",
+		"cat_name": "Churchie",
+		"scenarios": {"0": {"wins": 3, "losses": 1, "current_streak": 2, "best_streak": 2, "fastest_clear": 15}},
+		"won_cats": {"Chill Cat": 3, "Fortune Cat": 2},
+		"earned_badges": {
+			"bustin_feel_good": 3,
+			"scaredy_cat": 2,
+			"nine_lives": 1,
+			"mew_miracle": 1,
+		},
+	}
+
+	var gs = GameSelectScene.instantiate()
+	tree.root.add_child(gs)
+	await wait_frames(3)
+	assert_eq(sm.get_badge_count("bustin_feel_good"), 3, "DB sync populates earned_badges counts")
+	assert_eq(sm.get_badge_count("scaredy_cat"), 2)
+	assert_eq(sm.get_discovered_badge_count(), 4)
+
+	gs.open_profile()
+	await wait_frames(1)
+	var pm = gs.profile_modal
+
+	# Starts on Cat-alogue tab with filter buttons visible
+	assert_true(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible, "Profile opens on Cat-alogue tab")
+	assert_false(pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").visible)
+	assert_true(pm.get_node("ProfilePanel/FilterAllButton").visible)
+	assert_contains(pm.get_node("ProfilePanel/TabBadgesButton").text, "Badges (4)")
+
+	# Switch to Badges tab -> hides Cat-alogue filters, shows only discovered badges sorted by count desc
+	pm.get_node("ProfilePanel/TabBadgesButton").emit_signal("pressed")
+	await wait_frames(1)
+	assert_false(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
+	assert_true(pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").visible)
+	assert_false(pm.get_node("ProfilePanel/FilterAllButton").visible, "Cat-alogue filters hide on Badges tab")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Badges: 4 / 27 Seen")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "7 Total")
+
+	var bgrid: GridContainer = pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").find_child("BadgesGrid", true, false)
+	assert_eq(bgrid.get_child_count(), 4, "Badges grid renders only discovered badges (4)")
+	assert_eq(bgrid.get_child(0).name, "BadgeCard_bustin_feel_good", "Highest-count badge sorts first")
+	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×3")
+	assert_eq(bgrid.get_child(1).name, "BadgeCard_scaredy_cat")
+	assert_eq(bgrid.get_child(1).find_child("CountLabel", true, false).text, "×2")
+
+	# Switch back to Cat-alogue tab
+	pm.get_node("ProfilePanel/TabCatalogueButton").emit_signal("pressed")
+	await wait_frames(1)
+	assert_true(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
+	assert_true(pm.get_node("ProfilePanel/FilterAllButton").visible)
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Cat-alogue: Won with 2 /")
+
+	# Empty state when 0 badges discovered
+	sm.reset()
+	pm.set_active_tab(pm.ProfileTab.BADGES)
+	await wait_frames(1)
+	assert_eq(bgrid.get_child_count(), 0)
+	assert_true(pm.get_node("ProfilePanel/CollectionFrame/EmptyBadgesLabel").visible, "EmptyBadgesLabel shows when 0 badges seen")
+
+	sm.reset()
+	bc.reset()
+	await free_node(gs)

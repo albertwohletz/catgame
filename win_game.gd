@@ -4,6 +4,7 @@ const GameConstants = preload("res://game_constants.gd")
 const UIStyle = preload("res://ui_style.gd")
 const CatInHouseScript = preload("res://cat_in_house.gd")
 const RunStatsGraphScript = preload("res://run_stats_graph.gd")
+const CatTooltipScene = preload("res://cat_tooltip.tscn")
 
 var run_stats
 var _stats_view: Control = null
@@ -13,6 +14,8 @@ var _mvp_section_lbl: Label = null
 var _mvp_box: VBoxContainer = null
 var _highlights_section_lbl: Label = null
 var _highlights_box: VBoxContainer = null
+var _badge_tooltip: PanelContainer = null
+var _pinned_card: Control = null
 
 signal new_game
 
@@ -96,6 +99,13 @@ func _setup_victory_breakdown() -> void:
 	_highlights_box.size = Vector2(card_w, 250.0)
 	_highlights_box.add_theme_constant_override("separation", 8)
 	add_child(_highlights_box)
+
+	_badge_tooltip = CatTooltipScene.instantiate()
+	_badge_tooltip.name = "BadgeTooltip"
+	_badge_tooltip.tooltip_delay = 0.0
+	_badge_tooltip.z_index = 1400
+	_badge_tooltip.custom_minimum_size = Vector2(320, 0)
+	add_child(_badge_tooltip)
 
 	# Keep NamePopup on top of all right-card elements
 	if has_node("NamePopup"):
@@ -233,8 +243,9 @@ func _get_accent_palette(accent: String) -> Dictionary:
 				"tile_bg": Color("#FDE6BC"),
 			}
 
-func _make_portrait_tile(cat: Cat, badge_text: String, tile_size: float, palette: Dictionary) -> PanelContainer:
+func _make_portrait_tile(cat: Cat, badge_text: String, tile_size: float, palette: Dictionary, icon_tex: Texture2D = null) -> PanelContainer:
 	var tile = PanelContainer.new()
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.custom_minimum_size = Vector2(tile_size, tile_size)
 	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tile.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
@@ -247,9 +258,10 @@ func _make_portrait_tile(cat: Cat, badge_text: String, tile_size: float, palette
 		4
 	))
 
-	var tex: Texture2D = RunStatsGraphScript.get_cat_icon_texture(cat) if cat != null else null
+	var tex: Texture2D = icon_tex if icon_tex != null else (RunStatsGraphScript.get_cat_icon_texture(cat) if cat != null else null)
 	if tex != null:
 		var tr = TextureRect.new()
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tr.texture = tex
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -258,6 +270,7 @@ func _make_portrait_tile(cat: Cat, badge_text: String, tile_size: float, palette
 		tile.add_child(tr)
 	else:
 		var lbl = Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.text = badge_text if not badge_text.is_empty() else "★"
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -268,7 +281,42 @@ func _make_portrait_tile(cat: Cat, badge_text: String, tile_size: float, palette
 		tile.add_child(lbl)
 	return tile
 
-func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_text: String, value_text: String, cat: Cat, accent: String) -> PanelContainer:
+func _show_card_tooltip(card: Control, tip_text: String) -> void:
+	if not is_instance_valid(_badge_tooltip) or tip_text.is_empty():
+		return
+	var rect = card.get_global_rect()
+	var anchor = Vector2(rect.position.x - 14.0, rect.position.y)
+	var avoid = Rect2(rect.position.x - 8.0, rect.position.y, rect.size.x + 16.0, rect.size.y)
+	_badge_tooltip.show_tooltip_at_global(tip_text, anchor, avoid, true)
+
+func _hide_card_tooltip() -> void:
+	_pinned_card = null
+	if is_instance_valid(_badge_tooltip):
+		_badge_tooltip.hide_tooltip()
+
+func _attach_card_tooltip(card: Control, tip_text: String) -> void:
+	if tip_text.is_empty():
+		return
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.set_meta("tooltip_text", tip_text)
+	card.mouse_entered.connect(func():
+		_show_card_tooltip(card, tip_text)
+	)
+	card.mouse_exited.connect(func():
+		if _pinned_card != card:
+			if is_instance_valid(_badge_tooltip):
+				_badge_tooltip.hide_tooltip()
+	)
+	card.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+			if _pinned_card == card and is_instance_valid(_badge_tooltip) and _badge_tooltip.visible:
+				_hide_card_tooltip()
+			else:
+				_pinned_card = card
+				_show_card_tooltip(card, tip_text)
+	)
+
+func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_text: String, value_text: String, cat: Cat, accent: String, tooltip_text: String = "") -> PanelContainer:
 	var pal = _get_accent_palette(accent)
 	var card = PanelContainer.new()
 	card.name = card_name
@@ -284,18 +332,21 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 	))
 
 	var hbox = HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hbox.add_theme_constant_override("separation", 12)
 	card.add_child(hbox)
 
 	hbox.add_child(_make_portrait_tile(cat, "★" if accent == "pop" else "$", 62.0, pal))
 
 	var mid = VBoxContainer.new()
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mid.add_theme_constant_override("separation", 1)
 	hbox.add_child(mid)
 
 	var tag = Label.new()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.text = tag_text
 	tag.add_theme_color_override("font_color", pal["tag"])
 	tag.add_theme_font_size_override("font_size", 13)
@@ -303,6 +354,7 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 
 	var title = Label.new()
 	title.name = "CatNameLabel"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.text = cat_name
 	title.clip_text = true
 	title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
@@ -311,6 +363,7 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 
 	if not sub_text.is_empty():
 		var sub = Label.new()
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sub.text = sub_text
 		sub.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 		sub.add_theme_font_size_override("font_size", 14)
@@ -318,6 +371,7 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 
 	var val = Label.new()
 	val.name = "ValueLabel"
+	val.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	val.text = value_text
 	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -325,6 +379,7 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 	val.add_theme_color_override("font_color", pal["val"])
 	val.add_theme_font_size_override("font_size", 24)
 	hbox.add_child(val)
+	_attach_card_tooltip(card, tooltip_text)
 	return card
 
 func _make_highlight_card(item: Dictionary) -> PanelContainer:
@@ -344,18 +399,21 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 	))
 
 	var hbox = HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hbox.add_theme_constant_override("separation", 10)
 	card.add_child(hbox)
 
-	hbox.add_child(_make_portrait_tile(item.get("cat", null), str(item.get("badge_text", "★")), 52.0, pal))
+	hbox.add_child(_make_portrait_tile(item.get("cat", null), str(item.get("badge_text", "★")), 52.0, pal, item.get("icon_texture", null)))
 
 	var mid = VBoxContainer.new()
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mid.add_theme_constant_override("separation", 0 if is_badge else 1)
 	hbox.add_child(mid)
 
 	var tag = Label.new()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.text = ("★ " + str(item.get("title", ""))) if is_badge else str(item.get("title", ""))
 	tag.add_theme_color_override("font_color", pal["tag"])
 	tag.add_theme_font_size_override("font_size", 11 if is_badge else 13)
@@ -364,6 +422,7 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 	var main_str: String = str(item.get("name", ""))
 	var main_lbl = Label.new()
 	main_lbl.name = "MainLabel"
+	main_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	main_lbl.text = main_str
 	main_lbl.clip_text = true
 	main_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
@@ -375,6 +434,7 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 	if not sub_str.is_empty():
 		var sub_lbl = Label.new()
 		sub_lbl.name = "SubtitleLabel"
+		sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sub_lbl.text = sub_str
 		sub_lbl.clip_text = true
 		sub_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
@@ -385,6 +445,7 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 	if not detail_str.is_empty():
 		var val = Label.new()
 		val.name = "DetailLabel"
+		val.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		val.text = detail_str
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -392,6 +453,7 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 		val.add_theme_color_override("font_color", pal["val"])
 		val.add_theme_font_size_override("font_size", 16 if is_badge else 18)
 		hbox.add_child(val)
+	_attach_card_tooltip(card, str(item.get("tooltip", "")))
 	return card
 
 func _rebuild_victory_breakdown() -> void:
@@ -420,6 +482,12 @@ func _rebuild_victory_breakdown() -> void:
 	if not pop_mvp.is_empty():
 		var pop_copies: int = int(pop_mvp.get("copies", 0))
 		var pop_sub: String = "across %d copies" % pop_copies if pop_copies > 1 else ""
+		var pop_tip: String = "[b]Popularity MVP[/b]\n%s generated [color=%s]+%d Popularity[/color] across the run%s." % [
+			str(pop_mvp["name"]),
+			UIStyle.POP_HEX_ON_CREAM,
+			int(pop_mvp["value"]),
+			(" (%d copies in deck)" % pop_copies) if pop_copies > 1 else "",
+		]
 		_mvp_box.add_child(_make_mvp_card(
 			"PopMvpCard",
 			"POPULARITY MVP",
@@ -427,7 +495,8 @@ func _rebuild_victory_breakdown() -> void:
 			pop_sub,
 			"+%d Pop" % int(pop_mvp["value"]),
 			pop_mvp.get("cat", null),
-			"pop"
+			"pop",
+			pop_tip
 		))
 	else:
 		_mvp_box.add_child(_make_mvp_card(
@@ -444,6 +513,12 @@ func _rebuild_victory_breakdown() -> void:
 	if not cash_mvp.is_empty():
 		var cash_copies: int = int(cash_mvp.get("copies", 0))
 		var cash_sub: String = "across %d copies" % cash_copies if cash_copies > 1 else ""
+		var cash_tip: String = "[b]Cash MVP[/b]\n%s generated [color=%s]+$%d Cash[/color] across the run%s." % [
+			str(cash_mvp["name"]),
+			UIStyle.CASH_HEX_ON_CREAM,
+			int(cash_mvp["value"]),
+			(" (%d copies in deck)" % cash_copies) if cash_copies > 1 else "",
+		]
 		_mvp_box.add_child(_make_mvp_card(
 			"CashMvpCard",
 			"CASH MVP",
@@ -451,7 +526,8 @@ func _rebuild_victory_breakdown() -> void:
 			cash_sub,
 			"+$%d" % int(cash_mvp["value"]),
 			cash_mvp.get("cat", null),
-			"cash"
+			"cash",
+			cash_tip
 		))
 	else:
 		_mvp_box.add_child(_make_mvp_card(
@@ -486,6 +562,7 @@ func set_stats(stats: RunStats):
 	summary_txt += "[color=%s]Best Day (Cash): %d[/color]\n" % [UIStyle.CASH_HEX_ON_CREAM, run_stats.best_cash_day]
 	$RunStatsText.text = summary_txt
 
+	_hide_card_tooltip()
 	_rebuild_victory_breakdown()
 
 	var username = SaveManager.get_username().strip_edges()
@@ -513,6 +590,7 @@ func set_stats(stats: RunStats):
 
 func _on_new_game_button_pressed() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	_hide_card_tooltip()
 	if is_instance_valid(_stats_view):
 		_stats_view.dismiss_tooltip()
 	emit_signal("new_game")

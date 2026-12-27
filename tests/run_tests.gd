@@ -131,6 +131,7 @@ class TestSaveManager extends Node:
 	var uploaded_scores: Array = []
 	var stats_data: Dictionary = {}
 	var won_cats: Dictionary = {}
+	var earned_badges: Dictionary = {}
 	var settings_data: Dictionary = {
 		"meow_freq": 3.0,
 		"master_volume": 1.0,
@@ -143,6 +144,7 @@ class TestSaveManager extends Node:
 		manual_uploads.clear()
 		uploaded_scores.clear()
 		won_cats.clear()
+		earned_badges.clear()
 		settings_data = {
 			"meow_freq": 3.0,
 			"master_volume": 1.0,
@@ -190,6 +192,28 @@ class TestSaveManager extends Node:
 
 	func has_won_with_cat(cat_name: String) -> bool:
 		return get_cat_win_count(cat_name) > 0
+
+	func record_earned_badges(badge_ids: Array) -> void:
+		var unique_ids: Dictionary = {}
+		for raw in badge_ids:
+			var bid = str(raw).strip_edges().to_lower()
+			if not bid.is_empty():
+				unique_ids[bid] = true
+		for bid in unique_ids.keys():
+			earned_badges[bid] = int(earned_badges.get(bid, 0)) + 1
+
+	func get_earned_badges() -> Dictionary:
+		return earned_badges
+
+	func get_badge_count(badge_id: String) -> int:
+		return int(earned_badges.get(badge_id.strip_edges().to_lower(), 0))
+
+	func get_discovered_badge_count() -> int:
+		var count: int = 0
+		for k in earned_badges.keys():
+			if int(earned_badges[k]) > 0:
+				count += 1
+		return count
 
 	func get_overall_stats() -> Dictionary:
 		var total_wins = 0
@@ -301,6 +325,13 @@ class TestSaveManager extends Node:
 				var cnt = int(remote_cats[k])
 				if cnt > 0:
 					won_cats[str(k)] = cnt
+		var remote_badges = data.get("earned_badges", null)
+		if remote_badges is Dictionary:
+			earned_badges = {}
+			for k in remote_badges.keys():
+				var cnt = int(remote_badges[k])
+				if cnt > 0:
+					earned_badges[str(k).strip_edges().to_lower()] = cnt
 		if data.has("display_name"):
 			var ru = str(data.get("display_name", "")).strip_edges()
 			if not ru.is_empty() or replace_empty_names:

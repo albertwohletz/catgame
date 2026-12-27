@@ -126,6 +126,7 @@ class PlayerStatsResponse(BaseModel):
     cat_name: str
     scenarios: Dict[str, ScenarioStatsOut]
     won_cats: Dict[str, int]
+    earned_badges: Dict[str, int] = Field(default_factory=dict)
 
 
 class RecoverRequest(BaseModel):
@@ -246,6 +247,7 @@ class RunFinishRequest(BaseModel):
     days_failed: int = Field(default=0, ge=0, le=MAX_DAYS)
     final_tower_size: int = Field(default=5, ge=1, le=100)
     final_deck: List[str] = Field(default_factory=list, max_length=300)
+    badges_earned: List[str] = Field(default_factory=list, max_length=64)
     total_popularity: int = Field(default=0, ge=-1000, le=100000)
     total_cash: int = Field(default=0, ge=-1000, le=100000)
     best_pop_day: int = Field(default=0, ge=-500, le=10000)
@@ -259,6 +261,18 @@ class RunFinishRequest(BaseModel):
     @classmethod
     def _clean_deck(cls, v: List[str]) -> List[str]:
         return [str(c).strip()[:64] for c in v if str(c).strip()]
+
+    @field_validator("badges_earned")
+    @classmethod
+    def _clean_badges(cls, v: List[str]) -> List[str]:
+        seen: set[str] = set()
+        out: List[str] = []
+        for raw in v:
+            cleaned = str(raw).strip().lower()[:64]
+            if cleaned and cleaned not in seen:
+                seen.add(cleaned)
+                out.append(cleaned)
+        return out
 
 
 class RunFinishResponse(BaseModel):

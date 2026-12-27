@@ -564,22 +564,27 @@ func _rebuild_badges_bar() -> void:
 		var pal = _badge_palette(str(item.get("accent", "amber")))
 		var card = PanelContainer.new()
 		card.name = "Badge_" + str(item.get("id", "item"))
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 12, 2, 0, 10, 5))
 
 		var row = HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 9)
 		card.add_child(row)
 
 		var tile = PanelContainer.new()
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.custom_minimum_size = Vector2(46, 46)
 		tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tile.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["tile"], pal["border"], 10, 2, 0, 3, 3))
 		var cat_obj = item.get("cat", null)
-		var tex: Texture2D = get_cat_icon_texture(cat_obj) if cat_obj is Cat else null
+		var custom_tex = item.get("icon_texture", null)
+		var tex: Texture2D = custom_tex if custom_tex is Texture2D else (get_cat_icon_texture(cat_obj) if cat_obj is Cat else null)
 		if tex != null:
 			var tr = TextureRect.new()
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tr.texture = tex
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -588,6 +593,7 @@ func _rebuild_badges_bar() -> void:
 			tile.add_child(tr)
 		else:
 			var bl = Label.new()
+			bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bl.text = str(item.get("badge_text", "★"))
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -599,6 +605,7 @@ func _rebuild_badges_bar() -> void:
 		row.add_child(tile)
 
 		var mid = VBoxContainer.new()
+		mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mid.add_theme_constant_override("separation", 0)
@@ -606,6 +613,7 @@ func _rebuild_badges_bar() -> void:
 
 		var title = Label.new()
 		title.name = "BadgeTitle"
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		title.text = str(item.get("name", ""))
 		title.clip_text = true
 		title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
@@ -614,6 +622,7 @@ func _rebuild_badges_bar() -> void:
 
 		var sub = Label.new()
 		sub.name = "BadgeSub"
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sub.text = str(item.get("subtitle", ""))
 		sub.clip_text = true
 		sub.add_theme_color_override("font_color", UIStyle.INK_MUTED)
@@ -623,12 +632,28 @@ func _rebuild_badges_bar() -> void:
 		var detail_str = str(item.get("detail", ""))
 		if not detail_str.is_empty():
 			var pill = Label.new()
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			pill.text = detail_str
 			pill.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			pill.add_theme_color_override("font_color", pal["tag"])
 			pill.add_theme_font_size_override("font_size", 15)
 			row.add_child(pill)
+
+		var tip_txt: String = str(item.get("tooltip", ""))
+		if not tip_txt.is_empty():
+			card.set_meta("tooltip_text", tip_txt)
+			card.mouse_entered.connect(func():
+				_show_badge_tooltip(tip_txt, card)
+			)
+			card.mouse_exited.connect(func():
+				if _pinned_day_idx == -1 and is_instance_valid(_tooltip):
+					_tooltip.hide_tooltip()
+			)
+			card.gui_input.connect(func(ev: InputEvent):
+				if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+					_show_badge_tooltip(tip_txt, card)
+			)
 
 		_badges_bar.add_child(card)
 
@@ -1122,6 +1147,7 @@ func build_day_tooltip_text(day_idx: int) -> String:
 	var pop_val = int(d.get("pop_earned", 0))
 	var cash_val = int(d.get("cash_earned", 0))
 	var is_busted = bool(d.get("busted", false))
+	var bust_reason = str(d.get("bust_reason", ""))
 	var is_won = bool(d.get("won", false))
 	var iou_type = str(d.get("iou_type", ""))
 
@@ -1129,7 +1155,8 @@ func build_day_tooltip_text(day_idx: int) -> String:
 	if is_won:
 		header += "  [color=%s]★ VICTORY![/color]" % UIStyle.POP_HEX_ON_CREAM
 	elif is_busted:
-		header += "  [color=%s]× BUSTED[/color]" % UIStyle.NOISE_HEX
+		var bust_label = "CRASHED" if bust_reason == "overflow" else "BUSTED"
+		header += "  [color=%s]× %s[/color]" % [UIStyle.NOISE_HEX, bust_label]
 
 	var pop_str = ("%+d" % pop_val) if pop_val != 0 else "0"
 	var cash_str = ("+$%d" % cash_val) if cash_val > 0 else (("-$%d" % abs(cash_val)) if cash_val < 0 else "$0")
@@ -1236,4 +1263,12 @@ func _show_tower_tooltip(upgrades: int, day_num: int, tile: Control) -> void:
 	var rect = tile.get_global_rect()
 	var anchor = Vector2(rect.end.x + 10.0, rect.position.y - 6.0)
 	var avoid = Rect2(rect.position.x - 10.0, rect.position.y, rect.size.x + 20.0, rect.size.y)
+	_tooltip.show_tooltip_at_global(text, anchor, avoid, true)
+
+func _show_badge_tooltip(text: String, card: Control) -> void:
+	if not is_instance_valid(_tooltip) or text.is_empty():
+		return
+	var rect = card.get_global_rect()
+	var anchor = Vector2(rect.position.x + 12.0, rect.position.y - 12.0)
+	var avoid = Rect2(rect.position.x, rect.position.y - 6.0, rect.size.x, rect.size.y + 12.0)
 	_tooltip.show_tooltip_at_global(text, anchor, avoid, true)

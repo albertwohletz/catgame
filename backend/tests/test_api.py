@@ -156,8 +156,15 @@ def test_player_stats_endpoint_streaks_catalogue_and_device_sync(client: TestCli
         "fastest_clear": -1,
     }
     assert ed["won_cats"] == {}
+    assert ed["earned_badges"] == {}
 
-    def _finish(scenario_id: int, status: str, days_played: int, deck: list[str] | None = None) -> str:
+    def _finish(
+        scenario_id: int,
+        status: str,
+        days_played: int,
+        deck: list[str] | None = None,
+        badges: list[str] | None = None,
+    ) -> str:
         r = client.post("/v1/runs", headers=h1, json={"scenario_id": scenario_id})
         assert r.status_code == 201
         rid = r.json()["run_id"]
@@ -169,23 +176,24 @@ def test_player_stats_endpoint_streaks_catalogue_and_device_sync(client: TestCli
                 "days_played": days_played,
                 "winning_stars": 4 if status == "won" else 0,
                 "final_deck": deck or [],
+                "badges_earned": badges or [],
             },
         )
         assert f.status_code == 200, f.text
         return rid
 
     # Scenario 0: W(18), W(15), L(25), W(20), restarted(5) -> 3W/1L, current_streak=1, best_streak=2, fast_streak=1, best_fast_streak=2, fastest=15
-    _finish(0, "won", 18, ["Chill Cat", "Chill Cat", "Fortune Cat"])
-    _finish(0, "won", 15, ["Chill Cat", "Party Cat"])
-    _finish(0, "lost", 25, ["Chill Cat"])
-    _finish(0, "won", 20, ["Fortune Cat", "Party Cat"])
-    _finish(0, "restarted", 5, ["Chill Cat"])
+    _finish(0, "won", 18, ["Chill Cat", "Chill Cat", "Fortune Cat"], ["untouchable", "untouchable", "scaredy_cat"])
+    _finish(0, "won", 15, ["Chill Cat", "Party Cat"], ["speedrunner", "untouchable"])
+    _finish(0, "lost", 25, ["Chill Cat"], ["so_close", "bust_magnet"])
+    _finish(0, "won", 20, ["Fortune Cat", "Party Cat"], ["bustin_feel_good"])
+    _finish(0, "restarted", 5, ["Chill Cat"], ["jenga_master"])
     # Scenario 1: W(19), W(22), W(18) -> 3-win streak, but slow win breaks fast_streak so best_fast_streak stays 1
-    _finish(1, "won", 19, ["Chill Cat"])
+    _finish(1, "won", 19, ["Chill Cat"], ["scaredy_cat"])
     _finish(1, "won", 22, ["Chill Cat"])
     _finish(1, "won", 18, ["Chill Cat"])
     # Hidden win should be excluded from player stats
-    hidden_id = _finish(3, "won", 12, ["Pirate Cat"])
+    hidden_id = _finish(3, "won", 12, ["Pirate Cat"], ["mew_miracle"])
     client.post(f"/admin/api/runs/{hidden_id}/hide", auth=_admin_auth(), json={"hidden": True})
 
     st_res = client.get("/v1/players/me/stats", headers=h1)
@@ -212,6 +220,15 @@ def test_player_stats_endpoint_streaks_catalogue_and_device_sync(client: TestCli
     assert st["scenarios"]["3"]["wins"] == 0
     # Duplicate Chill Cat in a single run counts once per win (5 wins total across scenarios 0 & 1)
     assert st["won_cats"] == {"Chill Cat": 5, "Fortune Cat": 2, "Party Cat": 2}
+    # Earned badges aggregate across wins & losses, deduplicate within a run, and exclude restarted/hidden runs
+    assert st["earned_badges"] == {
+        "bust_magnet": 1,
+        "bustin_feel_good": 1,
+        "scaredy_cat": 2,
+        "so_close": 1,
+        "speedrunner": 1,
+        "untouchable": 2,
+    }
 
     # Linking a second device gives it the exact same DB stats
     rec = client.post("/v1/players/recover", json={"recovery_code": p1["recovery_code"], "platform": "web_mobile"})
@@ -219,6 +236,7 @@ def test_player_stats_endpoint_streaks_catalogue_and_device_sync(client: TestCli
     st2 = client.get("/v1/players/me/stats", headers={"X-Player-Token": rec.json()["token"]}).json()
     assert st2["scenarios"]["0"] == st["scenarios"]["0"]
     assert st2["won_cats"] == st["won_cats"]
+    assert st2["earned_badges"] == st["earned_badges"]
 
 
 def test_run_lifecycle_flush_idempotency_beacon_and_validation(client: TestClient) -> None:

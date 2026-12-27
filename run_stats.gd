@@ -18,6 +18,7 @@ extends Resource
 #   "pop_earned": int,
 #   "cash_earned": int,
 #   "busted": bool,
+#   "bust_reason": String, # "", "noise", or "overflow"
 #   "won": bool,
 #   "iou_type": String, # "", "cash", or "pop"
 #   "iou_penalty": int,
@@ -38,6 +39,7 @@ var cat_templates: Dictionary = {}
 # Push-your-luck and aggregate run highlights
 @export var risky_draws_attempted: int = 0
 @export var risky_draws_survived: int = 0
+@export var noise_two_risky_admits: int = 0
 @export var current_risky_streak: int = 0
 @export var best_risky_streak: int = 0
 @export var total_abilities_used: int = 0
@@ -147,12 +149,16 @@ func record_noise_cancelled(cat: Cat, amount: int) -> void:
 
 func record_risky_draw(survived: bool) -> void:
 	risky_draws_attempted += 1
+	noise_two_risky_admits += 1
 	if survived:
 		risky_draws_survived += 1
 		current_risky_streak += 1
 		best_risky_streak = maxi(best_risky_streak, current_risky_streak)
 	else:
 		current_risky_streak = 0
+
+func record_noise_two_risky_admit() -> void:
+	noise_two_risky_admits += 1
 
 func record_won_with_mew(mew_cat: Cat) -> void:
 	won_with_mew = true
@@ -272,7 +278,7 @@ func get_total_cats_bought() -> int:
 			total += cb.size()
 	return total
 
-func _make_badge_item(id: String, name_txt: String, subtitle: String, pill: String, cat_obj: Cat, badge_text: String, accent: String, tier: String) -> Dictionary:
+func _make_badge_item(id: String, name_txt: String, subtitle: String, pill: String, cat_obj: Cat, badge_text: String, accent: String, tier: String, icon_tex: Texture2D = null, tooltip_txt: String = "") -> Dictionary:
 	return {
 		"id": id,
 		"kind": "badge",
@@ -283,7 +289,9 @@ func _make_badge_item(id: String, name_txt: String, subtitle: String, pill: Stri
 		"detail": pill,
 		"badge_text": badge_text,
 		"cat": cat_obj,
+		"icon_texture": icon_tex,
 		"accent": accent,
+		"tooltip": tooltip_txt if not tooltip_txt.is_empty() else ("[b]%s[/b]\n%s" % [name_txt, subtitle]),
 	}
 
 func _evaluate_end_badges(won: bool) -> Dictionary:
@@ -300,7 +308,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge("Mew Cat", "res://cats/mew_cat.tres"),
 			"★",
 			"purple",
-			"rare"
+			"rare",
+			null,
+			"[b]Mew Miracle[/b]\nWon the game with a PokeMaster-summoned Mew Cat on your winning Star board."
 		))
 
 	if won and days >= 25:
@@ -312,11 +322,14 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"25",
 			"amber",
-			"rare"
+			"rare",
+			null,
+			"[b]Buzzer Beater[/b]\nClutched the win on Day 25, the very last day before your owner returned."
 		))
 
 	if not won and (max_stars_on_final_day >= 3 or get_deck_star_count() >= 4):
 		var sc_sub: String = "Hit 3/4 Stars on Day 25!" if max_stars_on_final_day >= 3 else ("Had %d ★ Cats in deck!" % get_deck_star_count())
+		var sc_tip: String = "[b]So Close![/b]\nReached Day 25 with 3 of 4 Star Cats in the house." if max_stars_on_final_day >= 3 else ("[b]So Close![/b]\nRan out of days while holding %d Star Cats in your deck." % get_deck_star_count())
 		rare.append(_make_badge_item(
 			"so_close",
 			"So Close!",
@@ -325,11 +338,18 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"3/4",
 			"amber",
-			"rare"
+			"rare",
+			null,
+			sc_tip
 		))
 
 	if tower_collapses > 0:
 		var jm_sub: String = "Tower collapsed & still won!" if won else ("Collapsed tower %d×" % tower_collapses)
+		var jm_tip: String = "[b]Jenga Master[/b]\nOverflowed the Cat Tower %d time%s%s." % [
+			tower_collapses,
+			"" if tower_collapses == 1 else "s",
+			" and still won the run" if won else "",
+		]
 		rare.append(_make_badge_item(
 			"jenga_master",
 			"Jenga Master",
@@ -338,7 +358,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge(jenga_culprit_name),
 			"×",
 			"coral",
-			"rare"
+			"rare",
+			null,
+			jm_tip
 		))
 
 	if maracas_busts > 0:
@@ -351,7 +373,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge("Maracas Cat", "res://cats/maracas_cat.tres"),
 			"♫",
 			"coral",
-			"rare"
+			"rare",
+			null,
+			"[b]Shook Too Hard[/b]\nBusted a day by shaking Maracas Cat at 2/3 Noise (%d time%s)." % [maracas_busts, "" if maracas_busts == 1 else "s"]
 		))
 
 	if won and winning_stars >= 5:
@@ -363,7 +387,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"%d★" % winning_stars,
 			"pop",
-			"rare"
+			"rare",
+			null,
+			"[b]Star-Studded[/b]\nEnded the winning day with %d Star Cats on the tower instead of stopping at 4." % winning_stars
 		))
 
 	var iou_cnt: int = get_iou_count()
@@ -376,7 +402,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"IOU",
 			"amber",
-			"rare"
+			"rare",
+			null,
+			"[b]Debt Collector[/b]\nEnded %d day%s with negative Cash or Popularity (paying an I.O.U. penalty) and still won." % [iou_cnt, "" if iou_cnt == 1 else "s"]
 		))
 	elif not won and iou_cnt >= 2:
 		rare.append(_make_badge_item(
@@ -387,7 +415,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"IOU",
 			"red",
-			"rare"
+			"rare",
+			null,
+			"[b]Debt Spiral[/b]\nEnded %d days with negative Cash or Popularity, triggering repeated I.O.U. penalties." % iou_cnt
 		))
 
 	if max_single_cat_base_pop >= 10:
@@ -400,7 +430,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge(max_single_cat_base_pop_name),
 			"9K+",
 			"pop",
-			"rare"
+			"rare",
+			null,
+			"[b]Over 9000![/b]\nPermanently powered up %s to %d base Popularity (10+ required)." % [pow_cat_name, max_single_cat_base_pop]
 		))
 
 	if quantum_noisy_rolls >= 4:
@@ -412,7 +444,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge("Schrödinger's cat", "res://cats/shrodinger_cat.tres"),
 			"?",
 			"coral",
-			"rare"
+			"rare",
+			null,
+			"[b]Quantum Cursed[/b]\nSchrödinger's cat rolled its noisy Cash outcome %d times across the run (4+ required)." % quantum_noisy_rolls
 		))
 	elif quantum_pop_rolls >= 4 and quantum_noisy_rolls == 0:
 		rare.append(_make_badge_item(
@@ -423,10 +457,15 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge("Schrödinger's cat", "res://cats/shrodinger_cat.tres"),
 			"?",
 			"green",
-			"rare"
+			"rare",
+			null,
+			"[b]Quantum Blessed[/b]\nSchrödinger's cat rolled its quiet Popularity outcome %d out of %d times with zero noisy rolls." % [quantum_pop_rolls, quantum_pop_rolls]
 		))
 
 	if copied_species_seen.size() >= 3:
+		var form_names: Array = copied_species_seen.keys()
+		form_names.sort()
+		var forms_str: String = ", ".join(form_names)
 		rare.append(_make_badge_item(
 			"identity_crisis",
 			"Identity Crisis",
@@ -435,7 +474,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge(copy_actor_name if not copy_actor_name.is_empty() else "CopyCat", "res://cats/copy_cat.tres"),
 			"×%d" % copied_species_seen.size(),
 			"purple",
-			"rare"
+			"rare",
+			null,
+			"[b]Identity Crisis[/b]\nCopied %d different cat types in one run: %s." % [copied_species_seen.size(), forms_str]
 		))
 
 	if max_barista_refresh >= 3:
@@ -447,7 +488,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge(barista_actor_name if not barista_actor_name.is_empty() else "Barista Cat", "res://cats/coffee_cat.tres"),
 			"×%d" % max_barista_refresh,
 			"amber",
-			"rare"
+			"rare",
+			null,
+			"[b]Overcaffeinated[/b]\nBarista Cat refreshed %d already-used cat abilities in a single activation (3+ required)." % max_barista_refresh
 		))
 
 	var photo_uses: int = int(cat_ability_uses.get("Photographer Cat", 0))
@@ -460,20 +503,46 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge("Photographer Cat", "res://cats/photographer_cat.tres"),
 			"PIC",
 			"purple",
-			"rare"
+			"rare",
+			null,
+			"[b]Paparazzi[/b]\nUsed Photographer Cat's camera %d times across the run (5+ required)." % photo_uses
 		))
 
-	if best_risky_streak >= 4 or (risky_draws_attempted >= 5 and risky_draws_survived * 5 >= risky_draws_attempted * 4):
-		var nl_sub: String = "Survived %d risky draws in a row!" % best_risky_streak if best_risky_streak >= 4 else ("Survived %d/%d at 2/3 Noise!" % [risky_draws_survived, risky_draws_attempted])
+	if best_risky_streak >= 9:
 		rare.append(_make_badge_item(
 			"nine_lives",
 			"Nine Lives",
-			nl_sub,
-			"%d/%d" % [risky_draws_survived, risky_draws_attempted],
+			"Survived %d risky draws in a row!" % best_risky_streak,
+			"%d streak" % best_risky_streak,
 			null,
 			"9×",
 			"green",
-			"rare"
+			"rare",
+			null,
+			"[b]Nine Lives[/b]\nMade %d risky draw%s at 2/3 Noise and survived %d of them (best streak: %d in a row; 9+ required)." % [
+				risky_draws_attempted,
+				"" if risky_draws_attempted == 1 else "s",
+				risky_draws_survived,
+				best_risky_streak,
+			]
+		))
+	elif best_risky_streak >= 4:
+		rare.append(_make_badge_item(
+			"risk_taker",
+			"Risk Taker",
+			"Survived %d risky draws in a row!" % best_risky_streak,
+			"%d streak" % best_risky_streak,
+			null,
+			"%d×" % best_risky_streak,
+			"amber",
+			"rare",
+			null,
+			"[b]Risk Taker[/b]\nMade %d risky draw%s at 2/3 Noise and survived %d of them (best streak: %d in a row; 4 to 8 required)." % [
+				risky_draws_attempted,
+				"" if risky_draws_attempted == 1 else "s",
+				risky_draws_survived,
+				best_risky_streak,
+			]
 		))
 
 	if won and days_failed >= 4:
@@ -485,7 +554,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge("Ghostbuster Cat", "res://cats/ghostbuster_cat.tres"),
 			"×%d" % days_failed,
 			"coral",
-			"rare"
+			"rare",
+			null,
+			"[b]Bustin' Makes Me Feel Good[/b]\nPulled off the win despite failing %d days to busts or tower crashes (4+ required)." % days_failed
 		))
 
 	if won and total_abilities_used == 0 and days > 0:
@@ -497,7 +568,25 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"0",
 			"green",
-			"rare"
+			"rare",
+			null,
+			"[b]No Buttons Needed[/b]\nWon the entire run without clicking a single active cat ability."
+		))
+
+	var never_risked_at_two: bool = (risky_draws_attempted == 0 and noise_two_risky_admits == 0)
+	if never_risked_at_two and ((won and days > 0) or (not won and days >= 25 and days_failed == 0)):
+		var scaredy_tex: Texture2D = load("res://sprites/meow_sweats2.png") if ResourceLoader.exists("res://sprites/meow_sweats2.png") else null
+		rare.append(_make_badge_item(
+			"scaredy_cat",
+			"Scaredy Cat",
+			"Never admitted a cat at 2/3 Noise!" if won else "Too scared to draw at 2/3 Noise!",
+			"0 risks",
+			null,
+			"0×",
+			"amber",
+			"rare",
+			scaredy_tex,
+			"[b]Scaredy Cat[/b]\nNever admitted a cat when Noise was 2/3 while noisy cats remained outside. Safe draws with 0 noisy cats left do not break this."
 		))
 
 	if not won and days_failed >= 6:
@@ -509,7 +598,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge("Roomba Cat", "res://cats/troublemaker_cat.tres"),
 			"×%d" % days_failed,
 			"red",
-			"rare"
+			"rare",
+			null,
+			"[b]Bust Magnet[/b]\nFailed %d days across the run from busts or tower crashes (6+ required)." % days_failed
 		))
 
 	# --- Tier 3: Fun playstyle & milestone badges ---
@@ -522,7 +613,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"✓",
 			"green",
-			"milestone"
+			"milestone",
+			null,
+			"[b]Untouchable[/b]\nCompleted the entire winning run with 0 noise busts and 0 tower crashes."
 		))
 
 	if won and days > 0 and days <= 15:
@@ -534,7 +627,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"%dd" % days,
 			"pop",
-			"milestone"
+			"milestone",
+			null,
+			"[b]Speedrunner[/b]\nWon the scenario in %d days (15 days or fewer)." % days
 		))
 
 	var roomba_boots: int = int(cat_boot_counts.get("Roomba Cat", 0))
@@ -547,7 +642,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			_get_cat_for_badge("Roomba Cat", "res://cats/troublemaker_cat.tres"),
 			"×%d" % roomba_boots,
 			"coral",
-			"milestone"
+			"milestone",
+			null,
+			"[b]Bouncer[/b]\nBooted or door-kicked Roomba Cat %d times across the run (5+ required)." % roomba_boots
 		))
 
 	if won and cat_tower_size > 0 and cat_tower_size <= 8:
@@ -559,7 +656,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"%d" % cat_tower_size,
 			"amber",
-			"milestone"
+			"milestone",
+			null,
+			"[b]Tiny House[/b]\nWon the run with a Cat Tower of only %d slots (8 slots or fewer)." % cat_tower_size
 		))
 
 	if cat_tower_size >= 20:
@@ -571,7 +670,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"%d" % cat_tower_size,
 			"amber",
-			"milestone"
+			"milestone",
+			null,
+			"[b]Skyscraper[/b]\nUpgraded your Cat Tower to %d slots (20+ required)." % cat_tower_size
 		))
 
 	if won and cats.size() > 0 and cats.size() <= 14:
@@ -583,7 +684,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"%d" % cats.size(),
 			"green",
-			"milestone"
+			"milestone",
+			null,
+			"[b]Minimalist[/b]\nWon the run with a lean deck of only %d cats (14 or fewer)." % cats.size()
 		))
 
 	if cats.size() >= 25:
@@ -595,7 +698,9 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			null,
 			"%d" % cats.size(),
 			"purple",
-			"milestone"
+			"milestone",
+			null,
+			"[b]Cat Hoarder[/b]\nBuilt a huge deck of %d cats by the end of the run (25+ required)." % cats.size()
 		))
 
 	return {"rare": rare, "milestones": milestones}
@@ -614,6 +719,292 @@ func get_end_badges(won: bool, max_count: int = 3) -> Array[Dictionary]:
 		out.append(milestones[0])
 	return out
 
+func get_all_earned_badge_ids(won: bool) -> Array[String]:
+	var eval = _evaluate_end_badges(won)
+	var out: Array[String] = []
+	var seen: Dictionary = {}
+	for group in [eval["rare"], eval["milestones"]]:
+		for item in group:
+			var bid: String = str(item.get("id", "")).strip_edges().to_lower()
+			if not bid.is_empty() and not seen.has(bid):
+				seen[bid] = true
+				out.append(bid)
+	return out
+
+static func get_badge_catalog() -> Array[Dictionary]:
+	return [
+		{
+			"id": "mew_miracle",
+			"name": "Mew Miracle",
+			"description": "Won with a PokeMaster-summoned Mew Cat on your winning Star board.",
+			"cat_tres": "res://cats/mew_cat.tres",
+			"icon_path": "",
+			"badge_text": "★",
+			"accent": "purple",
+			"tier": "rare",
+		},
+		{
+			"id": "buzzer_beater",
+			"name": "Buzzer Beater",
+			"description": "Clutched a win on Day 25, the very last day.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "25",
+			"accent": "amber",
+			"tier": "rare",
+		},
+		{
+			"id": "so_close",
+			"name": "So Close!",
+			"description": "Lost on Day 25 with 3/4 Star Cats in the house or 4+ in your deck.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "3/4",
+			"accent": "amber",
+			"tier": "rare",
+		},
+		{
+			"id": "jenga_master",
+			"name": "Jenga Master",
+			"description": "Collapsed the Cat Tower by overflowing its available slots.",
+			"cat_tres": "res://cats/king_cat.tres",
+			"icon_path": "",
+			"badge_text": "×",
+			"accent": "coral",
+			"tier": "rare",
+		},
+		{
+			"id": "shook_too_hard",
+			"name": "Shook Too Hard",
+			"description": "Busted a day by shaking Maracas Cat at 2/3 Noise.",
+			"cat_tres": "res://cats/maracas_cat.tres",
+			"icon_path": "",
+			"badge_text": "♫",
+			"accent": "coral",
+			"tier": "rare",
+		},
+		{
+			"id": "star_studded",
+			"name": "Star-Studded",
+			"description": "Ended a winning day with 5 or more Star Cats on the tower.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "5★",
+			"accent": "pop",
+			"tier": "rare",
+		},
+		{
+			"id": "debt_collector",
+			"name": "Debt Collector",
+			"description": "Paid an I.O.U. penalty (negative Cash or Pop) and still won.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "IOU",
+			"accent": "amber",
+			"tier": "rare",
+		},
+		{
+			"id": "debt_spiral",
+			"name": "Debt Spiral",
+			"description": "Triggered 2 or more I.O.U. penalties during a lost run.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "IOU",
+			"accent": "red",
+			"tier": "rare",
+		},
+		{
+			"id": "over_9000",
+			"name": "Over 9000!",
+			"description": "Permanently powered a single cat up to 10+ base Popularity.",
+			"cat_tres": "res://cats/super_saiyan_cat.tres",
+			"icon_path": "",
+			"badge_text": "9K+",
+			"accent": "pop",
+			"tier": "rare",
+		},
+		{
+			"id": "quantum_cursed",
+			"name": "Quantum Cursed",
+			"description": "Schrödinger's cat rolled its noisy Cash outcome 4+ times in one run.",
+			"cat_tres": "res://cats/shrodinger_cat.tres",
+			"icon_path": "",
+			"badge_text": "?",
+			"accent": "coral",
+			"tier": "rare",
+		},
+		{
+			"id": "quantum_blessed",
+			"name": "Quantum Blessed",
+			"description": "Schrödinger's cat rolled Pop 4+ times in a run with zero noisy rolls.",
+			"cat_tres": "res://cats/shrodinger_cat.tres",
+			"icon_path": "",
+			"badge_text": "?",
+			"accent": "green",
+			"tier": "rare",
+		},
+		{
+			"id": "identity_crisis",
+			"name": "Identity Crisis",
+			"description": "CopyCat or Kirby Cat copied 3+ different cat types in a single run.",
+			"cat_tres": "res://cats/copy_cat.tres",
+			"icon_path": "",
+			"badge_text": "×3",
+			"accent": "purple",
+			"tier": "rare",
+		},
+		{
+			"id": "overcaffeinated",
+			"name": "Overcaffeinated",
+			"description": "Barista Cat refreshed 3+ already-used abilities in a single activation.",
+			"cat_tres": "res://cats/coffee_cat.tres",
+			"icon_path": "",
+			"badge_text": "×3",
+			"accent": "amber",
+			"tier": "rare",
+		},
+		{
+			"id": "paparazzi",
+			"name": "Paparazzi",
+			"description": "Used Photographer Cat's camera 5+ times in one run.",
+			"cat_tres": "res://cats/photographer_cat.tres",
+			"icon_path": "",
+			"badge_text": "PIC",
+			"accent": "purple",
+			"tier": "rare",
+		},
+		{
+			"id": "nine_lives",
+			"name": "Nine Lives",
+			"description": "Survived 9 or more risky 2/3 Noise draws in a row.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "9×",
+			"accent": "green",
+			"tier": "rare",
+		},
+		{
+			"id": "risk_taker",
+			"name": "Risk Taker",
+			"description": "Survived 4 to 8 risky 2/3 Noise draws in a row.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "4×",
+			"accent": "amber",
+			"tier": "rare",
+		},
+		{
+			"id": "bustin_feel_good",
+			"name": "Bustin' Makes Me Feel Good",
+			"description": "Won a run despite failing 4 or more days to busts or crashes.",
+			"cat_tres": "res://cats/ghostbuster_cat.tres",
+			"icon_path": "",
+			"badge_text": "×4",
+			"accent": "coral",
+			"tier": "rare",
+		},
+		{
+			"id": "no_buttons",
+			"name": "No Buttons Needed",
+			"description": "Won an entire run without clicking any active cat ability.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "0",
+			"accent": "green",
+			"tier": "rare",
+		},
+		{
+			"id": "scaredy_cat",
+			"name": "Scaredy Cat",
+			"description": "Never admitted a cat at 2/3 Noise while noisy cats remained outside.",
+			"cat_tres": "",
+			"icon_path": "res://sprites/meow_sweats2.png",
+			"badge_text": "0×",
+			"accent": "amber",
+			"tier": "rare",
+		},
+		{
+			"id": "bust_magnet",
+			"name": "Bust Magnet",
+			"description": "Failed 6 or more days during a lost run.",
+			"cat_tres": "res://cats/troublemaker_cat.tres",
+			"icon_path": "",
+			"badge_text": "×6",
+			"accent": "red",
+			"tier": "rare",
+		},
+		{
+			"id": "untouchable",
+			"name": "Untouchable",
+			"description": "Won an entire run with 0 noise busts and 0 tower crashes.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "✓",
+			"accent": "green",
+			"tier": "milestone",
+		},
+		{
+			"id": "speedrunner",
+			"name": "Speedrunner",
+			"description": "Won a scenario in 15 days or fewer.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "15d",
+			"accent": "pop",
+			"tier": "milestone",
+		},
+		{
+			"id": "bouncer",
+			"name": "Bouncer",
+			"description": "Booted or door-kicked Roomba Cat 5+ times in one run.",
+			"cat_tres": "res://cats/troublemaker_cat.tres",
+			"icon_path": "",
+			"badge_text": "×5",
+			"accent": "coral",
+			"tier": "milestone",
+		},
+		{
+			"id": "tiny_house",
+			"name": "Tiny House",
+			"description": "Won with a Cat Tower of 8 slots or fewer.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "8",
+			"accent": "amber",
+			"tier": "milestone",
+		},
+		{
+			"id": "skyscraper",
+			"name": "Skyscraper",
+			"description": "Upgraded your Cat Tower to 20 or more slots.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "20",
+			"accent": "amber",
+			"tier": "milestone",
+		},
+		{
+			"id": "minimalist",
+			"name": "Minimalist",
+			"description": "Won with a lean deck of 14 or fewer cats.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "14",
+			"accent": "green",
+			"tier": "milestone",
+		},
+		{
+			"id": "cat_hoarder",
+			"name": "Cat Hoarder",
+			"description": "Finished a run with 25 or more cats in your deck.",
+			"cat_tres": "",
+			"icon_path": "",
+			"badge_text": "25",
+			"accent": "purple",
+			"tier": "milestone",
+		},
+	]
+
 func get_stat_highlights(max_count: int = 3, suppress_ids: Dictionary = {}) -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 
@@ -630,6 +1021,12 @@ func get_stat_highlights(max_count: int = 3, suppress_ids: Dictionary = {}) -> A
 			"badge_text": "",
 			"cat": ab.get("cat", null),
 			"accent": "purple",
+			"tooltip": "[b]Ability MVP[/b]\nActivated %s's ability %d time%s (%d total active abilities used this run)." % [
+				str(ab["name"]),
+				uses,
+				"" if uses == 1 else "s",
+				total_abilities_used,
+			],
 		})
 
 	if risky_draws_attempted > 0 and not suppress_ids.has("risked_busting"):
@@ -644,6 +1041,12 @@ func get_stat_highlights(max_count: int = 3, suppress_ids: Dictionary = {}) -> A
 			"badge_text": "2/3",
 			"cat": null,
 			"accent": "green" if all_safe else "amber",
+			"tooltip": "[b]Risked Busting[/b]\nMade %d risky draw%s at 2/3 Noise and survived %d of them (best streak: %d in a row)." % [
+				risky_draws_attempted,
+				"" if risky_draws_attempted == 1 else "s",
+				risky_draws_survived,
+				best_risky_streak,
+			],
 		})
 
 	var booted = get_most_booted_cat()
@@ -659,6 +1062,12 @@ func get_stat_highlights(max_count: int = 3, suppress_ids: Dictionary = {}) -> A
 			"badge_text": "",
 			"cat": booted.get("cat", null),
 			"accent": "coral",
+			"tooltip": "[b]Most Booted Cat[/b]\nBooted or door-kicked %s %d time%s (%d total kicks/boots this run)." % [
+				str(booted["name"]),
+				kicks,
+				"" if kicks == 1 else "s",
+				total_cats_booted,
+			],
 		})
 
 	if items.size() < max_count and not suppress_ids.has("troublemaker"):
@@ -675,6 +1084,12 @@ func get_stat_highlights(max_count: int = 3, suppress_ids: Dictionary = {}) -> A
 				"badge_text": "",
 				"cat": culprit.get("cat", null),
 				"accent": "red",
+				"tooltip": "[b]Biggest Troublemaker[/b]\n%s triggered %d day bust%s or tower crash%s across the run." % [
+					str(culprit["name"]),
+					busts,
+					"" if busts == 1 else "s",
+					"" if busts == 1 else "es",
+				],
 			})
 
 	if items.size() < max_count and total_noise_cancelled >= 3 and not suppress_ids.has("peacekeeper"):
@@ -690,6 +1105,11 @@ func get_stat_highlights(max_count: int = 3, suppress_ids: Dictionary = {}) -> A
 				"badge_text": "",
 				"cat": keeper.get("cat", null),
 				"accent": "green",
+				"tooltip": "[b]Peacekeeper[/b]\n%s neutralized %d Noise across the run (%d total Noise cancelled)." % [
+					str(keeper["name"]),
+					int(keeper["value"]),
+					total_noise_cancelled,
+				],
 			})
 
 	if items.size() > max_count:
@@ -721,7 +1141,7 @@ func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
 	var booted_mvp = get_most_booted_cat()
 	for b in chosen_badges:
 		match str(b.get("id", "")):
-			"nine_lives":
+			"nine_lives", "risk_taker":
 				suppress["risked_busting"] = true
 			"bouncer":
 				if str(booted_mvp.get("name", "")) == "Roomba Cat":
@@ -759,7 +1179,7 @@ func _find_day_index(day_num: int) -> int:
 			return i
 	return -1
 
-func record_day_house(day_num: int, pop_earned: int, cash_earned: int, busted: bool, won: bool = false, iou_type: String = "", iou_penalty: int = 0) -> Dictionary:
+func record_day_house(day_num: int, pop_earned: int, cash_earned: int, busted: bool, won: bool = false, iou_type: String = "", iou_penalty: int = 0, bust_reason: String = "") -> Dictionary:
 	var idx = _find_day_index(day_num)
 	var existing_cats: Array[Cat] = []
 	var existing_upgrades: int = 0
@@ -775,6 +1195,7 @@ func record_day_house(day_num: int, pop_earned: int, cash_earned: int, busted: b
 		"pop_earned": pop_earned,
 		"cash_earned": cash_earned,
 		"busted": busted,
+		"bust_reason": bust_reason,
 		"won": won,
 		"iou_type": iou_type,
 		"iou_penalty": iou_penalty,

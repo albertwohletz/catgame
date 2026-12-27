@@ -53,12 +53,13 @@ func _collect_cat_names(cat_list: Array) -> Array[String]:
 			names.append(str(c.name))
 	return names
 
-func _build_finish_summary(winning_stars: int = 0) -> Dictionary:
+func _build_finish_summary(winning_stars: int = 0, badges_earned: Array[String] = []) -> Dictionary:
 	return {
 		"days_played": day,
 		"days_failed": run_stats.days_failed if run_stats != null else 0,
 		"final_tower_size": tree_size,
 		"final_deck": _collect_cat_names(cats),
+		"badges_earned": badges_earned,
 		"total_popularity": run_stats.total_popularity if run_stats != null else 0,
 		"total_cash": run_stats.total_cash if run_stats != null else 0,
 		"best_pop_day": run_stats.best_pop_day if run_stats != null else 0,
@@ -184,6 +185,8 @@ func win_game():
 	if run_stats.winning_stars < win_stars:
 		run_stats.winning_stars = win_stars
 
+	var earned_badges: Array[String] = run_stats.get_all_earned_badge_ids(true)
+
 	var bc = _get_backend()
 	if bc != null:
 		bc.record_day_house(day, {
@@ -204,11 +207,12 @@ func win_game():
 			"duration_ms": max(0, Time.get_ticks_msec() - _day_start_ms),
 		})
 		_active_run_finished = true
-		bc.finish_run("won", _build_finish_summary(win_stars))
+		bc.finish_run("won", _build_finish_summary(win_stars, earned_badges))
 
 	$WinGame.set_stats(run_stats)
 	SaveManager.update_after_game(run_stats.scenario, true, day)
 	SaveManager.record_won_cats(cats)
+	SaveManager.record_earned_badges(earned_badges)
 	
 func _on_house_switch_scene(lost: bool):
 	_apply_house_permanent_removals()
@@ -244,7 +248,7 @@ func _on_house_switch_scene(lost: bool):
 	elif popularity < 0:
 		iou_type = "pop"
 		iou_penalty = GameConstants.IOU_PENALTY
-	run_stats.record_day_house(day, day_scored_pop, day_scored_cash, lost, false, iou_type, iou_penalty)
+	run_stats.record_day_house(day, day_scored_pop, day_scored_cash, lost, false, iou_type, iou_penalty, bust_reason)
 
 	var bc = _get_backend()
 	if bc != null:
@@ -299,11 +303,13 @@ func _on_house_switch_scene(lost: bool):
 		run_stats.cats = cats
 		run_stats.cat_tower_size = tree_size
 		run_stats.time_seconds = int(Time.get_unix_time_from_system() - start_time)
+		var loss_badges: Array[String] = run_stats.get_all_earned_badge_ids(false)
 		if bc != null:
 			_active_run_finished = true
-			bc.finish_run("lost", _build_finish_summary(0))
+			bc.finish_run("lost", _build_finish_summary(0, loss_badges))
 		$GameOver.set_stats(run_stats)
 		SaveManager.update_after_game(run_stats.scenario, false, 0)
+		SaveManager.record_earned_badges(loss_badges)
 	
 func _on_shop_switch_scene():
 	if current_scene and is_instance_valid(current_scene) and current_scene.has_method("get_purchased_summary"):

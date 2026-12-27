@@ -3,14 +3,17 @@ extends Control
 const UIStyle = preload("res://ui_style.gd")
 const CatInHouseScene = preload("res://cat_in_house.tscn")
 const CatInHouseScript = preload("res://cat_in_house.gd")
+const RunStatsGraphScript = preload("res://run_stats_graph.gd")
 
 signal profile_saved
 
 enum FilterMode { ALL = 0, WON = 1, UNWON = 2 }
+enum ProfileTab { CATALOGUE = 0, BADGES = 1 }
 
 var _catalogue_cats: Array[Cat] = []
 var _grid_built: bool = false
 var _filter_mode: int = FilterMode.ALL
+var _active_tab: int = ProfileTab.CATALOGUE
 
 var _greeting_lbl: Label = null
 var _player_name_edit: LineEdit = null
@@ -32,13 +35,18 @@ var _paste_link_btn: Button = null
 var _link_device_btn: Button = null
 var _link_status_lbl: Label = null
 
+var _tab_catalogue_btn: Button = null
+var _tab_badges_btn: Button = null
 var _catalogue_header: Label = null
 var _filter_all_btn: Button = null
 var _filter_won_btn: Button = null
 var _filter_unwon_btn: Button = null
 var _catalogue_grid: GridContainer = null
 var _catalogue_scroll: ScrollContainer = null
+var _badges_scroll: ScrollContainer = null
+var _badges_grid: GridContainer = null
 var _empty_filter_lbl: Label = null
+var _empty_badges_lbl: Label = null
 var _cat_cards: Array[Dictionary] = []
 
 func _ready() -> void:
@@ -310,15 +318,36 @@ func _build_ui() -> void:
 	if SaveManager.has_signal("stats_synced") and not SaveManager.stats_synced.is_connected(_on_stats_synced):
 		SaveManager.stats_synced.connect(_on_stats_synced)
 
-	# Bottom: Cat-alogue Header & Filter Tabs
+	# Bottom: Cat-alogue & Badges Tab Bar + Filter Controls
+	_tab_catalogue_btn = Button.new()
+	_tab_catalogue_btn.name = "TabCatalogueButton"
+	_tab_catalogue_btn.text = "Cat-alogue"
+	_tab_catalogue_btn.position = Vector2(36, 370)
+	_tab_catalogue_btn.size = Vector2(186, 46)
+	_tab_catalogue_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_tab_catalogue_btn, "amber", 22, 14)
+	_tab_catalogue_btn.pressed.connect(func(): set_active_tab(ProfileTab.CATALOGUE))
+	panel.add_child(_tab_catalogue_btn)
+
+	_tab_badges_btn = Button.new()
+	_tab_badges_btn.name = "TabBadgesButton"
+	_tab_badges_btn.text = "★ Badges"
+	_tab_badges_btn.position = Vector2(232, 370)
+	_tab_badges_btn.size = Vector2(204, 46)
+	_tab_badges_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_tab_badges_btn, "cream", 22, 14)
+	_tab_badges_btn.pressed.connect(func(): set_active_tab(ProfileTab.BADGES))
+	panel.add_child(_tab_badges_btn)
+
 	_catalogue_header = Label.new()
 	_catalogue_header.name = "CatalogueHeader"
 	_catalogue_header.text = "Cat-alogue: Won with 0 / 0 Cats"
-	_catalogue_header.position = Vector2(36, 368)
-	_catalogue_header.size = Vector2(860, 48)
+	_catalogue_header.position = Vector2(456, 368)
+	_catalogue_header.size = Vector2(676, 48)
 	_catalogue_header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_catalogue_header.clip_text = true
 	_catalogue_header.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-	_catalogue_header.add_theme_font_size_override("font_size", 32)
+	_catalogue_header.add_theme_font_size_override("font_size", 26)
 	panel.add_child(_catalogue_header)
 
 	_filter_all_btn = _make_filter_button("FilterAllButton", "All", Vector2(1148, 370), Vector2(148, 44), FilterMode.ALL)
@@ -328,8 +357,9 @@ func _build_ui() -> void:
 	panel.add_child(_filter_won_btn)
 	panel.add_child(_filter_unwon_btn)
 
-	# Scrollable Cat-alogue Grid Container
+	# Scrollable Cat-alogue / Badges Frame
 	var cat_frame = Panel.new()
+	cat_frame.name = "CollectionFrame"
 	cat_frame.position = Vector2(36, 426)
 	cat_frame.size = Vector2(1608, 512)
 	cat_frame.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, Color(0.48, 0.29, 0.16, 0.35), 16, 2, 0, 0, 0))
@@ -358,6 +388,30 @@ func _build_ui() -> void:
 	_catalogue_grid.add_theme_constant_override("v_separation", 14)
 	margin.add_child(_catalogue_grid)
 
+	_badges_scroll = ScrollContainer.new()
+	_badges_scroll.name = "BadgesScroll"
+	_badges_scroll.visible = false
+	_badges_scroll.position = Vector2(10, 10)
+	_badges_scroll.size = Vector2(1588, 492)
+	_badges_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cat_frame.add_child(_badges_scroll)
+
+	var b_margin = MarginContainer.new()
+	b_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_margin.add_theme_constant_override("margin_left", 12)
+	b_margin.add_theme_constant_override("margin_top", 12)
+	b_margin.add_theme_constant_override("margin_right", 14)
+	b_margin.add_theme_constant_override("margin_bottom", 14)
+	_badges_scroll.add_child(b_margin)
+
+	_badges_grid = GridContainer.new()
+	_badges_grid.name = "BadgesGrid"
+	_badges_grid.columns = 3
+	_badges_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_badges_grid.add_theme_constant_override("h_separation", 14)
+	_badges_grid.add_theme_constant_override("v_separation", 14)
+	b_margin.add_child(_badges_grid)
+
 	_empty_filter_lbl = Label.new()
 	_empty_filter_lbl.visible = false
 	_empty_filter_lbl.position = Vector2(40, 230)
@@ -368,6 +422,18 @@ func _build_ui() -> void:
 	_empty_filter_lbl.add_theme_font_size_override("font_size", 28)
 	_empty_filter_lbl.text = "No cats match this filter yet. Win a scenario to add cats to your Cat-alogue!"
 	cat_frame.add_child(_empty_filter_lbl)
+
+	_empty_badges_lbl = Label.new()
+	_empty_badges_lbl.name = "EmptyBadgesLabel"
+	_empty_badges_lbl.visible = false
+	_empty_badges_lbl.position = Vector2(40, 220)
+	_empty_badges_lbl.size = Vector2(1528, 90)
+	_empty_badges_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty_badges_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_empty_badges_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_empty_badges_lbl.add_theme_font_size_override("font_size", 26)
+	_empty_badges_lbl.text = "No badges discovered yet! Finish runs to uncover rare and funny end-game badges."
+	cat_frame.add_child(_empty_badges_lbl)
 
 	_recovery_help_popup = RichTextLabel.new()
 	_recovery_help_popup.name = "RecoveryHelpPopup"
@@ -485,6 +551,20 @@ func _ensure_catalogue_grid_built() -> void:
 			"win_lbl": win_lbl,
 		})
 
+func set_active_tab(tab: int) -> void:
+	CatInHouseScript.dismiss_all_pinned_tooltips()
+	_active_tab = tab
+	var on_cat: bool = (_active_tab == ProfileTab.CATALOGUE)
+	UIStyle.style_button(_tab_catalogue_btn, "amber" if on_cat else "cream", 22, 14)
+	UIStyle.style_button(_tab_badges_btn, "cream" if on_cat else "amber", 22, 14)
+	_filter_all_btn.visible = on_cat
+	_filter_won_btn.visible = on_cat
+	_filter_unwon_btn.visible = on_cat
+	_catalogue_scroll.visible = on_cat
+	_badges_scroll.visible = not on_cat
+	_refresh_badges_tab()
+	_refresh_catalogue_cards()
+
 func set_filter_mode(mode: int) -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	_filter_mode = mode
@@ -548,10 +628,193 @@ func _refresh_catalogue_cards() -> void:
 			cat_node.modulate = Color(0.62, 0.56, 0.50, 0.62)
 			win_badge.visible = false
 
-	_catalogue_header.text = "Cat-alogue: Won with %d / %d Cats" % [won_count, _cat_cards.size()]
-	_empty_filter_lbl.visible = visible_count == 0
+	if _active_tab == ProfileTab.CATALOGUE:
+		_catalogue_header.text = "Cat-alogue: Won with %d / %d Cats" % [won_count, _cat_cards.size()]
+		_empty_filter_lbl.visible = visible_count == 0
+		_empty_badges_lbl.visible = false
+	else:
+		_empty_filter_lbl.visible = false
 	if is_instance_valid(_catalogue_scroll):
 		_catalogue_scroll.scroll_vertical = 0
+
+static func _badge_palette(accent: String) -> Dictionary:
+	match accent:
+		"pop":
+			return {"bg": Color("#FFF8E1"), "border": Color("#D99B16"), "tag": UIStyle.POP_TEXT_ON_CREAM, "tile": Color("#FFF2C2")}
+		"cash", "green":
+			return {"bg": Color("#ECFBF1"), "border": Color("#2E9E5B"), "tag": UIStyle.CASH_TEXT_ON_CREAM, "tile": Color("#D7F5E3")}
+		"purple":
+			return {"bg": Color("#F6EEFE"), "border": Color("#8B5CF6"), "tag": Color(UIStyle.ABILITY_HEX_ON_CREAM), "tile": Color("#EAD9FD")}
+		"coral", "red":
+			return {"bg": Color("#FFF0EE"), "border": Color("#D9534F"), "tag": UIStyle.NOISE_COLOR, "tile": Color("#FFE0DC")}
+		_:
+			return {"bg": Color("#FFF4E0"), "border": Color("#D97706"), "tag": Color("#B45309"), "tile": Color("#FDE6BC")}
+
+func _resolve_badge_icon_texture(meta: Dictionary) -> Texture2D:
+	var icon_path: String = str(meta.get("icon_path", ""))
+	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
+		var loaded = load(icon_path)
+		if loaded is Texture2D:
+			return loaded
+	var cat_tres: String = str(meta.get("cat_tres", ""))
+	if not cat_tres.is_empty() and ResourceLoader.exists(cat_tres):
+		var c = load(cat_tres)
+		if c is Cat:
+			return RunStatsGraphScript.get_cat_icon_texture(c)
+	return null
+
+func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelContainer:
+	var pal = _badge_palette(str(meta.get("accent", "amber")))
+	var card = PanelContainer.new()
+	card.name = "BadgeCard_" + str(meta.get("id", "unknown"))
+	card.custom_minimum_size = Vector2(506, 102)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 14, 2, 2, 12, 8))
+
+	var hbox = HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 12)
+	card.add_child(hbox)
+
+	var tile = PanelContainer.new()
+	tile.custom_minimum_size = Vector2(66, 66)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["tile"], pal["border"], 12, 2, 0, 4, 4))
+	var tex: Texture2D = _resolve_badge_icon_texture(meta)
+	if tex != null:
+		var tr = TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tile.add_child(tr)
+	else:
+		var bl = Label.new()
+		bl.text = str(meta.get("badge_text", "★"))
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		bl.add_theme_color_override("font_color", pal["tag"])
+		bl.add_theme_font_size_override("font_size", 22)
+		tile.add_child(bl)
+	hbox.add_child(tile)
+
+	var mid = VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", 2)
+	hbox.add_child(mid)
+
+	var tier_lbl = Label.new()
+	tier_lbl.text = "★ BADGE" if str(meta.get("tier", "rare")) == "rare" else "★ MILESTONE"
+	tier_lbl.add_theme_color_override("font_color", pal["tag"])
+	tier_lbl.add_theme_font_size_override("font_size", 12)
+	mid.add_child(tier_lbl)
+
+	var name_str: String = str(meta.get("name", ""))
+	var title_lbl = Label.new()
+	title_lbl.name = "BadgeNameLabel"
+	title_lbl.text = name_str
+	title_lbl.clip_text = true
+	title_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	title_lbl.add_theme_font_size_override("font_size", 17 if name_str.length() >= 22 else 20)
+	mid.add_child(title_lbl)
+
+	var desc_lbl = Label.new()
+	desc_lbl.name = "BadgeDescLabel"
+	desc_lbl.text = str(meta.get("description", ""))
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	desc_lbl.add_theme_font_size_override("font_size", 14)
+	mid.add_child(desc_lbl)
+
+	var count_pill = PanelContainer.new()
+	count_pill.name = "CountPill"
+	count_pill.custom_minimum_size = Vector2(64, 42)
+	count_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	count_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["tile"], pal["border"], 12, 2, 0, 10, 4))
+	var count_lbl = Label.new()
+	count_lbl.name = "CountLabel"
+	count_lbl.text = "×%d" % earned_count
+	count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count_lbl.add_theme_color_override("font_color", pal["tag"])
+	count_lbl.add_theme_font_size_override("font_size", 20)
+	count_pill.add_child(count_lbl)
+	hbox.add_child(count_pill)
+
+	return card
+
+func _refresh_badges_tab() -> void:
+	if not is_instance_valid(_badges_grid):
+		return
+	for ch in _badges_grid.get_children():
+		_badges_grid.remove_child(ch)
+		ch.queue_free()
+
+	var catalog: Array[Dictionary] = RunStats.get_badge_catalog()
+	var earned_map: Dictionary = SaveManager.get_earned_badges() if SaveManager.has_method("get_earned_badges") else {}
+	var catalog_by_id: Dictionary = {}
+	var order_index: Dictionary = {}
+	for i in range(catalog.size()):
+		var bid: String = str(catalog[i]["id"])
+		catalog_by_id[bid] = catalog[i]
+		order_index[bid] = i
+
+	var discovered: Array[Dictionary] = []
+	var total_times: int = 0
+	for raw_id in earned_map.keys():
+		var bid: String = str(raw_id).strip_edges().to_lower()
+		var cnt: int = int(earned_map[raw_id])
+		if cnt <= 0:
+			continue
+		total_times += cnt
+		var meta: Dictionary
+		if catalog_by_id.has(bid):
+			meta = catalog_by_id[bid]
+		else:
+			meta = {
+				"id": bid,
+				"name": bid.replace("_", " ").capitalize(),
+				"description": "End-game badge earned during a run.",
+				"cat_tres": "",
+				"icon_path": "",
+				"badge_text": "★",
+				"accent": "amber",
+				"tier": "rare",
+			}
+		discovered.append({
+			"meta": meta,
+			"count": cnt,
+			"order": int(order_index.get(bid, 9999)),
+		})
+
+	discovered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a["count"]) != int(b["count"]):
+			return int(a["count"]) > int(b["count"])
+		return int(a["order"]) < int(b["order"])
+	)
+
+	var disc_count: int = discovered.size()
+	var total_catalog: int = catalog.size()
+	if is_instance_valid(_tab_badges_btn):
+		_tab_badges_btn.text = "★ Badges (%d)" % disc_count if disc_count > 0 else "★ Badges"
+
+	for entry in discovered:
+		_badges_grid.add_child(_make_badge_collection_card(entry["meta"], int(entry["count"])))
+
+	if _active_tab == ProfileTab.BADGES:
+		if total_times > disc_count:
+			_catalogue_header.text = "Badges: %d / %d Seen  ·  %d Total" % [disc_count, total_catalog, total_times]
+		else:
+			_catalogue_header.text = "Badges: %d / %d Seen" % [disc_count, total_catalog]
+		_empty_badges_lbl.visible = disc_count == 0
+		_empty_filter_lbl.visible = false
+	else:
+		_empty_badges_lbl.visible = false
+	if is_instance_valid(_badges_scroll):
+		_badges_scroll.scroll_vertical = 0
 
 func _on_identity_ready(_code: String) -> void:
 	_refresh_recovery_code()
@@ -563,6 +826,7 @@ func _on_stats_synced() -> void:
 	_cat_name_edit.text = SaveManager.get_catname()
 	_refresh_greeting()
 	_refresh_career_stats()
+	_refresh_badges_tab()
 	_refresh_catalogue_cards()
 
 func _refresh_recovery_code() -> void:
@@ -608,6 +872,7 @@ func open_profile() -> void:
 	_refresh_career_stats()
 	_refresh_recovery_code()
 	set_filter_mode(_filter_mode)
+	set_active_tab(_active_tab)
 	move_to_front()
 	visible = true
 
@@ -703,6 +968,7 @@ func _on_link_device_pressed() -> void:
 		_link_code_edit.text = ""
 		_refresh_greeting()
 		_refresh_career_stats()
+		_refresh_badges_tab()
 		_refresh_catalogue_cards()
 		_refresh_recovery_code()
 		_link_status_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM)
