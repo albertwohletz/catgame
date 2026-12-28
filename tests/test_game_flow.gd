@@ -56,6 +56,8 @@ func test_display_and_web_export_mobile_config() -> void:
 	assert_contains(head, "AudioContext", "Web head_include should track and resume WebAudio contexts on iOS")
 	assert_contains(head, "touchend", "Web head_include should unlock audio on touchend for iOS Safari")
 	assert_contains(head, "visibilitychange", "Web head_include should resume audio after iOS interruption/backgrounding")
+	assert_contains(head, "isEmbedded || !isMobileDevice() || !canRequestFs()", "Enter Fullscreen button should only be shown on mobile devices")
+	assert_contains(head, "if (!isEmbedded && isMobileDevice() && canRequestFs())", "Enter Fullscreen button should only be mounted on mobile devices")
 
 func test_all_scenes_have_valid_signal_connections() -> void:
 	var scene_dirs: Array[String] = ["res://", "res://cats/"]

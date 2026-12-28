@@ -52,6 +52,7 @@ func get_tests() -> Array[String]:
 		"test_cat_al_gaib_peek_and_bamboozle_cat_mechanics",
 		"test_librarian_cat_pop_penalty_excludes_already_silenced_and_unshaken_maracas",
 		"test_house_wall_color_presets_wheel_and_persistence",
+		"test_cat_in_house_4a_split_pills_and_zero_hiding",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -1719,7 +1720,8 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 
 	assert_eq(house.trouble, 0, "Unshaken Maracas Cat enters with 0 Noise")
 	assert_eq(maracas.cash, 0, "Unshaken Maracas Cat enters with $0 Cash")
-	assert_eq(m_sp.get_node("CashLabel").text, "0+", "Unshaken Maracas Cat shows 0+ cash label")
+	assert_eq(m_sp.get_node("CashLabel").text, "$0+", "Unshaken Maracas Cat shows $0+ cash label")
+	assert_true(m_sp.get_node("CashPill").visible, "Unshaken Maracas Cat keeps $0+ pill visible")
 	assert_contains(m_sp.get_cat_tooltip_text(), "$0+", "Unshaken Maracas Cat tooltip shows $0+ cash chip")
 	assert_true(m_sp.get_node("AbilityIcon").visible, "Unshaken Maracas shows shake ability icon")
 	assert_false(m_sp.get_node("NoiseIcon").visible, "Unshaken Maracas hides Noise icon")
@@ -1741,7 +1743,7 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(maracas.cash, 3, "Shaking Maracas grants +$3 Cash")
 	assert_eq(maracas.trouble, 1, "Shaking Maracas adds +1 Noise")
 	assert_eq(house.trouble, 1, "House noise increases by 1 after shaking Maracas")
-	assert_eq(m_sp.get_node("CashLabel").text, "3", "Cash label updates immediately after shaking")
+	assert_eq(m_sp.get_node("CashLabel").text, "$3", "Cash label updates immediately after shaking")
 	assert_true(m_sp.get_node("NoiseIcon").visible, "Noise icon appears after shaking Maracas")
 	assert_false(m_sp.get_node("AbilityIcon").visible, "Ability icon hides after shaking Maracas")
 	assert_eq(house.get_node("Sounds/MaracasCash").stream.resource_path, "res://sounds/maracas_shake.wav", "Maracas uses dedicated maracas shake SFX")
@@ -1795,8 +1797,9 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(m_sh_sp.get_node("AnimatedSprite").animation, &"default", "Silencing shaken Maracas stops shaking animation")
 	assert_eq(h2.trouble, 0, "Shaken Maracas noise is neutralized by Librarian")
 	assert_eq(m_shaken.cash, 3, "Shaken Maracas keeps its +$3 Cash after being silenced")
-	assert_eq(m_sh_sp.get_node("CashLabel").text, "3", "Silenced shaken Maracas keeps 3 cash label")
-	assert_eq(m_un_sp.get_node("CashLabel").text, "0", "Silenced unshaken Maracas drops the + suffix from its cash label")
+	assert_eq(m_sh_sp.get_node("CashLabel").text, "$3", "Silenced shaken Maracas keeps $3 cash label")
+	assert_eq(m_un_sp.get_node("CashLabel").text, "$0", "Silenced unshaken Maracas drops the + suffix from its cash label")
+	assert_false(m_un_sp.get_node("CashPill").visible, "Silenced unshaken Maracas hides $0 cash pill")
 	assert_false(m_unshaken.has_active_ability(), "Silenced unshaken Maracas cannot use its ability")
 	assert_false(m_un_sp.get_node("AbilityIcon").visible, "Ability icon hides when Maracas is silenced")
 	assert_contains(m_un_sp.get_cat_tooltip_text(), "Silenced", "Tooltip indicates silenced state on unshaken Maracas")
@@ -1844,21 +1847,21 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(kirby.cash, 0, "Kirby copying an already-shaken Maracas starts unshaken at $0 Cash")
 	assert_eq(kirby.trouble, 0, "Kirby copying an already-shaken Maracas starts unshaken at 0 Noise")
 	assert_false(kirby.ability_used, "Kirby gets a fresh shake charge")
-	assert_eq(k_sp.get_node("CashLabel").text, "0+", "Kirby copying Maracas shows 0+ cash label before shaking")
+	assert_eq(k_sp.get_node("CashLabel").text, "$0+", "Kirby copying Maracas shows $0+ cash label before shaking")
 
 	h4._on_click_cat(cc, cc_sp)
 	h4._on_click_cat(m_src, m_src_sp)
 	assert_eq(cc.ability_type, Cat.AbilityType.SHAKE_MARACAS, "CopyCat copies SHAKE_MARACAS")
 	assert_eq(cc.cash, 0)
 	assert_eq(cc.trouble, 0)
-	assert_eq(cc_sp.get_node("CashLabel").text, "0+", "CopyCat copying Maracas shows 0+ cash label before shaking")
+	assert_eq(cc_sp.get_node("CashLabel").text, "$0+", "CopyCat copying Maracas shows $0+ cash label before shaking")
 
 	# Shake Kirby -> +$3 Cash, +1 Noise (total trouble == 2), keeps Kirby's default animation cleanly
 	h4._on_click_cat(kirby, k_sp)
 	assert_eq(kirby.cash, 3)
 	assert_eq(kirby.trouble, 1)
 	assert_eq(h4.trouble, 2)
-	assert_eq(k_sp.get_node("CashLabel").text, "3", "Kirby copying Maracas drops + suffix after shaking")
+	assert_eq(k_sp.get_node("CashLabel").text, "$3", "Kirby copying Maracas drops + suffix after shaking")
 	assert_eq(k_sp.get_node("AnimatedSprite").animation, &"default", "Kirby keeps its default sprite animation when shaking copied Maracas")
 
 	# Barista cannot refresh Kirby-as-Maracas or original Maracas
@@ -2319,5 +2322,89 @@ func test_house_wall_color_presets_wheel_and_persistence() -> void:
 	sm.apply_remote_stats({"wall_color": "#C4846F"}, false)
 	assert_eq(sm.get_wall_color(), "#C4846F", "apply_remote_stats restores valid remote wall_color")
 	assert_eq("#" + bg.self_modulate.to_html(false).to_upper(), "#C4846F", "Live house listens to wall_color_changed signal")
+
+	await free_node(house)
+
+func test_cat_in_house_4a_split_pills_and_zero_hiding() -> void:
+	var fortune = load_cat_copy("fortune_cat")     # 0 Pop, +3 Cash
+	var love = load_cat_copy("love_cat")           # +3 Pop, 0 Cash
+	var party = load_cat_copy("party_cat")         # 0 Pop, 0 Cash, Star
+	var clown = load_cat_copy("clown_cat")         # 0+ Pop, -1 Cash
+	var pirate = load_cat_copy("pirate_cat")       # -3 Pop, +5 Cash
+	var cookie = load_cat_copy("cookie_cat")       # +4 Pop, +3 Cash, +1 Noise
+	var bongo = load_cat_copy("bongo_cat")         # +6 Pop, 0 Cash, x2 Noise at 0 noise
+	var quiet = load_cat_copy("quiet_cat")         # 0 Pop, 0 Cash, -1 Quiet
+	var gaib = load_cat_copy("cat_al_gaib")        # +1 Pop, 0 Cash, Star + Peek Ability
+	var lib = load_cat_copy("therapist_cat")       # +2 Pop -> 0 Pop after silencing 2 noisy cats
+
+	var deck: Array[Cat] = [bongo, quiet, cookie, fortune, love, party, clown, pirate, gaib, lib]
+	var house = _spawn_house(deck, 12)
+	await wait_frames(1)
+
+	var bongo_sp = _admit_specific_cat(house, bongo)
+	var quiet_sp = _admit_specific_cat(house, quiet)
+	var cookie_sp = _admit_specific_cat(house, cookie)
+	var fortune_sp = _admit_specific_cat(house, fortune)
+	var love_sp = _admit_specific_cat(house, love)
+	var party_sp = _admit_specific_cat(house, party)
+	var clown_sp = _admit_specific_cat(house, clown)
+	var pirate_sp = _admit_specific_cat(house, pirate)
+	var gaib_sp = _admit_specific_cat(house, gaib)
+	var lib_sp = _admit_specific_cat(house, lib)
+	await wait_frames(1)
+
+	# 1. Zero hiding: Fortune hides Pop, Love hides Cash, Party hides both
+	assert_false(fortune_sp.get_node("PopPill").visible, "0-Pop Fortune hides PopPill")
+	assert_false(fortune_sp.get_node("PopularityLabel").visible, "0-Pop Fortune hides PopularityLabel")
+	assert_true(fortune_sp.get_node("CashPill").visible, "Positive-Cash Fortune shows CashPill")
+	assert_eq(fortune_sp.get_node("CashLabel").text, "$3")
+
+	assert_true(love_sp.get_node("PopPill").visible, "Positive-Pop Love shows PopPill")
+	assert_eq(love_sp.get_node("PopularityLabel").text, "3")
+	assert_false(love_sp.get_node("CashPill").visible, "0-Cash Love hides CashPill")
+	assert_false(love_sp.get_node("CashLabel").visible, "0-Cash Love hides CashLabel")
+
+	assert_false(party_sp.get_node("PopPill").visible, "0/0 Party hides PopPill")
+	assert_false(party_sp.get_node("CashPill").visible, "0/0 Party hides CashPill")
+	assert_true(party_sp.get_node("StarIcon").visible, "Party keeps StarIcon visible")
+
+	# 2. 0+ Pop (Clown) must NEVER be hidden; negative Pop (Pirate) & negative Cash (Clown) format cleanly
+	assert_true(clown_sp.get_node("PopPill").visible, "0+ Clown keeps PopPill visible")
+	assert_eq(clown_sp.get_node("PopularityLabel").text, "0+")
+	assert_true(clown_sp.get_node("CashPill").visible, "Negative-Cash Clown shows CashPill")
+	assert_eq(clown_sp.get_node("CashLabel").text, "-$1")
+
+	assert_true(pirate_sp.get_node("PopPill").visible, "Negative-Pop Pirate shows PopPill")
+	assert_eq(pirate_sp.get_node("PopularityLabel").text, "-3")
+	assert_eq(pirate_sp.get_node("CashLabel").text, "$5")
+
+	# 3. Repeated refresh_display() must remain idempotent (never duplicates $ or +)
+	cookie_sp.refresh_display()
+	cookie_sp.refresh_display()
+	clown_sp.refresh_display()
+	clown_sp.refresh_display()
+	assert_eq(cookie_sp.get_node("CashLabel").text, "$3", "Repeated refresh_display does not duplicate $")
+	assert_eq(clown_sp.get_node("CashLabel").text, "-$1", "Repeated refresh_display keeps -$1 stable")
+	assert_eq(clown_sp.get_node("PopularityLabel").text, "0+", "Repeated refresh_display keeps 0+ stable")
+
+	# 4. Corner badge separation & multi-noise capsule sizing
+	assert_true(cookie_sp.get_node("NoiseBadge").visible, "Noisy Cookie shows red NoiseBadge")
+	assert_eq(cookie_sp.get_node("NoiseBadge").size, Vector2(32, 32), "1-Noise pill is a 32x32 circle")
+	assert_true(quiet_sp.get_node("NoiseBadge").visible, "Quiet Sshhh shows green NoiseBadge")
+	assert_eq(quiet_sp.get_node("NoiseBadge").size, Vector2(32, 32), "Quiet pill is a 32x32 circle")
+	assert_true(bongo_sp.get_node("NoiseBadge").visible, "2-Noise Bongo shows expanded NoiseBadge capsule")
+	assert_true(bongo_sp.get_node("NoiseBadge").size.x > 50.0, "x2 Noise capsule expands leftward cleanly")
+	assert_eq(bongo_sp.get_node("NoiseCountLabel").text, "×2")
+	assert_true(gaib_sp.get_node("AbilityBadge").visible, "Active Cat-Al-Gaib shows top-left cyan AbilityBadge")
+	assert_true(gaib_sp.get_node("AbilityBadge").position.x < 40.0 and gaib_sp.get_node("AbilityBadge").position.y < 30.0)
+	assert_true(cookie_sp.get_node("NoiseBadge").position.x > 130.0 and cookie_sp.get_node("NoiseBadge").position.y > 90.0)
+
+	# 5. Dynamic mid-day hide when Librarian drops from 2 Pop to 0 Pop after silencing 2 noisy cats
+	assert_true(lib_sp.get_node("PopPill").visible, "Librarian starts with 2 Pop pill visible")
+	house._on_click_cat(lib, lib_sp)
+	assert_eq(lib_sp.get_node("PopularityLabel").text, "0")
+	assert_false(lib_sp.get_node("PopPill").visible, "Librarian hides PopPill when Pop drops to 0")
+	assert_false(bongo_sp.get_node("NoiseBadge").visible, "Silenced Bongo hides NoiseBadge")
+	assert_false(cookie_sp.get_node("NoiseBadge").visible, "Silenced Cookie hides NoiseBadge")
 
 	await free_node(house)

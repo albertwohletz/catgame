@@ -40,7 +40,17 @@ var _flash_tween: Tween
 var _star_bounce_tween: Tween
 var _star_base_pos: Vector2 = Vector2.ZERO
 var _ability_badge: Panel
+var _pop_pill: Panel
+var _cash_pill: Panel
+var _noise_badge: Panel
 var _noise_count_label: Label
+static var _sb_pop_pos: StyleBoxFlat = null
+static var _sb_pop_neg: StyleBoxFlat = null
+static var _sb_cash_pos: StyleBoxFlat = null
+static var _sb_cash_neg: StyleBoxFlat = null
+static var _sb_ability_orb: StyleBoxFlat = null
+static var _sb_noise_red: StyleBoxFlat = null
+static var _sb_noise_green: StyleBoxFlat = null
 var _idle_style: int = IdleStyle.NONE
 var _idle_time: float = 0.0
 var _idle_blend: float = 1.0
@@ -609,61 +619,198 @@ func remove_button_styling():
 	self.add_theme_stylebox_override("pressed", style)
 	self.add_theme_stylebox_override("focus", style)
 
+static func _ensure_pill_styles() -> void:
+	if _sb_pop_pos != null:
+		return
+	_sb_pop_pos = StyleBoxFlat.new()
+	_sb_pop_pos.bg_color = Color("#FDE493")
+	_sb_pop_pos.border_color = Color("#8C5B15")
+	_sb_pop_pos.set_border_width_all(2)
+	_sb_pop_pos.set_corner_radius_all(11)
+	_sb_pop_pos.shadow_color = Color(0.11, 0.067, 0.039, 0.28)
+	_sb_pop_pos.shadow_size = 3
+	_sb_pop_pos.shadow_offset = Vector2(0, 2)
+
+	_sb_pop_neg = StyleBoxFlat.new()
+	_sb_pop_neg.bg_color = Color("#FCD6C2")
+	_sb_pop_neg.border_color = Color("#A83824")
+	_sb_pop_neg.set_border_width_all(2)
+	_sb_pop_neg.set_corner_radius_all(11)
+	_sb_pop_neg.shadow_color = Color(0.11, 0.067, 0.039, 0.28)
+	_sb_pop_neg.shadow_size = 3
+	_sb_pop_neg.shadow_offset = Vector2(0, 2)
+
+	_sb_cash_pos = StyleBoxFlat.new()
+	_sb_cash_pos.bg_color = Color("#C2F0D3")
+	_sb_cash_pos.border_color = Color("#1D7340")
+	_sb_cash_pos.set_border_width_all(2)
+	_sb_cash_pos.set_corner_radius_all(11)
+	_sb_cash_pos.shadow_color = Color(0.11, 0.067, 0.039, 0.28)
+	_sb_cash_pos.shadow_size = 3
+	_sb_cash_pos.shadow_offset = Vector2(0, 2)
+
+	_sb_cash_neg = StyleBoxFlat.new()
+	_sb_cash_neg.bg_color = Color("#FACDCD")
+	_sb_cash_neg.border_color = Color("#A82424")
+	_sb_cash_neg.set_border_width_all(2)
+	_sb_cash_neg.set_corner_radius_all(11)
+	_sb_cash_neg.shadow_color = Color(0.11, 0.067, 0.039, 0.28)
+	_sb_cash_neg.shadow_size = 3
+	_sb_cash_neg.shadow_offset = Vector2(0, 2)
+
+	_sb_ability_orb = StyleBoxFlat.new()
+	_sb_ability_orb.bg_color = Color("#163547")
+	_sb_ability_orb.border_color = Color("#22D3EE")
+	_sb_ability_orb.set_border_width_all(3)
+	_sb_ability_orb.set_corner_radius_all(18)
+	_sb_ability_orb.shadow_color = Color("#22D3EE", 0.72)
+	_sb_ability_orb.shadow_size = 6
+	_sb_ability_orb.shadow_offset = Vector2(0, 1)
+
+	_sb_noise_red = StyleBoxFlat.new()
+	_sb_noise_red.bg_color = Color("#D93838")
+	_sb_noise_red.border_color = Color("#FFFBF0")
+	_sb_noise_red.set_border_width_all(2)
+	_sb_noise_red.set_corner_radius_all(16)
+	_sb_noise_red.shadow_color = Color(0, 0, 0, 0.28)
+	_sb_noise_red.shadow_size = 3
+	_sb_noise_red.shadow_offset = Vector2(0, 2)
+
+	_sb_noise_green = StyleBoxFlat.new()
+	_sb_noise_green.bg_color = Color("#1E9E52")
+	_sb_noise_green.border_color = Color("#FFFBF0")
+	_sb_noise_green.set_border_width_all(2)
+	_sb_noise_green.set_corner_radius_all(16)
+	_sb_noise_green.shadow_color = Color(0, 0, 0, 0.28)
+	_sb_noise_green.shadow_size = 3
+	_sb_noise_green.shadow_offset = Vector2(0, 2)
+
+static func _strip_cash_prefix(raw: String) -> String:
+	var s = raw.strip_edges()
+	if s.begins_with("-$"):
+		return "-" + s.substr(2)
+	if s.begins_with("$"):
+		return s.substr(1)
+	return s
+
+static func _format_cash_display(raw_no_dollar: String) -> String:
+	var s = _strip_cash_prefix(raw_no_dollar)
+	if s.begins_with("-"):
+		return "-$" + s.substr(1)
+	return "$" + s
+
+func _apply_split_pills_visuals() -> void:
+	_ensure_pill_styles()
+	var pop_txt: String = $PopularityLabel.text.strip_edges()
+	var pop_is_zero: bool = (pop_txt == "0" or pop_txt.is_empty())
+	var pop_is_neg: bool = pop_txt.begins_with("-")
+	$PopularityLabel.visible = not pop_is_zero
+	if is_instance_valid(_pop_pill):
+		_pop_pill.visible = not pop_is_zero
+		if not pop_is_zero:
+			_pop_pill.add_theme_stylebox_override("panel", _sb_pop_neg if pop_is_neg else _sb_pop_pos)
+	if not pop_is_zero:
+		$PopularityLabel.add_theme_color_override("font_color", Color("#B51B1B") if pop_is_neg else Color("#7A4800"))
+		var pop_sz: int = 19 if pop_txt.length() >= 3 else 22
+		$PopularityLabel.add_theme_font_size_override("font_size", pop_sz)
+
+	var cash_raw: String = _strip_cash_prefix($CashLabel.text)
+	var cash_txt: String = _format_cash_display(cash_raw)
+	$CashLabel.text = cash_txt
+	var cash_is_zero: bool = (cash_raw == "0" or cash_raw.is_empty())
+	var cash_is_neg: bool = cash_raw.begins_with("-")
+	$CashLabel.visible = not cash_is_zero
+	if is_instance_valid(_cash_pill):
+		_cash_pill.visible = not cash_is_zero
+		if not cash_is_zero:
+			_cash_pill.add_theme_stylebox_override("panel", _sb_cash_neg if cash_is_neg else _sb_cash_pos)
+	if not cash_is_zero:
+		$CashLabel.add_theme_color_override("font_color", Color("#B51B1B") if cash_is_neg else Color("#0F6630"))
+		var cash_sz: int = 16 if cash_txt.length() >= 4 else (18 if cash_txt.length() == 3 else 21)
+		$CashLabel.add_theme_font_size_override("font_size", cash_sz)
+
+func _layout_noise_pill(show_noisy: bool, show_quiet: bool, count_text: String) -> void:
+	_ensure_pill_styles()
+	var anchor := Vector2(172.0, 114.0) if placed_in_house else Vector2(162.0, 114.0)
+	var show_any: bool = show_noisy or show_quiet
+	var has_count: bool = show_noisy and not count_text.is_empty()
+	$NoiseIcon.visible = show_noisy
+	$NoiseIcon2.visible = show_quiet
+	if is_instance_valid(_noise_badge):
+		_noise_badge.visible = show_any
+		if show_any:
+			_noise_badge.add_theme_stylebox_override("panel", _sb_noise_red if show_noisy else _sb_noise_green)
+			if has_count:
+				# Expand leftward into a tidy rounded capsule so right edge stays pinned inside the slot
+				var cap_w: float = 70.0 if count_text.length() >= 2 else 60.0
+				_noise_badge.position = Vector2(anchor.x + 16.0 - cap_w, anchor.y - 16.0)
+				_noise_badge.size = Vector2(cap_w, 32.0)
+				$NoiseIcon.position = Vector2(_noise_badge.position.x + 15.0, anchor.y)
+				if is_instance_valid(_noise_count_label):
+					_noise_count_label.visible = true
+					_noise_count_label.text = count_text
+					_noise_count_label.position = Vector2(_noise_badge.position.x + 26.0, anchor.y - 14.0)
+					_noise_count_label.size = Vector2(cap_w - 30.0, 28.0)
+			else:
+				_noise_badge.position = anchor - Vector2(16.0, 16.0)
+				_noise_badge.size = Vector2(32.0, 32.0)
+				$NoiseIcon.position = anchor
+				$NoiseIcon2.position = anchor
+				if is_instance_valid(_noise_count_label):
+					_noise_count_label.visible = false
+					_noise_count_label.text = ""
+	elif is_instance_valid(_noise_count_label):
+		_noise_count_label.visible = has_count
+		_noise_count_label.text = count_text
+
 func update_labels():
 	$AbilityLabel.text = ""
 	var is_in_house = placed_in_house or interactive_in_house
+	var show_noisy := false
+	var show_quiet := false
+	var noise_count_txt := ""
 	if cat.trouble > 0 and not cat.silenced:
-		$NoiseIcon.show()
-		$NoiseIcon2.hide()
-		if is_instance_valid(_noise_count_label):
-			_noise_count_label.visible = cat.trouble > 1
-			_noise_count_label.text = "×%d" % cat.trouble
+		show_noisy = true
+		if cat.trouble > 1:
+			noise_count_txt = "×%d" % cat.trouble
 	elif cat.trouble < 0:
-		$NoiseIcon2.show()
-		$NoiseIcon.hide()
-		if is_instance_valid(_noise_count_label):
-			_noise_count_label.visible = false
+		show_quiet = true
 	elif not is_in_house and cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not cat.silenced:
-		$NoiseIcon.show()
-		$NoiseIcon2.hide()
-		if is_instance_valid(_noise_count_label):
-			_noise_count_label.visible = true
-			_noise_count_label.text = "→2"
+		show_noisy = true
+		noise_count_txt = "→2"
 	elif not is_in_house and cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not cat.silenced:
-		$NoiseIcon.show()
-		$NoiseIcon2.hide()
-		if is_instance_valid(_noise_count_label):
-			_noise_count_label.visible = true
-			_noise_count_label.text = "@2"
-	else:
-		$NoiseIcon.hide()
-		$NoiseIcon2.hide()
-		if is_instance_valid(_noise_count_label):
-			_noise_count_label.visible = false
-		
+		show_noisy = true
+		noise_count_txt = "@2"
+	_layout_noise_pill(show_noisy, show_quiet, noise_count_txt)
+
 	if cat != null and show_name:
 		$CatLabel.text = cat.name
 	else:
 		$CatLabel.visible = false
-		
+
+	var cash_raw: String = _strip_cash_prefix($CashLabel.text)
 	if cat.ability_used or (cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced):
-		if cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and $CashLabel.text.ends_with("+"):
-			$CashLabel.text = $CashLabel.text.trim_suffix("+")
+		if cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cash_raw.ends_with("+"):
+			cash_raw = cash_raw.trim_suffix("+")
+		$CashLabel.text = cash_raw
 		$AbilityIcon.visible = false
 		if is_instance_valid(_ability_badge):
 			_ability_badge.visible = false
+		_apply_split_pills_visuals()
 		return
-	
+
 	match cat.ability_type:
 		Cat.AbilityType.SCORE_CASH, Cat.AbilityType.SHAKE_MARACAS:
-			if not $CashLabel.text.ends_with("+"):
-				$CashLabel.text = $CashLabel.text + '+'
+			if not cash_raw.ends_with("+"):
+				cash_raw = cash_raw + "+"
+			$CashLabel.text = cash_raw
 		Cat.AbilityType.SCORE_POP:
 			if not $PopularityLabel.text.ends_with("+"):
-				$PopularityLabel.text = $PopularityLabel.text + '+'
+				$PopularityLabel.text = $PopularityLabel.text + "+"
 		Cat.AbilityType.QUANTUM_CAT:
 			$CashLabel.text = str(cat.get_cash([]))
 			$PopularityLabel.text = str(cat.get_popularity([], 0))
+	_apply_split_pills_visuals()
 
 func score_popularity_animation(popularity, animation_duration):
 	if popularity == 0:
@@ -718,16 +865,41 @@ func _ready():
 	add_child(_long_press_timer)
 	button_down.connect(_on_button_down)
 	button_up.connect(_on_button_up)
+	_ensure_pill_styles()
 	$PopularityLabel.text = str(cat.get_popularity([], 0))
 	$CashLabel.text = str(cat.get_cash([]))
-	UIStyle.style_pop_label($PopularityLabel, 40, 5)
-	UIStyle.style_cash_label($CashLabel, 40, 5)
+	var badge_font = UIStyle.get_font()
+	if badge_font:
+		$PopularityLabel.add_theme_font_override("font", badge_font)
+		$CashLabel.add_theme_font_override("font", badge_font)
+	$PopularityLabel.add_theme_constant_override("outline_size", 0)
+	$CashLabel.add_theme_constant_override("outline_size", 0)
 	UIStyle.style_pop_label($ScorePopLabel, 48, 6)
 	UIStyle.style_cash_label($ScoreCashLabel, 48, 6)
 	$CatLabel.add_theme_color_override("font_color", UIStyle.INK_DARK)
 	$CatTooltip.tooltip_delay = 0.35 if interactive_in_house else 0.15
 	$ScoreCat.visible = false
 	$AbilityInUseRect.visible = false
+
+	_pop_pill = Panel.new()
+	_pop_pill.name = "PopPill"
+	_pop_pill.visible = false
+	_pop_pill.z_index = 998
+	_pop_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pop_pill.position = Vector2(-19, 36)
+	_pop_pill.size = Vector2(58, 34)
+	_pop_pill.add_theme_stylebox_override("panel", _sb_pop_pos)
+	add_child(_pop_pill)
+
+	_cash_pill = Panel.new()
+	_cash_pill.name = "CashPill"
+	_cash_pill.visible = false
+	_cash_pill.z_index = 998
+	_cash_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cash_pill.position = Vector2(-19, 76)
+	_cash_pill.size = Vector2(58, 34)
+	_cash_pill.add_theme_stylebox_override("panel", _sb_cash_pos)
+	add_child(_cash_pill)
 
 	_ability_badge = Panel.new()
 	_ability_badge.name = "AbilityBadge"
@@ -736,26 +908,32 @@ func _ready():
 	_ability_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ability_badge.position = $AbilityIcon.position - Vector2(18, 18)
 	_ability_badge.size = Vector2(36, 36)
-	var badge_sb = StyleBoxFlat.new()
-	badge_sb.bg_color = Color(0.26, 0.16, 0.11, 0.88)
-	badge_sb.border_color = Color(1.0, 0.96, 0.88, 0.85)
-	badge_sb.set_border_width_all(2)
-	badge_sb.set_corner_radius_all(18)
-	_ability_badge.add_theme_stylebox_override("panel", badge_sb)
+	_ability_badge.add_theme_stylebox_override("panel", _sb_ability_orb)
 	add_child(_ability_badge)
+
+	_noise_badge = Panel.new()
+	_noise_badge.name = "NoiseBadge"
+	_noise_badge.visible = false
+	_noise_badge.z_index = 998
+	_noise_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_noise_badge.position = $NoiseIcon.position - Vector2(16, 16)
+	_noise_badge.size = Vector2(32, 32)
+	_noise_badge.add_theme_stylebox_override("panel", _sb_noise_red)
+	add_child(_noise_badge)
 
 	_noise_count_label = Label.new()
 	_noise_count_label.name = "NoiseCountLabel"
 	_noise_count_label.visible = false
 	_noise_count_label.z_index = 1000
 	_noise_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_noise_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_noise_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_noise_count_label.position = $NoiseIcon.position + Vector2(20, -14)
-	_noise_count_label.size = Vector2(52, 28)
-	_noise_count_label.add_theme_color_override("font_color", Color("#FF5252"))
-	_noise_count_label.add_theme_color_override("font_outline_color", Color("#3B0D0D"))
-	_noise_count_label.add_theme_constant_override("outline_size", 5)
-	_noise_count_label.add_theme_font_size_override("font_size", 24)
-	var badge_font = UIStyle.get_font()
+	_noise_count_label.size = Vector2(40, 28)
+	_noise_count_label.add_theme_color_override("font_color", Color("#FFFFFF"))
+	_noise_count_label.add_theme_color_override("font_outline_color", Color("#6B1111"))
+	_noise_count_label.add_theme_constant_override("outline_size", 2)
+	_noise_count_label.add_theme_font_size_override("font_size", 18)
 	if badge_font:
 		_noise_count_label.add_theme_font_override("font", badge_font)
 	add_child(_noise_count_label)
@@ -901,7 +1079,7 @@ static func _get_tnr_icon_texture() -> ImageTexture:
 
 func update_ability_icon() -> void:
 	$AbilityIcon.modulate = Color(1.0, 0.98, 0.92, 1.0)
-	$AbilityIcon.scale = Vector2(0.065, 0.065)
+	$AbilityIcon.scale = Vector2(0.045, 0.045)
 	var lower_name = cat.name.to_lower() if cat != null else ""
 	match cat.ability_type:
 		Cat.AbilityType.PEEK: 
@@ -917,7 +1095,7 @@ func update_ability_icon() -> void:
 			$AbilityIcon.texture = load("res://sprites/icons/cat.png")
 		Cat.AbilityType.EXTRA_2: 
 			$AbilityIcon.texture = load("res://sprites/icons/meow_couple.png")
-			$AbilityIcon.scale = Vector2(0.42, 0.42)
+			$AbilityIcon.scale = Vector2(0.19, 0.19)
 		Cat.AbilityType.TELEPORT: 
 			$AbilityIcon.texture = load("res://sprites/icons/transportation-rings.png")
 		Cat.AbilityType.SILENCE_CATS: 
@@ -940,15 +1118,15 @@ func update_ability_icon() -> void:
 			$AbilityIcon.modulate = Color("#D896FF") if (cat is CopyCatScript) else Color.HOT_PINK
 		Cat.AbilityType.SUMMON_POKEMON:
 			$AbilityIcon.texture = _get_pokeball_icon_texture()
-			$AbilityIcon.scale = Vector2(0.42, 0.42)
+			$AbilityIcon.scale = Vector2(0.38, 0.38)
 			$AbilityIcon.modulate = Color.WHITE
 		Cat.AbilityType.SHAKE_MARACAS:
 			$AbilityIcon.texture = _get_maracas_icon_texture()
-			$AbilityIcon.scale = Vector2(0.44, 0.44)
+			$AbilityIcon.scale = Vector2(0.38, 0.38)
 			$AbilityIcon.modulate = Color.WHITE
 		Cat.AbilityType.REMOVE_CAT:
 			$AbilityIcon.texture = _get_tnr_icon_texture()
-			$AbilityIcon.scale = Vector2(0.45, 0.45)
+			$AbilityIcon.scale = Vector2(0.38, 0.38)
 			$AbilityIcon.modulate = Color.WHITE
 		
 func get_animated_sprite_original_frame_size(sprite: AnimatedSprite2D) -> Vector2:
@@ -1094,7 +1272,7 @@ func pin_tap_tooltip() -> void:
 	_pinned_tooltip_ref = weakref(self)
 	var cat_rect = _get_canvas_rect()
 	var anchor = Vector2(cat_rect.end.x + 8.0, cat_rect.position.y + 4.0)
-	var avoid_rect = Rect2(cat_rect.position.x - 26.0, cat_rect.position.y, cat_rect.size.x + 26.0, cat_rect.size.y)
+	var avoid_rect = Rect2(cat_rect.position.x - 26.0, cat_rect.position.y, cat_rect.size.x + 36.0, cat_rect.size.y)
 	$CatTooltip.show_tooltip_immediate(_build_tooltip_text(), anchor, avoid_rect)
 
 func unpin_tap_tooltip() -> void:
@@ -1235,7 +1413,7 @@ func _on_mouse_entered():
 	if not _tooltip_pinned and cat != null:
 		var cat_rect = _get_canvas_rect()
 		var anchor = Vector2(cat_rect.end.x + 8.0, cat_rect.position.y + 4.0)
-		var avoid_rect = Rect2(cat_rect.position.x - 26.0, cat_rect.position.y, cat_rect.size.x + 26.0, cat_rect.size.y)
+		var avoid_rect = Rect2(cat_rect.position.x - 26.0, cat_rect.position.y, cat_rect.size.x + 36.0, cat_rect.size.y)
 		$CatTooltip.show_tooltip_at_global(_build_tooltip_text(), anchor, avoid_rect, false)
 
 func _on_mouse_exited():
