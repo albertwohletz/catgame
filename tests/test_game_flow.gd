@@ -178,9 +178,10 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	var copy_names: Array[String] = []
 	for c in gs.cats_out:
 		copy_names.append(c.name)
-	for expected in ["CopyCat", "Kirby Cat", "Cowboy Cat", "PokeMaster Cat", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "DJ Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Sshhh Cat"]:
+	for expected in ["CopyCat", "Kirby Cat", "Cowboy Cat", "PokeMaster Cat", "Barista Cat", "Witch Cat", "Photographer Cat", "Trampoline Cat", "DJ Cat", "Schrödinger's cat", "Fisher Cat", "Police Cat", "Librarian Cat"]:
 		assert_true(expected in copy_names, "5. Copy Cat should include %s" % expected)
 	assert_false("Wizard Cat" in copy_names, "5. Copy Cat must not include Wizard Cat")
+	assert_false("Sshhh Cat" in copy_names, "5. Copy Cat must not include Sshhh Cat")
 
 	# Verify Scenario 6 ("6. Cat-astrophe") maps to ID 4
 	gs._on_scenario_list_item_selected(5)
