@@ -8,6 +8,10 @@ const CatTooltipScene = preload("res://cat_tooltip.tscn")
 
 var run_stats
 var _stats_view: Control = null
+var _mastery_banner: PanelContainer = null
+var _mastery_banner_tip: String = ""
+var _mastery_banner_tween: Tween = null
+var _gold_star_icon: ImageTexture = null
 var _summary_panel: PanelContainer = null
 var _summary_grid: GridContainer = null
 var _mvp_section_lbl: Label = null
@@ -39,11 +43,38 @@ func _setup_victory_breakdown() -> void:
 	var card_x: float = 1412.0
 	var card_w: float = 464.0
 
+	# Celebratory banner shown when this run first Masters (<=20d) or Gold Stars (2x <=20d) the scenario
+	_mastery_banner = PanelContainer.new()
+	_mastery_banner.name = "MasteryBanner"
+	_mastery_banner.visible = false
+	_mastery_banner.position = Vector2(card_x, 102.0)
+	_mastery_banner.size = Vector2(card_w, 64.0)
+	_mastery_banner.mouse_filter = Control.MOUSE_FILTER_STOP
+	_mastery_banner.mouse_entered.connect(func():
+		if not _mastery_banner_tip.is_empty():
+			_show_card_tooltip(_mastery_banner, _mastery_banner_tip)
+	)
+	_mastery_banner.mouse_exited.connect(func():
+		if _pinned_card != _mastery_banner and is_instance_valid(_badge_tooltip):
+			_badge_tooltip.hide_tooltip()
+	)
+	_mastery_banner.gui_input.connect(func(ev: InputEvent):
+		if _mastery_banner_tip.is_empty():
+			return
+		if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+			if _pinned_card == _mastery_banner and is_instance_valid(_badge_tooltip) and _badge_tooltip.visible:
+				_hide_card_tooltip()
+			else:
+				_pinned_card = _mastery_banner
+				_show_card_tooltip(_mastery_banner, _mastery_banner_tip)
+	)
+	add_child(_mastery_banner)
+
 	# Compact 2-column summary grid inside the right Victory card
 	_summary_panel = PanelContainer.new()
 	_summary_panel.name = "SummaryPanel"
-	_summary_panel.position = Vector2(card_x, 128.0)
-	_summary_panel.size = Vector2(card_w, 192.0)
+	_summary_panel.position = Vector2(card_x, 122.0)
+	_summary_panel.size = Vector2(card_w, 194.0)
 	_summary_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
 		UIStyle.CREAM_BG_ALT,
 		Color(0.48, 0.29, 0.16, 0.34),
@@ -51,7 +82,7 @@ func _setup_victory_breakdown() -> void:
 		2,
 		0,
 		14,
-		10
+		8
 	))
 	add_child(_summary_panel)
 
@@ -59,7 +90,7 @@ func _setup_victory_breakdown() -> void:
 	_summary_grid.name = "SummaryGrid"
 	_summary_grid.columns = 2
 	_summary_grid.add_theme_constant_override("h_separation", 28)
-	_summary_grid.add_theme_constant_override("v_separation", 6)
+	_summary_grid.add_theme_constant_override("v_separation", 5)
 	_summary_panel.add_child(_summary_grid)
 
 	# MVPs section
@@ -128,9 +159,9 @@ func _apply_theme() -> void:
 	# Sleek bottom 1-row Level Code bar on Custom Scenarios (fits cleanly beneath 3 highlights)
 	if has_node("CodeLabel"):
 		$CodeLabel.offset_left = 1412.0
-		$CodeLabel.offset_top = 846.0
+		$CodeLabel.offset_top = 854.0
 		$CodeLabel.offset_right = 1560.0
-		$CodeLabel.offset_bottom = 900.0
+		$CodeLabel.offset_bottom = 906.0
 		$CodeLabel.text = "Level Code:"
 		$CodeLabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		$CodeLabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -180,23 +211,27 @@ func _clear_container(box: Node) -> void:
 		box.remove_child(ch)
 		ch.queue_free()
 
-func _make_summary_cell(label_text: String, value_text: String, val_color: Color) -> HBoxContainer:
+func _make_summary_cell(label_text: String, value_text: String, val_color: Color, cell_name: String = "", compact: bool = false) -> HBoxContainer:
 	var row = HBoxContainer.new()
+	if not cell_name.is_empty():
+		row.name = cell_name
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 6)
 
 	var lbl = Label.new()
+	lbl.name = "NameLabel"
 	lbl.text = label_text
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
-	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_font_size_override("font_size", 17 if compact else 18)
 	row.add_child(lbl)
 
 	var val = Label.new()
+	val.name = "ValueLabel"
 	val.text = value_text
 	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	val.add_theme_color_override("font_color", val_color)
-	val.add_theme_font_size_override("font_size", 20)
+	val.add_theme_font_size_override("font_size", 19 if compact else 20)
 	row.add_child(val)
 	return row
 
@@ -316,11 +351,11 @@ func _attach_card_tooltip(card: Control, tip_text: String) -> void:
 				_show_card_tooltip(card, tip_text)
 	)
 
-func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_text: String, value_text: String, cat: Cat, accent: String, tooltip_text: String = "") -> PanelContainer:
+func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_text: String, value_text: String, cat: Cat, accent: String, tooltip_text: String = "", compact: bool = false) -> PanelContainer:
 	var pal = _get_accent_palette(accent)
 	var card = PanelContainer.new()
 	card.name = card_name
-	card.custom_minimum_size = Vector2(0, 82)
+	card.custom_minimum_size = Vector2(0, 73 if compact else 82)
 	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
 		pal["bg"],
 		pal["border"],
@@ -328,7 +363,7 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 		2,
 		2,
 		10,
-		8
+		5 if compact else 8
 	))
 
 	var hbox = HBoxContainer.new()
@@ -336,7 +371,7 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 	hbox.add_theme_constant_override("separation", 12)
 	card.add_child(hbox)
 
-	hbox.add_child(_make_portrait_tile(cat, "★" if accent == "pop" else "$", 62.0, pal))
+	hbox.add_child(_make_portrait_tile(cat, "★" if accent == "pop" else "$", 54.0 if compact else 62.0, pal))
 
 	var mid = VBoxContainer.new()
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -382,16 +417,17 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 	_attach_card_tooltip(card, tooltip_text)
 	return card
 
-func _make_highlight_card(item: Dictionary) -> PanelContainer:
+func _make_highlight_card(item: Dictionary, compact: bool = false) -> PanelContainer:
 	var is_badge: bool = str(item.get("kind", "")) == "badge"
 	var is_challenge: bool = is_badge and str(item.get("tier", "")) == "challenge"
 	var pal: Dictionary = UIStyle.get_challenge_gold_palette() if is_challenge else _get_accent_palette(str(item.get("accent", "amber")))
 	var card = PanelContainer.new()
 	card.name = "Highlight_" + str(item.get("id", "item"))
 	card.set_meta("is_challenge", is_challenge)
-	card.custom_minimum_size = Vector2(0, 74 if is_badge else 70)
+	var card_h: int = (68 if is_badge else 64) if compact else (74 if is_badge else 70)
+	card.custom_minimum_size = Vector2(0, card_h)
 	if is_challenge:
-		card.add_theme_stylebox_override("panel", UIStyle.make_challenge_gold_style(12, 10, 6))
+		card.add_theme_stylebox_override("panel", UIStyle.make_challenge_gold_style(12, 10, 5 if compact else 6))
 	else:
 		card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
 			pal["bg"],
@@ -400,7 +436,7 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 			2,
 			0,
 			10,
-			6
+			5 if compact else 6
 		))
 
 	var hbox = HBoxContainer.new()
@@ -408,7 +444,7 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 	hbox.add_theme_constant_override("separation", 10)
 	card.add_child(hbox)
 
-	hbox.add_child(_make_portrait_tile(item.get("cat", null), str(item.get("badge_text", "★")), 52.0, pal, item.get("icon_texture", null)))
+	hbox.add_child(_make_portrait_tile(item.get("cat", null), str(item.get("badge_text", "★")), 46.0 if compact else 52.0, pal, item.get("icon_texture", null)))
 
 	var mid = VBoxContainer.new()
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -468,6 +504,205 @@ func _make_highlight_card(item: Dictionary) -> PanelContainer:
 	_attach_card_tooltip(card, str(item.get("tooltip", "")))
 	return card
 
+func _apply_victory_layout(has_banner: bool) -> void:
+	var card_x: float = 1412.0
+	var card_w: float = 464.0
+	if has_banner:
+		$Text.offset_top = 26.0
+		$Text.offset_bottom = 92.0
+		UIStyle.style_pop_label($Text, 62, 8)
+		_mastery_banner.visible = true
+		_mastery_banner.position = Vector2(card_x, 96.0)
+		_mastery_banner.size = Vector2(card_w, 66.0)
+		_summary_panel.position = Vector2(card_x, 172.0)
+		_summary_panel.size = Vector2(card_w, 174.0)
+		_summary_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
+			UIStyle.CREAM_BG_ALT,
+			Color(0.48, 0.29, 0.16, 0.34),
+			14,
+			2,
+			0,
+			14,
+			8
+		))
+		_summary_grid.add_theme_constant_override("v_separation", 4)
+		_mvp_section_lbl.position = Vector2(card_x + 2.0, 358.0)
+		_mvp_box.position = Vector2(card_x, 382.0)
+		_mvp_box.size = Vector2(card_w, 158.0)
+		_mvp_box.add_theme_constant_override("separation", 8)
+		_highlights_section_lbl.position = Vector2(card_x + 2.0, 552.0)
+		_highlights_box.position = Vector2(card_x, 576.0)
+		_highlights_box.size = Vector2(card_w, 224.0)
+		_highlights_box.add_theme_constant_override("separation", 7)
+	else:
+		$Text.offset_top = 32.0
+		$Text.offset_bottom = 110.0
+		UIStyle.style_pop_label($Text, 70, 8)
+		_mastery_banner.visible = false
+		_summary_panel.position = Vector2(card_x, 118.0)
+		_summary_panel.size = Vector2(card_w, 184.0)
+		_summary_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
+			UIStyle.CREAM_BG_ALT,
+			Color(0.48, 0.29, 0.16, 0.34),
+			14,
+			2,
+			0,
+			14,
+			10
+		))
+		_summary_grid.add_theme_constant_override("v_separation", 4)
+		_mvp_section_lbl.position = Vector2(card_x + 2.0, 316.0)
+		_mvp_box.position = Vector2(card_x, 342.0)
+		_mvp_box.size = Vector2(card_w, 174.0)
+		_mvp_box.add_theme_constant_override("separation", 10)
+		_highlights_section_lbl.position = Vector2(card_x + 2.0, 530.0)
+		_highlights_box.position = Vector2(card_x, 556.0)
+		_highlights_box.size = Vector2(card_w, 240.0)
+		_highlights_box.add_theme_constant_override("separation", 8)
+
+func _populate_mastery_banner() -> bool:
+	_clear_container(_mastery_banner)
+	_mastery_banner_tip = ""
+	if run_stats == null:
+		_mastery_banner.set_meta("mastery_kind", "")
+		return false
+
+	var is_gold: bool = bool(run_stats.first_gold_starred)
+	var is_mastered: bool = bool(run_stats.first_mastered) and not is_gold
+	if not is_gold and not is_mastered:
+		_mastery_banner.set_meta("mastery_kind", "")
+		return false
+
+	var scenario_name: String = GameConstants.SCENARIO_NAMES.get(run_stats.scenario, "this scenario")
+	var max_d: int = GameConstants.STAR_MASTERY_MAX_DAYS
+	_mastery_banner.set_meta("mastery_kind", "gold_star" if is_gold else "mastered")
+
+	if is_gold:
+		if _gold_star_icon == null:
+			_gold_star_icon = UIStyle.create_gold_star_icon(38)
+		_mastery_banner.add_theme_stylebox_override("panel", UIStyle.make_challenge_gold_style(14, 12, 6))
+		_mastery_banner_tip = "[b]Gold Star Unlocked![/b]\nFirst time clearing %s twice in a row in %d days or fewer!" % [scenario_name, max_d]
+	else:
+		var m_style = UIStyle.make_panel_style(Color("#FFF5DC"), Color("#B87B14"), 14, 3, 4, 12, 6)
+		m_style.shadow_color = Color(0.55, 0.34, 0.08, 0.25)
+		m_style.shadow_offset = Vector2(0, 2)
+		_mastery_banner.add_theme_stylebox_override("panel", m_style)
+		_mastery_banner_tip = "[b]Scenario Mastered![/b]\nFirst time clearing %s in %d days or fewer! Beat it in %d days or fewer again next run to unlock its Gold Star." % [scenario_name, max_d, max_d]
+	_mastery_banner.set_meta("tooltip_text", _mastery_banner_tip)
+
+	var hbox = HBoxContainer.new()
+	hbox.name = "BannerRow"
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 11)
+	_mastery_banner.add_child(hbox)
+
+	var tile = PanelContainer.new()
+	tile.name = "StarTile"
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.custom_minimum_size = Vector2(44, 44)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
+		Color("#FFE17D") if is_gold else Color("#EFE0C0"),
+		Color("#D48F00") if is_gold else UIStyle.WOOD_BORDER,
+		11,
+		2,
+		0,
+		4,
+		4
+	))
+	if is_gold:
+		var tr = TextureRect.new()
+		tr.name = "GoldStarIcon"
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.texture = _gold_star_icon
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tile.add_child(tr)
+	else:
+		var star_lbl = Label.new()
+		star_lbl.name = "MasterStarIcon"
+		star_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		star_lbl.text = "★"
+		star_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		star_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		star_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		star_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		star_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+		star_lbl.add_theme_font_size_override("font_size", 26)
+		tile.add_child(star_lbl)
+	hbox.add_child(tile)
+
+	var mid = VBoxContainer.new()
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", 0)
+	hbox.add_child(mid)
+
+	var title = Label.new()
+	title.name = "BannerTitle"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.text = "GOLD STAR UNLOCKED!" if is_gold else "SCENARIO MASTERED!"
+	title.add_theme_color_override("font_color", Color("#6B3B00") if is_gold else UIStyle.WOOD_DARK)
+	title.add_theme_font_size_override("font_size", 18)
+	mid.add_child(title)
+
+	var sub = Label.new()
+	sub.name = "BannerSubtitle"
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sub.clip_text = true
+	sub.text = ("2 back-to-back clears in %dd or fewer!" % max_d) if is_gold else ("First %d-day clear · Win in %dd again for Gold ★!" % [max_d, max_d])
+	sub.add_theme_color_override("font_color", Color("#8A5600") if is_gold else UIStyle.INK_MUTED)
+	sub.add_theme_font_size_override("font_size", 13)
+	mid.add_child(sub)
+
+	var pill = Label.new()
+	pill.name = "BannerPill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.text = "2× ★" if is_gold else "NEW ★"
+	pill.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pill.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.add_theme_color_override("font_color", Color("#8A5600") if is_gold else UIStyle.WOOD_DARK)
+	pill.add_theme_font_size_override("font_size", 16)
+	hbox.add_child(pill)
+
+	if is_gold:
+		_mastery_banner.add_child(UIStyle.create_challenge_sparkle_overlay())
+
+	return true
+
+func _resolve_victory_streak_info() -> Dictionary:
+	var streak_label: String = "Random Streak:" if run_stats.is_random_scenario else "Win Streak:"
+	var cur_streak: int = 0
+	var best_streak: int = 0
+	if run_stats.is_random_scenario:
+		cur_streak = run_stats.random_win_streak
+		best_streak = run_stats.random_best_streak
+		if cur_streak <= 0 and SaveManager.has_method("get_random_current_streak"):
+			cur_streak = SaveManager.get_random_current_streak()
+		if best_streak <= 0 and SaveManager.has_method("get_random_best_streak"):
+			best_streak = SaveManager.get_random_best_streak()
+	else:
+		cur_streak = run_stats.scenario_win_streak
+		best_streak = run_stats.scenario_best_streak
+		if cur_streak <= 0 or best_streak <= 0:
+			var st = SaveManager.get_stats_for_scenario(run_stats.scenario)
+			if st != null:
+				if cur_streak <= 0:
+					cur_streak = int(st.get("current_streak", 0))
+				if best_streak <= 0:
+					best_streak = int(st.get("best_streak", 0))
+	cur_streak = maxi(1, cur_streak)
+	best_streak = maxi(cur_streak, best_streak)
+	return {
+		"label": streak_label,
+		"current": cur_streak,
+		"best": best_streak,
+	}
+
 func _rebuild_victory_breakdown() -> void:
 	if run_stats == null:
 		return
@@ -475,20 +710,39 @@ func _rebuild_victory_breakdown() -> void:
 	_clear_container(_mvp_box)
 	_clear_container(_highlights_box)
 
+	var has_banner: bool = _populate_mastery_banner()
+	_apply_victory_layout(has_banner)
+	if is_instance_valid(_mastery_banner_tween):
+		_mastery_banner_tween.kill()
+		_mastery_banner_tween = null
+	if has_banner:
+		_mastery_banner.pivot_offset = _mastery_banner.size * 0.5
+		_mastery_banner.scale = Vector2(0.88, 0.88)
+		_mastery_banner_tween = create_tween()
+		_mastery_banner_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_mastery_banner_tween.tween_property(_mastery_banner, "scale", Vector2.ONE, 0.32)
+	else:
+		_mastery_banner.scale = Vector2.ONE
+
 	var days_left: int = GameConstants.MAX_DAYS - run_stats.days
 	var bought_total: int = run_stats.get_total_cats_bought()
 	var failed_color: Color = UIStyle.NOISE_COLOR if run_stats.days_failed > 0 else UIStyle.CASH_TEXT_ON_CREAM
+	var streak_info: Dictionary = _resolve_victory_streak_info()
 
-	_summary_grid.add_child(_make_summary_cell("Days Left:", str(days_left), UIStyle.WOOD_DARK))
-	_summary_grid.add_child(_make_summary_cell("Time:", format_duration(run_stats.time_seconds), UIStyle.WOOD_DARK))
-	_summary_grid.add_child(_make_summary_cell("Tower Size:", str(run_stats.cat_tower_size), UIStyle.WOOD_DARK))
-	_summary_grid.add_child(_make_summary_cell("Deck Size:", str(run_stats.cats.size()), UIStyle.WOOD_DARK))
-	_summary_grid.add_child(_make_summary_cell("Total Pop:", str(run_stats.total_popularity), UIStyle.POP_TEXT_ON_CREAM))
-	_summary_grid.add_child(_make_summary_cell("Best Pop Day:", str(run_stats.best_pop_day), UIStyle.POP_TEXT_ON_CREAM))
-	_summary_grid.add_child(_make_summary_cell("Total Cash:", "$%d" % run_stats.total_cash, UIStyle.CASH_TEXT_ON_CREAM))
-	_summary_grid.add_child(_make_summary_cell("Best Cash Day:", "$%d" % run_stats.best_cash_day, UIStyle.CASH_TEXT_ON_CREAM))
-	_summary_grid.add_child(_make_summary_cell("Days Failed:", str(run_stats.days_failed), failed_color))
-	_summary_grid.add_child(_make_summary_cell("Cats Bought:", str(bought_total), UIStyle.WOOD_DARK))
+	_summary_grid.add_child(_make_summary_cell("Days Left:", str(days_left), UIStyle.WOOD_DARK, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Time:", format_duration(run_stats.time_seconds), UIStyle.WOOD_DARK, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Tower Size:", str(run_stats.cat_tower_size), UIStyle.WOOD_DARK, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Deck Size:", str(run_stats.cats.size()), UIStyle.WOOD_DARK, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Total Pop:", str(run_stats.total_popularity), UIStyle.POP_TEXT_ON_CREAM, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Best Pop Day:", str(run_stats.best_pop_day), UIStyle.POP_TEXT_ON_CREAM, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Total Cash:", "$%d" % run_stats.total_cash, UIStyle.CASH_TEXT_ON_CREAM, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Best Cash Day:", "$%d" % run_stats.best_cash_day, UIStyle.CASH_TEXT_ON_CREAM, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Days Failed:", str(run_stats.days_failed), failed_color, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Cats Bought:", str(bought_total), UIStyle.WOOD_DARK, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell(str(streak_info["label"]), str(int(streak_info["current"])), UIStyle.POP_TEXT_ON_CREAM, "WinStreakCell", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Best Streak:", str(int(streak_info["best"])), UIStyle.POP_TEXT_ON_CREAM, "BestStreakCell", has_banner))
+	# Force PanelContainer to recompute minimum size so reusing WinGame shrinks cleanly when banner appears
+	_summary_panel.size = Vector2(464.0, 174.0 if has_banner else 184.0)
 
 	var pop_mvp: Dictionary = run_stats.get_pop_mvp()
 	if not pop_mvp.is_empty():
@@ -508,7 +762,8 @@ func _rebuild_victory_breakdown() -> void:
 			"+%d Pop" % int(pop_mvp["value"]),
 			pop_mvp.get("cat", null),
 			"pop",
-			pop_tip
+			pop_tip,
+			has_banner
 		))
 	else:
 		_mvp_box.add_child(_make_mvp_card(
@@ -518,7 +773,9 @@ func _rebuild_victory_breakdown() -> void:
 			"",
 			"-",
 			null,
-			"pop"
+			"pop",
+			"",
+			has_banner
 		))
 
 	var cash_mvp: Dictionary = run_stats.get_cash_mvp()
@@ -539,7 +796,8 @@ func _rebuild_victory_breakdown() -> void:
 			"+$%d" % int(cash_mvp["value"]),
 			cash_mvp.get("cat", null),
 			"cash",
-			cash_tip
+			cash_tip,
+			has_banner
 		))
 	else:
 		_mvp_box.add_child(_make_mvp_card(
@@ -549,7 +807,9 @@ func _rebuild_victory_breakdown() -> void:
 			"",
 			"-",
 			null,
-			"cash"
+			"cash",
+			"",
+			has_banner
 		))
 
 	var highlights: Array[Dictionary] = run_stats.get_victory_highlights(3)
@@ -557,7 +817,7 @@ func _rebuild_victory_breakdown() -> void:
 	_highlights_section_lbl.visible = has_highlights
 	_highlights_box.visible = has_highlights
 	for item in highlights:
-		_highlights_box.add_child(_make_highlight_card(item))
+		_highlights_box.add_child(_make_highlight_card(item, has_banner))
 
 func set_stats(stats: RunStats):
 	$WinGameMeow.play()

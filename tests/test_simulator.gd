@@ -17,6 +17,7 @@ func get_tests() -> Array[String]:
 		"test_simulator_maracas_rework_rules_and_cash_engine",
 		"test_simulator_bongo_set_noise_to_two_mechanics",
 		"test_simulator_tnr_cat_permanent_deck_removal",
+		"test_simulator_cat_al_gaib_and_bamboozle_mechanics",
 	]
 
 func test_strategy_alias_resolution_and_buy_plan_parsing() -> void:
@@ -204,3 +205,63 @@ func test_simulator_tnr_cat_permanent_deck_removal() -> void:
 	assert_true(tnr.ability_used)
 	assert_false(deck.has(chill), "Chill Cat must be permanently erased from simulator deck")
 	assert_true(deck.has(roomba), "Noisy Roomba Cat must never be removed by TNRCat")
+
+func test_simulator_cat_al_gaib_and_bamboozle_mechanics() -> void:
+	assert_eq(SimStrategyScript.resolve_cat_key("Cat-Al-Gaib"), "cat_al_gaib")
+	assert_eq(SimStrategyScript.resolve_cat_key("BamboozleCat"), "bamboozle_cat")
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 4242
+
+	var b1 = sim.instantiate_cat("bamboozle_cat", rng)
+	var b2 = sim.instantiate_cat("bamboozle_cat", rng)
+	var b3 = sim.instantiate_cat("bamboozle_cat", rng)
+	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
+	var gaib = sim.instantiate_cat("cat_al_gaib", rng)
+
+	# _calc_noisy_outside respects trouble level for BamboozleCat
+	assert_eq(sim._calc_noisy_outside([b1] as Array[Cat], 0), 0, "BamboozleCat is safe at 0 noise")
+	assert_eq(sim._calc_noisy_outside([b1] as Array[Cat], 1), 0, "BamboozleCat is safe at 1 noise")
+	assert_eq(sim._calc_noisy_outside([b1] as Array[Cat], 2), 1, "BamboozleCat is lethal at 2 noise")
+
+	var ds: Dictionary = {
+		"day": 5, "tower_size": 8, "cats_inside": [] as Array[Cat],
+		"cats_outside": [] as Array[Cat], "next_cat": null, "trouble": 0,
+		"house_full": false, "day_over": false, "lost_noise": false,
+		"lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	# At 0 noise -> BamboozleCat adds 0 noise
+	ds["next_cat"] = b1
+	sim._admit_next_cat(ds, rng, false)
+	assert_eq(b1.trouble, 0)
+	assert_eq(ds["trouble"], 0)
+	# Bring trouble to 1 -> BamboozleCat adds 0 noise
+	ds["next_cat"] = r1
+	sim._admit_next_cat(ds, rng, false)
+	assert_eq(ds["trouble"], 1)
+	ds["next_cat"] = b2
+	sim._admit_next_cat(ds, rng, false)
+	assert_eq(b2.trouble, 0)
+	assert_eq(ds["trouble"], 1)
+	# Bring trouble to 2, admit Cat-Al-Gaib, let Cat-Al-Gaib PEEK and kick b3 outside!
+	ds["next_cat"] = r2
+	sim._admit_next_cat(ds, rng, false)
+	ds["next_cat"] = gaib
+	sim._admit_next_cat(ds, rng, false)
+	assert_eq(ds["trouble"], 2)
+	ds["cats_outside"].assign([b3])
+	var st = SimStrategyScript.from_buy_spec("GaibTest", "bamboozle:3, cat_al_gaib:*", "risk_threshold", false, true)
+	assert_true(sim._run_active_abilities(ds, st, rng, false), "Cat-Al-Gaib should activate Peek")
+	assert_true(gaib.ability_used)
+	assert_null(ds["next_cat"], "Cat-Al-Gaib should kick BamboozleCat at 2 Noise to avoid BAMBOOZLED")
+	assert_false(ds["day_over"])
+
+	# Directly admitting b3 at 2 Noise busts the day!
+	ds["next_cat"] = b3
+	sim._admit_next_cat(ds, rng, false)
+	assert_eq(b3.trouble, 1, "BamboozleCat entering at 2 Noise adds +1 Noise")
+	assert_eq(ds["trouble"], 3)
+	assert_true(ds["day_over"] and ds["lost_noise"], "BamboozleCat at 2 Noise busts the day")
+	b3.clean_up()
+	assert_eq(b3.trouble, 0)

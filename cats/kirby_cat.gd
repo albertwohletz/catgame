@@ -41,6 +41,8 @@ func copy_from(target: Cat) -> bool:
 		base_target_trouble -= target._maracas_shaken_trouble
 	elif target.ability_type == AbilityType.SET_NOISE_TWO:
 		base_target_trouble -= target._bongo_entered_trouble
+	elif target.ability_type == AbilityType.BAMBOOZLE_NOISE:
+		base_target_trouble -= target._bamboozle_entered_trouble
 
 	var effective_star: bool = _base_star or target.star
 	var effective_source: Cat = target.get_effective_cat()
@@ -51,6 +53,7 @@ func copy_from(target: Cat) -> bool:
 	_copied_template._maracas_shaken_cash = 0
 	_copied_template._maracas_shaken_trouble = 0
 	_copied_template._bongo_entered_trouble = 0
+	_copied_template._bamboozle_entered_trouble = 0
 	_copied_template.star = effective_star
 	_copied_template.silenced = false
 	if effective_source.is_quantum():
@@ -67,6 +70,7 @@ func copy_from(target: Cat) -> bool:
 	_maracas_shaken_cash = 0
 	_maracas_shaken_trouble = 0
 	_bongo_entered_trouble = 0
+	_bamboozle_entered_trouble = 0
 	star = effective_star
 	silenced = false
 	ability_type = target.ability_type

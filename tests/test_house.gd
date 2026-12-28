@@ -48,6 +48,7 @@ func get_tests() -> Array[String]:
 		"test_maracas_cat_shake_barista_librarian_and_copy_interactions",
 		"test_bongo_cat_set_noise_to_two_all_levels_and_interactions",
 		"test_tnr_cat_permanently_removes_quiet_cat_and_respects_restrictions",
+		"test_cat_al_gaib_peek_and_bamboozle_cat_mechanics",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -2064,3 +2065,98 @@ func test_tnr_cat_permanently_removes_quiet_cat_and_respects_restrictions() -> v
 	await wait_frames(2)
 	assert_eq(main.cats.size(), 10, "Restarting run restores full 10-cat starting deck")
 	await free_node(main)
+
+func test_cat_al_gaib_peek_and_bamboozle_cat_mechanics() -> void:
+	# 1. Cat-Al-Gaib: Star Cat with PEEK ability, PEEK_SPICE effect, and Barista refresh
+	var gaib = load_cat_copy("cat_al_gaib")
+	var barista = load_cat_copy("coffee_cat")
+	var bam1 = load_cat_copy("bamboozle_cat")
+	var bam2 = load_cat_copy("bamboozle_cat")
+	var bam3 = load_cat_copy("bamboozle_cat")
+	var r1 = load_cat_copy("troublemaker_cat")
+	var r2 = load_cat_copy("troublemaker_cat")
+	var h = _spawn_house([gaib, barista, bam1, bam2, bam3, r1, r2], 8)
+	await wait_frames(1)
+
+	assert_eq(CatExtraEffects.peek_kind_for_cat(gaib), CatExtraEffects.EffectKind.PEEK_SPICE, "Cat-Al-Gaib uses PEEK_SPICE visual effect")
+
+	# At 0 Noise: only the 2 Roombas count in calculate_trouble_chance(), NOT the 3 BamboozleCats
+	assert_eq(h.calculate_trouble_chance(), 2, "At 0 Noise, BamboozleCats do not count in Noise Chance")
+	var gaib_sp = _admit_specific_cat(h, gaib)
+	var barista_sp = _admit_specific_cat(h, barista)
+	var bam1_sp = _admit_specific_cat(h, bam1)
+	assert_eq(bam1.trouble, 0, "BamboozleCat entering at 0 Noise adds 0 Noise")
+	assert_eq(h.trouble, 0)
+	assert_false(bam1_sp.get_node("NoiseIcon").visible, "0-Noise BamboozleCat hides NoiseIcon in house")
+
+	# Bring Noise to 1: remaining BamboozleCats still do NOT count in Noise Chance, and entering adds 0 Noise
+	_admit_specific_cat(h, r1)
+	assert_eq(h.trouble, 1)
+	assert_eq(h.calculate_trouble_chance(), 1, "At 1 Noise, only Roomba counts in Noise Chance (not BamboozleCats)")
+	var bam2_sp = _admit_specific_cat(h, bam2)
+	assert_eq(bam2.trouble, 0, "BamboozleCat entering at 1 Noise adds 0 Noise")
+	assert_eq(h.trouble, 1)
+	assert_false(bam2_sp.get_node("NoiseIcon").visible)
+
+	# Bring Noise to 2: remaining outside BamboozleCat NOW counts in Noise Chance!
+	_admit_specific_cat(h, r2)
+	assert_eq(h.trouble, 2)
+	assert_eq(h.calculate_trouble_chance(), 1, "At 2 Noise, outside BamboozleCat counts in Noise Chance")
+
+	# Use Cat-Al-Gaib's PEEK ability -> reveals bam3 at the door!
+	h._on_click_cat(gaib, gaib_sp)
+	assert_true(gaib.ability_used, "Cat-Al-Gaib Peek marks ability_used")
+	assert_eq(h.next_cat, bam3, "Cat-Al-Gaib peeks the remaining BamboozleCat at the door")
+	# Barista refreshes Cat-Al-Gaib!
+	h._on_click_cat(barista, barista_sp)
+	assert_false(gaib.ability_used, "Barista refreshes Cat-Al-Gaib's Peek ability")
+
+	# Admit peeked BamboozleCat at 2 Noise -> BAMBOOZLED!
+	h.open_door()
+	await wait_frames(1)
+	assert_eq(bam3.trouble, 1, "BamboozleCat entering at 2 Noise adds +1 Noise")
+	assert_eq(h.trouble, 3)
+	assert_true(h.day_over, "BamboozleCat entering at 2 Noise busts the day")
+	assert_true(h.bamboozled_bust, "House flags bamboozled_bust = true")
+	assert_true(h.get_node("TroublePanel").visible)
+	assert_eq(h.get_node("TroublePanel/TroubleCard/BustTitle").text, "BAMBOOZLED!", "Noise bust banner shows BAMBOOZLED!")
+	assert_contains(h.get_node("TroublePanel/TroubleCard/BustSubtitle").text, "BamboozleCat")
+
+	h.end_day()
+	await tree.create_timer(0.18).timeout
+	assert_eq(bam3.trouble, 0, "Cleanup resets BamboozleCat entered trouble back to 0")
+	await free_node(h)
+
+	# 2. Normal Roomba bust still shows "You woke me up!!" (not BAMBOOZLED!)
+	var h_norm = _spawn_house([load_cat_copy("troublemaker_cat"), load_cat_copy("troublemaker_cat"), load_cat_copy("troublemaker_cat")], 5)
+	await wait_frames(1)
+	for _i in range(3):
+		h_norm.open_door()
+	await wait_frames(1)
+	assert_true(h_norm.day_over)
+	assert_false(h_norm.bamboozled_bust)
+	assert_eq(h_norm.get_node("TroublePanel/TroubleCard/BustTitle").text, "You woke me up!!")
+	await free_node(h_norm)
+
+	# 3. Shop/Deck BamboozleCat card shows red NoiseIcon + "@2" badge + tooltip, and RunStatsGraph shows BAMBOOZLED
+	var CatInHouseScene = preload("res://cat_in_house.tscn")
+	var card = CatInHouseScene.instantiate()
+	card.cat = load_cat_copy("bamboozle_cat")
+	card.interactive_in_house = false
+	tree.root.add_child(card)
+	await wait_frames(1)
+	assert_true(card.get_node("NoiseIcon").visible, "Shop/Deck BamboozleCat shows Noise speaker icon")
+	assert_true(card.get_node("NoiseCountLabel").visible, "Shop/Deck BamboozleCat shows @2 badge")
+	assert_eq(card.get_node("NoiseCountLabel").text, "@2")
+	assert_contains(card.get_cat_tooltip_text(), "+1 Noise at 2/3")
+	await free_node(card)
+
+	var RunStatsGraphScript = preload("res://run_stats_graph.gd")
+	var rs = RunStats.new()
+	rs.record_day_house(4, 0, 0, true, false, "", 0, "bamboozled")
+	var graph = RunStatsGraphScript.new()
+	tree.root.add_child(graph)
+	graph.set_run_stats(rs)
+	await wait_frames(1)
+	assert_contains(graph.build_day_tooltip_text(0), "× BAMBOOZLED", "Timeline tooltip displays BAMBOOZLED for bamboozled bust")
+	await free_node(graph)

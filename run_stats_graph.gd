@@ -1163,7 +1163,7 @@ func build_day_tooltip_text(day_idx: int) -> String:
 	if is_won:
 		header += "  [color=%s]★ VICTORY![/color]" % UIStyle.POP_HEX_ON_CREAM
 	elif is_busted:
-		var bust_label = "CRASHED" if bust_reason == "overflow" else "BUSTED"
+		var bust_label = "CRASHED" if bust_reason == "overflow" else ("BAMBOOZLED" if bust_reason == "bamboozled" else "BUSTED")
 		header += "  [color=%s]× %s[/color]" % [UIStyle.NOISE_HEX, bust_label]
 
 	var pop_str = ("%+d" % pop_val) if pop_val != 0 else "0"
@@ -1227,6 +1227,8 @@ func build_cat_tooltip_text(cat: Cat, count: int, day_num: int) -> String:
 		chips.append("[color=%s]Quiet (-1 ♫)[/color]" % UIStyle.CASH_HEX_ON_CREAM)
 	elif cat.ability_type == Cat.AbilityType.SET_NOISE_TWO:
 		chips.append("[color=%s]♫ Sets Noise to 2[/color]" % UIStyle.NOISE_HEX)
+	elif cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE:
+		chips.append("[color=%s]♫ +1 Noise at 2/3[/color]" % UIStyle.NOISE_HEX)
 
 	var lines: Array[String] = [header]
 	lines.append("[font_size=18][color=#6E5442]Bought %s on Day %d[/color][/font_size]" % [("×%d" % count if count > 1 else "1×"), day_num])

@@ -26,7 +26,7 @@ const SCENARIO_MAP: Dictionary = {
 	4: ["copy_cat", "tnr_cat", "pokemaster_cat", "trampoline_cat", "bongo_cat", "catjam", "super_saiyan_cat", "knife_cat", "amogus_cat", "fortune_cat", "king_cat", "astronaut_cat", "kirby_cat"],
 	9: ["tnr_cat", "trampoline_cat", "popcorn_cat", "stretch_cat", "clown_cat", "love_cat", "king_cat", "spock_cat", "pirate_cat", "quiet_cat", "pokemaster_cat", "alien_cat", "cowboy_cat"],
 	10: ["pirate_cat", "princess_donut", "stonk_cat", "thief_cat", "chef_cat", "clown_cat", "catjam", "tnr_cat", "copy_cat", "laser_pointer_cat", "headphone_cat", "meowth", "ghostbuster_cat"],
-	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "copy_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
+	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "bamboozle_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "cat_al_gaib"],
 	11: ["tnr_cat", "copy_cat", "princess_donut", "pirate_cat", "coffee_cat", "photographer_cat", "witch_cat", "maracas_cat", "super_saiyan_cat", "bug_catcher", "fisher_cat", "stretch_cat", "cowboy_cat", "meowth"],
 }
 
@@ -165,10 +165,10 @@ func _calc_stars(cats_inside: Array[Cat]) -> int:
 			s += 1
 	return s
 
-func _calc_noisy_outside(cats_outside: Array[Cat]) -> int:
+func _calc_noisy_outside(cats_outside: Array[Cat], current_trouble: int = GameConstants.MAX_NOISE - 1) -> int:
 	var n = 0
 	for c in cats_outside:
-		if c != null and c.trouble > 0 and not c.silenced:
+		if c != null and not c.silenced and c.get_enter_noise_delta(current_trouble) > 0:
 			n += 1
 	return n
 
@@ -201,6 +201,8 @@ func _admit_next_cat(day_state: Dictionary, rng: RandomNumberGenerator, immediat
 	cat.on_enter()
 	if cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not cat.silenced:
 		cat.apply_bongo_enter_noise(starting_trouble)
+	elif cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not cat.silenced:
+		cat.apply_bamboozle_enter_noise(starting_trouble)
 	cats_inside.append(cat)
 
 	day_state["trouble"] = _calc_noise(cats_inside)
@@ -742,6 +744,8 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 								sc_cc = 12.0 + float(added_n) * dj_rave_synergy_cc * 9.0 if added_n > 0 else -10.0
 							else:
 								sc_cc = -30.0
+						Cat.AbilityType.BAMBOOZLE_NOISE:
+							sc_cc = -500.0 if trouble == Cat.BAMBOOZLE_TRIGGER_NOISE else -30.0
 					if sc_cc > best_cc_score:
 						best_cc_score = sc_cc
 						best_cc_target = cand
@@ -750,6 +754,8 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					c.copy_from(best_cc_target)
 					if c.ability_type == Cat.AbilityType.SET_NOISE_TWO and not c.silenced:
 						c.apply_bongo_enter_noise(int(day_state["trouble"]))
+					elif c.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not c.silenced:
+						c.apply_bamboozle_enter_noise(int(day_state["trouble"]))
 					day_state["trouble"] = _calc_noise(cats_inside)
 					if day_state["trouble"] >= GameConstants.MAX_NOISE:
 						day_state["day_over"] = true
@@ -787,6 +793,8 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 						has_urgent_target = true
 				if trouble >= 2 and cand.trouble > 0 and cand.ability_type != Cat.AbilityType.SHAKE_MARACAS and cand.ability_type != Cat.AbilityType.SET_NOISE_TWO:
 					sc -= 500.0 # Don't suicide by copying a noisy cat at 2 noise!
+				if trouble == Cat.BAMBOOZLE_TRIGGER_NOISE and cand.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE:
+					sc -= 500.0 # Don't suicide by copying BamboozleCat at 2 noise!
 				if (cand.ability_type == Cat.AbilityType.EXTRA or cand.ability_type == Cat.AbilityType.EXTRA_2) and cats_inside.size() + (2 if cand.ability_type == Cat.AbilityType.EXTRA_2 else 1) > tower_size:
 					sc -= 500.0 # Don't overflow by copying Love/Alien/King on a full tower!
 				if sc > best_score:
@@ -796,6 +804,8 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				c.copy_from(best_target)
 				if c.ability_type == Cat.AbilityType.SET_NOISE_TWO and not c.silenced:
 					c.apply_bongo_enter_noise(int(day_state["trouble"]))
+				elif c.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not c.silenced:
+					c.apply_bamboozle_enter_noise(int(day_state["trouble"]))
 				day_state["trouble"] = _calc_noise(cats_inside)
 				if day_state["trouble"] >= GameConstants.MAX_NOISE:
 					day_state["day_over"] = true
@@ -891,12 +901,15 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 						if x != null and x != swap_target and not x.silenced:
 							noise_without_target += x.trouble
 					swap_target.reset_bongo_noise()
+					swap_target.reset_bamboozle_noise()
 					cats_outside.erase(pulled)
 					cats_outside.append(swap_target)
 					cats_inside[idx] = pulled
 					pulled.on_enter()
 					if pulled.ability_type == Cat.AbilityType.SET_NOISE_TWO and not pulled.silenced:
 						pulled.apply_bongo_enter_noise(noise_without_target)
+					elif pulled.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not pulled.silenced:
+						pulled.apply_bamboozle_enter_noise(noise_without_target)
 					c.ability_used = true
 					day_state["trouble"] = _calc_noise(cats_inside)
 					if day_state["trouble"] >= GameConstants.MAX_NOISE:
@@ -911,7 +924,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				var best_fetch: Cat = null
 				var best_sc: float = -9999.0
 				for oc in cats_outside:
-					if trouble >= 2 and oc.trouble > 0:
+					if trouble >= 2 and oc.get_enter_noise_delta(trouble) > 0:
 						continue
 					if (oc.ability_type == Cat.AbilityType.EXTRA or oc.ability_type == Cat.AbilityType.EXTRA_2):
 						var extra_n = 2 if oc.ability_type == Cat.AbilityType.EXTRA_2 else 1
@@ -1012,8 +1025,8 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 		if c.ability_type == Cat.AbilityType.SCORE_NEXT_CAT and c.has_active_ability():
 			var has_next = day_state["next_cat"] != null or not cats_outside.is_empty()
 			if has_next and cats_inside.size() < tower_size:
-				var safe_next = trouble < 2 or _calc_noisy_outside(cats_outside) == 0 or strategy.day_policy == "always_fill"
-				if not safe_next and day_state["next_cat"] != null and day_state["next_cat"].trouble <= 0:
+				var safe_next = trouble < 2 or _calc_noisy_outside(cats_outside, trouble) == 0 or strategy.day_policy == "always_fill"
+				if not safe_next and day_state["next_cat"] != null and day_state["next_cat"].get_enter_noise_delta(trouble) <= 0:
 					safe_next = true
 				if safe_next:
 					c.ability_used = true
@@ -1043,6 +1056,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 			if not pick_rm.is_empty():
 				var victim_rm: Cat = pick_rm["target"]
 				victim_rm.reset_bongo_noise()
+				victim_rm.reset_bamboozle_noise()
 				cats_inside.erase(victim_rm)
 				if day_state.has("deck") and day_state["deck"] is Array:
 					day_state["deck"].erase(victim_rm)
@@ -1088,6 +1102,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				while not cats_inside.is_empty():
 					var moved = cats_inside.pop_front()
 					moved.reset_bongo_noise()
+					moved.reset_bamboozle_noise()
 					cats_outside.append(moved)
 				day_state["trouble"] = 0
 				return true

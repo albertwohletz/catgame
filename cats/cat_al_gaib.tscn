@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://sprites/cats/cat_al_gaib.png" id="1_gaib"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_catalgaib"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_gaib")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="CatAlGaib" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_catalgaib")

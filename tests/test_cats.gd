@@ -26,6 +26,7 @@ func get_tests() -> Array[String]:
 		"test_tnr_cat_stats_and_target_rules",
 		"test_pirate_cat_stats",
 		"test_princess_donut_stats",
+		"test_cat_al_gaib_and_bamboozle_cat_stats",
 	]
 
 func test_all_cat_resources_load_cleanly() -> void:
@@ -447,3 +448,48 @@ func test_princess_donut_stats() -> void:
 	assert_eq(d.ability_type, Cat.AbilityType.NONE)
 	assert_false(d.has_active_ability(), "Princess Donut has no active ability")
 	assert_not_null(d.animated_sprite, "Princess Donut links its sprite scene")
+
+func test_cat_al_gaib_and_bamboozle_cat_stats() -> void:
+	var gaib = load_cat_copy("cat_al_gaib")
+	assert_eq(gaib.name, "Cat-Al-Gaib")
+	assert_eq(gaib.cost, 45)
+	assert_eq(gaib.popularity, 1)
+	assert_eq(gaib.cash, 0)
+	assert_eq(gaib.trouble, 0)
+	assert_true(gaib.star, "Cat-Al-Gaib is a Star Cat")
+	assert_eq(gaib.ability_type, Cat.AbilityType.PEEK)
+	assert_true(gaib.has_active_ability(), "Cat-Al-Gaib has active Peek ability")
+	assert_false(gaib.targeted_ability(), "PEEK is untargeted")
+	assert_true(gaib.can_be_refreshed(), "Cat-Al-Gaib can be refreshed by Barista Cat")
+	assert_not_null(gaib.animated_sprite, "Cat-Al-Gaib links its sprite scene")
+
+	var bam = load_cat_copy("bamboozle_cat")
+	assert_eq(bam.name, "BamboozleCat")
+	assert_eq(bam.cost, 6)
+	assert_eq(bam.popularity, 1)
+	assert_eq(bam.cash, 2)
+	assert_eq(bam.trouble, 0)
+	assert_false(bam.star, "BamboozleCat is a normal (non-star) cat")
+	assert_eq(bam.ability_type, Cat.AbilityType.BAMBOOZLE_NOISE)
+	assert_false(bam.has_active_ability(), "BAMBOOZLE_NOISE is a passive on-enter trigger")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.BAMBOOZLE_NOISE), "CopyCat can copy BAMBOOZLE_NOISE")
+	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.BAMBOOZLE_NOISE), "Kirby Cat can copy BAMBOOZLE_NOISE")
+	assert_not_null(bam.animated_sprite, "BamboozleCat links its sprite scene")
+
+	var tnr = load_cat_copy("tnr_cat")
+	assert_false(Cat.is_removable_quiet_target(tnr, bam), "TNRCat cannot remove BamboozleCat")
+
+	assert_eq(bam.get_enter_noise_delta(-1), 0, "BamboozleCat adds 0 noise at -1")
+	assert_eq(bam.get_enter_noise_delta(0), 0, "BamboozleCat adds 0 noise at 0")
+	assert_eq(bam.get_enter_noise_delta(1), 0, "BamboozleCat adds 0 noise at 1")
+	assert_eq(bam.get_enter_noise_delta(2), 1, "BamboozleCat adds +1 noise at exactly 2")
+	assert_eq(bam.get_enter_noise_delta(3), 0, "BamboozleCat adds 0 noise at 3")
+
+	assert_eq(bam.apply_bamboozle_enter_noise(0), 0)
+	assert_eq(bam.trouble, 0)
+	assert_eq(bam.apply_bamboozle_enter_noise(1), 0)
+	assert_eq(bam.trouble, 0)
+	assert_eq(bam.apply_bamboozle_enter_noise(2), 1)
+	assert_eq(bam.trouble, 1)
+	bam.clean_up()
+	assert_eq(bam.trouble, 0, "clean_up resets BamboozleCat entered noise back to 0")

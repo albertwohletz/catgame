@@ -31,6 +31,7 @@ const POKEMON_POOL: Array[String] = [
 
 var trouble = 0
 var house_full : bool = false
+var bamboozled_bust : bool = false
 
 var targeting_ability = false
 var targeting_cat : Cat
@@ -176,6 +177,8 @@ func open_door():
 	cat.on_enter()
 	if cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not cat.silenced:
 		cat.apply_bongo_enter_noise(starting_trouble)
+	elif cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not cat.silenced:
+		cat.apply_bamboozle_enter_noise(starting_trouble)
 		
 	cats_inside.append(cat)
 
@@ -187,6 +190,8 @@ func open_door():
 				noise_after += c.trouble
 			if c.star:
 				stars_after += 1
+	if noise_after >= GameConstants.MAX_NOISE and cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and cat._bamboozle_entered_trouble > 0:
+		bamboozled_bust = true
 	if run_stats != null:
 		run_stats.record_cat_base_pop(cat)
 		if cat.is_quantum():
@@ -265,6 +270,7 @@ func boot_cat(cat: Cat):
 	if run_stats != null:
 		run_stats.record_cat_booted(cat)
 	cat.reset_bongo_noise()
+	cat.reset_bamboozle_noise()
 	cats_inside.erase(cat)
 	display_cats(cats_inside)
 	refresh_ui()
@@ -278,6 +284,7 @@ func remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
 	if not cats_inside.has(target):
 		return false
 	target.reset_bongo_noise()
+	target.reset_bamboozle_noise()
 	cats_inside.erase(target)
 	cat_resources.erase(target)
 	if not permanently_removed_cats.has(target):
@@ -383,12 +390,17 @@ func star_swap(cat: Cat) -> bool:
 		if c != null and c != cat and not c.silenced:
 			noise_without_swapped += c.trouble
 	cat.reset_bongo_noise()
+	cat.reset_bamboozle_noise()
 	cats_outside.erase(outside_cat)
 	cats_outside.append(cat)
 	cats_inside[index] = outside_cat
 	outside_cat.on_enter()
 	if outside_cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not outside_cat.silenced:
 		outside_cat.apply_bongo_enter_noise(noise_without_swapped)
+	elif outside_cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not outside_cat.silenced:
+		outside_cat.apply_bamboozle_enter_noise(noise_without_swapped)
+		if noise_without_swapped + outside_cat._bamboozle_entered_trouble >= GameConstants.MAX_NOISE and outside_cat._bamboozle_entered_trouble > 0:
+			bamboozled_bust = true
 	display_cats(cats_inside)
 	return true
 	
@@ -823,6 +835,10 @@ func _on_click_cat(cat: Cat, cat_object):
 					$Sounds/BuffCat.play()
 					if targeting_cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not targeting_cat.silenced:
 						targeting_cat.apply_bongo_enter_noise(trouble_before_copy)
+					elif targeting_cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not targeting_cat.silenced:
+						targeting_cat.apply_bamboozle_enter_noise(trouble_before_copy)
+						if trouble_before_copy + targeting_cat._bamboozle_entered_trouble >= GameConstants.MAX_NOISE and targeting_cat._bamboozle_entered_trouble > 0:
+							bamboozled_bust = true
 					if not targeting_cat.silenced and targeting_cat.trouble > 0 and trouble_before_copy < GameConstants.MAX_NOISE - 1 and trouble_before_copy + targeting_cat.trouble == GameConstants.MAX_NOISE - 1:
 						$Sounds/Alert.play()
 						$CatTower.show_trouble_exclamation()
@@ -944,6 +960,7 @@ func _on_click_cat(cat: Cat, cat_object):
 			while not cats_inside.is_empty():
 				var c = cats_inside.front()
 				c.reset_bongo_noise()
+				c.reset_bamboozle_noise()
 				cats_outside.append(c)
 				cats_inside.erase(c)
 			
@@ -1082,6 +1099,18 @@ func lose_day(trouble: bool):
 	UIStyle.style_button($EndDayButton, "coral", _get_end_day_font_size(34), _get_end_day_radius())
 	_end_day_win_styled = false
 	if trouble:
+		var t_title = $TroublePanel.get_node_or_null("TroubleCard/BustTitle")
+		var t_sub = $TroublePanel.get_node_or_null("TroubleCard/BustSubtitle")
+		if bamboozled_bust:
+			if t_title is Label:
+				t_title.text = "BAMBOOZLED!"
+			if t_sub is Label:
+				t_sub.text = "BamboozleCat struck at 2/3 Noise! No Pop or Cash earned today."
+		else:
+			if t_title is Label:
+				t_title.text = "You woke me up!!"
+			if t_sub is Label:
+				t_sub.text = "Too much Noise (3 / 3). No Popularity or Cash earned today."
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 		$TroublePanel.get_node("AudioStreamPlayer").play()
@@ -1225,6 +1254,7 @@ func _setup_bust_banners() -> void:
 		t_card.add_child(t_title)
 
 		var t_sub = Label.new()
+		t_sub.name = "BustSubtitle"
 		t_sub.text = "Too much Noise (3 / 3). No Popularity or Cash earned today."
 		t_sub.position = Vector2(24, 78)
 		t_sub.size = Vector2(712, 40)

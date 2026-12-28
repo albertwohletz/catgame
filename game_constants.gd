@@ -56,3 +56,17 @@ const SCENARIO_DIFFICULTY: Dictionary = {
 }
 
 const PRESET_SCENARIO_IDS: Array[int] = [0, 3, 1, 2, 7, 4, 9, 10, 8, 11]
+
+static func is_scenario_mastered(st: Variant) -> bool:
+	if st == null:
+		return false
+	var wins: int = int(st.get("wins", 0))
+	var fastest: int = int(st.get("fastest_clear", -1))
+	return wins > 0 and fastest > 0 and fastest <= STAR_MASTERY_MAX_DAYS
+
+static func is_scenario_gold_mastered(st: Variant) -> bool:
+	if st == null:
+		return false
+	var wins: int = int(st.get("wins", 0))
+	var best_fast: int = int(st.get("best_fast_streak", 0))
+	return wins > 0 and best_fast >= GOLD_STAR_STREAK

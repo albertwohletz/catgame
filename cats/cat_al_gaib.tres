@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cats/cat_al_gaib.tscn" id="1_gaib"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_cat"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_cat")
+name = "Cat-Al-Gaib"
+cost = 45
+popularity = 1
+cash = 0
+trouble = 0
+ability_description = "Have 4 star cats on your cat tree to win the game! [color=purple]Peek[/color] at the next cat. Admit or reject it."
+animated_sprite = ExtResource("1_gaib")
+ability_used = false
+star = true
+silenced = false
+targeting_ability = false
+ability_type = 3
+metadata/_custom_type_script = "uid://dak7klr482ix0"

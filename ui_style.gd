@@ -321,3 +321,69 @@ class ChallengeSparkleOverlay extends Control:
 
 static func create_challenge_sparkle_overlay() -> Control:
 	return ChallengeSparkleOverlay.new()
+
+static func _point_to_seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var len_sq := ab.length_squared()
+	if len_sq <= 0.00001:
+		return p.distance_to(a)
+	var t := clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+static func create_gold_star_icon(sz: int = 24) -> ImageTexture:
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var center := Vector2(float(sz) * 0.5, float(sz) * 0.53)
+	var outer_r := float(sz) * 0.405
+	var inner_r := float(sz) * 0.175
+	var outline_w := maxf(1.5, float(sz) * 0.072)
+	var verts: Array[Vector2] = []
+	for i in range(10):
+		var ang := -PI * 0.5 + float(i) * (PI / 5.0)
+		var rad := outer_r if (i % 2 == 0) else inner_r
+		verts.append(center + Vector2(cos(ang) * rad, sin(ang) * rad))
+
+	var gold_top := Color("#FFF380")
+	var gold_mid := Color("#FFD42A")
+	var gold_bot := Color("#E59500")
+	var outline_col := Color("#5C3200")
+	var samples := 3
+	var inv_samples := 1.0 / float(samples)
+	var inv_total := 1.0 / float(samples * samples)
+
+	for y in range(sz):
+		for x in range(sz):
+			var r_acc := 0.0
+			var g_acc := 0.0
+			var b_acc := 0.0
+			var a_acc := 0.0
+			for sy in range(samples):
+				for sx in range(samples):
+					var p := Vector2(float(x) + (float(sx) + 0.5) * inv_samples, float(y) + (float(sy) + 0.5) * inv_samples)
+					var inside := false
+					var min_d := 999.0
+					var j := 9
+					for i in range(10):
+						var vi := verts[i]
+						var vj := verts[j]
+						if ((vi.y > p.y) != (vj.y > p.y)) and (p.x < (vj.x - vi.x) * (p.y - vi.y) / (vj.y - vi.y) + vi.x):
+							inside = not inside
+						var d := _point_to_seg_dist(p, vj, vi)
+						if d < min_d:
+							min_d = d
+						j = i
+					var col := Color(0, 0, 0, 0)
+					if inside:
+						var gy := clampf((p.y - (center.y - outer_r)) / (outer_r * 1.85), 0.0, 1.0)
+						col = gold_top.lerp(gold_mid, gy * 2.0) if gy < 0.5 else gold_mid.lerp(gold_bot, (gy - 0.5) * 2.0)
+					elif min_d <= outline_w:
+						col = outline_col
+					r_acc += col.r * col.a
+					g_acc += col.g * col.a
+					b_acc += col.b * col.a
+					a_acc += col.a
+			var out_a := a_acc * inv_total
+			if out_a > 0.004:
+				img.set_pixel(x, y, Color(r_acc / a_acc, g_acc / a_acc, b_acc / a_acc, out_a))
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)

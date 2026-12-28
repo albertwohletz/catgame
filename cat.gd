@@ -13,16 +13,18 @@ class_name Cat
 @export var silenced : bool
 @export var targeting_ability : bool
 
-enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS, SET_NOISE_TWO, REMOVE_CAT}
+enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS, SET_NOISE_TWO, REMOVE_CAT, BAMBOOZLE_NOISE}
 @export var ability_type : AbilityType
 
 const MARACAS_SHAKE_CASH: int = 3
 const MARACAS_SHAKE_NOISE: int = 1
 const BONGO_TARGET_NOISE: int = 2
 const BONGO_MAX_ENTER_NOISE: int = 2
+const BAMBOOZLE_TRIGGER_NOISE: int = 2
 var _maracas_shaken_cash: int = 0
 var _maracas_shaken_trouble: int = 0
 var _bongo_entered_trouble: int = 0
+var _bamboozle_entered_trouble: int = 0
 
 func is_quantum() -> bool:
 	return ability_type == AbilityType.QUANTUM_CAT
@@ -101,6 +103,8 @@ func get_enter_noise_delta(current_trouble: int) -> int:
 		return 0
 	if ability_type == AbilityType.SET_NOISE_TWO:
 		return clampi(BONGO_TARGET_NOISE - current_trouble, 0, BONGO_MAX_ENTER_NOISE)
+	if ability_type == AbilityType.BAMBOOZLE_NOISE:
+		return 1 if current_trouble == BAMBOOZLE_TRIGGER_NOISE else 0
 	return trouble
 
 func apply_bongo_enter_noise(current_trouble: int) -> int:
@@ -116,6 +120,20 @@ func reset_bongo_noise() -> void:
 	if _bongo_entered_trouble != 0:
 		trouble -= _bongo_entered_trouble
 		_bongo_entered_trouble = 0
+
+func apply_bamboozle_enter_noise(current_trouble: int) -> int:
+	if ability_type != AbilityType.BAMBOOZLE_NOISE:
+		return 0
+	reset_bamboozle_noise()
+	var added: int = 1 if current_trouble == BAMBOOZLE_TRIGGER_NOISE else 0
+	trouble += added
+	_bamboozle_entered_trouble = added
+	return added
+
+func reset_bamboozle_noise() -> void:
+	if _bamboozle_entered_trouble != 0:
+		trouble -= _bamboozle_entered_trouble
+		_bamboozle_entered_trouble = 0
 
 func reset_ability():
 	ability_used = false
@@ -144,7 +162,7 @@ static func is_removable_quiet_target(source_cat: Cat, candidate: Cat) -> bool:
 		return false
 	if candidate.star:
 		return false
-	if candidate.trouble > 0 or candidate.ability_type == AbilityType.SET_NOISE_TWO:
+	if candidate.trouble > 0 or candidate.ability_type == AbilityType.SET_NOISE_TWO or candidate.ability_type == AbilityType.BAMBOOZLE_NOISE:
 		return false
 	return true
 		
@@ -157,4 +175,5 @@ func clean_up():
 		trouble -= _maracas_shaken_trouble
 		_maracas_shaken_trouble = 0
 	reset_bongo_noise()
+	reset_bamboozle_noise()
 	

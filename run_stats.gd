@@ -14,6 +14,12 @@ extends Resource
 @export var scenario_code: String = ""
 @export var is_random_scenario: bool = false
 @export var random_win_streak: int = 0
+@export var random_best_streak: int = 0
+@export var scenario_win_streak: int = 0
+@export var scenario_best_streak: int = 0
+@export var scenario_fast_streak: int = 0
+@export var first_mastered: bool = false
+@export var first_gold_starred: bool = false
 # Per-day timeline entries:
 # {
 #   "day": int,

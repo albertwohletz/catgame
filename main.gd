@@ -194,13 +194,34 @@ func win_game():
 	run_stats.cat_tower_size = tree_size
 	if run_stats.winning_stars < win_stars:
 		run_stats.winning_stars = win_stars
+	var prev_st = SaveManager.get_stats_for_scenario(run_stats.scenario)
+	var was_mastered: bool = GameConstants.is_scenario_mastered(prev_st)
+	var was_gold_mastered: bool = GameConstants.is_scenario_gold_mastered(prev_st)
+
+	SaveManager.update_after_game(run_stats.scenario, true, day)
+	if _current_is_random and SaveManager.has_method("update_random_after_game"):
+		SaveManager.update_random_after_game(true, day)
+
+	var after_st = SaveManager.get_stats_for_scenario(run_stats.scenario)
+	var now_mastered: bool = GameConstants.is_scenario_mastered(after_st)
+	var now_gold_mastered: bool = GameConstants.is_scenario_gold_mastered(after_st)
+	run_stats.first_gold_starred = (not was_gold_mastered) and now_gold_mastered
+	run_stats.first_mastered = (not was_mastered) and now_mastered and (not run_stats.first_gold_starred)
+	run_stats.scenario_win_streak = int(after_st.get("current_streak", 1)) if after_st != null else 1
+	run_stats.scenario_best_streak = int(after_st.get("best_streak", run_stats.scenario_win_streak)) if after_st != null else run_stats.scenario_win_streak
+	run_stats.scenario_fast_streak = int(after_st.get("fast_streak", 0)) if after_st != null else 0
+
 	run_stats.is_random_scenario = _current_is_random
 	if _current_is_random and SaveManager.has_method("get_random_current_streak"):
-		run_stats.random_win_streak = SaveManager.get_random_current_streak() + 1
+		run_stats.random_win_streak = SaveManager.get_random_current_streak()
+		run_stats.random_best_streak = SaveManager.get_random_best_streak() if SaveManager.has_method("get_random_best_streak") else run_stats.random_win_streak
 	else:
 		run_stats.random_win_streak = 0
+		run_stats.random_best_streak = 0
 
 	var earned_badges: Array[String] = run_stats.get_all_earned_badge_ids(true)
+	SaveManager.record_won_cats(cats)
+	SaveManager.record_earned_badges(earned_badges)
 
 	var bc = _get_backend()
 	if bc != null:
@@ -225,11 +246,6 @@ func win_game():
 		bc.finish_run("won", _build_finish_summary(win_stars, earned_badges))
 
 	$WinGame.set_stats(run_stats)
-	SaveManager.update_after_game(run_stats.scenario, true, day)
-	if _current_is_random and SaveManager.has_method("update_random_after_game"):
-		SaveManager.update_random_after_game(true, day)
-	SaveManager.record_won_cats(cats)
-	SaveManager.record_earned_badges(earned_badges)
 	
 func _on_house_switch_scene(lost: bool):
 	_apply_house_permanent_removals()
@@ -244,6 +260,7 @@ func _on_house_switch_scene(lost: bool):
 	var day_scored_pop: int = current_scene.scored_pop
 	var day_scored_cash: int = current_scene.scored_cash
 	var house_overflow: bool = bool(current_scene.house_full) if ("house_full" in current_scene) else false
+	var house_bamboozled: bool = bool(current_scene.bamboozled_bust) if ("bamboozled_bust" in current_scene) else false
 	var house_noise: int = int(current_scene.trouble) if ("trouble" in current_scene) else 0
 	var house_admitted: int = current_scene.cats_inside.size() if ("cats_inside" in current_scene) else 0
 	var house_stars: int = 0
@@ -251,7 +268,8 @@ func _on_house_switch_scene(lost: bool):
 		for c in current_scene.cats_inside:
 			if c != null and c.star:
 				house_stars += 1
-	var bust_reason: String = "overflow" if house_overflow else ("noise" if lost else "")
+	var bust_reason: String = "overflow" if house_overflow else ("bamboozled" if house_bamboozled else ("noise" if lost else ""))
+	var backend_bust_reason: String = "overflow" if house_overflow else ("noise" if lost else "")
 
 	run_stats.total_popularity += day_scored_pop
 	run_stats.total_cash += day_scored_cash
@@ -277,7 +295,7 @@ func _on_house_switch_scene(lost: bool):
 			"pop_earned": day_scored_pop,
 			"cash_earned": day_scored_cash,
 			"busted": lost,
-			"bust_reason": bust_reason,
+			"bust_reason": backend_bust_reason,
 			"won": false,
 			"stars_in_house": house_stars,
 			"cats_admitted": house_admitted,

@@ -60,11 +60,11 @@ var scenario_map = {
 	4: ["copy_cat", "tnr_cat", "pokemaster_cat", "trampoline_cat", "bongo_cat", "catjam", "super_saiyan_cat", "knife_cat", "amogus_cat", "fortune_cat", "king_cat", "astronaut_cat", "kirby_cat"],
 	9: ["tnr_cat", "trampoline_cat", "popcorn_cat", "stretch_cat", "clown_cat", "love_cat", "king_cat", "spock_cat", "pirate_cat", "quiet_cat", "pokemaster_cat", "alien_cat", "cowboy_cat"],
 	10: ["pirate_cat", "princess_donut", "stonk_cat", "thief_cat", "chef_cat", "clown_cat", "catjam", "tnr_cat", "copy_cat", "laser_pointer_cat", "headphone_cat", "meowth", "ghostbuster_cat"],
-	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "copy_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "party_cat"],
+	8: ["bongo_cat", "amogus_cat", "bug_catcher", "cookie_cat", "bamboozle_cat", "coder_cat", "therapist_cat", "maracas_cat", "rave_cat", "knife_cat", "dj_cat", "nyan_cat", "cat_al_gaib"],
 	11: ["tnr_cat", "copy_cat", "princess_donut", "pirate_cat", "coffee_cat", "photographer_cat", "witch_cat", "maracas_cat", "super_saiyan_cat", "bug_catcher", "fisher_cat", "stretch_cat", "cowboy_cat", "meowth"],
 }
 var _legacy_star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat"]
-var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat", "kirby_cat"]
+var star_cats : Array[String] = ["cowboy_cat", "box_cat", "meowth", "ghostbuster_cat", "astronaut_cat", "nyan_cat", "hero_cat", "alien_cat", "party_cat", "kirby_cat", "cat_al_gaib"]
 
 var _legacy_basic_cats : Array[String] = ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "bongo_cat", "cookie_cat", "quiet_cat", "police_cat", 
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", 
@@ -76,10 +76,10 @@ var basic_cats : Array[String] = ["chef_cat", "fortune_cat", "thief_cat", "clown
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat", 
 	"maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "photographer_cat", 
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", 
-	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut"]
+	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "bamboozle_cat"]
 
 # Append newly enabled cats at the end so existing share-code bitmasks remain backwards-compatible.
-var all_cats = _legacy_basic_cats + _legacy_star_cats + ["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut"]
+var all_cats = _legacy_basic_cats + _legacy_star_cats + ["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "bamboozle_cat", "cat_al_gaib"]
 
 var cat_resources = {
 }
@@ -210,7 +210,7 @@ func _apply_theme() -> void:
 	_how_to_play_btn = Button.new()
 	_how_to_play_btn.name = "HowToPlayButton"
 	_how_to_play_btn.text = "? How to Play"
-	_how_to_play_btn.position = Vector2(1414, 18)
+	_how_to_play_btn.position = Vector2(1414, 24)
 	_how_to_play_btn.size = Vector2(204, 52)
 	_how_to_play_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_how_to_play_btn, "cream", 22, 16)
@@ -220,7 +220,7 @@ func _apply_theme() -> void:
 	_profile_btn = Button.new()
 	_profile_btn.name = "ProfileButton"
 	_profile_btn.text = "★ Profile"
-	_profile_btn.position = Vector2(1632, 18)
+	_profile_btn.position = Vector2(1632, 24)
 	_profile_btn.size = Vector2(190, 52)
 	_profile_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_profile_btn, "amber", 22, 16)
@@ -241,7 +241,7 @@ func _apply_theme() -> void:
 	_mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
 	_mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	_mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
-	_mute_btn.position = Vector2(1836, 16)
+	_mute_btn.position = Vector2(1836, 22)
 	_mute_btn.size = Vector2(56, 56)
 	_mute_btn.toggled.connect(func(pressed: bool):
 		SaveManager.set_audio_muted(pressed)
@@ -306,71 +306,8 @@ func _style_header_badge_button(btn: Button, text_color: Color, border_color: Co
 	if font:
 		btn.add_theme_font_override("font", font)
 
-static func _point_to_seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
-	var ab := b - a
-	var len_sq := ab.length_squared()
-	if len_sq <= 0.00001:
-		return p.distance_to(a)
-	var t := clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
-	return p.distance_to(a + ab * t)
-
 static func _create_gold_star_icon(sz: int = 24) -> ImageTexture:
-	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-	var center := Vector2(float(sz) * 0.5, float(sz) * 0.53)
-	var outer_r := float(sz) * 0.405
-	var inner_r := float(sz) * 0.175
-	var outline_w := 1.75
-	var verts: Array[Vector2] = []
-	for i in range(10):
-		var ang := -PI * 0.5 + float(i) * (PI / 5.0)
-		var rad := outer_r if (i % 2 == 0) else inner_r
-		verts.append(center + Vector2(cos(ang) * rad, sin(ang) * rad))
-
-	var gold_top := Color("#FFF380")
-	var gold_mid := Color("#FFD42A")
-	var gold_bot := Color("#E59500")
-	var outline_col := Color("#5C3200")
-	var samples := 3
-	var inv_samples := 1.0 / float(samples)
-	var inv_total := 1.0 / float(samples * samples)
-
-	for y in range(sz):
-		for x in range(sz):
-			var r_acc := 0.0
-			var g_acc := 0.0
-			var b_acc := 0.0
-			var a_acc := 0.0
-			for sy in range(samples):
-				for sx in range(samples):
-					var p := Vector2(float(x) + (float(sx) + 0.5) * inv_samples, float(y) + (float(sy) + 0.5) * inv_samples)
-					var inside := false
-					var min_d := 999.0
-					var j := 9
-					for i in range(10):
-						var vi := verts[i]
-						var vj := verts[j]
-						if ((vi.y > p.y) != (vj.y > p.y)) and (p.x < (vj.x - vi.x) * (p.y - vi.y) / (vj.y - vi.y) + vi.x):
-							inside = not inside
-						var d := _point_to_seg_dist(p, vj, vi)
-						if d < min_d:
-							min_d = d
-						j = i
-					var col := Color(0, 0, 0, 0)
-					if inside:
-						var gy := clampf((p.y - (center.y - outer_r)) / (outer_r * 1.85), 0.0, 1.0)
-						col = gold_top.lerp(gold_mid, gy * 2.0) if gy < 0.5 else gold_mid.lerp(gold_bot, (gy - 0.5) * 2.0)
-					elif min_d <= outline_w:
-						col = outline_col
-					r_acc += col.r * col.a
-					g_acc += col.g * col.a
-					b_acc += col.b * col.a
-					a_acc += col.a
-			var out_a := a_acc * inv_total
-			if out_a > 0.004:
-				img.set_pixel(x, y, Color(r_acc / a_acc, g_acc / a_acc, b_acc / a_acc, out_a))
-			else:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-	return ImageTexture.create_from_image(img)
+	return UIStyle.create_gold_star_icon(sz)
 
 func _setup_scenario_header_badges() -> void:
 	if is_instance_valid(_cleared_badge_btn):
@@ -1135,18 +1072,10 @@ func _on_profile_saved() -> void:
 		_ensure_leaderboard_loaded(selected_scenario)
 
 static func is_scenario_mastered(st: Variant) -> bool:
-	if st == null:
-		return false
-	var wins: int = int(st.get("wins", 0))
-	var fastest: int = int(st.get("fastest_clear", -1))
-	return wins > 0 and fastest > 0 and fastest <= GameConstants.STAR_MASTERY_MAX_DAYS
+	return GameConstants.is_scenario_mastered(st)
 
 static func is_scenario_gold_mastered(st: Variant) -> bool:
-	if st == null:
-		return false
-	var wins: int = int(st.get("wins", 0))
-	var best_fast: int = int(st.get("best_fast_streak", 0))
-	return wins > 0 and best_fast >= GameConstants.GOLD_STAR_STREAK
+	return GameConstants.is_scenario_gold_mastered(st)
 
 func format_scenario_list_entry(scenario_id: int) -> String:
 	var base_name: String = GameConstants.SCENARIO_NAMES.get(scenario_id, "Scenario %d" % (scenario_id + 1))

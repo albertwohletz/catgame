@@ -237,9 +237,9 @@ func _pick_idle_style_for_cat(c: Cat) -> int:
 	var lower = c.name.to_lower()
 	if lower.contains("alien") or lower.contains("astronaut") or lower.contains("kirby") or lower == "mew cat" or lower.begins_with("mew "):
 		return IdleStyle.FLOAT
-	if lower.contains("chill") or lower.contains("sshhh") or lower.contains("librarian") or lower.contains("vulcan") or lower.contains("king") or lower.contains("wizard") or lower.contains("schr"):
+	if lower.contains("chill") or lower.contains("sshhh") or lower.contains("librarian") or lower.contains("vulcan") or lower.contains("king") or lower.contains("wizard") or lower.contains("schr") or lower.contains("gaib"):
 		return IdleStyle.CALM
-	if lower.contains("pikachu") or lower.contains("sus") or lower.contains("clown") or lower.contains("knife") or lower.contains("charmander") or lower.contains("pokemaster"):
+	if lower.contains("pikachu") or lower.contains("sus") or lower.contains("clown") or lower.contains("knife") or lower.contains("charmander") or lower.contains("pokemaster") or lower.contains("bamboozle"):
 		return IdleStyle.PEPPY
 	return IdleStyle.BREATHE
 
@@ -629,6 +629,12 @@ func update_labels():
 		if is_instance_valid(_noise_count_label):
 			_noise_count_label.visible = true
 			_noise_count_label.text = "→2"
+	elif not is_in_house and cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not cat.silenced:
+		$NoiseIcon.show()
+		$NoiseIcon2.hide()
+		if is_instance_valid(_noise_count_label):
+			_noise_count_label.visible = true
+			_noise_count_label.text = "@2"
 	else:
 		$NoiseIcon.hide()
 		$NoiseIcon2.hide()
@@ -1201,6 +1207,8 @@ func _build_tooltip_text() -> String:
 		chips.append("[color=%s]Quiet (-1 ♫)[/color]" % UIStyle.CASH_HEX_ON_CREAM)
 	elif cat.ability_type == Cat.AbilityType.SET_NOISE_TWO:
 		chips.append("[color=%s]♫ Sets Noise to 2[/color]" % UIStyle.NOISE_HEX)
+	elif cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE:
+		chips.append("[color=%s]♫ +1 Noise at 2/3[/color]" % UIStyle.NOISE_HEX)
 	elif cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced:
 		chips.append("[color=%s]Silenced[/color]" % UIStyle.NOISE_HEX)
 

@@ -32,6 +32,8 @@ func get_tests() -> Array[String]:
 		"test_victory_mvps_highlights_and_timeline_header_layout",
 		"test_end_game_badges_victory_and_game_over",
 		"test_profile_modal_badges_tab_and_db_sync",
+		"test_versioning_system_and_top_right_overlay",
+		"test_victory_first_mastery_gold_star_and_winstreak",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -213,10 +215,12 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	# Row 10 maps directly to Custom Scenario ID 6 (Random Cats removed; covered by Custom Scenario's Fill Random)
 	gs._on_scenario_list_item_selected(10)
 	assert_eq(gs.selected_scenario, GameConstants.CUSTOM_SCENARIO_ID, "List row 10 maps directly to Custom Scenario ID 6")
-	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "party_cat"])
+	var custom_code = gs.load_cat_list(["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "bamboozle_cat", "cat_al_gaib", "party_cat"])
 	gs.load_scenario(0)
 	gs.get_cats_from_code(custom_code)
-	assert_eq(gs.cats_out.size(), 8, "Kirby, Stonk, PokeMaster, CopyCat, TNRCat, Pirate Cat, and Princess Donut should round-trip via share codes")
+	assert_eq(gs.cats_out.size(), 10, "All newer cats including BamboozleCat and Cat-Al-Gaib should round-trip via share codes")
+	assert_true("bamboozle_cat" in gs.basic_cats, "BamboozleCat should be selectable in Custom Scenario normal cats")
+	assert_true("cat_al_gaib" in gs.star_cats, "Cat-Al-Gaib should be selectable in Custom Scenario star cats")
 	# Legacy share code for Cat-ageddon must remain 100% backwards compatible
 	gs.get_cats_from_code("6CFU-GB4HT")
 	assert_eq(gs.cats_out.size(), 14, "Legacy share code 6CFU-GB4HT must still decode all 14 cats")
@@ -1837,3 +1841,165 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	sm.reset()
 	bc.reset()
 	await free_node(gs)
+
+
+func test_versioning_system_and_top_right_overlay() -> void:
+	var vo = tree.root.get_node_or_null("VersionOverlay")
+	assert_not_null(vo, "VersionOverlay autoload should be present on root")
+	var proj_ver: String = str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+	assert_eq(proj_ver, "0.8.0.0", "Project version should start at 0.8.0.0")
+	assert_eq(vo.get_version(), proj_ver)
+	assert_eq(vo.get_display_version(), "v" + proj_ver)
+
+	# Keep VERSION file and project.godot strictly in sync
+	assert_true(FileAccess.file_exists("res://VERSION"), "VERSION file should exist at project root")
+	var vf = FileAccess.open("res://VERSION", FileAccess.READ)
+	var file_ver: String = vf.get_as_text().strip_edges()
+	vf.close()
+	assert_eq(file_ver, proj_ver, "VERSION file must match application/config/version in project.godot")
+
+	var lbl: Label = vo.version_label
+	assert_not_null(lbl, "VersionOverlay creates VersionLabel")
+	assert_eq(lbl.text, "v0.8.0.0")
+	assert_eq(lbl.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Version label must never block clicks")
+	assert_eq(lbl.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT)
+	assert_eq(lbl.anchor_left, 1.0)
+	assert_eq(lbl.anchor_right, 1.0)
+	assert_eq(lbl.anchor_top, 0.0)
+	var col: Color = lbl.get_theme_color("font_color")
+	assert_true(col.r >= 0.95 and col.g >= 0.95 and col.b >= 0.95, "Version text uses light white color")
+
+
+func test_victory_first_mastery_gold_star_and_winstreak() -> void:
+	var prev_root_size: Vector2i = tree.root.size
+	tree.root.size = Vector2i(1920, 1080)
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+	sm.save_username("MasterTester")
+
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(1)
+	if main.has_node("StartGame"):
+		main.get_node("StartGame").queue_free()
+		await wait_frames(1)
+	main.start_time = Time.get_unix_time_from_system() - 180.0
+
+	var wg = main.get_node("WinGame")
+	var banner: PanelContainer = wg.get_node("MasteryBanner")
+	var summary_grid: GridContainer = wg.get_node("SummaryPanel/SummaryGrid")
+
+	# 1. Slow first win on Scenario 1 (22 days > 20): no mastery banner, Win Streak 1 / Best 1
+	main._current_scenario = 1
+	main._current_is_random = false
+	main.run_stats = RunStats.new()
+	main.run_stats.scenario = 1
+	main.day = 22
+	main.win_game()
+	await wait_frames(2)
+
+	assert_false(main.run_stats.first_mastered, "22-day win should not trigger first_mastered")
+	assert_false(main.run_stats.first_gold_starred, "22-day win should not trigger first_gold_starred")
+	assert_false(banner.visible, "MasteryBanner stays hidden on non-mastery win")
+	assert_eq(summary_grid.get_node("WinStreakCell/NameLabel").text, "Win Streak:")
+	assert_eq(summary_grid.get_node("WinStreakCell/ValueLabel").text, "1")
+	assert_eq(summary_grid.get_node("BestStreakCell/ValueLabel").text, "1")
+
+	# 2. First <=20-day win on Scenario 1 (19 days): triggers SCENARIO MASTERED!, Win Streak 2 / Best 2
+	main.run_stats = RunStats.new()
+	main.run_stats.scenario = 1
+	main.day = 19
+	main.win_game()
+	await wait_frames(2)
+
+	assert_true(main.run_stats.first_mastered, "First <=20d win triggers first_mastered")
+	assert_false(main.run_stats.first_gold_starred, "Single <=20d win does not trigger gold star yet")
+	assert_true(banner.visible, "MasteryBanner appears on first mastery")
+	assert_eq(str(banner.get_meta("mastery_kind", "")), "mastered")
+	assert_eq(banner.get_node("BannerRow").get_child(1).get_node("BannerTitle").text, "SCENARIO MASTERED!")
+	assert_eq(summary_grid.get_node("WinStreakCell/ValueLabel").text, "2")
+	assert_eq(summary_grid.get_node("BestStreakCell/ValueLabel").text, "2")
+
+	# 3. Second consecutive <=20-day win on Scenario 1 (18 days): triggers GOLD STAR UNLOCKED! with sparkles, Win Streak 3 / Best 3
+	main.run_stats = RunStats.new()
+	main.run_stats.scenario = 1
+	main.day = 18
+	main.win_game()
+	await wait_frames(2)
+
+	assert_false(main.run_stats.first_mastered, "Already mastered scenario should not re-trigger first_mastered")
+	assert_true(main.run_stats.first_gold_starred, "Second consecutive <=20d win triggers first_gold_starred")
+	assert_true(banner.visible, "MasteryBanner appears on first gold star")
+	assert_eq(str(banner.get_meta("mastery_kind", "")), "gold_star")
+	assert_eq(banner.get_node("BannerRow").get_child(1).get_node("BannerTitle").text, "GOLD STAR UNLOCKED!")
+	assert_not_null(banner.get_node_or_null("ChallengeSparkles"), "Gold Star banner includes animated sparkle overlay")
+	assert_eq(summary_grid.get_node("WinStreakCell/ValueLabel").text, "3")
+	assert_eq(summary_grid.get_node("BestStreakCell/ValueLabel").text, "3")
+
+	# 4. Third consecutive <=20-day win on Scenario 1 (17 days): already gold starred -> no banner, Win Streak 4 / Best 4
+	main.run_stats = RunStats.new()
+	main.run_stats.scenario = 1
+	main.day = 17
+	main.win_game()
+	await wait_frames(2)
+
+	assert_false(main.run_stats.first_mastered, "Subsequent fast win does not re-trigger first_mastered")
+	assert_false(main.run_stats.first_gold_starred, "Subsequent fast win does not re-trigger first_gold_starred")
+	assert_false(banner.visible, "MasteryBanner stays hidden once scenario is already gold starred")
+	assert_eq(summary_grid.get_node("WinStreakCell/ValueLabel").text, "4")
+	assert_eq(summary_grid.get_node("BestStreakCell/ValueLabel").text, "4")
+
+	# 5. Losing resets current streak to 0, then winning again shows Win Streak 1 / Best Streak 4 (and no re-trigger of banner)
+	sm.update_after_game(1, false, 0)
+	main.run_stats = RunStats.new()
+	main.run_stats.scenario = 1
+	main.day = 16
+	main.win_game()
+	await wait_frames(2)
+	assert_false(banner.visible, "Already gold starred scenario never re-triggers banner after a loss")
+	assert_eq(summary_grid.get_node("WinStreakCell/ValueLabel").text, "1")
+	assert_eq(summary_grid.get_node("BestStreakCell/ValueLabel").text, "4")
+
+	# 6. Separate scenario (Scenario 3) tracks its own independent streak and first mastery!
+	main._current_scenario = 3
+	main.run_stats = RunStats.new()
+	main.run_stats.scenario = 3
+	main.day = 20
+	main.win_game()
+	await wait_frames(2)
+	assert_true(main.run_stats.first_mastered, "Scenario 3 triggers its own first mastery independently")
+	assert_true(banner.visible)
+	assert_eq(summary_grid.get_node("WinStreakCell/ValueLabel").text, "1")
+	assert_eq(summary_grid.get_node("BestStreakCell/ValueLabel").text, "1")
+
+	# 7. Random scenario win displays Random Streak cleanly
+	main._current_scenario = GameConstants.CUSTOM_SCENARIO_ID
+	main._current_is_random = true
+	main._current_scenario_code = "6CFU-GB4HT"
+	sm.update_random_after_game(true, 22)
+	main.run_stats = RunStats.new()
+	main.run_stats.scenario = GameConstants.CUSTOM_SCENARIO_ID
+	main.run_stats.scenario_code = "6CFU-GB4HT"
+	main.day = 18
+	main.win_game()
+	await wait_frames(2)
+	assert_eq(summary_grid.get_node("WinStreakCell/NameLabel").text, "Random Streak:")
+	assert_eq(summary_grid.get_node("WinStreakCell/ValueLabel").text, "2")
+	assert_eq(summary_grid.get_node("BestStreakCell/ValueLabel").text, "2")
+
+	# Verify banner + summary + MVPs + 3 highlights + Custom CodeLabel do not vertically overlap
+	var sum_panel: Control = wg.get_node("SummaryPanel")
+	var mvp_box: Control = wg.get_node("MvpBox")
+	var hi_box: Control = wg.get_node("HighlightsBox")
+	var code_lbl: Control = wg.get_node("CodeLabel")
+	assert_true(banner.position.y + banner.size.y <= sum_panel.position.y, "MasteryBanner clears SummaryPanel (%s vs %s)" % [str(banner.position.y + banner.size.y), str(sum_panel.position.y)])
+	assert_true(sum_panel.position.y + sum_panel.size.y <= wg.get_node("MvpSectionLabel").position.y, "SummaryPanel clears MVPs header (%s vs %s)" % [str(sum_panel.position.y + sum_panel.size.y), str(wg.get_node("MvpSectionLabel").position.y)])
+	assert_true(mvp_box.position.y + mvp_box.size.y <= wg.get_node("HighlightsSectionLabel").position.y, "MvpBox clears Highlights header (%s vs %s)" % [str(mvp_box.position.y + mvp_box.size.y), str(wg.get_node("HighlightsSectionLabel").position.y)])
+	assert_true(hi_box.position.y + hi_box.size.y <= code_lbl.offset_top, "HighlightsBox clears Custom Level Code row (%s vs %s)" % [str(hi_box.position.y + hi_box.size.y), str(code_lbl.offset_top)])
+
+	sm.reset()
+	bc.reset()
+	await free_node(main)
+	tree.root.size = prev_root_size

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cats/bamboozle_cat.tscn" id="1_bamboozle"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_cat"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_cat")
+name = "BamboozleCat"
+cost = 6
+popularity = 1
+cash = 2
+trouble = 0
+ability_description = "On enter, adds [color=red]+1 Noise ♫[/color] ONLY if [color=red]Noise[/color] is already 2 (BAMBOOZLED!)."
+animated_sprite = ExtResource("1_bamboozle")
+ability_used = false
+star = false
+silenced = false
+targeting_ability = false
+ability_type = 22
+metadata/_custom_type_script = "uid://dak7klr482ix0"

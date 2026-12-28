@@ -18,6 +18,7 @@ enum EffectKind {
 	FETCH_VINE,
 	PEEK_SUS,
 	PEEK_SPY,
+	PEEK_SPICE,
 	DOOR_KICK,
 	POKEBALL_SUMMON,
 	TNR_RELEASE,
@@ -80,8 +81,11 @@ static func peek_kind_for_cat(cat: Cat) -> int:
 	var check_name: String = cat.name
 	if cat.get("copied_from_name") != null and not str(cat.get("copied_from_name")).is_empty():
 		check_name = str(cat.get("copied_from_name"))
-	if check_name.to_lower().contains("spy"):
+	var lower_name = check_name.to_lower()
+	if lower_name.contains("spy"):
 		return EffectKind.PEEK_SPY
+	if lower_name.contains("gaib"):
+		return EffectKind.PEEK_SPICE
 	return EffectKind.PEEK_SUS
 
 static func create_boot(p_kind: int, p_from: Vector2, p_to: Vector2, p_ghost_tex: Texture2D, p_duration: float = 0.62) -> Node2D:
@@ -228,7 +232,7 @@ func _ready() -> void:
 			_setup_hush_ring()
 		EffectKind.FETCH_FISHER, EffectKind.FETCH_LASER, EffectKind.FETCH_VINE:
 			_setup_fetch()
-		EffectKind.PEEK_SUS, EffectKind.PEEK_SPY:
+		EffectKind.PEEK_SUS, EffectKind.PEEK_SPY, EffectKind.PEEK_SPICE:
 			_setup_peek()
 		EffectKind.DOOR_KICK:
 			_setup_door_kick()
@@ -308,8 +312,12 @@ func _setup_fetch() -> void:
 		_ctrl_pos = mid + Vector2(115.0, -60.0)
 
 func _setup_peek() -> void:
-	var colors = [Color("#F59E0B"), Color("#EF4444"), Color("#FEF08A")] if kind == EffectKind.PEEK_SUS else [Color("#34D399"), Color("#6EE7B7"), Color("#FFFFFF")]
-	_spawn_burst(from_pos + Vector2(0, -18), colors, 6, "spark", 45.0, 110.0)
+	var colors: Array = [Color("#F59E0B"), Color("#EF4444"), Color("#FEF08A")]
+	if kind == EffectKind.PEEK_SPY:
+		colors = [Color("#34D399"), Color("#6EE7B7"), Color("#FFFFFF")]
+	elif kind == EffectKind.PEEK_SPICE:
+		colors = [Color("#38BDF8"), Color("#0EA5E9"), Color("#E0F2FE")]
+	_spawn_burst(from_pos + Vector2(0, -18), colors, 8 if kind == EffectKind.PEEK_SPICE else 6, "star" if kind == EffectKind.PEEK_SPICE else "spark", 45.0, 120.0)
 	if kind == EffectKind.PEEK_SUS:
 		_spawn_shh_label(from_pos + Vector2(0, -62), "!", Color("#F59E0B"))
 	_impact_emitted = true
@@ -805,7 +813,7 @@ func _draw_peek() -> void:
 	var scan_t = clampf(_elapsed / maxf(0.02, travel_duration), 0.0, 1.0)
 	var cur = from_pos.lerp(to_pos, scan_t)
 
-	var col = Color("#F59E0B") if kind == EffectKind.PEEK_SUS else Color("#34D399")
+	var col = Color("#F59E0B") if kind == EffectKind.PEEK_SUS else (Color("#38BDF8") if kind == EffectKind.PEEK_SPICE else Color("#34D399"))
 	var glow = Color(col.r, col.g, col.b, 0.35 * a)
 	var core = Color(col.r, col.g, col.b, 0.92 * a)
 	# Dashed stealth/scan beam toward the door
@@ -822,6 +830,10 @@ func _draw_peek() -> void:
 			# Stealth crosshair sweep inside spyglass
 			draw_line(to_pos + Vector2(-r * 0.65, 0), to_pos + Vector2(r * 0.65, 0), Color("#A7F3D0", ring_a * 0.8), 2.2, true)
 			draw_line(to_pos + Vector2(0, -r * 0.65), to_pos + Vector2(0, r * 0.65), Color("#A7F3D0", ring_a * 0.8), 2.2, true)
+		elif kind == EffectKind.PEEK_SPICE:
+			# Luminous prescience inner ring & star gleam
+			draw_arc(to_pos, r * 0.55, 0.0, TAU, 22, Color("#BAE6FD", ring_a * 0.85), 2.8, true)
+			_draw_star(to_pos, 10.0 * (1.0 - rt * 0.4), 4.0 * (1.0 - rt * 0.4), 4, rt * 1.4, Color("#E0F2FE", ring_a * 0.95))
 	_draw_particles()
 
 func _draw_door_kick() -> void:
@@ -967,7 +979,7 @@ func _draw() -> void:
 			_draw_fetch_laser()
 		EffectKind.FETCH_VINE:
 			_draw_fetch_vine()
-		EffectKind.PEEK_SUS, EffectKind.PEEK_SPY:
+		EffectKind.PEEK_SUS, EffectKind.PEEK_SPY, EffectKind.PEEK_SPICE:
 			_draw_peek()
 		EffectKind.DOOR_KICK:
 			_draw_door_kick()
