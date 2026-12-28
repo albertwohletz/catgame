@@ -160,12 +160,53 @@ func test_stretch_cat_scoring() -> void:
 	assert_eq(stretch.get_popularity(_cats([stretch, chill, chill.duplicate()]), 5), 3, "Base 1 + 2 empty spots = 3")
 
 func test_super_saiyan_cat_power_up() -> void:
+	var SuperSaiyanScript = preload("res://cats/super_saiyan_cat.gd")
 	var dbz = load_cat_copy("super_saiyan_cat")
 	assert_eq(dbz.get_popularity(_cats([dbz]), 5), 0)
+	assert_true(dbz.is_dbz_cat())
+	assert_eq(dbz.get_dbz_power_stage(), 0, "0 Pop is Stage 0 Dormant")
 	dbz.on_enter()
 	assert_eq(dbz.get_popularity(_cats([dbz]), 5), 1)
 	dbz.on_enter()
 	assert_eq(dbz.get_popularity(_cats([dbz]), 5), 2)
+
+	# Verify exact 6-stage golden progression boundaries
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(0), 0)
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(3), 0, "3 Pop stays Stage 0 Dormant")
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(4), 1, "4 Pop enters Stage 1 Warming Up")
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(6), 1)
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(7), 2, "7 Pop enters Stage 2 Super Saiyan")
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(9), 2)
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(10), 3, "10 Pop enters Stage 3 Ascended")
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(12), 3)
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(13), 4, "13 Pop enters Stage 4 Over 9000!")
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(17), 4)
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(18), 5, "18+ Pop enters Stage 5 Supernova")
+	assert_eq(SuperSaiyanScript.get_stage_for_popularity(25), 5)
+
+	# Verify breakthrough crossing checks
+	assert_false(SuperSaiyanScript.is_breakthrough_popularity(2, 3))
+	assert_true(SuperSaiyanScript.is_breakthrough_popularity(3, 4))
+	assert_true(SuperSaiyanScript.is_breakthrough_popularity(6, 7))
+	assert_true(SuperSaiyanScript.is_breakthrough_popularity(9, 10))
+	assert_true(SuperSaiyanScript.is_breakthrough_popularity(12, 13))
+	assert_false(SuperSaiyanScript.is_breakthrough_popularity(15, 16))
+	assert_true(SuperSaiyanScript.is_breakthrough_popularity(17, 18))
+
+	# CopyCat & Kirby Cat inherit DBZ stage when copying DBZ Cat
+	var cc = load_cat_copy("copy_cat")
+	cc.popularity = 6
+	assert_false(cc.is_dbz_cat())
+	assert_true(cc.copy_from(dbz))
+	assert_true(cc.is_dbz_cat(), "CopyCat copying DBZ Cat becomes DBZ-powered")
+	assert_eq(cc.popularity, 7, "Copying DBZ Cat adds +1 Pop")
+	assert_eq(cc.get_dbz_power_stage(), 2, "CopyCat at 7 Pop enters Stage 2 Super Saiyan")
+
+	var kirby = load_cat_copy("kirby_cat")
+	dbz.popularity = 18
+	assert_true(kirby.copy_from(dbz))
+	assert_true(kirby.is_dbz_cat(), "Kirby copying DBZ Cat becomes DBZ-powered")
+	assert_eq(kirby.get_dbz_power_stage(), 5, "Kirby copying 18 Pop DBZ Cat enters Stage 5 Supernova")
 
 func test_schrodinger_cat_quantum_states() -> void:
 	var sch = load_cat_copy("shrodinger_cat")

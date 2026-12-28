@@ -105,6 +105,17 @@ func get_synergy_highlight_color(other: Cat) -> Color:
 func is_quantum() -> bool:
 	return false
 
+func is_dbz_cat() -> bool:
+	return _copied_template != null and _copied_template.is_dbz_cat()
+
+func get_dbz_power_stage() -> int:
+	if not is_dbz_cat():
+		return 0
+	return SuperSaiyanScript.get_stage_for_popularity(popularity)
+
+func has_power_bounce() -> bool:
+	return is_dbz_cat() and popularity > 0
+
 func clean_up():
 	super.clean_up()
 	if _has_copied:

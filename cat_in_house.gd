@@ -4,6 +4,7 @@ const OutlineShader = preload("res://cat_outline.gdshader")
 const PopularityBingSound = preload("res://sounds/popularity_bing.mp3")
 const UIStyle = preload("res://ui_style.gd")
 const CopyCatScript = preload("res://cats/copy_cat.gd")
+const DbzAuraNodeScript = preload("res://dbz_aura_node.gd")
 const LONG_PRESS_DURATION: float = 0.35
 const DRAG_CANCEL_THRESHOLD: float = 16.0
 
@@ -62,6 +63,12 @@ var _idle_style: int = IdleStyle.NONE
 var _idle_time: float = 0.0
 var _idle_blend: float = 1.0
 var _idle_frame_height: float = 128.0
+var _dbz_aura_back: Node2D = null
+var _dbz_aura_front: Node2D = null
+var _dbz_stage: int = 0
+var _dbz_anim_time: float = 0.0
+var _dbz_crackle_timer: float = 0.45
+var _dbz_crackle_flash_left: float = 0.0
 var _hover_scale_mult: float = 1.0:
 	set(value):
 		_hover_scale_mult = value
@@ -185,6 +192,8 @@ func _update_visual_highlight() -> void:
 				_apply_outline(Color(0.18, 0.78, 1.0, 1.0), 8.5, 0.0, 1.0, Color(0.55, 0.88, 1.0, 0.24))
 			else:
 				_apply_outline(Color(0.15, 0.92, 1.0, 0.85), 4.5, 2.4, 0.3)
+		elif cat != null and cat.is_dbz_cat() and _dbz_stage >= 1:
+			_apply_dbz_rim_glow(_dbz_stage)
 		else:
 			_clear_outline()
 
@@ -260,19 +269,178 @@ func _pick_idle_style_for_cat(c: Cat) -> int:
 		return IdleStyle.PEPPY
 	return IdleStyle.BREATHE
 
+func _update_process_enabled() -> void:
+	set_process(_idle_style != IdleStyle.NONE or _dbz_stage > 0)
+
+func _apply_dbz_rim_glow(stage: int) -> void:
+	match stage:
+		1:
+			_apply_outline(Color("#F5C542", 0.78), 4.2, 2.6, 0.45, Color(1.0, 0.94, 0.65, 0.02))
+		2:
+			_apply_outline(Color("#FACC15", 0.90), 5.8, 4.0, 0.50, Color(1.0, 0.94, 0.60, 0.04))
+		3:
+			_apply_outline(Color("#FDE047", 0.96), 7.2, 5.5, 0.55, Color(1.0, 0.96, 0.68, 0.05))
+		4:
+			_apply_outline(Color("#FEF08A", 1.0), 9.0, 7.5, 0.62, Color(1.0, 0.97, 0.78, 0.07))
+		_:
+			_apply_outline(Color("#FFFBEB", 1.0), 10.5, 9.5, 0.70, Color(1.0, 0.99, 0.86, 0.09))
+
+func get_dbz_aura_stage() -> int:
+	return _dbz_stage
+
+func _is_dbz_lightning_sheet(sp: AnimatedSprite2D) -> bool:
+	if sp == null or sp.sprite_frames == null:
+		return false
+	var anim_name: StringName = sp.animation
+	if anim_name == &"" or not sp.sprite_frames.has_animation(anim_name):
+		var names = sp.sprite_frames.get_animation_names()
+		if names.is_empty():
+			return false
+		anim_name = names[0]
+	return sp.sprite_frames.get_frame_count(anim_name) == 8
+
+func _sync_dbz_sprite_lightning() -> void:
+	if cat == null or not cat.is_dbz_cat():
+		return
+	var root_sp = get_node_or_null("AnimatedSprite")
+	if not (root_sp is AnimatedSprite2D) or not _is_dbz_lightning_sheet(root_sp):
+		return
+	match _dbz_stage:
+		0, 1:
+			root_sp.pause()
+			root_sp.frame = 0
+			root_sp.speed_scale = 1.0
+		2:
+			root_sp.pause()
+			if _dbz_crackle_flash_left <= 0.0:
+				root_sp.frame = 0
+			root_sp.speed_scale = 1.0
+		3:
+			root_sp.speed_scale = 0.85
+			if not root_sp.is_playing():
+				root_sp.play()
+		4:
+			root_sp.speed_scale = 1.35
+			if not root_sp.is_playing():
+				root_sp.play()
+		_:
+			root_sp.speed_scale = 1.75
+			if not root_sp.is_playing():
+				root_sp.play()
+
+func refresh_dbz_aura() -> void:
+	var is_dbz: bool = (cat != null and cat.is_dbz_cat())
+	var new_stage: int = cat.get_dbz_power_stage() if is_dbz else 0
+	var compact: bool = not (placed_in_house or interactive_in_house)
+	_dbz_stage = new_stage
+
+	if is_dbz and new_stage > 0:
+		if not is_instance_valid(_dbz_aura_back):
+			_dbz_aura_back = DbzAuraNodeScript.new()
+			_dbz_aura_back.name = "DbzAuraBack"
+			_dbz_aura_back.layer_mode = "back"
+			_dbz_aura_back.z_index = 0
+			_dbz_aura_back.position = _base_sprite_pos
+			add_child(_dbz_aura_back)
+			move_child(_dbz_aura_back, 0)
+		if not is_instance_valid(_dbz_aura_front):
+			_dbz_aura_front = DbzAuraNodeScript.new()
+			_dbz_aura_front.name = "DbzAuraFront"
+			_dbz_aura_front.layer_mode = "front"
+			_dbz_aura_front.z_index = 2
+			_dbz_aura_front.position = _base_sprite_pos
+			add_child(_dbz_aura_front)
+		_dbz_aura_back.configure(new_stage, cat.popularity, compact)
+		_dbz_aura_front.configure(new_stage, cat.popularity, compact)
+	else:
+		if is_instance_valid(_dbz_aura_back):
+			_dbz_aura_back.configure(0, 0, compact)
+		if is_instance_valid(_dbz_aura_front):
+			_dbz_aura_front.configure(0, 0, compact)
+		var root_sp = get_node_or_null("AnimatedSprite")
+		if root_sp is AnimatedSprite2D and not _is_override_anim_active():
+			root_sp.position = _base_sprite_pos
+			root_sp.scale = _base_sprite_scale * _hover_scale_mult
+
+	_sync_dbz_sprite_lightning()
+	_update_process_enabled()
+	_update_visual_highlight()
+
+func play_dbz_breakthrough_flash(stage: int = 1) -> void:
+	var flash_col := Color("#FFFBEB") if stage >= 3 else Color("#FEF08A")
+	play_caffeine_jitter(flash_col, 0.62)
+
+func _apply_dbz_motion(delta: float) -> void:
+	var root_sp = get_node_or_null("AnimatedSprite")
+	if not (root_sp is AnimatedSprite2D):
+		return
+	_dbz_anim_time += delta
+	# Stage 2: occasional quick sprite lightning crackle between clean frames
+	if _dbz_stage == 2 and _is_dbz_lightning_sheet(root_sp):
+		if _dbz_crackle_flash_left > 0.0:
+			_dbz_crackle_flash_left -= delta
+			if _dbz_crackle_flash_left <= 0.0:
+				root_sp.frame = 0
+		else:
+			_dbz_crackle_timer -= delta
+			if _dbz_crackle_timer <= 0.0:
+				root_sp.frame = 1 if (int(floor(_dbz_anim_time * 10.0)) % 2 == 0) else 4
+				_dbz_crackle_flash_left = 0.095
+				_dbz_crackle_timer = randf_range(0.55, 1.15)
+
+	if _is_override_anim_active():
+		return
+
+	var compact: bool = not (placed_in_house or interactive_in_house)
+	var motion_scale: float = 0.65 if compact else 1.0
+	var lift: float = 0.0
+	var tremble := Vector2.ZERO
+	var sx := 1.0
+	var sy := 1.0
+
+	match _dbz_stage:
+		1:
+			# Calm gentle energy breathing on the shelf
+			var b := sin(_dbz_anim_time * 3.0)
+			sx = 1.0 - 0.015 * b
+			sy = 1.0 + 0.022 * b
+		2:
+			# Gentle DBZ levitation hover
+			lift = (-4.0 + sin(_dbz_anim_time * 3.4) * 2.4) * motion_scale
+		3:
+			# Higher levitation + subtle micro-hum
+			lift = (-6.0 + sin(_dbz_anim_time * 4.2) * 2.4) * motion_scale
+			tremble = Vector2(sin(_dbz_anim_time * 38.0) * 0.55, cos(_dbz_anim_time * 43.0) * 0.40) * motion_scale
+		4:
+			# Elevated hover + tight capped high-energy power-tremble
+			lift = (-8.0 + sin(_dbz_anim_time * 5.0) * 2.1) * motion_scale
+			tremble = Vector2(sin(_dbz_anim_time * 49.0) * 1.55, cos(_dbz_anim_time * 57.0) * 1.10) * motion_scale
+		_:
+			# Supernova peak hover + capped intense energy rumble
+			lift = (-9.0 + sin(_dbz_anim_time * 5.6) * 2.0) * motion_scale
+			tremble = Vector2(sin(_dbz_anim_time * 61.0) * 2.1, cos(_dbz_anim_time * 69.0) * 1.5) * motion_scale
+
+	root_sp.position = _base_sprite_pos + Vector2(tremble.x, lift + tremble.y)
+	root_sp.scale = Vector2(_base_sprite_scale.x * _hover_scale_mult * sx, _base_sprite_scale.y * _hover_scale_mult * sy)
+	var aura_pos := _base_sprite_pos + Vector2(0.0, lift * 0.65)
+	if is_instance_valid(_dbz_aura_back):
+		_dbz_aura_back.position = aura_pos
+	if is_instance_valid(_dbz_aura_front):
+		_dbz_aura_front.position = aura_pos
+
 func _refresh_idle_animation_state() -> void:
 	var new_style = _pick_idle_style_for_cat(cat) if _is_static_sprite() else IdleStyle.NONE
 	if new_style == _idle_style:
-		set_process(_idle_style != IdleStyle.NONE)
+		_update_process_enabled()
 		return
 	_idle_style = new_style
-	set_process(_idle_style != IdleStyle.NONE)
+	_update_process_enabled()
 	var root_sp = get_node_or_null("AnimatedSprite")
 	if _idle_style == IdleStyle.NONE:
 		if root_sp is AnimatedSprite2D:
 			root_sp.offset = Vector2.ZERO
 			root_sp.rotation = 0.0
-			if not _is_override_anim_active():
+			if not _is_override_anim_active() and _dbz_stage <= 0:
 				root_sp.scale = _base_sprite_scale * _hover_scale_mult
 	elif not _is_override_anim_active():
 		_apply_idle_transform()
@@ -328,8 +496,12 @@ func _apply_idle_transform() -> void:
 	root_sp.offset = Vector2(0.0, off_y)
 
 func _process(delta: float) -> void:
-	if _idle_style == IdleStyle.NONE:
+	if _idle_style == IdleStyle.NONE and _dbz_stage <= 0:
 		set_process(false)
+		return
+	if _dbz_stage > 0:
+		_apply_dbz_motion(delta)
+	if _idle_style == IdleStyle.NONE:
 		return
 	_idle_time += delta
 	var root_sp = get_node_or_null("AnimatedSprite")
@@ -477,7 +649,7 @@ func apply_ditto_form(target_scene: PackedScene) -> void:
 	_ditto_transformed = true
 	_ditto_amount = 1.0
 	_refresh_idle_animation_state()
-	_update_visual_highlight()
+	refresh_dbz_aura()
 
 func play_ditto_transform(target_scene: PackedScene, morph_duration: float = 0.28) -> void:
 	var sprite_node = get_node_or_null("AnimatedSprite")
@@ -1057,15 +1229,8 @@ func _ready():
 		
 	_star_base_pos = $StarIcon.position
 	_sync_star_icon()
-		
-	if cat.has_power_bounce():
-		var start_pos = $AnimatedSprite.position
-		var freq = 10.0 / float(cat.popularity * cat.popularity)
-		var mag = cat.popularity * 2
-		var tween = create_tween().set_loops()
-		tween.tween_property($AnimatedSprite, "position:y", start_pos.y + mag, freq)
-		tween.tween_property($AnimatedSprite, "position:y", start_pos.y, freq)
-	
+
+	_dbz_anim_time = randf() * TAU * 3.0
 	update_ability_icon()
 	refresh_display()
 
@@ -1346,7 +1511,7 @@ func refresh_display() -> void:
 				sp.play(anim_state)
 
 	_refresh_idle_animation_state()
-	_update_visual_highlight()
+	refresh_dbz_aura()
 
 static func dismiss_all_pinned_tooltips(except_node: Node = null) -> void:
 	if _pinned_tooltip_ref == null:

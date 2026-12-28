@@ -7,6 +7,7 @@ const CatAbilityEffects = preload("res://cat_ability_effects.gd")
 const CatExtraEffects = preload("res://cat_extra_effects.gd")
 const CopyCatScript = preload("res://cats/copy_cat.gd")
 const KirbyCatScript = preload("res://cats/kirby_cat.gd")
+const SuperSaiyanScript = preload("res://cats/super_saiyan_cat.gd")
 const CatPassiveEffects = preload("res://cat_passive_effects.gd")
 const CatInHouseScript = preload("res://cat_in_house.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
@@ -454,7 +455,7 @@ func star_swap(cat: Cat) -> bool:
 	display_cats(cats_inside)
 	return true
 	
-func _play_witch_buff_animation(source_node: Node, target_node: Node) -> void:
+func _play_witch_buff_animation(source_node: Node, target_node: Node, dbz_breakthrough: bool = false, dbz_stage: int = 0) -> void:
 	if not is_instance_valid(target_node):
 		return
 	var to_pt = to_local(target_node.get_sprite_center_global())
@@ -470,8 +471,17 @@ func _play_witch_buff_animation(source_node: Node, target_node: Node) -> void:
 		if not is_inside_tree():
 			return
 		var live_target = target_ref.get_ref()
-		if live_target != null and is_instance_valid(live_target) and live_target.has_method("play_link_pop"):
-			live_target.play_link_pop(Color("#C084FC"), maxf(0.50, hold * 0.65))
+		if live_target != null and is_instance_valid(live_target):
+			if live_target.has_method("refresh_dbz_aura"):
+				live_target.refresh_dbz_aura()
+			if dbz_breakthrough:
+				var bt_pos = to_local(live_target.get_sprite_center_global())
+				var bt_pop = live_target.cat.popularity if live_target.cat != null else 4
+				add_child(CatPassiveEffects.create_dbz_aura(bt_pos, bt_pop, 0.88, true, dbz_stage))
+				if live_target.has_method("play_dbz_breakthrough_flash"):
+					live_target.play_dbz_breakthrough_flash(dbz_stage)
+			elif live_target.has_method("play_link_pop"):
+				live_target.play_link_pop(Color("#C084FC"), maxf(0.50, hold * 0.65))
 	)
 
 func _play_photographer_animation(source_node: Node, target_node: Node) -> void:
@@ -794,9 +804,16 @@ func _play_entry_passive_animations(cat: Cat, cat_node: Node, had_active_noise: 
 		add_child(q_fx)
 		cat_node.flash_highlight(Color("#F5C542") if is_alive else Color("#2ECC71"), 0.50)
 	if cat.has_power_bounce():
-		var dbz_fx = CatPassiveEffects.create_dbz_aura(pos, cat.popularity, 0.68)
+		var prev_pop: int = cat.popularity - 1
+		var is_breakthrough: bool = cat.is_dbz_cat() and SuperSaiyanScript.is_breakthrough_popularity(prev_pop, cat.popularity)
+		var dbz_stage: int = cat.get_dbz_power_stage()
+		var dbz_fx = CatPassiveEffects.create_dbz_aura(pos, cat.popularity, 0.88 if is_breakthrough else 0.62, is_breakthrough, dbz_stage)
 		add_child(dbz_fx)
-		if cat_node.has_method("play_link_pop"):
+		if cat_node.has_method("refresh_dbz_aura"):
+			cat_node.refresh_dbz_aura()
+		if is_breakthrough and cat_node.has_method("play_dbz_breakthrough_flash"):
+			cat_node.play_dbz_breakthrough_flash(dbz_stage)
+		elif cat_node.has_method("play_link_pop"):
 			cat_node.play_link_pop(Color("#F5C542"), 0.45)
 	if cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and cat.trouble > 0 and not cat.silenced:
 		if cat.trouble >= 2 and cat_node.has_method("play_caffeine_jitter"):
@@ -862,11 +879,16 @@ func _on_click_cat(cat: Cat, cat_object):
 			Cat.AbilityType.BUFF_CAT:
 				targeting_cat.ability_used = true
 				ab_succeeded = true
+				var prev_buff_pop: int = cat.popularity
 				cat.popularity += 1
+				var dbz_bt: bool = cat.is_dbz_cat() and SuperSaiyanScript.is_breakthrough_popularity(prev_buff_pop, cat.popularity)
+				var dbz_st: int = cat.get_dbz_power_stage() if cat.is_dbz_cat() else 0
+				if is_instance_valid(cat_object) and cat_object.has_method("refresh_dbz_aura"):
+					cat_object.refresh_dbz_aura()
 				if run_stats != null:
 					run_stats.record_cat_base_pop(cat)
 				$Sounds/BuffCat.play()
-				_play_witch_buff_animation(caster_sprite, cat_object)
+				_play_witch_buff_animation(caster_sprite, cat_object, dbz_bt, dbz_st)
 			Cat.AbilityType.STAR_SWAP:
 				var swap_idx = cats_inside.find(cat)
 				var swap_pos = to_local(cat_object.get_sprite_center_global()) if is_instance_valid(cat_object) else Vector2(400, 400)
@@ -909,6 +931,17 @@ func _on_click_cat(cat: Cat, cat_object):
 							_play_ditto_transform_animation(kirby_sp, cat_object)
 						else:
 							_play_kirby_copy_animation(kirby_sp, cat_object)
+						if targeting_cat.is_dbz_cat():
+							var copy_st: int = targeting_cat.get_dbz_power_stage()
+							if kirby_sp.has_method("refresh_dbz_aura"):
+								kirby_sp.refresh_dbz_aura()
+							add_child(CatPassiveEffects.create_dbz_aura(
+								to_local(kirby_sp.get_sprite_center_global()),
+								targeting_cat.popularity,
+								0.84 if copy_st >= 1 else 0.56,
+								copy_st >= 1,
+								copy_st
+							))
 						if targeting_cat.trouble < 0 and had_noise_before_copy:
 							var hush = CatExtraEffects.create_hush_ring(to_local(kirby_sp.get_sprite_center_global()), 0.58)
 							add_child(hush)

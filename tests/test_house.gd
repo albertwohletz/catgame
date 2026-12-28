@@ -1383,6 +1383,53 @@ func test_passive_entry_and_end_day_synergy_animations() -> void:
 	assert_eq(pfx.size(), 1, "DBZ Cat spawns DBZ_AURA on entry")
 	assert_eq(pfx[0].kind, CatPassiveEffects.PassiveKind.DBZ_AURA)
 	assert_eq(pfx[0].power_level, dbz.popularity)
+	assert_false(pfx[0].dbz_breakthrough, "Pop 0->1 stays in Stage 0 (no tier breakthrough)")
+	var dbz_sp = h1._find_sprite_for_cat(dbz)
+	assert_eq(dbz_sp.get_dbz_aura_stage(), 0, "Pop 1 DBZ Cat has Stage 0 dormant aura")
+	var dbz_anim: AnimatedSprite2D = dbz_sp.get_node("AnimatedSprite")
+	assert_false(dbz_anim.is_playing(), "Stage 0 DBZ Cat pauses on clean non-lightning frame")
+	assert_eq(dbz_anim.frame, 0)
+	pfx[0].queue_free()
+	await wait_frames(1)
+
+	# Crossing Pop 3 -> 4 via entry triggers Stage 1 breakthrough + persistent golden aura
+	var dbz_bt = load_cat_copy("super_saiyan_cat")
+	dbz_bt.popularity = 3
+	var witch = load_cat_copy("witch_cat")
+	var dbz_hi = load_cat_copy("super_saiyan_cat")
+	dbz_hi.popularity = 17
+	var h_dbz = _spawn_house([dbz_bt, witch, dbz_hi], 6)
+	await wait_frames(1)
+	_admit_specific_cat(h_dbz, dbz_bt)
+	var bt_fx = tree.get_nodes_in_group("cat_passive_effects")
+	assert_eq(bt_fx.size(), 1)
+	assert_true(bt_fx[0].dbz_breakthrough, "Crossing Pop 3 -> 4 triggers DBZ breakthrough shockwave")
+	assert_eq(bt_fx[0].dbz_stage, 1)
+	var bt_sp = h_dbz._find_sprite_for_cat(dbz_bt)
+	assert_eq(bt_sp.get_dbz_aura_stage(), 1)
+	assert_true(bt_sp.has_node("DbzAuraBack") and bt_sp.get_node("DbzAuraBack").visible, "Stage 1 mounts visible persistent DbzAuraBack")
+	bt_fx[0].queue_free()
+
+	# Crossing Pop 17 -> 18 triggers Stage 5 Supernova + rapid sprite lightning
+	_admit_specific_cat(h_dbz, dbz_hi)
+	var hi_sp = h_dbz._find_sprite_for_cat(dbz_hi)
+	assert_eq(hi_sp.get_dbz_aura_stage(), 5, "Pop 18 DBZ Cat enters Stage 5 Supernova")
+	var hi_anim: AnimatedSprite2D = hi_sp.get_node("AnimatedSprite")
+	assert_true(hi_anim.is_playing(), "Stage 5 DBZ Cat actively loops lightning frames")
+	assert_true(hi_anim.speed_scale > 1.5, "Stage 5 DBZ Cat accelerates lightning playback")
+
+	# Witch Cat buffing DBZ Cat from Pop 6 -> 7 upgrades persistent aura live to Stage 2 Super Saiyan
+	dbz_bt.popularity = 6
+	bt_sp.refresh_display()
+	assert_eq(bt_sp.get_dbz_aura_stage(), 1)
+	_admit_specific_cat(h_dbz, witch)
+	var witch_sp = h_dbz._find_sprite_for_cat(witch)
+	h_dbz._on_click_cat(witch, witch_sp)
+	h_dbz._on_click_cat(dbz_bt, bt_sp)
+	await wait_frames(2)
+	assert_eq(dbz_bt.popularity, 7, "Witch Cat permanently buffs DBZ Cat to 7 Pop")
+	assert_eq(bt_sp.get_dbz_aura_stage(), 2, "Witch buff upgrades DBZ Cat aura live to Stage 2 Super Saiyan")
+	await free_node(h_dbz)
 	await free_node(h1)
 
 	# 2. End-Day synergy accents fire ONLY when bonuses trigger

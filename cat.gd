@@ -37,6 +37,12 @@ func get_effective_cat() -> Cat:
 func has_power_bounce() -> bool:
 	return false
 
+func is_dbz_cat() -> bool:
+	return false
+
+func get_dbz_power_stage() -> int:
+	return 0
+
 func get_animation_state() -> String:
 	if ability_type == AbilityType.SHAKE_MARACAS:
 		return "shake" if (_maracas_shaken_cash > 0 and not silenced) else "default"

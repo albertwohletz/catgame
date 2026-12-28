@@ -1,6 +1,7 @@
 extends Cat
 class_name KirbyCat
 
+const SuperSaiyanScript = preload("res://cats/super_saiyan_cat.gd")
 const BASE_NAME := "Kirby Cat"
 const BASE_DESC := "Have 4 star cats on your cat tree to win the game! [color=purple]Copy[/color] another cat on the tree (stats & ability) for the day."
 
@@ -97,6 +98,17 @@ func get_synergy_highlight_color(other: Cat) -> Color:
 	if _copied_template != null:
 		return _copied_template.get_synergy_highlight_color(other)
 	return super.get_synergy_highlight_color(other)
+
+func is_dbz_cat() -> bool:
+	return _copied_template != null and _copied_template.is_dbz_cat()
+
+func get_dbz_power_stage() -> int:
+	if not is_dbz_cat():
+		return 0
+	return SuperSaiyanScript.get_stage_for_popularity(popularity)
+
+func has_power_bounce() -> bool:
+	return is_dbz_cat() and popularity > 0
 
 func is_quantum() -> bool:
 	return false
