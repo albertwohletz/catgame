@@ -1,6 +1,6 @@
 """Add unique share_id and rich summary_data JSON to runs for shareable run pages.
 
-Revision ID: 0006_add_run_share_id_and_summary
+Revision ID: 0006_add_run_share_summary
 Revises: 0005_add_player_wall_color
 Create Date: 2026-12-28
 """
@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision = "0006_add_run_share_id_and_summary"
+revision = "0006_add_run_share_summary"
 down_revision = "0005_add_player_wall_color"
 branch_labels = None
 depends_on = None
