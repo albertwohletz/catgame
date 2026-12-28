@@ -239,6 +239,7 @@ class RunStartRequest(BaseModel):
 
 class RunStartResponse(BaseModel):
     run_id: uuid.UUID
+    share_id: str = ""
     leaderboard_key: str
     scenario_code: str
 
@@ -277,7 +278,7 @@ class RunDayIn(BaseModel):
     pop_earned: int = Field(default=0, ge=-500, le=5000)
     cash_earned: int = Field(default=0, ge=-500, le=5000)
     busted: bool = False
-    bust_reason: Literal["", "noise", "overflow"] = ""
+    bust_reason: Literal["", "noise", "overflow", "bamboozled"] = ""
     won: bool = False
     stars_in_house: int = Field(default=0, ge=0, le=50)
     cats_admitted: int = Field(default=0, ge=0, le=100)
@@ -312,6 +313,7 @@ class RunFinishRequest(BaseModel):
     final_tower_size: int = Field(default=5, ge=1, le=100)
     final_deck: List[str] = Field(default_factory=list, max_length=300)
     badges_earned: List[str] = Field(default_factory=list, max_length=64)
+    summary_data: Dict[str, Any] = Field(default_factory=dict)
     total_popularity: int = Field(default=0, ge=-1000, le=100000)
     total_cash: int = Field(default=0, ge=-1000, le=100000)
     best_pop_day: int = Field(default=0, ge=-500, le=10000)
@@ -341,6 +343,7 @@ class RunFinishRequest(BaseModel):
 
 class RunFinishResponse(BaseModel):
     run_id: uuid.UUID
+    share_id: str = ""
     status: str
     days_left: Optional[int]
     leaderboard_key: str

@@ -20,6 +20,10 @@ var _highlights_section_lbl: Label = null
 var _highlights_box: VBoxContainer = null
 var _badge_tooltip: PanelContainer = null
 var _pinned_card: Control = null
+var _share_button: Button = null
+var _sharing_in_progress: bool = false
+var _last_shared_url: String = ""
+var _share_feedback_seq: int = 0
 
 signal new_game
 
@@ -138,6 +142,18 @@ func _setup_victory_breakdown() -> void:
 	_badge_tooltip.custom_minimum_size = Vector2(320, 0)
 	add_child(_badge_tooltip)
 
+	_share_button = Button.new()
+	_share_button.name = "ShareButton"
+	_share_button.text = "Share Run"
+	_share_button.offset_left = 1392.0
+	_share_button.offset_top = 944.0
+	_share_button.offset_right = 1632.0
+	_share_button.offset_bottom = 1052.0
+	_share_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_share_button.tooltip_text = "Generate and copy a shareable web summary link for this run"
+	_share_button.pressed.connect(_on_share_button_pressed)
+	add_child(_share_button)
+
 	# Keep NamePopup on top of all right-card elements
 	if has_node("NamePopup"):
 		move_child($NamePopup, get_child_count() - 1)
@@ -154,7 +170,13 @@ func _apply_theme() -> void:
 	$RunStatsText.visible = false
 	$RunStatsText.add_theme_color_override("default_color", UIStyle.INK_DARK)
 	$RunStatsText.add_theme_font_size_override("normal_font_size", 28)
-	UIStyle.style_button($NewGameButton, "green", 44, 22)
+	if is_instance_valid(_share_button):
+		UIStyle.style_button(_share_button, "amber", 32, 22)
+	$NewGameButton.offset_left = 1648.0
+	$NewGameButton.offset_top = 944.0
+	$NewGameButton.offset_right = 1896.0
+	$NewGameButton.offset_bottom = 1052.0
+	UIStyle.style_button($NewGameButton, "green", 34, 22)
 
 	# Sleek bottom 1-row Level Code bar on Custom Scenarios (fits cleanly beneath 3 highlights)
 	if has_node("CodeLabel"):
@@ -837,6 +859,14 @@ func set_stats(stats: RunStats):
 	_hide_card_tooltip()
 	_rebuild_victory_breakdown()
 
+	_last_shared_url = ""
+	_sharing_in_progress = false
+	_share_feedback_seq += 1
+	if is_instance_valid(_share_button):
+		_share_button.disabled = false
+		_share_button.text = "Share Run"
+		_share_button.tooltip_text = "Generate and copy a shareable web summary link for this run"
+
 	var username = SaveManager.get_username().strip_edges()
 	if not username.is_empty():
 		var bc = get_node_or_null("/root/BackendClient")
@@ -893,6 +923,73 @@ func _on_save_name_button_pressed() -> void:
 
 func _on_skip_button_pressed() -> void:
 	$NamePopup.hide()
+
+
+func _dispatch_share_url(bc: Node, url: String) -> void:
+	_last_shared_url = url
+	var sc_name: String = GameConstants.SCENARIO_NAMES.get(run_stats.scenario, "CatGame")
+	if run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID and not run_stats.scenario_code.is_empty():
+		sc_name = "Custom Scenario (%s)" % run_stats.scenario_code
+	var title: String = "Beat %s in %d days! · CatGame" % [sc_name, run_stats.days]
+	var share_text: String = "Check out my CatGame victory on %s (%d days, %d Pop, $%d Cash)!" % [
+		sc_name,
+		run_stats.days,
+		run_stats.total_popularity,
+		run_stats.total_cash,
+	]
+	var mode: String = "copied"
+	if bc != null and bc.has_method("share_or_copy_run_url"):
+		mode = str(bc.share_or_copy_run_url(url, title, share_text))
+	else:
+		DisplayServer.clipboard_set(url)
+	var label: String = "Shared!" if mode == "shared" else "Link Copied!"
+	_show_share_feedback(label, "Share link copied: " + url)
+
+
+func _on_share_button_pressed() -> void:
+	if _sharing_in_progress or run_stats == null or not is_instance_valid(_share_button):
+		return
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc == null or not bc.has_method("ensure_run_share_url"):
+		_show_share_feedback("Unavailable", "Sharing is unavailable offline.")
+		return
+
+	# Synchronous fast-path keeps navigator.share / clipboard inside the user click gesture on mobile Safari
+	if bc.has_method("get_ready_share_url"):
+		var ready_url: String = str(bc.get_ready_share_url()).strip_edges()
+		if not ready_url.is_empty():
+			_dispatch_share_url(bc, ready_url)
+			return
+
+	_sharing_in_progress = true
+	_share_button.disabled = true
+	_share_button.text = "Sharing..."
+
+	var res: Dictionary = await bc.ensure_run_share_url(run_stats, true)
+	if not is_inside_tree() or not is_instance_valid(_share_button):
+		return
+
+	_sharing_in_progress = false
+	_share_button.disabled = false
+
+	var url: String = str(res.get("url", "")).strip_edges()
+	if bool(res.get("ok", false)) and not url.is_empty():
+		_dispatch_share_url(bc, url)
+	else:
+		_show_share_feedback("Share Failed", str(res.get("error", "Could not generate share link.")))
+
+
+func _show_share_feedback(btn_text: String, tip_text: String) -> void:
+	if not is_instance_valid(_share_button):
+		return
+	_share_feedback_seq += 1
+	var my_seq := _share_feedback_seq
+	_share_button.text = btn_text
+	_share_button.tooltip_text = tip_text
+	get_tree().create_timer(2.4).timeout.connect(func():
+		if is_inside_tree() and is_instance_valid(_share_button) and _share_feedback_seq == my_seq and not _sharing_in_progress:
+			_share_button.text = "Share Run"
+	)
 
 
 func _on_copy_button_pressed() -> void:

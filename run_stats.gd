@@ -1367,3 +1367,96 @@ func get_day_entry(day_num: int) -> Dictionary:
 	if idx == -1:
 		return {}
 	return daily_history[idx]
+
+func to_backend_summary_dict(won: bool = true) -> Dictionary:
+	var pop_mvp_raw: Dictionary = get_pop_mvp()
+	var cash_mvp_raw: Dictionary = get_cash_mvp()
+	var pop_mvp: Dictionary = {}
+	if not pop_mvp_raw.is_empty():
+		pop_mvp = {
+			"name": str(pop_mvp_raw.get("name", "")),
+			"value": int(pop_mvp_raw.get("value", 0)),
+			"copies": int(pop_mvp_raw.get("copies", 0)),
+		}
+	var cash_mvp: Dictionary = {}
+	if not cash_mvp_raw.is_empty():
+		cash_mvp = {
+			"name": str(cash_mvp_raw.get("name", "")),
+			"value": int(cash_mvp_raw.get("value", 0)),
+			"copies": int(cash_mvp_raw.get("copies", 0)),
+		}
+
+	var raw_highlights: Array[Dictionary] = get_victory_highlights(3) if won else get_end_badges(false, 3)
+	var highlights_out: Array[Dictionary] = []
+	for item in raw_highlights:
+		var cat_obj = item.get("cat", null)
+		highlights_out.append({
+			"id": str(item.get("id", "")),
+			"kind": str(item.get("kind", "stat")),
+			"tier": str(item.get("tier", "")),
+			"title": str(item.get("title", "")),
+			"name": str(item.get("name", "")),
+			"subtitle": str(item.get("subtitle", "")),
+			"detail": str(item.get("detail", "")),
+			"badge_text": str(item.get("badge_text", "")),
+			"accent": str(item.get("accent", "amber")),
+			"cat_name": get_canonical_cat_name(cat_obj) if cat_obj is Cat else "",
+			"tooltip": str(item.get("tooltip", "")),
+		})
+
+	var streak_label: String = "Random Streak:" if is_random_scenario else "Win Streak:"
+	var streak_current: int = random_win_streak if is_random_scenario else scenario_win_streak
+	var streak_best: int = random_best_streak if is_random_scenario else scenario_best_streak
+
+	return {
+		"pop_mvp": pop_mvp,
+		"cash_mvp": cash_mvp,
+		"highlights": highlights_out,
+		"first_mastered": bool(first_mastered),
+		"first_gold_starred": bool(first_gold_starred),
+		"streak_label": streak_label,
+		"streak_current": int(streak_current),
+		"streak_best": int(streak_best),
+		"winning_stars": int(winning_stars),
+		"risky_draws_attempted": int(risky_draws_attempted),
+		"risky_draws_survived": int(risky_draws_survived),
+		"best_risky_streak": int(best_risky_streak),
+		"total_abilities_used": int(total_abilities_used),
+		"total_cats_booted": int(total_cats_booted),
+		"total_noise_cancelled": int(total_noise_cancelled),
+	}
+
+func to_backend_days_array() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for raw in daily_history:
+		if not (raw is Dictionary):
+			continue
+		var bought_names: Array[String] = []
+		var raw_bought = raw.get("cats_bought", [])
+		if raw_bought is Array:
+			for c in raw_bought:
+				if c is Cat and not str(c.name).is_empty():
+					bought_names.append(str(c.name))
+				elif c is String and not str(c).strip_edges().is_empty():
+					bought_names.append(str(c).strip_edges())
+		out.append({
+			"day_num": int(raw.get("day", out.size() + 1)),
+			"starting_pop": 0,
+			"starting_cash": 0,
+			"starting_tower_size": 5,
+			"starting_deck_size": 0,
+			"pop_earned": int(raw.get("pop_earned", 0)),
+			"cash_earned": int(raw.get("cash_earned", 0)),
+			"busted": bool(raw.get("busted", false)),
+			"bust_reason": str(raw.get("bust_reason", "")),
+			"won": bool(raw.get("won", false)),
+			"stars_in_house": int(winning_stars) if bool(raw.get("won", false)) else 0,
+			"cats_admitted": 0,
+			"final_noise": 0,
+			"iou_type": str(raw.get("iou_type", "")),
+			"iou_penalty": int(raw.get("iou_penalty", 0)),
+			"cats_bought": bought_names,
+			"tower_upgrades": int(raw.get("tower_upgrades", 0)),
+			"duration_ms": 0,
+		})
+	return out

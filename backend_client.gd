@@ -12,7 +12,9 @@ signal identity_ready(recovery_code: String)
 signal registration_completed(ok: bool)
 signal stats_loaded(data: Dictionary)
 signal stats_fetch_completed(result: Dictionary)
+signal run_started(ok: bool)
 signal run_finished(status: String, ok: bool)
+signal run_share_ready(share_url: String)
 signal profile_synced(ok: bool)
 
 var api_base_url: String = DEFAULT_API_BASE_URL
@@ -23,6 +25,9 @@ var player_token: String = ""
 var recovery_code: String = ""
 
 var active_run_id: String = ""
+var active_share_id: String = ""
+var last_finished_run_id: String = ""
+var last_finished_share_id: String = ""
 var _registering: bool = false
 var _starting_run: bool = false
 var _flushing: bool = false
@@ -439,6 +444,9 @@ func recover_account(code: String) -> Dictionary:
 
 func begin_run(scenario_id: int, scenario_code: String, shop_cats: Array[String], is_random: bool = false) -> void:
 	active_run_id = ""
+	active_share_id = ""
+	last_finished_run_id = ""
+	last_finished_share_id = ""
 	_starting_run = false
 	_flushing = false
 	_run_start_ms = Time.get_ticks_msec()
@@ -459,6 +467,7 @@ func _start_run_async(scenario_id: int, scenario_code: String, shop_cats: Array[
 		await ensure_registered()
 	if player_token.is_empty():
 		_starting_run = false
+		emit_signal("run_started", false)
 		return
 
 	var res = await _http_json(
@@ -475,10 +484,13 @@ func _start_run_async(scenario_id: int, scenario_code: String, shop_cats: Array[
 	)
 	_starting_run = false
 	if not res["ok"]:
+		emit_signal("run_started", false)
 		return
 
 	active_run_id = str(res["data"].get("run_id", ""))
+	active_share_id = str(res["data"].get("share_id", ""))
 	_update_web_beacon_payload()
+	emit_signal("run_started", true)
 
 	if not _pending_finish.is_empty():
 		var fin = _pending_finish.duplicate(true)
@@ -612,11 +624,13 @@ func finish_run(status: String, summary: Dictionary) -> void:
 
 func _finish_run_async(status: String, summary: Dictionary) -> void:
 	var run_id = active_run_id
+	var share_id = active_share_id
 	var events_batch: Array[Dictionary] = _pending_events.duplicate(true)
 	var days_batch: Array[Dictionary] = _sorted_pending_days()
 	_pending_events.clear()
 	_pending_days.clear()
 	active_run_id = ""
+	active_share_id = ""
 	_update_web_beacon_payload()
 
 	var payload: Dictionary = {
@@ -632,6 +646,7 @@ func _finish_run_async(status: String, summary: Dictionary) -> void:
 		"best_cash_day": int(summary.get("best_cash_day", 0)),
 		"time_seconds": int(summary.get("time_seconds", 0)),
 		"winning_stars": int(summary.get("winning_stars", 0)),
+		"summary_data": summary.get("summary_data", {}),
 		"events": events_batch,
 		"days": days_batch,
 	}
@@ -639,9 +654,172 @@ func _finish_run_async(status: String, summary: Dictionary) -> void:
 	var res = await _http_json(HTTPClient.METHOD_POST, "/v1/runs/%s/finish" % run_id, payload, true)
 	_finishing_run = false
 	var ok := bool(res["ok"])
+	if ok:
+		var resp_share: String = str(res["data"].get("share_id", "")).strip_edges()
+		last_finished_run_id = run_id
+		last_finished_share_id = resp_share if not resp_share.is_empty() else share_id
+		if not last_finished_share_id.is_empty():
+			emit_signal("run_share_ready", get_run_share_url(last_finished_share_id))
 	emit_signal("run_finished", status, ok)
 	if ok and (status == "won" or status == "lost"):
 		fetch_player_stats()
+
+
+func get_run_share_url(share_key: String) -> String:
+	var clean := share_key.strip_edges()
+	if clean.is_empty():
+		return ""
+	return "%s/runs/%s" % [api_base_url.trim_suffix("/"), clean]
+
+
+func get_ready_share_url() -> String:
+	if not is_configured() or _starting_run or _finishing_run:
+		return ""
+	var existing_key: String = last_finished_share_id
+	if existing_key.is_empty():
+		existing_key = active_share_id
+	if existing_key.is_empty():
+		existing_key = last_finished_run_id
+	return get_run_share_url(existing_key)
+
+
+func ensure_run_share_url(stats: RunStats = null, won: bool = true) -> Dictionary:
+	if not is_configured():
+		return {"ok": false, "url": "", "share_id": "", "error": "Backend is not configured."}
+	while _starting_run:
+		await run_started
+	while _finishing_run:
+		await run_finished
+
+	var existing_key: String = last_finished_share_id
+	if existing_key.is_empty():
+		existing_key = active_share_id
+	if existing_key.is_empty():
+		existing_key = last_finished_run_id
+	if not existing_key.is_empty():
+		return {
+			"ok": true,
+			"url": get_run_share_url(existing_key),
+			"share_id": existing_key,
+			"error": "",
+		}
+
+	if stats == null:
+		return {"ok": false, "url": "", "share_id": "", "error": "No run available to share."}
+
+	if player_token.is_empty():
+		await ensure_registered()
+	if player_token.is_empty():
+		return {"ok": false, "url": "", "share_id": "", "error": "Could not connect to server."}
+
+	var start_res = await _http_json(
+		HTTPClient.METHOD_POST,
+		"/v1/runs",
+		{
+			"scenario_id": int(stats.scenario),
+			"scenario_code": str(stats.scenario_code),
+			"is_random": bool(stats.is_random_scenario),
+			"shop_cats": [],
+			"platform": get_platform(),
+		},
+		true
+	)
+	if not start_res["ok"]:
+		return {"ok": false, "url": "", "share_id": "", "error": str(start_res.get("error", "Could not create run link."))}
+
+	var new_run_id: String = str(start_res["data"].get("run_id", ""))
+	var new_share_id: String = str(start_res["data"].get("share_id", ""))
+	var deck_names: Array[String] = []
+	for c in stats.cats:
+		if c != null and not str(c.name).is_empty():
+			deck_names.append(str(c.name))
+
+	var finish_res = await _http_json(
+		HTTPClient.METHOD_POST,
+		"/v1/runs/%s/finish" % new_run_id,
+		{
+			"status": "won" if won else "lost",
+			"days_played": int(stats.days),
+			"days_failed": int(stats.days_failed),
+			"final_tower_size": int(stats.cat_tower_size),
+			"final_deck": deck_names,
+			"badges_earned": stats.get_all_earned_badge_ids(won),
+			"total_popularity": int(stats.total_popularity),
+			"total_cash": int(stats.total_cash),
+			"best_pop_day": int(stats.best_pop_day),
+			"best_cash_day": int(stats.best_cash_day),
+			"time_seconds": int(stats.time_seconds),
+			"winning_stars": int(stats.winning_stars),
+			"summary_data": stats.to_backend_summary_dict(won),
+			"events": [],
+			"days": stats.to_backend_days_array(),
+		},
+		true
+	)
+	if finish_res["ok"]:
+		var fin_share: String = str(finish_res["data"].get("share_id", "")).strip_edges()
+		if not fin_share.is_empty():
+			new_share_id = fin_share
+
+	var final_key: String = new_share_id if not new_share_id.is_empty() else new_run_id
+	if final_key.is_empty():
+		return {"ok": false, "url": "", "share_id": "", "error": "Could not generate share link."}
+
+	last_finished_run_id = new_run_id
+	last_finished_share_id = final_key
+	var url := get_run_share_url(final_key)
+	emit_signal("run_share_ready", url)
+	return {"ok": true, "url": url, "share_id": final_key, "error": ""}
+
+
+func share_or_copy_run_url(url: String, title: String = "CatGame Run Summary", share_text: String = "") -> String:
+	var clean_url := url.strip_edges()
+	if clean_url.is_empty():
+		return ""
+	DisplayServer.clipboard_set(clean_url)
+	if OS.has_feature("web"):
+		var use_native_share := UIStyle.is_mobile_web()
+		var js = """
+		(function(url, title, text, preferShare) {
+			function fallbackCopy(val) {
+				try {
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(val).catch(function(){});
+						return true;
+					}
+				} catch (e) {}
+				try {
+					var ta = document.createElement('textarea');
+					ta.value = val;
+					ta.style.position = 'fixed';
+					ta.style.opacity = '0';
+					document.body.appendChild(ta);
+					ta.focus();
+					ta.select();
+					document.execCommand('copy');
+					document.body.removeChild(ta);
+					return true;
+				} catch (e) { return false; }
+			}
+			if (preferShare && navigator.share) {
+				navigator.share({ title: title, text: text, url: url }).catch(function(err) {
+					if (!err || err.name !== 'AbortError') fallbackCopy(url);
+				});
+				return 'shared';
+			}
+			fallbackCopy(url);
+			return 'copied';
+		})(%s, %s, %s, %s);
+		""" % [
+			JSON.stringify(clean_url),
+			JSON.stringify(title),
+			JSON.stringify(share_text),
+			"true" if use_native_share else "false",
+		]
+		var res = JavaScriptBridge.eval(js)
+		if res is String and res == "shared":
+			return "shared"
+	return "copied"
 
 
 func _normalize_leaderboard_scores(data: Dictionary) -> Array:

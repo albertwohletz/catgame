@@ -7,7 +7,7 @@
         Referrer-Policy "strict-origin-when-cross-origin"
     }
 
-    @api path /v1/* /admin /admin/* /stats /stats/* /health /docs /docs/* /openapi.json /redoc
+    @api path /v1/* /admin /admin/* /stats /stats/* /runs /runs/* /health /docs /docs/* /openapi.json /redoc
     handle @api {
         reverse_proxy api:8000
     }

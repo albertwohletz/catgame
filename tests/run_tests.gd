@@ -23,6 +23,10 @@ class MockBackendClient extends Node:
 	var recover_responses: Dictionary = {}
 	var remote_stats_response: Dictionary = {}
 	var stats_fetch_count: int = 0
+	var ready_share_url: String = ""
+	var share_response: Dictionary = {}
+	var shared_urls: Array = []
+	var share_mode_override: String = "copied"
 
 	func reset() -> void:
 		recovery_code = "CAT-TEST-2345-ABCD"
@@ -43,6 +47,10 @@ class MockBackendClient extends Node:
 		recover_responses.clear()
 		remote_stats_response.clear()
 		stats_fetch_count = 0
+		ready_share_url = ""
+		share_response.clear()
+		shared_urls.clear()
+		share_mode_override = "copied"
 
 	func get_recovery_code() -> String:
 		return recovery_code
@@ -105,6 +113,21 @@ class MockBackendClient extends Node:
 
 	func finish_run(status: String, summary: Dictionary) -> void:
 		finished_runs.append({"status": status, "summary": summary.duplicate(true)})
+
+	func get_ready_share_url() -> String:
+		return ready_share_url
+
+	func ensure_run_share_url(_stats: RunStats = null, _won: bool = true) -> Dictionary:
+		await get_tree().process_frame
+		if not share_response.is_empty():
+			return share_response
+		if not ready_share_url.is_empty():
+			return {"ok": true, "url": ready_share_url, "share_id": ready_share_url.get_file(), "error": ""}
+		return {"ok": false, "url": "", "share_id": "", "error": "Mock offline"}
+
+	func share_or_copy_run_url(url: String, title: String = "", share_text: String = "") -> String:
+		shared_urls.append({"url": url, "title": title, "text": share_text})
+		return share_mode_override
 
 	func fetch_preset_leaderboard_data(scenario_id: int, _limit: int = 50) -> Dictionary:
 		fetched_preset_boards.append(scenario_id)

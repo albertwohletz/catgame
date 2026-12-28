@@ -54,7 +54,7 @@ func _collect_cat_names(cat_list: Array) -> Array[String]:
 			names.append(str(c.name))
 	return names
 
-func _build_finish_summary(winning_stars: int = 0, badges_earned: Array[String] = []) -> Dictionary:
+func _build_finish_summary(winning_stars: int = 0, badges_earned: Array[String] = [], won: bool = false) -> Dictionary:
 	return {
 		"days_played": day,
 		"days_failed": run_stats.days_failed if run_stats != null else 0,
@@ -67,6 +67,7 @@ func _build_finish_summary(winning_stars: int = 0, badges_earned: Array[String] 
 		"best_cash_day": run_stats.best_cash_day if run_stats != null else 0,
 		"time_seconds": int(max(0.0, Time.get_unix_time_from_system() - start_time)),
 		"winning_stars": winning_stars,
+		"summary_data": run_stats.to_backend_summary_dict(won) if run_stats != null else {},
 	}
 
 func restart_current_run() -> void:
@@ -244,7 +245,7 @@ func win_game():
 			"duration_ms": max(0, Time.get_ticks_msec() - _day_start_ms),
 		})
 		_active_run_finished = true
-		bc.finish_run("won", _build_finish_summary(win_stars, earned_badges))
+		bc.finish_run("won", _build_finish_summary(win_stars, earned_badges, true))
 
 	$WinGame.set_stats(run_stats)
 	
@@ -270,7 +271,7 @@ func _on_house_switch_scene(lost: bool):
 			if c != null and c.star:
 				house_stars += 1
 	var bust_reason: String = "overflow" if house_overflow else ("bamboozled" if house_bamboozled else ("noise" if lost else ""))
-	var backend_bust_reason: String = "overflow" if house_overflow else ("noise" if lost else "")
+	var backend_bust_reason: String = bust_reason
 
 	run_stats.total_popularity += day_scored_pop
 	run_stats.total_cash += day_scored_cash

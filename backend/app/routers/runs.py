@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 import uuid
 from typing import List, Tuple
 
@@ -32,6 +33,27 @@ from app.schemas import (
 router = APIRouter(prefix="/v1/runs", tags=["runs"])
 
 FINAL_STATUSES = {"won", "lost", "restarted", "abandoned"}
+SHARE_ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+SHARE_ID_LENGTH = 8
+
+
+def generate_unique_share_id(db: Session) -> str:
+    for _ in range(12):
+        cand = "".join(secrets.choice(SHARE_ID_ALPHABET) for _ in range(SHARE_ID_LENGTH))
+        exists = db.scalar(select(Run.id).where(Run.share_id == cand).limit(1))
+        if exists is None:
+            return cand
+    return secrets.token_hex(6)
+
+
+def _sanitize_summary_data(raw: dict) -> dict:
+    if not isinstance(raw, dict):
+        return {}
+    # Guard against oversized payloads (keep under ~32 KB)
+    encoded = json.dumps(raw, ensure_ascii=False)
+    if len(encoded.encode("utf-8")) > 32768:
+        return {}
+    return raw
 
 
 def _upsert_days_and_events(
@@ -133,7 +155,9 @@ def start_run(
         )
 
     leaderboard_key = make_leaderboard_key(req.scenario_id, canonical_code)
+    share_id = generate_unique_share_id(db)
     run = Run(
+        share_id=share_id,
         player_id=player.id,
         scenario_id=req.scenario_id,
         scenario_code=canonical_code,
@@ -148,6 +172,7 @@ def start_run(
 
     return RunStartResponse(
         run_id=run.id,
+        share_id=run.share_id or "",
         leaderboard_key=run.leaderboard_key,
         scenario_code=run.scenario_code,
     )
@@ -188,11 +213,17 @@ def finish_run(
     run = _get_owned_run(db, run_id, player)
     events_inserted, days_upserted = _upsert_days_and_events(db, run, req.days, req.events)
 
+    if not run.share_id:
+        run.share_id = generate_unique_share_id(db)
+
     # Prevent overwriting an already-finalized win/loss with a stray retry or abandon
     if run.status in ("won", "lost"):
+        if not run.summary_data and req.summary_data:
+            run.summary_data = _sanitize_summary_data(req.summary_data)
         db.commit()
         return RunFinishResponse(
             run_id=run.id,
+            share_id=run.share_id or "",
             status=run.status,
             days_left=run.days_left,
             leaderboard_key=run.leaderboard_key,
@@ -225,6 +256,8 @@ def finish_run(
     run.final_tower_size = req.final_tower_size
     run.final_deck = req.final_deck
     run.badges_earned = req.badges_earned
+    if req.summary_data:
+        run.summary_data = _sanitize_summary_data(req.summary_data)
     run.total_popularity = req.total_popularity
     run.total_cash = req.total_cash
     run.best_pop_day = req.best_pop_day
@@ -236,6 +269,7 @@ def finish_run(
     db.commit()
     return RunFinishResponse(
         run_id=run.id,
+        share_id=run.share_id or "",
         status=run.status,
         days_left=run.days_left,
         leaderboard_key=run.leaderboard_key,

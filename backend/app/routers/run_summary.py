@@ -1,0 +1,559 @@
+from __future__ import annotations
+
+import html as html_lib
+import json
+import re
+import uuid
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import FileResponse, HTMLResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.auth import rate_limit
+from app.db import get_db
+from app.models import Player, Run, RunDay, RunEvent
+from app.routers.stats import BADGE_BY_ID, BADGE_ORDER, SCENARIO_DIFFICULTY, STAR_MASTERY_MAX_DAYS
+from app.schemas import CUSTOM_SCENARIO_ID, MAX_DAYS, SCENARIO_NAMES, sanitize_wall_color
+
+router = APIRouter(tags=["run_summary"])
+
+APP_DIR = Path(__file__).resolve().parent.parent
+TEMPLATES_DIR = APP_DIR / "templates"
+STATIC_DIR = APP_DIR / "static"
+ICONS_DIR = STATIC_DIR / "icons"
+ICON_FILENAME_RE = re.compile(r"^[a-z0-9_]+\.png$")
+
+
+def _load_cat_catalog() -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
+    path = STATIC_DIR / "cat_catalog.json"
+    if not path.exists():
+        return {}, {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}, {}
+    by_name: Dict[str, Dict[str, Any]] = {}
+    by_lower: Dict[str, Dict[str, Any]] = {}
+    if isinstance(raw, dict):
+        for cname, info in raw.items():
+            if not isinstance(info, dict):
+                continue
+            icon_file = str(info.get("icon", "")).strip()
+            entry = {
+                "name": str(info.get("name", cname)),
+                "key": str(info.get("key", "")),
+                "icon_url": f"/v1/assets/icons/{icon_file}" if icon_file else "",
+                "cost": int(info.get("cost", 0)),
+                "popularity": int(info.get("popularity", 0)),
+                "cash": int(info.get("cash", 0)),
+                "trouble": int(info.get("trouble", 0)),
+                "star": bool(info.get("star", False)),
+                "description": str(info.get("description", "")),
+            }
+            by_name[entry["name"]] = entry
+            by_lower[entry["name"].lower()] = entry
+            if entry["key"]:
+                by_lower[entry["key"].lower()] = entry
+    return by_name, by_lower
+
+
+_CAT_BY_NAME, _CAT_BY_LOWER = _load_cat_catalog()
+
+_BADGE_FALLBACK_CATS: Dict[str, str] = {
+    "mew_miracle": "Mew Cat",
+    "buzzer_beater": "Party Cat",
+    "so_close": "Party Cat",
+    "jenga_master": "King Cat",
+    "shook_too_hard": "Maracas Cat",
+    "star_studded": "Party Cat",
+    "debt_collector": "Thief Cat",
+    "debt_spiral": "Chef Cat",
+    "over_9000": "DBZ Cat",
+    "quantum_cursed": "Schrödinger's cat",
+    "quantum_blessed": "Schrödinger's cat",
+    "identity_crisis": "CopyCat",
+    "overcaffeinated": "Barista Cat",
+    "paparazzi": "Photographer Cat",
+    "bustin_feel_good": "Ghostbuster Cat",
+    "scaredy_cat": "",
+    "speedrunner": "Cowboy Cat",
+    "bouncer": "Roomba Cat",
+    "cat_hoarder": "CatJam",
+    "bust_magnet": "Roomba Cat",
+    "fastest_in_west": "Cowboy Cat",
+}
+
+_BADGE_CUSTOM_ICONS: Dict[str, str] = {
+    "scaredy_cat": "/v1/assets/icons/meow_sweats2.png",
+}
+
+
+def _canonical_cat_name(raw_name: str) -> str:
+    clean = (raw_name or "").strip()
+    if clean.startswith("CopyCat ("):
+        return "CopyCat"
+    if clean.startswith("Kirby ("):
+        return "Kirby Cat"
+    return clean
+
+
+def _lookup_cat_meta(raw_name: str) -> Optional[Dict[str, Any]]:
+    canon = _canonical_cat_name(raw_name)
+    if not canon:
+        return None
+    if canon in _CAT_BY_NAME:
+        return _CAT_BY_NAME[canon]
+    lower = canon.lower()
+    if lower in _CAT_BY_LOWER:
+        return _CAT_BY_LOWER[lower]
+    # Curly vs straight apostrophe fallback (e.g. Schrödinger's cat)
+    alt = lower.replace("’", "'")
+    if alt in _CAT_BY_LOWER:
+        return _CAT_BY_LOWER[alt]
+    return None
+
+
+def _strip_bbcode(text: str) -> str:
+    if not text:
+        return ""
+    return re.sub(r"\[/?[^\]]+\]", "", text).strip()
+
+
+def _format_duration(seconds: int) -> str:
+    clamped = max(0, int(seconds or 0))
+    return f"{clamped // 60}:{clamped % 60:02d}"
+
+
+def _ensure_aware(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def resolve_public_run(db: Session, run_key: str) -> Optional[Run]:
+    key = (run_key or "").strip()
+    if not key:
+        return None
+    run = db.scalar(select(Run).where(Run.share_id == key.lower()).limit(1))
+    if run is None:
+        try:
+            parsed_uuid = uuid.UUID(key)
+        except ValueError:
+            return None
+        run = db.get(Run, parsed_uuid)
+    if run is None or run.hidden:
+        return None
+    return run
+
+
+def _build_cat_ref(raw_name: str, catalog_subset: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    canon = _canonical_cat_name(raw_name)
+    meta = _lookup_cat_meta(canon)
+    if meta is not None:
+        catalog_subset[meta["name"]] = meta
+        return {
+            "name": meta["name"],
+            "icon_url": meta["icon_url"],
+            "star": meta["star"],
+        }
+    return {
+        "name": canon or raw_name,
+        "icon_url": "",
+        "star": False,
+    }
+
+
+def _enrich_highlight_item(raw: Dict[str, Any], catalog_subset: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    bid = str(raw.get("id", "")).strip().lower()
+    cat_name = _canonical_cat_name(str(raw.get("cat_name", "")))
+    if not cat_name:
+        cat_name = _BADGE_FALLBACK_CATS.get(bid, "")
+    cat_meta = _lookup_cat_meta(cat_name) if cat_name else None
+    if cat_meta is not None:
+        catalog_subset[cat_meta["name"]] = cat_meta
+    icon_url = cat_meta["icon_url"] if cat_meta else _BADGE_CUSTOM_ICONS.get(bid, "")
+    return {
+        "id": str(raw.get("id", "")),
+        "kind": str(raw.get("kind", "stat")),
+        "tier": str(raw.get("tier", "")),
+        "title": str(raw.get("title", "")),
+        "name": str(raw.get("name", "")),
+        "subtitle": str(raw.get("subtitle", "")),
+        "detail": str(raw.get("detail", "")),
+        "badge_text": str(raw.get("badge_text", "★")),
+        "accent": str(raw.get("accent", "amber")),
+        "cat_name": cat_meta["name"] if cat_meta else cat_name,
+        "icon_url": icon_url,
+        "tooltip": _strip_bbcode(str(raw.get("tooltip", ""))),
+    }
+
+
+def _build_fallback_highlights(
+    db: Session,
+    run: Run,
+    catalog_subset: Dict[str, Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Synthesize up to 3 highlights for legacy DB runs that predate summary_data."""
+    badge_ids = [str(b).strip().lower() for b in (run.badges_earned or []) if str(b).strip()]
+    challenges: List[Dict[str, Any]] = []
+    rare: List[Dict[str, Any]] = []
+    for bid in sorted(set(badge_ids), key=lambda x: (BADGE_ORDER.get(x, 999), x)):
+        meta = BADGE_BY_ID.get(bid)
+        if meta is None:
+            continue
+        item = _enrich_highlight_item(
+            {
+                "id": bid,
+                "kind": "badge",
+                "tier": meta.get("tier", "rare"),
+                "title": "CHALLENGE" if meta.get("tier") == "challenge" else "BADGE",
+                "name": meta["name"],
+                "subtitle": meta["description"],
+                "detail": meta["badge_text"],
+                "badge_text": meta["badge_text"],
+                "accent": meta["accent"],
+                "tooltip": f"{meta['name']}: {meta['description']}",
+            },
+            catalog_subset,
+        )
+        if meta.get("tier") == "challenge":
+            challenges.append(item)
+        else:
+            rare.append(item)
+
+    chosen: List[Dict[str, Any]] = []
+    if challenges:
+        chosen.append(challenges[0])
+    for r_item in rare:
+        if len(chosen) >= 2:
+            break
+        if any(c["id"] == "fastest_in_west" for c in chosen) and r_item["id"] == "speedrunner":
+            continue
+        chosen.append(r_item)
+
+    # Try computing Ability MVP from RunEvent rows if room remains
+    if len(chosen) < 3:
+        ab_events = db.scalars(
+            select(RunEvent).where(
+                RunEvent.run_id == run.id,
+                RunEvent.action_type == "use_ability",
+            )
+        ).all()
+        ab_counter: Counter[str] = Counter()
+        for ev in ab_events:
+            src = _canonical_cat_name(str((ev.payload or {}).get("source_cat", "")))
+            if src:
+                ab_counter[src] += 1
+        if ab_counter:
+            top_cat, uses = ab_counter.most_common(1)[0]
+            total_uses = sum(ab_counter.values())
+            chosen.append(
+                _enrich_highlight_item(
+                    {
+                        "id": "ability_mvp",
+                        "kind": "stat",
+                        "tier": "",
+                        "title": "ABILITY MVP",
+                        "name": top_cat,
+                        "subtitle": "",
+                        "detail": f"{uses} use" if uses == 1 else f"{uses} uses",
+                        "badge_text": "",
+                        "accent": "purple",
+                        "cat_name": top_cat,
+                        "tooltip": f"Ability MVP: Activated {top_cat}'s ability {uses} time{'s' if uses != 1 else ''} ({total_uses} total active abilities used).",
+                    },
+                    catalog_subset,
+                )
+            )
+
+    used_ids = {c["id"] for c in chosen}
+    for extra in challenges + rare:
+        if len(chosen) >= 3:
+            break
+        if extra["id"] not in used_ids:
+            used_ids.add(extra["id"])
+            chosen.append(extra)
+    return chosen[:3]
+
+
+def build_public_run_summary(db: Session, run: Run) -> Dict[str, Any]:
+    player = db.get(Player, run.player_id)
+    raw_name = (player.display_name or "").strip() if player else ""
+    is_named = bool(raw_name)
+    display_name = raw_name if is_named else "Anonymous Cat"
+    cat_name = (player.cat_name or "").strip() if player else ""
+    wall_color = sanitize_wall_color(player.wall_color or "") if player else ""
+    profile_url = f"/stats/{quote(raw_name)}" if is_named else ""
+
+    sid = int(run.scenario_id)
+    scenario_name = SCENARIO_NAMES.get(sid, f"Scenario {sid}")
+    if sid == CUSTOM_SCENARIO_ID and run.scenario_code:
+        scenario_display = f"Custom Scenario ({run.scenario_code})"
+    else:
+        scenario_display = scenario_name
+
+    catalog_subset: Dict[str, Dict[str, Any]] = {}
+    days_rows = db.scalars(
+        select(RunDay).where(RunDay.run_id == run.id).order_by(RunDay.day_num.asc())
+    ).all()
+
+    days_out: List[Dict[str, Any]] = []
+    cats_bought_total = 0
+    tower_upgrades_total = 0
+    for d in days_rows:
+        bought_raw = [str(c).strip() for c in (d.cats_bought or []) if str(c).strip()]
+        cats_bought_total += len(bought_raw)
+        tower_upgrades_total += int(d.tower_upgrades or 0)
+        # Preserve purchase order while grouping duplicates (exact match to RunStatsGraph.group_purchased_cats)
+        grouped_order: List[str] = []
+        grouped_counts: Dict[str, int] = {}
+        for cname in bought_raw:
+            canon = _canonical_cat_name(cname)
+            if canon not in grouped_counts:
+                grouped_order.append(canon)
+                grouped_counts[canon] = 1
+            else:
+                grouped_counts[canon] += 1
+        bought_grouped = []
+        for cname in grouped_order:
+            ref = _build_cat_ref(cname, catalog_subset)
+            bought_grouped.append({**ref, "count": grouped_counts[cname]})
+
+        days_out.append(
+            {
+                "day": int(d.day_num),
+                "pop_earned": int(d.pop_earned or 0),
+                "cash_earned": int(d.cash_earned or 0),
+                "busted": bool(d.busted),
+                "bust_reason": str(d.bust_reason or ""),
+                "won": bool(d.won),
+                "stars_in_house": int(d.stars_in_house or 0),
+                "cats_admitted": int(d.cats_admitted or 0),
+                "final_noise": int(d.final_noise or 0),
+                "iou_type": str(d.iou_type or ""),
+                "iou_penalty": int(d.iou_penalty or 0),
+                "cats_bought": bought_grouped,
+                "tower_upgrades": int(d.tower_upgrades or 0),
+            }
+        )
+
+    # Group final deck
+    deck_counter: Counter[str] = Counter()
+    for cname in (run.final_deck or []):
+        clean = _canonical_cat_name(str(cname))
+        if clean:
+            deck_counter[clean] += 1
+    final_deck_grouped: List[Dict[str, Any]] = []
+    for cname, cnt in sorted(
+        deck_counter.items(),
+        key=lambda kv: (not bool((_lookup_cat_meta(kv[0]) or {}).get("star", False)), -kv[1], kv[0].lower()),
+    ):
+        ref = _build_cat_ref(cname, catalog_subset)
+        final_deck_grouped.append({**ref, "count": int(cnt)})
+
+    summary_raw = run.summary_data if isinstance(run.summary_data, dict) else {}
+
+    def _enrich_mvp(raw_mvp: Any) -> Optional[Dict[str, Any]]:
+        if not isinstance(raw_mvp, dict):
+            return None
+        name = _canonical_cat_name(str(raw_mvp.get("name", "")))
+        val = int(raw_mvp.get("value", 0) or 0)
+        if not name or val <= 0:
+            return None
+        ref = _build_cat_ref(name, catalog_subset)
+        return {
+            "name": ref["name"],
+            "value": val,
+            "copies": int(raw_mvp.get("copies", deck_counter.get(ref["name"], 0)) or 0),
+            "icon_url": ref["icon_url"],
+        }
+
+    pop_mvp = _enrich_mvp(summary_raw.get("pop_mvp"))
+    cash_mvp = _enrich_mvp(summary_raw.get("cash_mvp"))
+
+    raw_highlights = summary_raw.get("highlights")
+    if isinstance(raw_highlights, list) and len(raw_highlights) > 0:
+        highlights = [
+            _enrich_highlight_item(item, catalog_subset)
+            for item in raw_highlights[:3]
+            if isinstance(item, dict)
+        ]
+    else:
+        highlights = _build_fallback_highlights(db, run, catalog_subset)
+
+    badges_earned_out: List[Dict[str, Any]] = []
+    for bid in sorted(
+        {str(b).strip().lower() for b in (run.badges_earned or []) if str(b).strip()},
+        key=lambda x: (BADGE_ORDER.get(x, 999), x),
+    ):
+        meta = BADGE_BY_ID.get(bid)
+        if meta:
+            cat_fallback = _BADGE_FALLBACK_CATS.get(bid, "")
+            cat_meta = _lookup_cat_meta(cat_fallback) if cat_fallback else None
+            if cat_meta:
+                catalog_subset[cat_meta["name"]] = cat_meta
+            badge_icon = cat_meta["icon_url"] if cat_meta else _BADGE_CUSTOM_ICONS.get(bid, "")
+            badges_earned_out.append({**meta, "icon_url": badge_icon})
+
+    days_played = int(run.days_played or len(days_out) or 0)
+    days_left = int(run.days_left) if run.days_left is not None else max(0, MAX_DAYS - days_played)
+    completed_at = _ensure_aware(run.completed_at) or _ensure_aware(run.last_activity_at) or _ensure_aware(run.started_at)
+    share_key = run.share_id or str(run.id)
+
+    streak_current = int(summary_raw.get("streak_current", 0) or 0)
+    streak_best = int(summary_raw.get("streak_best", 0) or 0)
+    streak_label = str(summary_raw.get("streak_label", "Random Streak:" if run.is_random else "Win Streak:"))
+
+    return {
+        "run_id": str(run.id),
+        "share_id": run.share_id or "",
+        "share_key": share_key,
+        "share_path": f"/runs/{share_key}",
+        "status": run.status,
+        "player": {
+            "display_name": display_name,
+            "is_named": is_named,
+            "cat_name": cat_name,
+            "wall_color": wall_color,
+            "profile_url": profile_url,
+        },
+        "scenario": {
+            "id": sid,
+            "name": scenario_name,
+            "display_name": scenario_display,
+            "difficulty": SCENARIO_DIFFICULTY.get(sid, ""),
+            "code": run.scenario_code or "",
+            "is_custom": sid == CUSTOM_SCENARIO_ID,
+            "is_random": bool(run.is_random),
+        },
+        "stats": {
+            "days_played": days_played,
+            "max_days": MAX_DAYS,
+            "days_left": days_left,
+            "days_failed": int(run.days_failed or 0),
+            "tower_size": int(run.final_tower_size or 5),
+            "deck_size": len(run.final_deck or []),
+            "total_popularity": int(run.total_popularity or 0),
+            "total_cash": int(run.total_cash or 0),
+            "best_pop_day": int(run.best_pop_day or 0),
+            "best_cash_day": int(run.best_cash_day or 0),
+            "time_seconds": int(run.time_seconds or 0),
+            "time_formatted": _format_duration(int(run.time_seconds or 0)),
+            "cats_bought_total": cats_bought_total,
+            "tower_upgrades_total": tower_upgrades_total,
+            "winning_stars": int(summary_raw.get("winning_stars", 0) or 0),
+            "completed_at": completed_at.isoformat() if completed_at else None,
+        },
+        "mastery": {
+            "first_mastered": bool(summary_raw.get("first_mastered", False)),
+            "first_gold_starred": bool(summary_raw.get("first_gold_starred", False)),
+            "is_mastered_clear": run.status == "won" and 0 < days_played <= STAR_MASTERY_MAX_DAYS,
+            "star_mastery_max_days": STAR_MASTERY_MAX_DAYS,
+        },
+        "streak": {
+            "label": streak_label,
+            "current": streak_current,
+            "best": streak_best,
+        } if streak_current > 0 else None,
+        "days": days_out,
+        "mvps": {
+            "pop": pop_mvp,
+            "cash": cash_mvp,
+        },
+        "highlights": highlights,
+        "badges_earned": badges_earned_out,
+        "final_deck": final_deck_grouped,
+        "cat_catalog": catalog_subset,
+        "tower_icon_url": "/v1/assets/icons/tower_upgrade.png",
+    }
+
+
+@router.get("/v1/assets/icons/{filename}")
+def get_cat_icon_asset(filename: str) -> FileResponse:
+    clean = filename.strip().lower()
+    if not ICON_FILENAME_RE.fullmatch(clean):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Icon not found.")
+    target = (ICONS_DIR / clean).resolve()
+    if not target.is_file() or target.parent != ICONS_DIR.resolve():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Icon not found.")
+    return FileResponse(
+        path=target,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@router.get(
+    "/v1/runs/{run_key}/summary",
+    dependencies=[Depends(rate_limit("public_run_summary", max_requests=180, window_seconds=60))],
+)
+def get_public_run_summary_api(run_key: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    run = resolve_public_run(db, run_key)
+    if run is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found.")
+    return build_public_run_summary(db, run)
+
+
+@router.get("/runs/{run_key}", response_class=HTMLResponse)
+def public_run_summary_page(run_key: str, request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    run = resolve_public_run(db, run_key)
+    template = (TEMPLATES_DIR / "run_summary.html").read_text(encoding="utf-8")
+
+    if run is None:
+        og_title = "Run Not Found · CatGame"
+        og_desc = "This CatGame run summary could not be found."
+        page_title = og_title
+        initial_json = "null"
+        status_code = status.HTTP_404_NOT_FOUND
+    else:
+        payload = build_public_run_summary(db, run)
+        p_name = payload["player"]["display_name"]
+        sc_name = payload["scenario"]["display_name"]
+        st_data = payload["stats"]
+        if payload["status"] == "won":
+            verb = "beat"
+            page_title = f"{p_name} {verb} {sc_name} in {st_data['days_played']} days! · CatGame"
+            og_title = page_title
+            og_desc = (
+                f"VICTORY in {st_data['days_played']} days ({st_data['days_left']} left) · "
+                f"Tower {st_data['tower_size']} · {st_data['deck_size']} Cats · "
+                f"{st_data['total_popularity']} Pop · ${st_data['total_cash']} Cash · "
+                f"{st_data['days_failed']} Busts · {st_data['time_formatted']}"
+            )
+        elif payload["status"] == "lost":
+            page_title = f"{p_name} · {sc_name} Run Summary · CatGame"
+            og_title = page_title
+            og_desc = (
+                f"Game Over on Day {st_data['days_played']} · "
+                f"Tower {st_data['tower_size']} · {st_data['total_popularity']} Pop · "
+                f"${st_data['total_cash']} Cash"
+            )
+        else:
+            page_title = f"{p_name} · {sc_name} · CatGame"
+            og_title = page_title
+            og_desc = f"CatGame run summary for {sc_name} (Day {st_data['days_played']})."
+        initial_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+        status_code = status.HTTP_200_OK
+
+    canonical_url = str(request.url)
+    rendered = (
+        template.replace("__PAGE_TITLE__", html_lib.escape(page_title))
+        .replace("__OG_TITLE__", html_lib.escape(og_title))
+        .replace("__OG_DESCRIPTION__", html_lib.escape(og_desc))
+        .replace("__OG_URL__", html_lib.escape(canonical_url))
+        .replace("__INITIAL_RUN_JSON__", initial_json)
+        .replace("__RUN_KEY_JSON__", json.dumps(run_key.strip()).replace("</", "<\\/"))
+    )
+    return HTMLResponse(
+        content=rendered,
+        status_code=status_code,
+        headers={"Cache-Control": "no-cache"},
+    )

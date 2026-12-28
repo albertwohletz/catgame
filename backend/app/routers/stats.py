@@ -430,8 +430,12 @@ def _compute_player_progress_snapshot(
             if sid == CUSTOM_SCENARIO_ID and r.scenario_code:
                 sc_label = f"Custom ({r.scenario_code})"
             ts_rec = _ensure_aware(r.completed_at) or _ensure_aware(r.last_activity_at) or _ensure_aware(r.started_at)
+            share_key = r.share_id or str(r.id)
             recent_runs_list.append(
                 {
+                    "run_id": str(r.id),
+                    "share_id": r.share_id or "",
+                    "run_url": f"/runs/{share_key}",
                     "scenario_id": sid,
                     "scenario_name": sc_label,
                     "scenario_code": r.scenario_code or "",

@@ -34,6 +34,7 @@ func get_tests() -> Array[String]:
 		"test_profile_modal_badges_tab_and_db_sync",
 		"test_versioning_system_and_top_right_overlay",
 		"test_victory_first_mastery_gold_star_and_winstreak",
+		"test_victory_share_button_and_summary_serialization",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -2048,6 +2049,102 @@ func test_victory_first_mastery_gold_star_and_winstreak() -> void:
 	assert_true(sum_panel.position.y + sum_panel.size.y <= wg.get_node("MvpSectionLabel").position.y, "SummaryPanel clears MVPs header (%s vs %s)" % [str(sum_panel.position.y + sum_panel.size.y), str(wg.get_node("MvpSectionLabel").position.y)])
 	assert_true(mvp_box.position.y + mvp_box.size.y <= wg.get_node("HighlightsSectionLabel").position.y, "MvpBox clears Highlights header (%s vs %s)" % [str(mvp_box.position.y + mvp_box.size.y), str(wg.get_node("HighlightsSectionLabel").position.y)])
 	assert_true(hi_box.position.y + hi_box.size.y <= code_lbl.offset_top, "HighlightsBox clears Custom Level Code row (%s vs %s)" % [str(hi_box.position.y + hi_box.size.y), str(code_lbl.offset_top)])
+
+	sm.reset()
+	bc.reset()
+	await free_node(main)
+	tree.root.size = prev_root_size
+
+
+func test_victory_share_button_and_summary_serialization() -> void:
+	var prev_root_size: Vector2i = tree.root.size
+	tree.root.size = Vector2i(1920, 1080)
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+	sm.save_username("ShareCat")
+
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(1)
+	if main.has_node("StartGame"):
+		main.get_node("StartGame").queue_free()
+		await wait_frames(1)
+	main.start_time = Time.get_unix_time_from_system() - 245.0
+	main._current_scenario = 2 # 3. Cat-Aclysm
+	main._current_is_random = false
+	main.day = 18
+	main.tree_size = 16
+
+	var rs = RunStats.new()
+	rs.scenario = 2
+	var dj = load_cat_copy("dj_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var party = load_cat_copy("party_cat")
+	rs.cats.assign([dj, roomba, party])
+	rs.record_cat_score(roomba, 64, 0)
+	rs.record_cat_score(dj, 0, 82)
+	rs.record_day_house(1, 8, 4, false, false)
+	rs.record_day_shop(1, [dj], 2)
+	rs.record_day_house(2, 0, 0, true, false, "", 0, "bamboozled")
+	main.run_stats = rs
+	main.cats.assign([dj, roomba, party])
+
+	main.win_game()
+	await wait_frames(2)
+
+	# 1. Verify finish_run payload includes structured summary_data for the public web run page
+	assert_eq(bc.finished_runs.size(), 1, "win_game should call finish_run once")
+	var fin_summary: Dictionary = bc.finished_runs[0]["summary"]
+	assert_true(fin_summary.has("summary_data"), "finish_run summary should include summary_data")
+	var sd: Dictionary = fin_summary["summary_data"]
+	assert_eq(sd.get("pop_mvp", {}).get("name", ""), "Roomba Cat")
+	assert_eq(int(sd.get("pop_mvp", {}).get("value", 0)), 64)
+	assert_eq(sd.get("cash_mvp", {}).get("name", ""), "DJ Cat")
+	assert_eq(int(sd.get("cash_mvp", {}).get("value", 0)), 82)
+	assert_true(bool(sd.get("first_mastered", false)), "First <=20d win marks first_mastered in summary_data")
+	assert_eq(int(sd.get("streak_current", 0)), 1)
+	assert_true(sd.get("highlights", []).size() > 0, "summary_data should capture run highlights")
+
+	# Verify RunStats.to_backend_days_array serializes bought cat names and bamboozled bust_reason
+	var days_arr: Array[Dictionary] = rs.to_backend_days_array()
+	assert_eq(days_arr.size(), 3, "Day 1, Day 2, and winning Day 18 should be serialized")
+	assert_eq(days_arr[0]["cats_bought"], ["DJ Cat"])
+	assert_eq(int(days_arr[0]["tower_upgrades"]), 2)
+	assert_eq(str(days_arr[1]["bust_reason"]), "bamboozled")
+
+	# 2. Verify ShareButton layout alongside NewGameButton directly below StatsCard (no overlap)
+	var wg = main.get_node("WinGame")
+	var share_btn: Button = wg.get_node("ShareButton")
+	var play_btn: Button = wg.get_node("NewGameButton")
+	var stats_card: Control = wg.get_node("StatsCard")
+	assert_not_null(share_btn, "WinGame should mount ShareButton")
+	assert_true(share_btn.visible)
+	assert_eq(share_btn.text, "Share Run")
+	assert_true(share_btn.offset_right < play_btn.offset_left, "ShareButton and NewGameButton should sit side-by-side without overlapping")
+	assert_true(share_btn.offset_top >= stats_card.offset_bottom, "ShareButton should sit cleanly beneath StatsCard")
+	assert_eq(share_btn.offset_left, stats_card.offset_left, "ShareButton left edge aligns with StatsCard")
+	assert_eq(play_btn.offset_right, stats_card.offset_right, "NewGameButton right edge aligns with StatsCard")
+
+	# 3. Fast-path share click copies URL immediately & updates feedback text
+	bc.ready_share_url = "https://catgame.al/runs/k9m2p7qr"
+	share_btn.emit_signal("pressed")
+	await wait_frames(1)
+	assert_eq(bc.shared_urls.size(), 1, "Clicking ShareButton invokes share_or_copy_run_url")
+	assert_eq(bc.shared_urls[0]["url"], "https://catgame.al/runs/k9m2p7qr")
+	assert_eq(share_btn.text, "Link Copied!")
+	assert_contains(share_btn.tooltip_text, "https://catgame.al/runs/k9m2p7qr")
+
+	# 4. Async fallback path when share URL isn't immediately ready yet
+	bc.ready_share_url = ""
+	bc.share_mode_override = "shared"
+	bc.share_response = {"ok": true, "url": "https://catgame.al/runs/ab34cd56", "share_id": "ab34cd56", "error": ""}
+	share_btn.emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(bc.shared_urls.size(), 2)
+	assert_eq(bc.shared_urls[1]["url"], "https://catgame.al/runs/ab34cd56")
+	assert_eq(share_btn.text, "Shared!")
 
 	sm.reset()
 	bc.reset()

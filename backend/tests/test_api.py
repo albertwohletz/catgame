@@ -1274,3 +1274,214 @@ def test_player_wall_color_persistence_and_dashboards(client: TestClient) -> Non
     assert s_by_name["SageFan"]["wall_color"] == "#AB45CD"
     assert s_by_name["NavyCat"]["wall_color"] == "#526980"
     assert s_by_name["NavyCat"]["wall_color_name"] == "Deep Slate Navy"
+
+
+def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
+    p = _register(client, display_name="Al", cat_name="Rain + Churchie")
+    h = {"X-Player-Token": p["token"]}
+
+    # 1. Starting a run returns a clean unique 8-char share_id
+    start = client.post(
+        "/v1/runs",
+        headers=h,
+        json={
+            "scenario_id": 2,
+            "shop_cats": ["DJ Cat", "Roomba Cat", "Party Cat", "Maracas Cat"],
+            "platform": "web_desktop",
+        },
+    )
+    assert start.status_code == 201, start.text
+    start_data = start.json()
+    run_id = start_data["run_id"]
+    share_id = start_data["share_id"]
+    assert len(share_id) == 8
+    assert share_id.isalnum() and share_id == share_id.lower()
+
+    # 2. Finish run with rich daily history (including bamboozled bust, IOU, purchases) & summary_data
+    fin = client.post(
+        f"/v1/runs/{run_id}/finish",
+        headers=h,
+        json={
+            "status": "won",
+            "days_played": 19,
+            "days_failed": 2,
+            "final_tower_size": 18,
+            "final_deck": ["Chill Cat", "Roomba Cat", "DJ Cat", "DJ Cat", "Party Cat", "Party Cat", "Party Cat", "Party Cat"],
+            "badges_earned": ["speedrunner", "nine_lives"],
+            "total_popularity": 265,
+            "total_cash": 144,
+            "best_pop_day": 38,
+            "best_cash_day": 24,
+            "time_seconds": 312,
+            "winning_stars": 4,
+            "summary_data": {
+                "pop_mvp": {"name": "Roomba Cat", "value": 84, "copies": 4},
+                "cash_mvp": {"name": "DJ Cat", "value": 98, "copies": 2},
+                "highlights": [
+                    {
+                        "id": "nine_lives",
+                        "kind": "badge",
+                        "tier": "rare",
+                        "title": "BADGE",
+                        "name": "Nine Lives",
+                        "subtitle": "Survived 9 risky draws in a row!",
+                        "detail": "9 streak",
+                        "badge_text": "9×",
+                        "accent": "green",
+                        "cat_name": "",
+                        "tooltip": "[b]Nine Lives[/b]\nSurvived 9 risky draws in a row!",
+                    },
+                    {
+                        "id": "ability_mvp",
+                        "kind": "stat",
+                        "tier": "",
+                        "title": "ABILITY MVP",
+                        "name": "Maracas Cat",
+                        "subtitle": "",
+                        "detail": "7 uses",
+                        "badge_text": "",
+                        "accent": "purple",
+                        "cat_name": "Maracas Cat",
+                        "tooltip": "[b]Ability MVP[/b]\nActivated Maracas Cat 7 times.",
+                    },
+                ],
+                "first_mastered": True,
+                "first_gold_starred": False,
+                "streak_label": "Win Streak:",
+                "streak_current": 3,
+                "streak_best": 5,
+                "winning_stars": 4,
+            },
+            "days": [
+                {
+                    "day_num": 1,
+                    "pop_earned": 6,
+                    "cash_earned": 3,
+                    "busted": False,
+                    "cats_bought": ["DJ Cat", "DJ Cat"],
+                    "tower_upgrades": 1,
+                },
+                {
+                    "day_num": 2,
+                    "pop_earned": 0,
+                    "cash_earned": 0,
+                    "busted": True,
+                    "bust_reason": "bamboozled",
+                    "cats_bought": [],
+                    "tower_upgrades": 0,
+                },
+                {
+                    "day_num": 19,
+                    "pop_earned": 34,
+                    "cash_earned": 20,
+                    "busted": False,
+                    "won": True,
+                    "stars_in_house": 4,
+                    "cats_bought": [],
+                    "tower_upgrades": 0,
+                },
+            ],
+        },
+    )
+    assert fin.status_code == 200, fin.text
+    assert fin.json()["share_id"] == share_id
+
+    # 3. Public JSON summary endpoint resolves by both short share_id AND full UUID
+    api_short = client.get(f"/v1/runs/{share_id}/summary")
+    assert api_short.status_code == 200, api_short.text
+    payload = api_short.json()
+    assert payload["share_id"] == share_id
+    assert payload["share_path"] == f"/runs/{share_id}"
+    assert payload["status"] == "won"
+    assert payload["player"]["display_name"] == "Al"
+    assert payload["player"]["profile_url"] == "/stats/Al"
+    assert payload["stats"]["days_played"] == 19
+    assert payload["stats"]["days_left"] == 6
+    assert payload["stats"]["cats_bought_total"] == 2
+    assert payload["stats"]["tower_upgrades_total"] == 1
+    assert payload["mastery"]["first_mastered"] is True
+    assert payload["streak"] == {"label": "Win Streak:", "current": 3, "best": 5}
+    assert payload["mvps"]["pop"]["name"] == "Roomba Cat"
+    assert payload["mvps"]["pop"]["icon_url"] == "/v1/assets/icons/roomba_cat.png"
+    assert payload["mvps"]["cash"]["name"] == "DJ Cat"
+    assert payload["mvps"]["cash"]["icon_url"] == "/v1/assets/icons/dj_cat.png"
+    assert len(payload["highlights"]) == 2
+    assert payload["highlights"][0]["tooltip"] == "Nine Lives\nSurvived 9 risky draws in a row!"
+    assert payload["highlights"][1]["icon_url"] == "/v1/assets/icons/maracas_cat.png"
+    assert len(payload["days"]) == 3
+    assert payload["days"][0]["cats_bought"] == [
+        {"name": "DJ Cat", "icon_url": "/v1/assets/icons/dj_cat.png", "star": False, "count": 2}
+    ]
+    assert payload["days"][1]["bust_reason"] == "bamboozled"
+    assert "DJ Cat" in payload["cat_catalog"]
+
+    api_uuid = client.get(f"/v1/runs/{run_id}/summary")
+    assert api_uuid.status_code == 200
+    assert api_uuid.json()["share_id"] == share_id
+
+    # 4. SSR HTML page renders with OpenGraph tags + embedded initial JSON
+    html_res = client.get(f"/runs/{share_id}")
+    assert html_res.status_code == 200
+    assert "Al beat 4. Magic &amp; Quantum in 19 days!" in html_res.text
+    assert 'property="og:title"' in html_res.text
+    assert "Run Stats Timeline" in html_res.text
+    assert share_id in html_res.text
+
+    # 5. Cat & Tower PNG assets serve cleanly and reject path traversal
+    icon_dj = client.get("/v1/assets/icons/dj_cat.png")
+    assert icon_dj.status_code == 200
+    assert icon_dj.headers["content-type"] == "image/png"
+    icon_tower = client.get("/v1/assets/icons/tower_upgrade.png")
+    assert icon_tower.status_code == 200
+    icon_scaredy = client.get("/v1/assets/icons/meow_sweats2.png")
+    assert icon_scaredy.status_code == 200
+    assert client.get("/v1/assets/icons/not_a_real_cat.png").status_code == 404
+    assert client.get("/v1/assets/icons/../cat_catalog.json").status_code == 404
+
+    # 6. /v1/stats/players/{name} links recent_runs to /runs/{share_id}
+    pstats = client.get("/v1/stats/players/Al")
+    assert pstats.status_code == 200, pstats.text
+    recent = pstats.json()["player"]["recent_runs"]
+    assert len(recent) == 1
+    assert recent[0]["share_id"] == share_id
+    assert recent[0]["run_url"] == f"/runs/{share_id}"
+
+    # 7. Legacy run without summary_data gracefully synthesizes highlights from badges & ability events
+    legacy_start = client.post("/v1/runs", headers=h, json={"scenario_id": 0, "shop_cats": ["Fisher Cat"]}).json()
+    legacy_id = legacy_start["run_id"]
+    legacy_share = legacy_start["share_id"]
+    leg_fin = client.post(
+        f"/v1/runs/{legacy_id}/finish",
+        headers=h,
+        json={
+            "status": "won",
+            "days_played": 14,
+            "winning_stars": 4,
+            "badges_earned": ["fastest_in_west", "scaredy_cat"],
+            "events": [
+                {"seq": 1, "day_num": 1, "phase": "house", "action_type": "use_ability", "payload": {"source_cat": "Fisher Cat"}}
+            ],
+        },
+    )
+    assert leg_fin.status_code == 200, leg_fin.text
+    leg_sum = client.get(f"/v1/runs/{legacy_share}/summary").json()
+    hi_ids = [item["id"] for item in leg_sum["highlights"]]
+    assert "fastest_in_west" in hi_ids
+    assert "scaredy_cat" in hi_ids
+    assert "ability_mvp" in hi_ids
+    scaredy_item = next(x for x in leg_sum["highlights"] if x["id"] == "scaredy_cat")
+    assert scaredy_item["icon_url"] == "/v1/assets/icons/meow_sweats2.png"
+
+    # 8. Hidden runs and unknown keys return 404 on both API and HTML page
+    hide_res = client.post(
+        f"/admin/api/runs/{run_id}/hide",
+        auth=_admin_auth(),
+        json={"hidden": True},
+    )
+    assert hide_res.status_code == 200
+    assert client.get(f"/v1/runs/{share_id}/summary").status_code == 404
+    assert client.get(f"/runs/{share_id}").status_code == 404
+    assert client.get("/v1/runs/doesnotexist/summary").status_code == 404
+    not_found_html = client.get("/runs/doesnotexist")
+    assert not_found_html.status_code == 404
+    assert "Run Not Found" in not_found_html.text

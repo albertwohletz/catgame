@@ -999,7 +999,7 @@
         if (recentRuns.length > 0) {
           const runRows = recentRuns.map(r =>
             '<tr>' +
-              '<td><strong>' + esc(r.scenario_name) + '</strong></td>' +
+              '<td>' + (r.run_url ? ('<a href="' + esc(r.run_url) + '" style="color:var(--wood-dark);text-decoration:none;font-weight:700;" onmouseover="this.style.textDecoration=\'underline\'" onmouseout="this.style.textDecoration=\'none\'">' + esc(r.scenario_name) + ' &rarr;</a>') : ('<strong>' + esc(r.scenario_name) + '</strong>')) + '</td>' +
               '<td>' + runStatusChip(r, masteryDays) + '</td>' +
               '<td class="num">' + (r.days_played > 0 ? (r.days_played + 'd') : '-') + (r.days_failed > 0 ? (' <span style="color:var(--muted);font-size:0.76rem;">(' + r.days_failed + ' fail)</span>') : '') + '</td>' +
               '<td class="num">' + (r.final_tower_size > 0 ? (r.final_tower_size + ' slots') : '-') + (r.deck_size > 0 ? (' · ' + r.deck_size + ' cats') : '') + '</td>' +
