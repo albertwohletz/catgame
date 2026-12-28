@@ -132,10 +132,11 @@ func test_simulator_maracas_rework_rules_and_cash_engine() -> void:
 	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
 	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
 	var r3 = sim.instantiate_cat("troublemaker_cat", rng)
+	var fort2 = sim.instantiate_cat("fortune_cat", rng)
 	var ds2: Dictionary = {
-		"day": 1, "tower_size": 5,
+		"day": 1, "tower_size": 7,
 		"cats_inside": [r1, r2, m2, lib] as Array[Cat],
-		"cats_outside": [r3] as Array[Cat],
+		"cats_outside": [r3, fort2] as Array[Cat],
 		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
 		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
 	}
@@ -143,6 +144,7 @@ func test_simulator_maracas_rework_rules_and_cash_engine() -> void:
 	assert_true(m2.silenced, "Librarian silences unshaken Maracas Cat in simulator")
 	assert_false(m2.has_active_ability(), "Silenced Maracas Cat cannot shake in simulator")
 	assert_eq(m2.cash, 0)
+	assert_eq(lib.popularity, 0, "Librarian loses -2 Pop for 2 noisy Roombas (not unshaken Maracas)")
 
 	# 3. Verify Maracas batch funds tower upgrades via SHAKE_MARACAS
 	var res = sim.run_batch(st, 30, -1, [], 2025)
@@ -545,17 +547,22 @@ func test_simulator_librarian_silences_all_noisy_and_guards_trigger() -> void:
 	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
 	var r3 = sim.instantiate_cat("troublemaker_cat", rng)
 	var r4 = sim.instantiate_cat("troublemaker_cat", rng)
+	var fort3 = sim.instantiate_cat("fortune_cat", rng)
+	var cookie3 = sim.instantiate_cat("cookie_cat", rng)
 	var lib = sim.instantiate_cat("therapist_cat", rng)
 	var ds3: Dictionary = {
 		"day": 5, "tower_size": 8,
 		"cats_inside": [q, r1, r2, r3, lib] as Array[Cat],
-		"cats_outside": [r4] as Array[Cat],
+		"cats_outside": [r4, fort3, cookie3] as Array[Cat],
 		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
 		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
 	}
 	assert_true(sim._run_active_abilities(ds3, st, rng, false), "Librarian fires at 2/3 Noise when next draw can bust")
 	assert_true(r1.silenced and r2.silenced and r3.silenced, "Librarian silences all 3 noisy cats at once")
 	assert_eq(int(ds3["trouble"]), -1, "Trouble drops from 2 to -1 after silencing all 3 noisy cats")
+	assert_eq(lib.popularity, -1, "Librarian loses -3 Pop (2 -> -1) for silencing 3 noisy cats")
+	lib.clean_up()
+	assert_eq(lib.popularity, 2, "Librarian restores to +2 Pop after clean_up")
 
 	# 2. Does NOT fire at 1/3 Noise
 	var lib_1n = sim.instantiate_cat("therapist_cat", rng)
@@ -589,14 +596,14 @@ func test_simulator_librarian_silences_all_noisy_and_guards_trigger() -> void:
 	var ds_sch: Dictionary = {
 		"day": 5, "tower_size": 8,
 		"cats_inside": [sim.instantiate_cat("troublemaker_cat", rng), sim.instantiate_cat("troublemaker_cat", rng), lib_1n] as Array[Cat],
-		"cats_outside": [sch] as Array[Cat],
+		"cats_outside": [sch, sim.instantiate_cat("fortune_cat", rng)] as Array[Cat],
 		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
 		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
 	}
 	assert_true(sim._run_active_abilities(ds_sch, st, rng, false), "Librarian fires at 2/3 Noise when Schrodinger outside can cause 3/3 Noise")
 	assert_eq(int(ds_sch["trouble"]), 0)
 
-	# 5. Respects peeked next_cat: waits before a safe peeked cat, fires before a noisy peeked cat even if outside is empty
+	# 5. Respects peeked next_cat: waits before a safe peeked cat, fires before a high-value noisy peeked cat even if outside is empty
 	var lib_p = sim.instantiate_cat("therapist_cat", rng)
 	var ds_peek_safe: Dictionary = {
 		"day": 5, "tower_size": 8,
@@ -611,12 +618,13 @@ func test_simulator_librarian_silences_all_noisy_and_guards_trigger() -> void:
 		"day": 5, "tower_size": 8,
 		"cats_inside": [sim.instantiate_cat("troublemaker_cat", rng), sim.instantiate_cat("troublemaker_cat", rng), lib_p] as Array[Cat],
 		"cats_outside": [] as Array[Cat],
-		"next_cat": sim.instantiate_cat("troublemaker_cat", rng), "trouble": 2, "house_full": false, "day_over": false,
+		"next_cat": sim.instantiate_cat("cookie_cat", rng), "trouble": 2, "house_full": false, "day_over": false,
 		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
 	}
-	assert_true(sim._run_active_abilities(ds_peek_noisy, st, rng, false), "Librarian fires at 2/3 Noise before a noisy peeked cat even when outside is empty")
+	assert_true(sim._run_active_abilities(ds_peek_noisy, st, rng, false), "Librarian fires at 2/3 Noise before a high-value noisy peeked cat even when outside is empty")
+	assert_eq(lib_p.popularity, 0, "Librarian loses -2 Pop after silencing 2 noisy cats")
 
-	# 6. If Librarian holds off silence to preserve a clean 2-Noise DJ board, stop cleanly instead of gambling a bust
+	# 6. If Librarian holds off silence to preserve a clean 2-Noise board (+2 Librarian Pop / DJ), stop cleanly instead of gambling a bust
 	var dj = sim.instantiate_cat("dj_cat", rng)
 	var lib_dj = sim.instantiate_cat("therapist_cat", rng)
 	var out_dj: Array[Cat] = [sim.instantiate_cat("troublemaker_cat", rng)]
@@ -629,8 +637,20 @@ func test_simulator_librarian_silences_all_noisy_and_guards_trigger() -> void:
 		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
 		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
 	}
-	assert_false(sim._run_active_abilities(ds_dj, st, rng, false), "Librarian declines to wipe +$4 DJ Cash for 1 slot")
+	assert_false(sim._run_active_abilities(ds_dj, st, rng, false), "Librarian declines to wipe +$4 DJ Cash and -2 Pop for 1 slot")
 	assert_false(sim._should_draw_another_cat(ds_dj, st), "Must stop cleanly instead of risking bust at 2/3 Noise with unused Librarian")
+
+	# 7. Even without DJ/Rave, declines paying -2 Pop for 1 weak remaining slot and stops cleanly
+	var lib_val = sim.instantiate_cat("therapist_cat", rng)
+	var ds_weak_slot: Dictionary = {
+		"day": 5, "tower_size": 4,
+		"cats_inside": [sim.instantiate_cat("troublemaker_cat", rng), sim.instantiate_cat("troublemaker_cat", rng), lib_val] as Array[Cat],
+		"cats_outside": [sim.instantiate_cat("troublemaker_cat", rng), sim.instantiate_cat("chill_cat", rng), sim.instantiate_cat("chill_cat", rng), sim.instantiate_cat("chill_cat", rng), sim.instantiate_cat("chill_cat", rng)] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_weak_slot, st, rng, false), "Librarian declines paying -2 Pop just to draw 1 weak Chill/Roomba slot")
+	assert_false(sim._should_draw_another_cat(ds_weak_slot, st), "Stops cleanly to bank Librarian's +2 Pop")
 
 func test_simulator_witch_stacks_carry_for_photographer_and_avoids_tnr() -> void:
 	var sim = GameSimulatorScript.new()

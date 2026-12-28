@@ -27,6 +27,7 @@ func get_tests() -> Array[String]:
 		"test_pirate_cat_stats",
 		"test_princess_donut_stats",
 		"test_cat_al_gaib_and_bamboozle_cat_stats",
+		"test_librarian_cat_stats_and_silence_pop_penalty",
 	]
 
 func test_all_cat_resources_load_cleanly() -> void:
@@ -501,3 +502,22 @@ func test_cat_al_gaib_and_bamboozle_cat_stats() -> void:
 	assert_eq(bam.trouble, 1)
 	bam.clean_up()
 	assert_eq(bam.trouble, 0, "clean_up resets BamboozleCat entered noise back to 0")
+
+func test_librarian_cat_stats_and_silence_pop_penalty() -> void:
+	var lib = load_cat_copy("therapist_cat")
+	assert_eq(lib.name, "Librarian Cat")
+	assert_eq(lib.cost, 8)
+	assert_eq(lib.popularity, 2)
+	assert_eq(lib.cash, 0)
+	assert_eq(lib.trouble, 0)
+	assert_eq(lib.ability_type, Cat.AbilityType.SILENCE_CATS)
+
+	assert_eq(lib.apply_librarian_silence_penalty(0), 0)
+	assert_eq(lib.popularity, 2)
+	assert_eq(lib.apply_librarian_silence_penalty(2), 2)
+	assert_eq(lib.popularity, 0, "Silencing 2 noisy cats drops Librarian from 2 to 0 Pop today")
+	assert_eq(lib.apply_librarian_silence_penalty(1), 1)
+	assert_eq(lib.popularity, -1, "Additional silenced noisy cat drops Librarian further to -1 Pop today")
+
+	lib.clean_up()
+	assert_eq(lib.popularity, 2, "clean_up restores Librarian Cat back to +2 Pop")

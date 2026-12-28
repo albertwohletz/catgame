@@ -158,6 +158,18 @@ func _calc_noise(cats_inside: Array[Cat]) -> int:
 			n += c.trouble
 	return n
 
+func _apply_librarian_silence(caster: Cat, cats_inside: Array[Cat], day_state: Dictionary) -> int:
+	var newly_silenced_noisy: int = 0
+	for other in cats_inside:
+		if other.is_silenceable():
+			if other.trouble > 0 and not other.silenced:
+				newly_silenced_noisy += 1
+			other.silenced = true
+	caster.apply_librarian_silence_penalty(newly_silenced_noisy)
+	caster.ability_used = true
+	day_state["trouble"] = _calc_noise(cats_inside)
+	return newly_silenced_noisy
+
 func _calc_stars(cats_inside: Array[Cat]) -> int:
 	var s = 0
 	for c in cats_inside:
@@ -1492,7 +1504,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 
 			# Case B: At 2/3 Noise with noisy cats inside & next draw can cause 3/3 Noise
 			if has_noisy and trouble >= GameConstants.MAX_NOISE - 1 and _can_next_draw_bust(day_state):
-				var should_silence: bool = (rave_cnt_s == 0 and dj_cnt_s == 0) or strategy.day_policy == "always_fill"
+				var should_silence: bool = (strategy.day_policy == "always_fill")
 				if not should_silence:
 					var stars_out_s: int = _calc_stars(cats_outside)
 					if day_state["next_cat"] != null and day_state["next_cat"].star:
@@ -1500,29 +1512,33 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					if stars + stars_out_s >= GameConstants.STARS_TO_WIN and stars_out_s > 0:
 						should_silence = true
 					else:
-						# Compare keeping Rave/DJ clean board right now vs silencing all noisy cats to keep drawing
+						# Compare keeping clean board (+2 Librarian Pop & any DJ/Rave bonus) vs paying -1 Pop/silenced cat to keep drawing
 						var w_c_s: float = _compute_day_cash_weight(day_state)
 						var v_keep_s: float = _eval_board_value(cats_inside, day_state, w_c_s)
 						var prev_sil: Array[Cat] = []
+						var newly_noisy_cnt: int = 0
 						for other in cats_inside:
 							if other.is_silenceable() and not other.silenced:
+								if other.trouble > 0:
+									newly_noisy_cnt += 1
 								other.silenced = true
 								prev_sil.append(other)
 						var new_t_s: int = _calc_noise(cats_inside)
-						var ev_sil: float = _eval_draw_outlook_ev(cats_inside, cats_outside, new_t_s, day_state, strategy, w_c_s, false)
+						var eval_pool_s: Array[Cat] = cats_outside
+						if day_state["next_cat"] != null:
+							eval_pool_s = cats_outside.duplicate()
+							eval_pool_s.append(day_state["next_cat"])
+						var ev_sil: float = _eval_draw_outlook_ev(cats_inside, eval_pool_s, new_t_s, day_state, strategy, w_c_s, false)
+						ev_sil -= float(newly_noisy_cnt * Cat.LIBRARIAN_SILENCE_POP_PENALTY)
 						for other in prev_sil:
 							other.silenced = false
 						should_silence = ev_sil > v_keep_s + 0.5
 						if not should_silence:
-							# We intentionally declined to silence in order to bank the clean 2-Noise DJ/Rave board:
+							# We intentionally declined to silence in order to bank our clean board:
 							# stop drawing cleanly instead of gambling a bust at 2/3 Noise with an unused Librarian!
 							day_state["hold_board_for_noise_synergy"] = true
 				if should_silence:
-					for other in cats_inside:
-						if other.is_silenceable():
-							other.silenced = true
-					c.ability_used = true
-					day_state["trouble"] = _calc_noise(cats_inside)
+					_apply_librarian_silence(c, cats_inside, day_state)
 					return true
 			break
 
@@ -2217,11 +2233,7 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 						pre_photo_cat.ability_used = true
 						return true
 				if pre_silence_cat != null and has_unsilenced_noisy_in:
-					for other in cats_inside:
-						if other.is_silenceable():
-							other.silenced = true
-					pre_silence_cat.ability_used = true
-					day_state["trouble"] = _calc_noise(cats_inside)
+					_apply_librarian_silence(pre_silence_cat, cats_inside, day_state)
 					return true
 				if pre_boot_victim != null and pre_boot_cat != null:
 					pre_boot_victim.reset_bongo_noise()

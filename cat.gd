@@ -21,10 +21,12 @@ const MARACAS_SHAKE_NOISE: int = 1
 const BONGO_TARGET_NOISE: int = 2
 const BONGO_MAX_ENTER_NOISE: int = 2
 const BAMBOOZLE_TRIGGER_NOISE: int = 2
+const LIBRARIAN_SILENCE_POP_PENALTY: int = 1
 var _maracas_shaken_cash: int = 0
 var _maracas_shaken_trouble: int = 0
 var _bongo_entered_trouble: int = 0
 var _bamboozle_entered_trouble: int = 0
+var _librarian_silenced_pop_penalty: int = 0
 
 func is_quantum() -> bool:
 	return ability_type == AbilityType.QUANTUM_CAT
@@ -136,6 +138,14 @@ func reset_bamboozle_noise() -> void:
 		trouble -= _bamboozle_entered_trouble
 		_bamboozle_entered_trouble = 0
 
+func apply_librarian_silence_penalty(newly_silenced_noisy_count: int) -> int:
+	if ability_type != AbilityType.SILENCE_CATS or newly_silenced_noisy_count <= 0:
+		return 0
+	var penalty: int = newly_silenced_noisy_count * LIBRARIAN_SILENCE_POP_PENALTY
+	popularity -= penalty
+	_librarian_silenced_pop_penalty += penalty
+	return penalty
+
 func reset_ability():
 	ability_used = false
 
@@ -178,4 +188,7 @@ func clean_up():
 		_maracas_shaken_trouble = 0
 	reset_bongo_noise()
 	reset_bamboozle_noise()
+	if _librarian_silenced_pop_penalty != 0:
+		popularity += _librarian_silenced_pop_penalty
+		_librarian_silenced_pop_penalty = 0
 	

@@ -49,6 +49,7 @@ func get_tests() -> Array[String]:
 		"test_bongo_cat_set_noise_to_two_all_levels_and_interactions",
 		"test_tnr_cat_permanently_removes_quiet_cat_and_respects_restrictions",
 		"test_cat_al_gaib_peek_and_bamboozle_cat_mechanics",
+		"test_librarian_cat_pop_penalty_excludes_already_silenced_and_unshaken_maracas",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -1543,7 +1544,7 @@ func test_pokemaster_summon_all_pokemon_and_edge_cases() -> void:
 
 func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	# Rave Cat (+1 base pop, +2/unsilenced noise) & DJ Cat (+0 base cash, +2/unsilenced noise)
-	var librarian = load_cat_copy("therapist_cat") # -1 pop, -1 cash
+	var librarian = load_cat_copy("therapist_cat") # 2 pop, 0 cash (-1 pop per newly-silenced noisy cat)
 	var rave = load_cat_copy("rave_cat") # 1 pop, 0 cash
 	var dj = load_cat_copy("dj_cat") # 0 pop, 0 cash
 	var bongo_silenced = load_cat_copy("bongo_cat") # 6 pop, 0 cash, sets noise to 2 on enter
@@ -1555,24 +1556,26 @@ func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	_admit_specific_cat(house, rave)
 	_admit_specific_cat(house, dj)
 	_admit_specific_cat(house, bongo_silenced)
-	# Silence Bongo Cat, then admit an unsilenced Roomba Cat
+	# Silence Bongo Cat (1 noisy cat -> Librarian 2 -> 1 Pop), then admit an unsilenced Roomba Cat
 	house._on_click_cat(librarian, lib_sp)
 	assert_true(bongo_silenced.silenced, "Bongo Cat should be silenced")
+	assert_eq(librarian.popularity, 1, "Librarian loses -1 Pop for silencing 1 noisy cat (Bongo)")
 	_admit_specific_cat(house, roomba_active)
 	assert_false(roomba_active.silenced, "Roomba Cat admitted after silence stays noisy")
 
 	# Expected preview & scored values:
-	# Pop: Librarian(-1) + Rave(1 + 2*1 = 3) + DJ(0) + Bongo(6) + Roomba(2) = 10
-	# Cash: Librarian(-1) + DJ(0 + 2*1 = 2) = 1 (NOT 3!)
+	# Pop: Librarian(1) + Rave(1 + 2*1 = 3) + DJ(0) + Bongo(6) + Roomba(2) = 12
+	# Cash: Librarian(0) + DJ(0 + 2*1 = 2) = 2
 	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 3)
 	assert_eq(dj.get_cash(house.cats_inside), 2)
 
 	house.end_day()
 	await tree.create_timer(house.score_animation_delay * 2 + 0.08).timeout
 
-	assert_eq(house.total_pop, 10, "End-day scoring for Rave Cat must exclude silenced noisy cats")
-	assert_eq(house.total_cash, 1, "End-day scoring for DJ Cat must exclude silenced noisy cats")
+	assert_eq(house.total_pop, 12, "End-day scoring for Rave Cat must exclude silenced noisy cats")
+	assert_eq(house.total_cash, 2, "End-day scoring for DJ Cat must exclude silenced noisy cats")
 	assert_false(bongo_silenced.silenced, "Silenced flag resets during cleanup AFTER scoring finishes")
+	assert_eq(librarian.popularity, 2, "Librarian Pop penalty resets during cleanup AFTER scoring finishes")
 	await free_node(house)
 
 func test_score_cat_handles_freed_sprite_mid_animation() -> void:
@@ -2205,3 +2208,45 @@ func test_cat_al_gaib_peek_and_bamboozle_cat_mechanics() -> void:
 	await wait_frames(1)
 	assert_contains(graph.build_day_tooltip_text(0), "× BAMBOOZLED", "Timeline tooltip displays BAMBOOZLED for bamboozled bust")
 	await free_node(graph)
+
+func test_librarian_cat_pop_penalty_excludes_already_silenced_and_unshaken_maracas() -> void:
+	var lib1 = load_cat_copy("therapist_cat")
+	var lib2 = load_cat_copy("therapist_cat")
+	var copy = load_cat_copy("copy_cat")
+	var r1 = load_cat_copy("troublemaker_cat")
+	var r2 = load_cat_copy("troublemaker_cat")
+	var r3 = load_cat_copy("troublemaker_cat")
+	var m_unshaken = load_cat_copy("maracas_cat")
+	var house = _spawn_house([lib1, lib2, copy, r1, r2, r3, m_unshaken], 8)
+	await wait_frames(1)
+
+	var lib1_sp = _admit_specific_cat(house, lib1)
+	var lib2_sp = _admit_specific_cat(house, lib2)
+	var copy_sp = _admit_specific_cat(house, copy)
+	_admit_specific_cat(house, r1)
+	_admit_specific_cat(house, r2)
+	_admit_specific_cat(house, m_unshaken)
+
+	# 1. lib1 silences r1, r2 (noisy) + m_unshaken (0 noise) -> only -2 Pop penalty (2 -> 0)
+	house._on_click_cat(lib1, lib1_sp)
+	assert_true(r1.silenced and r2.silenced and m_unshaken.silenced)
+	assert_eq(lib1.popularity, 0, "Librarian loses -2 Pop for 2 noisy cats, ignoring unshaken 0-noise Maracas")
+	assert_eq(lib1_sp.get_node("PopularityLabel").text, "0", "Librarian label updates immediately after silence")
+
+	# 2. lib2 silences again with zero newly-silenced noisy cats -> stays at +2 Pop!
+	house._on_click_cat(lib2, lib2_sp)
+	assert_eq(lib2.popularity, 2, "Second Librarian takes 0 Pop penalty for already-silenced cats")
+
+	# 3. CopyCat copies Librarian, r3 enters (+1 noise), CopyCat silences r3 -> CopyCat loses -1 Pop (3 -> 2)
+	house._on_click_cat(copy, copy_sp)
+	house._on_click_cat(lib1, lib1_sp)
+	_admit_specific_cat(house, r3)
+	house._on_click_cat(copy, copy_sp)
+	assert_true(r3.silenced)
+	assert_eq(copy.popularity, 2, "CopyCat copying Librarian loses -1 Pop for silencing 1 new noisy cat")
+
+	house.end_day()
+	await tree.create_timer(house.score_animation_delay * 2 + 0.08).timeout
+	assert_eq(lib1.popularity, 2, "lib1 Pop restores to 2 after cleanup")
+	assert_eq(copy.popularity, 3, "CopyCat Pop restores to 3 after cleanup")
+	await free_node(house)

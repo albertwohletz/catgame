@@ -1048,6 +1048,7 @@ func _on_click_cat(cat: Cat, cat_object):
 			$Sounds/Shh.play()
 			var silenced_sprites: Array[Node] = []
 			var noise_silenced: int = 0
+			var newly_silenced_noisy_cats: int = 0
 			for sprite in cat_sprites:
 				var c: Cat = sprite.cat
 				if c.is_silenceable():
@@ -1055,10 +1056,13 @@ func _on_click_cat(cat: Cat, cat_object):
 						silenced_sprites.append(sprite)
 						if c.trouble > 0:
 							noise_silenced += c.trouble
+							newly_silenced_noisy_cats += 1
 					c.silenced = true
+			cat.apply_librarian_silence_penalty(newly_silenced_noisy_cats)
 			if run_stats != null and noise_silenced > 0:
 				run_stats.record_noise_cancelled(cat, noise_silenced)
 			untargeted_payload["silenced_count"] = silenced_sprites.size()
+			untargeted_payload["pop_penalty"] = newly_silenced_noisy_cats
 			_play_silence_animation(cat_object, silenced_sprites)
 		Cat.AbilityType.SCORE_NEXT_CAT:
 			if not can_open_door():

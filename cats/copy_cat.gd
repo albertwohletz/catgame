@@ -48,6 +48,7 @@ func copy_from(target: Cat) -> bool:
 	_copied_template._maracas_shaken_trouble = 0
 	_copied_template._bongo_entered_trouble = 0
 	_copied_template._bamboozle_entered_trouble = 0
+	_copied_template._librarian_silenced_pop_penalty = 0
 	_copied_template.star = star
 	_copied_template.silenced = false
 	if effective_source.is_quantum():
@@ -64,6 +65,7 @@ func copy_from(target: Cat) -> bool:
 	_maracas_shaken_trouble = 0
 	_bongo_entered_trouble = 0
 	_bamboozle_entered_trouble = 0
+	_librarian_silenced_pop_penalty = 0
 	silenced = false
 	ability_type = target.ability_type
 	if target.ability_type == Cat.AbilityType.NONE and target.star:
