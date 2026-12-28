@@ -35,6 +35,7 @@ var _pending_events: Array[Dictionary] = []
 var _pending_days: Dictionary = {}
 var _pending_finish: Dictionary = {}
 var _pending_profile_sync: bool = false
+var _pending_wall_color_sync: String = ""
 var _beacon_installed: bool = false
 var _paste_hook_installed: bool = false
 var _web_paste_cb = null
@@ -289,12 +290,14 @@ func ensure_registered() -> void:
 	_registering = true
 	var uname = SaveManager.get_username().strip_edges() if has_node("/root/SaveManager") else ""
 	var cname = SaveManager.get_catname().strip_edges() if has_node("/root/SaveManager") else ""
+	var wcolor = SaveManager.get_wall_color() if (has_node("/root/SaveManager") and SaveManager.has_method("get_wall_color")) else ""
 	var res = await _http_json(
 		HTTPClient.METHOD_POST,
 		"/v1/players/register",
 		{
 			"display_name": uname,
 			"cat_name": cname,
+			"wall_color": wcolor,
 			"platform": get_platform(),
 		},
 		false
@@ -313,6 +316,10 @@ func ensure_registered() -> void:
 		if _pending_profile_sync:
 			_pending_profile_sync = false
 			sync_profile(SaveManager.get_username(), SaveManager.get_catname())
+		if not _pending_wall_color_sync.is_empty():
+			var pending_wc := _pending_wall_color_sync
+			_pending_wall_color_sync = ""
+			sync_wall_color(pending_wc)
 		fetch_player_stats()
 
 
@@ -355,16 +362,36 @@ func sync_profile(display_name: String, cat_name: String) -> void:
 		await ensure_registered()
 		return
 	_syncing_profile = true
+	var payload: Dictionary = {
+		"display_name": display_name.strip_edges(),
+		"cat_name": cat_name.strip_edges(),
+	}
+	if has_node("/root/SaveManager") and SaveManager.has_method("get_wall_color"):
+		payload["wall_color"] = SaveManager.get_wall_color()
 	var res = await _http_json(
 		HTTPClient.METHOD_PATCH,
 		"/v1/players/me",
-		{
-			"display_name": display_name.strip_edges(),
-			"cat_name": cat_name.strip_edges(),
-		},
+		payload,
 		true
 	)
 	_syncing_profile = false
+	emit_signal("profile_synced", bool(res["ok"]))
+
+
+func sync_wall_color(wall_color: String) -> void:
+	var clean_color := wall_color.strip_edges().to_upper()
+	if clean_color.is_empty() or not is_configured():
+		return
+	if player_token.is_empty():
+		_pending_wall_color_sync = clean_color
+		await ensure_registered()
+		return
+	var res = await _http_json(
+		HTTPClient.METHOD_PATCH,
+		"/v1/players/me",
+		{"wall_color": clean_color},
+		true
+	)
 	emit_signal("profile_synced", bool(res["ok"]))
 
 
@@ -391,9 +418,12 @@ func recover_account(code: String) -> Dictionary:
 
 	var restored_user = str(d.get("display_name", "")).strip_edges()
 	var restored_cat = str(d.get("cat_name", "")).strip_edges()
+	var restored_wall = str(d.get("wall_color", "")).strip_edges()
 	if has_node("/root/SaveManager"):
 		SaveManager.save_username(restored_user)
 		SaveManager.save_catname(restored_cat)
+		if not restored_wall.is_empty() and SaveManager.has_method("set_wall_color"):
+			SaveManager.set_wall_color(restored_wall, false)
 
 	await fetch_player_stats(true)
 

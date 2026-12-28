@@ -1187,3 +1187,90 @@ def test_alembic_initial_migration_applies_cleanly(tmp_path: Path) -> None:
 
     os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
     get_settings.cache_clear()
+
+
+def test_player_wall_color_persistence_and_dashboards(client: TestClient) -> None:
+    # Register player with default Soft Sage Green wall color
+    r1 = client.post(
+        "/v1/players/register",
+        json={
+            "display_name": "SageFan",
+            "cat_name": "Mochi",
+            "wall_color": "#8ca98c",
+            "platform": "web_desktop",
+        },
+    )
+    assert r1.status_code == 201, r1.text
+    p1 = r1.json()
+    assert p1["wall_color"] == "#8CA98C"
+
+    # Update to a custom color wheel hex via PATCH /v1/players/me
+    patch_ok = client.patch(
+        "/v1/players/me",
+        headers={"X-Player-Token": p1["token"]},
+        json={"wall_color": "#ab45cd"},
+    )
+    assert patch_ok.status_code == 200, patch_ok.text
+    assert patch_ok.json()["wall_color"] == "#AB45CD"
+
+    # Invalid color is rejected with 422
+    patch_bad = client.patch(
+        "/v1/players/me",
+        headers={"X-Player-Token": p1["token"]},
+        json={"wall_color": "javascript:alert(1)"},
+    )
+    assert patch_bad.status_code == 422
+
+    # GET /v1/players/me and /v1/players/me/stats return persisted wall_color
+    me = client.get("/v1/players/me", headers={"X-Player-Token": p1["token"]}).json()
+    assert me["wall_color"] == "#AB45CD"
+    me_stats = client.get("/v1/players/me/stats", headers={"X-Player-Token": p1["token"]}).json()
+    assert me_stats["wall_color"] == "#AB45CD"
+
+    # Device recovery returns the saved wall_color so linked devices inherit it
+    rec = client.post(
+        "/v1/players/recover",
+        json={"recovery_code": p1["recovery_code"], "platform": "web_mobile"},
+    )
+    assert rec.status_code == 200, rec.text
+    assert rec.json()["wall_color"] == "#AB45CD"
+
+    # Second player with a preset color + a finished run so both appear in /admin and /stats
+    r2 = client.post(
+        "/v1/players/register",
+        json={"display_name": "NavyCat", "cat_name": "Luna", "wall_color": "#526980"},
+    )
+    assert r2.status_code == 201
+    p2 = r2.json()
+    for p in (p1, p2):
+        s = client.post(
+            "/v1/runs",
+            headers={"X-Player-Token": p["token"]},
+            json={"scenario_id": 0, "shop_cats": ["Chill Cat", "Party Cat"]},
+        ).json()
+        client.post(
+            f"/v1/runs/{s['run_id']}/finish",
+            headers={"X-Player-Token": p["token"]},
+            json={"status": "won", "days_played": 20, "final_deck": ["Chill Cat", "Party Cat"]},
+        )
+
+    # Admin API returns wall_color, wall_color_name, and wall_color_summary counts
+    admin_res = client.get("/admin/api/players", auth=_admin_auth())
+    assert admin_res.status_code == 200, admin_res.text
+    admin_data = admin_res.json()
+    by_name = {row["display_name"]: row for row in admin_data["players"]}
+    assert by_name["SageFan"]["wall_color"] == "#AB45CD"
+    assert by_name["SageFan"]["wall_color_name"] == "Custom"
+    assert by_name["NavyCat"]["wall_color"] == "#526980"
+    assert by_name["NavyCat"]["wall_color_name"] == "Deep Slate Navy"
+    summary_by_hex = {c["hex"]: c for c in admin_data["wall_color_summary"]}
+    assert summary_by_hex["#AB45CD"]["players"] == 1
+    assert summary_by_hex["#526980"]["players"] == 1
+
+    # Public /v1/stats/players also exposes wall_color cleanly
+    stats_res = client.get("/v1/stats/players")
+    assert stats_res.status_code == 200, stats_res.text
+    s_by_name = {row["display_name"]: row for row in stats_res.json()["players"]}
+    assert s_by_name["SageFan"]["wall_color"] == "#AB45CD"
+    assert s_by_name["NavyCat"]["wall_color"] == "#526980"
+    assert s_by_name["NavyCat"]["wall_color_name"] == "Deep Slate Navy"

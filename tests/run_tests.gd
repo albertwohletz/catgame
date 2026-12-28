@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GameConstants = preload("res://game_constants.gd")
+
 class MockBackendClient extends Node:
 	signal identity_ready(recovery_code: String)
 
@@ -11,6 +13,7 @@ class MockBackendClient extends Node:
 	var flush_count: int = 0
 	var finished_runs: Array = []
 	var synced_profiles: Array = []
+	var synced_wall_colors: Array[String] = []
 	var fetched_preset_boards: Array[int] = []
 	var fetched_custom_boards: Array[String] = []
 	var preset_leaderboard_responses: Dictionary = {}
@@ -30,6 +33,7 @@ class MockBackendClient extends Node:
 		flush_count = 0
 		finished_runs.clear()
 		synced_profiles.clear()
+		synced_wall_colors.clear()
 		fetched_preset_boards.clear()
 		fetched_custom_boards.clear()
 		preset_leaderboard_responses.clear()
@@ -55,6 +59,9 @@ class MockBackendClient extends Node:
 
 	func sync_profile(display_name: String, cat_name: String) -> void:
 		synced_profiles.append({"display_name": display_name, "cat_name": cat_name})
+
+	func sync_wall_color(wall_color: String) -> void:
+		synced_wall_colors.append(wall_color)
 
 	func recover_account(code: String) -> Dictionary:
 		await get_tree().process_frame
@@ -125,6 +132,7 @@ class MockBackendClient extends Node:
 
 class TestSaveManager extends Node:
 	signal stats_synced
+	signal wall_color_changed(hex: String)
 
 	var username: String = ""
 	var catname: String = ""
@@ -138,6 +146,7 @@ class TestSaveManager extends Node:
 		"meow_freq": 3.0,
 		"master_volume": 1.0,
 		"muted": false,
+		"wall_color": GameConstants.DEFAULT_WALL_COLOR,
 	}
 
 	func reset() -> void:
@@ -160,6 +169,7 @@ class TestSaveManager extends Node:
 			"meow_freq": 3.0,
 			"master_volume": 1.0,
 			"muted": false,
+			"wall_color": GameConstants.DEFAULT_WALL_COLOR,
 		}
 		AudioServer.set_bus_mute(0, false)
 		AudioServer.set_bus_volume_db(0, 0.0)
@@ -328,6 +338,28 @@ class TestSaveManager extends Node:
 			AudioServer.set_bus_mute(0, false)
 			AudioServer.set_bus_volume_db(0, linear_to_db(float(settings_data.get("master_volume", 1.0))))
 
+	func get_wall_color() -> String:
+		return GameConstants.normalize_wall_color(str(settings_data.get("wall_color", GameConstants.DEFAULT_WALL_COLOR)))
+
+	func get_wall_color_obj() -> Color:
+		return Color.html(get_wall_color())
+
+	func set_wall_color(value: Variant, sync_backend: bool = true) -> String:
+		var raw_hex := ("#" + (value as Color).to_html(false).to_upper()) if value is Color else str(value)
+		var norm := GameConstants.normalize_wall_color(raw_hex)
+		var changed := str(settings_data.get("wall_color", "")) != norm
+		settings_data["wall_color"] = norm
+		if changed:
+			emit_signal("wall_color_changed", norm)
+		if sync_backend:
+			sync_wall_color_to_backend()
+		return norm
+
+	func sync_wall_color_to_backend() -> void:
+		var bc = get_tree().root.get_node_or_null("BackendClient")
+		if bc != null and bc.has_method("sync_wall_color"):
+			bc.sync_wall_color(get_wall_color())
+
 	func get_stats_for_scenario(scenario_id: int):
 		var key = str(scenario_id)
 		return stats_data.get(key, null)
@@ -395,6 +427,10 @@ class TestSaveManager extends Node:
 			var rc = str(data.get("cat_name", "")).strip_edges()
 			if not rc.is_empty() or replace_empty_names:
 				save_catname(rc)
+		if data.has("wall_color"):
+			var rw = str(data.get("wall_color", "")).strip_edges()
+			if GameConstants.is_valid_wall_color(rw):
+				set_wall_color(rw, false)
 		emit_signal("stats_synced")
 
 	func get_max_unlocked_scenario() -> int:

@@ -68,15 +68,62 @@ def sanitize_name(value: str) -> str:
     return cleaned[:28]
 
 
+DEFAULT_WALL_COLOR = "#8CA98C"
+WALL_COLOR_PRESET_NAMES: Dict[str, str] = {
+    "#8CA98C": "Soft Sage Green",
+    "#7FA8AA": "Dusty Teal",
+    "#88B5A2": "Eucalyptus Mint",
+    "#88976B": "Warm Olive Moss",
+    "#5C7C6B": "Forest Pine",
+    "#9EC2BD": "Seafoam Mist",
+    "#8CB3CE": "Sky Breeze",
+    "#7E98BE": "Powder Periwinkle",
+    "#667F9E": "Denim Slate",
+    "#526980": "Deep Slate Navy",
+    "#9B8FB5": "Dusty Lavender",
+    "#B09EC4": "Soft Wisteria",
+    "#7B6888": "Plum Dusk",
+    "#BF9097": "Dusty Rose Mauve",
+    "#D4A5A5": "Blush Petal",
+    "#C4846F": "Warm Terracotta",
+    "#B3785E": "Spiced Cinnamon",
+    "#D5A978": "Soft Honey Apricot",
+    "#D6C9B4": "Warm Oat Linen",
+    "#5A5E66": "Cozy Charcoal",
+}
+
+
+def sanitize_wall_color(value: str) -> str:
+    s = value.strip()
+    if s.startswith("#"):
+        s = s[1:]
+    if len(s) != 6 or not re.fullmatch(r"[0-9A-Fa-f]{6}", s):
+        return ""
+    return f"#{s.upper()}"
+
+
+def wall_color_label(hex_color: str) -> str:
+    clean = sanitize_wall_color(hex_color)
+    if not clean:
+        return ""
+    return WALL_COLOR_PRESET_NAMES.get(clean, "Custom")
+
+
 class RegisterRequest(BaseModel):
     display_name: str = ""
     cat_name: str = ""
+    wall_color: str = ""
     platform: str = "unknown"
 
     @field_validator("display_name", "cat_name")
     @classmethod
     def _clean_names(cls, v: str) -> str:
         return sanitize_name(v)
+
+    @field_validator("wall_color")
+    @classmethod
+    def _clean_wall_color(cls, v: str) -> str:
+        return sanitize_wall_color(v)
 
     @field_validator("platform")
     @classmethod
@@ -90,11 +137,13 @@ class RegisterResponse(BaseModel):
     recovery_code: str
     display_name: str
     cat_name: str
+    wall_color: str = ""
 
 
 class PlayerUpdateRequest(BaseModel):
     display_name: Optional[str] = None
     cat_name: Optional[str] = None
+    wall_color: Optional[str] = None
 
     @field_validator("display_name", "cat_name")
     @classmethod
@@ -103,11 +152,22 @@ class PlayerUpdateRequest(BaseModel):
             return None
         return sanitize_name(v)
 
+    @field_validator("wall_color")
+    @classmethod
+    def _clean_optional_wall_color(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = sanitize_wall_color(v)
+        if not cleaned:
+            raise ValueError("Invalid wall_color; expected #RRGGBB hex string.")
+        return cleaned
+
 
 class PlayerProfileResponse(BaseModel):
     player_id: uuid.UUID
     display_name: str
     cat_name: str
+    wall_color: str = ""
 
 
 class ScenarioStatsOut(BaseModel):
@@ -124,6 +184,7 @@ class PlayerStatsResponse(BaseModel):
     player_id: uuid.UUID
     display_name: str
     cat_name: str
+    wall_color: str = ""
     scenarios: Dict[str, ScenarioStatsOut]
     random_stats: ScenarioStatsOut = Field(default_factory=ScenarioStatsOut)
     won_cats: Dict[str, int]
@@ -147,6 +208,7 @@ class RecoverResponse(BaseModel):
     recovery_code: str
     display_name: str
     cat_name: str
+    wall_color: str = ""
     merged_runs: int = 0
 
 

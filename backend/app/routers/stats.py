@@ -19,6 +19,8 @@ from app.schemas import (
     CUSTOM_SCENARIO_ID,
     PRESET_SCENARIO_IDS,
     SCENARIO_NAMES,
+    sanitize_wall_color,
+    wall_color_label,
 )
 
 router = APIRouter(tags=["stats"])
@@ -345,6 +347,8 @@ def _compute_player_progress_snapshot(
         is_named = bool(raw_name)
         display_name = raw_name if is_named else "Anonymous Cat"
         cat_name = (player.cat_name or "").strip()
+        wall_color = sanitize_wall_color(player.wall_color or "")
+        wall_color_name = wall_color_label(wall_color)
 
         completed_runs = total_wins + total_losses
         win_rate = round(100.0 * total_wins / completed_runs, 1) if completed_runs > 0 else None
@@ -361,6 +365,8 @@ def _compute_player_progress_snapshot(
             "display_name": display_name,
             "is_named": is_named,
             "cat_name": cat_name,
+            "wall_color": wall_color,
+            "wall_color_name": wall_color_name,
             "active_now": active_now,
             "current_target": current_target,
             "scenarios_cleared": scenarios_cleared,

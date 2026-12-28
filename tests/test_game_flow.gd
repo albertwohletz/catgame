@@ -473,6 +473,42 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	picker.clear_selection()
 	picker.close_picker()
 
+	# Regression: partial/incomplete custom selection (e.g. 1 normal cat, 0 star) must NEVER brick the UI!
+	gs.open_custom_picker()
+	assert_true(picker.toggle_cat(gs.basic_cats[0]), "Toggle 1 normal cat")
+	picker.close_picker()
+	await wait_frames(1)
+	assert_false(gs.is_custom_selection_valid(), "1 normal + 0 star is incomplete")
+	assert_false(empty_prompt.visible, "Empty prompt hides once cats are shown in preview")
+	assert_false(gs.get_node("Button").visible, "Start Scenario stays hidden while incomplete")
+	assert_true(gs.get_node("Button").disabled, "Start Scenario stays disabled while incomplete")
+	var finish_btn: Button = gs.get_node("FinishPickingButton")
+	assert_true(finish_btn.visible, "Amber Finish Picking Cats CTA shows in Start slot while incomplete")
+	assert_eq(finish_btn.position, Vector2(28, 960), "Finish Picking button sits in bottom-left Start slot")
+	assert_eq(finish_btn.text, "Finish Picking Cats (1/12, 0 ★)")
+	assert_true(gs.get_node("YourStats/CustomActionsBar").visible, "Edit Cats / Play Random / Clear bar stays visible while incomplete")
+	assert_eq(code_card.position, Vector2(760, 882), "Compact Level Code stays in YourStats while incomplete")
+	assert_eq(gs.selected_scenario_code, "", "Incomplete selection must not expose a partial share code")
+	assert_eq(gs._cat_code_edit.text, "", "Level Code text stays empty while incomplete")
+	assert_true(gs._copy_code_btn.disabled, "Copy button stays disabled while incomplete")
+	# Clicking Finish Picking Cats reopens the picker!
+	finish_btn.emit_signal("pressed")
+	assert_true(picker.visible, "Finish Picking Cats button reopens CustomScenarioPicker")
+	picker.close_picker()
+	# Switching to a preset scenario hides FinishPickingButton and shows normal Start Scenario
+	gs._on_scenario_list_item_selected(0)
+	assert_false(finish_btn.visible, "Preset scenario hides FinishPickingButton")
+	assert_true(gs.get_node("Button").visible, "Preset scenario shows Start Scenario")
+	# Switching back to Custom Scenario preserves partial selection & recovery controls cleanly
+	gs._on_scenario_list_item_selected(custom_row)
+	assert_true(finish_btn.visible, "Returning to incomplete Custom Scenario keeps FinishPickingButton visible")
+	assert_true(gs.get_node("YourStats/CustomActionsBar").visible, "Returning keeps Edit/Play Random/Clear visible")
+	# Clicking Clear returns cleanly to Empty state
+	gs.get_node("YourStats/CustomActionsBar/CustomClearButton").emit_signal("pressed")
+	assert_false(finish_btn.visible, "Clear hides FinishPickingButton")
+	assert_true(empty_prompt.visible, "Clear restores empty prompt")
+	assert_eq(code_card.position, Vector2(28, 960), "Clear restores wide LevelCodeCard")
+
 	# Pick 12 normal cats -> 13th normal blocked, still invalid without a star cat
 	for i in range(12):
 		assert_true(picker.toggle_cat(gs.basic_cats[i]), "Normal cat #%d should toggle on" % (i + 1))
@@ -480,11 +516,14 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_eq(picker.get_counts()["normal"], 12)
 	assert_false(picker.is_selection_valid(), "12 normal + 0 star is still invalid")
 	assert_true(gs.get_node("Button").disabled)
+	assert_true(finish_btn.visible, "12 normal + 0 star keeps FinishPickingButton visible")
+	assert_eq(finish_btn.text, "Finish Picking Cats (12/12, 0 ★)")
 
 	# Pick 1 star cat -> valid (13 cats)! Pick 2nd star cat -> valid (14 cats)! 3rd star blocked!
 	assert_true(picker.toggle_cat(gs.star_cats[0]), "1st star cat should toggle on")
 	assert_true(picker.is_selection_valid(), "12 normal + 1 star should be valid")
 	assert_false(gs.get_node("Button").disabled, "Start Scenario enables at 12 normal + 1 star")
+	assert_false(finish_btn.visible, "FinishPickingButton hides once selection becomes valid")
 	assert_eq(gs.cats_out.size(), 13)
 
 	assert_true(picker.toggle_cat(gs.star_cats[1]), "2nd star cat should toggle on")
@@ -530,6 +569,13 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	picker.clear_selection()
 	gs.get_cats_from_code(legacy_b64)
 	assert_eq(gs.cats_out.size(), 14, "Legacy Base64 codes remain backwards-compatible")
+
+	# Clearing the Level Code input box resets custom selection back to Empty state
+	gs._cat_code_edit.text = ""
+	gs._on_text_edit_text_changed()
+	assert_eq(gs.cats_out.size(), 0, "Clearing Level Code input clears custom cats")
+	assert_true(empty_prompt.visible, "Clearing Level Code input restores empty prompt")
+	assert_false(finish_btn.visible, "Clearing Level Code input hides FinishPickingButton")
 
 	# Play Random button in main section fills a valid 12 + 2 build and immediately starts the game
 	picker.clear_selection()

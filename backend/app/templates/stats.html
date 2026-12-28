@@ -822,6 +822,10 @@
             ? ('<a class="player-link" href="' + profileHref + '" onclick="event.stopPropagation()">' + esc(p.display_name) + '</a>')
             : ('<span>' + esc(p.display_name) + '</span>');
 
+          const wallChip = (p.wall_color && /^#[0-9A-Fa-f]{6}$/.test(p.wall_color))
+            ? ('<span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:' + p.wall_color + ';border:1px solid rgba(74,44,26,0.45);margin-left:6px;vertical-align:middle;" title="House Wall: ' + esc((p.wall_color_name && p.wall_color_name !== 'Custom' ? p.wall_color_name + ' ' : '') + '(' + p.wall_color + ')') + '"></span>')
+            : '';
+
           htmlParts.push(
             '<tr class="player-row' + (isOpen ? ' expanded' : '') + '" data-key="' + rowKey + '">' +
               '<td class="rank-cell' + rankClass + '">' + rankNum + '</td>' +
@@ -830,6 +834,7 @@
                   '<div class="player-name-line' + (p.is_named ? '' : ' anon') + '">' +
                     (p.active_now ? '<span class="live-dot" title="Currently playing"></span>' : '') +
                     nameMarkup +
+                    wallChip +
                   '</div>' +
                   (p.cat_name ? '<div class="cat-sub">Cat: ' + esc(p.cat_name) + '</div>' : '') +
                 '</div>' +

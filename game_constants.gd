@@ -57,6 +57,61 @@ const SCENARIO_DIFFICULTY: Dictionary = {
 
 const PRESET_SCENARIO_IDS: Array[int] = [0, 3, 1, 2, 7, 4, 9, 10, 8, 11]
 
+const DEFAULT_WALL_COLOR: String = "#8CA98C"
+
+const WALL_COLOR_PRESETS: Array[Dictionary] = [
+	{"name": "Soft Sage Green", "hex": "#8CA98C"},
+	{"name": "Dusty Teal", "hex": "#7FA8AA"},
+	{"name": "Eucalyptus Mint", "hex": "#88B5A2"},
+	{"name": "Warm Olive Moss", "hex": "#88976B"},
+	{"name": "Forest Pine", "hex": "#5C7C6B"},
+	{"name": "Seafoam Mist", "hex": "#9EC2BD"},
+	{"name": "Sky Breeze", "hex": "#8CB3CE"},
+	{"name": "Powder Periwinkle", "hex": "#7E98BE"},
+	{"name": "Denim Slate", "hex": "#667F9E"},
+	{"name": "Deep Slate Navy", "hex": "#526980"},
+	{"name": "Dusty Lavender", "hex": "#9B8FB5"},
+	{"name": "Soft Wisteria", "hex": "#B09EC4"},
+	{"name": "Plum Dusk", "hex": "#7B6888"},
+	{"name": "Dusty Rose Mauve", "hex": "#BF9097"},
+	{"name": "Blush Petal", "hex": "#D4A5A5"},
+	{"name": "Warm Terracotta", "hex": "#C4846F"},
+	{"name": "Spiced Cinnamon", "hex": "#B3785E"},
+	{"name": "Soft Honey Apricot", "hex": "#D5A978"},
+	{"name": "Warm Oat Linen", "hex": "#D6C9B4"},
+	{"name": "Cozy Charcoal", "hex": "#5A5E66"},
+]
+
+static func is_valid_wall_color(raw: String) -> bool:
+	var s := raw.strip_edges()
+	if s.begins_with("#"):
+		s = s.substr(1)
+	if s.length() != 6:
+		return false
+	for i in range(6):
+		var ch := s.unicode_at(i)
+		var is_digit := ch >= 48 and ch <= 57
+		var is_upper := ch >= 65 and ch <= 70
+		var is_lower := ch >= 97 and ch <= 102
+		if not (is_digit or is_upper or is_lower):
+			return false
+	return true
+
+static func normalize_wall_color(raw: String) -> String:
+	if not is_valid_wall_color(raw):
+		return DEFAULT_WALL_COLOR
+	var s := raw.strip_edges().to_upper()
+	if not s.begins_with("#"):
+		s = "#" + s
+	return s
+
+static func get_wall_color_preset_name(hex: String) -> String:
+	var norm := normalize_wall_color(hex)
+	for preset in WALL_COLOR_PRESETS:
+		if str(preset.get("hex", "")).to_upper() == norm:
+			return str(preset.get("name", "Custom"))
+	return "Custom"
+
 static func is_scenario_mastered(st: Variant) -> bool:
 	if st == null:
 		return false

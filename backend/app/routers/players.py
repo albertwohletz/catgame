@@ -56,6 +56,7 @@ def register_player(req: RegisterRequest, db: Session = Depends(get_db)) -> Regi
     player = Player(
         display_name=req.display_name,
         cat_name=req.cat_name,
+        wall_color=req.wall_color,
         recovery_code=recovery_code,
         recovery_code_hash=recovery_hash,
     )
@@ -76,6 +77,7 @@ def register_player(req: RegisterRequest, db: Session = Depends(get_db)) -> Regi
         recovery_code=recovery_code,
         display_name=player.display_name,
         cat_name=player.cat_name,
+        wall_color=player.wall_color or "",
     )
 
 
@@ -86,6 +88,7 @@ def get_me(player: Player = Depends(get_current_player), db: Session = Depends(g
         player_id=player.id,
         display_name=player.display_name,
         cat_name=player.cat_name,
+        wall_color=player.wall_color or "",
     )
 
 
@@ -194,6 +197,7 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
         player_id=player.id,
         display_name=player.display_name,
         cat_name=player.cat_name,
+        wall_color=player.wall_color or "",
         scenarios={k: ScenarioStatsOut(**v) for k, v in scenarios.items()},
         random_stats=ScenarioStatsOut(**random_st),
         won_cats={k: int(v) for k, v in sorted(won_cats.items())},
@@ -215,12 +219,15 @@ def update_me(
         player.display_name = req.display_name
     if req.cat_name is not None:
         player.cat_name = req.cat_name
+    if req.wall_color is not None:
+        player.wall_color = req.wall_color
     player.updated_at = utcnow()
     db.commit()
     return PlayerProfileResponse(
         player_id=player.id,
         display_name=player.display_name,
         cat_name=player.cat_name,
+        wall_color=player.wall_color or "",
     )
 
 
@@ -281,5 +288,6 @@ def recover_player(req: RecoverRequest, db: Session = Depends(get_db)) -> Recove
         recovery_code=canonical,
         display_name=target_player.display_name,
         cat_name=target_player.cat_name,
+        wall_color=target_player.wall_color or "",
         merged_runs=merged_runs,
     )

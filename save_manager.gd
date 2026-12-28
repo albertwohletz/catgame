@@ -13,6 +13,7 @@ const NAME_PATH = "user://name.text"
 const CAT_PATH = "user://cat.text"
 
 signal stats_synced
+signal wall_color_changed(hex: String)
 
 var username = ""
 var won_cats: Dictionary = {}
@@ -30,6 +31,7 @@ var settings_data: Dictionary = {
 	"meow_freq": 3.0,
 	"master_volume": 1.0,
 	"muted": false,
+	"wall_color": GameConstants.DEFAULT_WALL_COLOR,
 }
 
 # This dictionary will hold all our stats data in memory while the game is running.
@@ -162,6 +164,8 @@ func load_settings() -> void:
 					settings_data["master_volume"] = clampf(float(parsed["master_volume"]), 0.0, 1.0)
 				if parsed.has("muted"):
 					settings_data["muted"] = bool(parsed["muted"])
+				if parsed.has("wall_color"):
+					settings_data["wall_color"] = GameConstants.normalize_wall_color(str(parsed["wall_color"]))
 	apply_audio_settings()
 
 func save_settings() -> void:
@@ -214,6 +218,33 @@ func set_audio_muted(muted: bool) -> void:
 		settings_data["master_volume"] = 0.75
 	apply_audio_settings()
 	save_settings()
+
+func get_wall_color() -> String:
+	return GameConstants.normalize_wall_color(str(settings_data.get("wall_color", GameConstants.DEFAULT_WALL_COLOR)))
+
+func get_wall_color_obj() -> Color:
+	return Color.html(get_wall_color())
+
+func set_wall_color(value: Variant, sync_backend: bool = true) -> String:
+	var raw_hex := ""
+	if value is Color:
+		raw_hex = "#" + (value as Color).to_html(false).to_upper()
+	else:
+		raw_hex = str(value)
+	var normalized := GameConstants.normalize_wall_color(raw_hex)
+	var changed := str(settings_data.get("wall_color", "")) != normalized
+	settings_data["wall_color"] = normalized
+	save_settings()
+	if changed:
+		emit_signal("wall_color_changed", normalized)
+	if sync_backend:
+		sync_wall_color_to_backend()
+	return normalized
+
+func sync_wall_color_to_backend() -> void:
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc != null and bc.has_method("sync_wall_color"):
+		bc.sync_wall_color(get_wall_color())
 
 func get_username():
 	if not FileAccess.file_exists(NAME_PATH):
@@ -634,6 +665,10 @@ func apply_remote_stats(data: Dictionary, replace_empty_names: bool = false) -> 
 		var remote_cat = str(data.get("cat_name", "")).strip_edges()
 		if not remote_cat.is_empty() or replace_empty_names:
 			save_catname(remote_cat)
+	if data.has("wall_color"):
+		var remote_wall = str(data.get("wall_color", "")).strip_edges()
+		if GameConstants.is_valid_wall_color(remote_wall):
+			set_wall_color(remote_wall, false)
 
 	emit_signal("stats_synced")
 

@@ -627,13 +627,15 @@
     <section class="card">
       <h2>
         Players &amp; Recovery Codes
-        <input type="search" id="playerSearch" placeholder="Search name, cat, or CAT-XXXX..." style="min-width:260px;" />
+        <input type="search" id="playerSearch" placeholder="Search name, cat, color, or CAT-XXXX..." style="min-width:260px;" />
       </h2>
+      <div id="wallColorSummary" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px 0;font-size:0.84rem;"></div>
       <table id="playersTable">
         <thead>
           <tr>
             <th>Player Name</th>
             <th>Favorite Cat</th>
+            <th>Wall Color</th>
             <th>Recovery Code</th>
             <th class="num">Runs</th>
             <th class="num">Wins</th>
@@ -1433,17 +1435,47 @@
       renderJourneys(data);
     }
 
+    function fmtWallColorCell(hex, name) {
+      if (!hex || !/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+        return `<span class="muted">-</span>`;
+      }
+      const label = name && name !== "Custom" ? `${name} (${hex})` : hex;
+      return `<span style="display:inline-flex;align-items:center;gap:6px;" title="${esc(label)}">` +
+        `<span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${hex};border:1px solid rgba(255,255,255,0.35);flex-shrink:0;"></span>` +
+        `<span class="code">${esc(name && name !== "Custom" ? name : hex)}</span>` +
+        `</span>`;
+    }
+
     function renderPlayers(data) {
+      const summaryEl = document.getElementById("wallColorSummary");
+      if (summaryEl) {
+        const colors = data.wall_color_summary || [];
+        if (colors.length) {
+          summaryEl.innerHTML = `<span class="muted" style="align-self:center;margin-right:4px;">Wall colors:</span>` +
+            colors.map((c) => {
+              const safeHex = /^#[0-9A-Fa-f]{6}$/.test(c.hex) ? c.hex : "#8CA98C";
+              const lbl = c.name && c.name !== "Custom" ? c.name : safeHex;
+              return `<span style="display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);" title="${esc(lbl + ' (' + safeHex + ')')}">` +
+                `<span style="width:12px;height:12px;border-radius:3px;background:${safeHex};border:1px solid rgba(255,255,255,0.35);"></span>` +
+                `<span>${esc(lbl)}</span>` +
+                `<strong style="color:var(--gold);">${c.players}</strong>` +
+                `</span>`;
+            }).join("");
+        } else {
+          summaryEl.innerHTML = "";
+        }
+      }
       const tbody = document.querySelector("#playersTable tbody");
       const rows = data.players || [];
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="muted">No matching players.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="muted">No matching players.</td></tr>`;
         return;
       }
       tbody.innerHTML = rows
         .map((p) => `<tr>
           <td>${esc(p.display_name)}</td>
           <td class="muted">${esc(p.cat_name || "-")}</td>
+          <td>${fmtWallColorCell(p.wall_color, p.wall_color_name)}</td>
           <td class="code" style="color:var(--gold);font-weight:600;">${esc(p.recovery_code)}</td>
           <td class="num">${p.total_runs}</td>
           <td class="num">${p.wins}</td>

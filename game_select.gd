@@ -24,6 +24,7 @@ var _custom_actions_bar: Control = null
 var _custom_edit_btn: Button = null
 var _custom_play_random_btn: Button = null
 var _custom_clear_btn: Button = null
+var _custom_finish_btn: Button = null
 enum LeaderboardTab { FASTEST = 0, STREAKS = 1 }
 
 var _leaderboard_tab: int = LeaderboardTab.FASTEST
@@ -689,6 +690,18 @@ func _setup_custom_scenario_ui() -> void:
 	_custom_clear_btn.pressed.connect(func(): custom_picker.clear_selection())
 	_custom_actions_bar.add_child(_custom_clear_btn)
 
+	# Amber CTA shown in the Start Scenario slot when Custom Scenario has a partial/incomplete selection
+	_custom_finish_btn = Button.new()
+	_custom_finish_btn.name = "FinishPickingButton"
+	_custom_finish_btn.visible = false
+	_custom_finish_btn.text = "Finish Picking Cats (0/12, 0 ★)"
+	_custom_finish_btn.position = Vector2(28, 960)
+	_custom_finish_btn.size = Vector2(688, 92)
+	_custom_finish_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_custom_finish_btn, "amber", 34, 22)
+	_custom_finish_btn.pressed.connect(open_custom_picker)
+	add_child(_custom_finish_btn)
+
 	# Build the full-screen Custom Cat Picker overlay LAST so it is always topmost in GUI hit-testing!
 	custom_picker = CustomScenarioPicker.new()
 	custom_picker.name = "CustomScenarioPicker"
@@ -828,6 +841,8 @@ func open_how_to_play() -> void:
 func _on_copy_code_pressed() -> void:
 	if not is_instance_valid(_cat_code_edit):
 		return
+	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and not is_custom_selection_valid():
+		return
 	var code = _cat_code_edit.text.strip_edges()
 	if code.is_empty():
 		return
@@ -872,9 +887,9 @@ func open_custom_picker() -> void:
 		custom_picker.open_picker()
 		_update_custom_controls_state()
 
-func is_custom_selection_valid() -> bool:
+func _get_custom_counts() -> Dictionary:
 	if is_instance_valid(custom_picker):
-		return custom_picker.is_selection_valid()
+		return custom_picker.get_counts()
 	var n = 0
 	var s = 0
 	for k in custom_cat_keys:
@@ -882,9 +897,13 @@ func is_custom_selection_valid() -> bool:
 			s += 1
 		elif k in basic_cats:
 			n += 1
-	return n == GameConstants.CUSTOM_NORMAL_COUNT \
-		and s >= GameConstants.CUSTOM_MIN_STAR_COUNT \
-		and s <= GameConstants.CUSTOM_MAX_STAR_COUNT
+	return {"normal": n, "star": s}
+
+func is_custom_selection_valid() -> bool:
+	var c := _get_custom_counts()
+	return int(c["normal"]) == GameConstants.CUSTOM_NORMAL_COUNT \
+		and int(c["star"]) >= GameConstants.CUSTOM_MIN_STAR_COUNT \
+		and int(c["star"]) <= GameConstants.CUSTOM_MAX_STAR_COUNT
 
 func _on_custom_selection_changed(keys: Array[String]) -> void:
 	custom_cat_keys = keys.duplicate()
@@ -893,16 +912,18 @@ func _on_custom_selection_changed(keys: Array[String]) -> void:
 		_refresh_custom_preview()
 
 func _refresh_custom_preview() -> void:
-	var code = load_cat_list(custom_cat_keys) if not custom_cat_keys.is_empty() else ""
+	var raw_code = load_cat_list(custom_cat_keys) if not custom_cat_keys.is_empty() else ""
 	if custom_cat_keys.is_empty():
 		set_cats_available([])
+	var valid = is_custom_selection_valid()
+	var code = raw_code if valid else ""
 	selected_scenario_code = code
 	if is_instance_valid(_cat_code_edit) and _cat_code_edit.text != code:
 		_syncing_code_text = true
 		_cat_code_edit.text = code
 		_syncing_code_text = false
 	if is_instance_valid(custom_picker):
-		custom_picker.set_share_code(code if is_custom_selection_valid() else "")
+		custom_picker.set_share_code(code)
 	_update_custom_controls_state()
 
 func _layout_level_code_card(compact_in_stats: bool) -> void:
@@ -920,6 +941,7 @@ func _layout_level_code_card(compact_in_stats: bool) -> void:
 		if is_instance_valid(_cat_code_edit):
 			_cat_code_edit.position = Vector2(80, 8)
 			_cat_code_edit.size = Vector2(228, 46)
+			_cat_code_edit.placeholder_text = "Paste code..."
 			_cat_code_edit.add_theme_font_size_override("font_size", 21)
 		if is_instance_valid(_paste_code_btn):
 			_paste_code_btn.position = Vector2(316, 8)
@@ -941,6 +963,7 @@ func _layout_level_code_card(compact_in_stats: bool) -> void:
 		if is_instance_valid(_cat_code_edit):
 			_cat_code_edit.position = Vector2(172, 21)
 			_cat_code_edit.size = Vector2(310, 50)
+			_cat_code_edit.placeholder_text = "Paste Level Code..."
 			_cat_code_edit.add_theme_font_size_override("font_size", 23)
 		if is_instance_valid(_paste_code_btn):
 			_paste_code_btn.position = Vector2(492, 21)
@@ -997,6 +1020,8 @@ func _update_custom_controls_state() -> void:
 			_lb_tabs_container.visible = false
 		lb_tree.visible = false
 
+	var has_custom_cats = is_custom and not custom_cat_keys.is_empty()
+	var custom_partial = has_custom_cats and not custom_valid
 	var picker_open = is_instance_valid(custom_picker) and custom_picker.visible
 	if is_instance_valid(_custom_empty_prompt):
 		_custom_empty_prompt.visible = is_custom and custom_cat_keys.is_empty() and not picker_open
@@ -1004,16 +1029,24 @@ func _update_custom_controls_state() -> void:
 	if is_instance_valid(_level_code_card):
 		_level_code_card.visible = is_custom
 		if is_custom:
-			_layout_level_code_card(custom_valid)
+			_layout_level_code_card(has_custom_cats)
 
 	if is_instance_valid(_custom_actions_bar):
-		_custom_actions_bar.visible = custom_valid
+		_custom_actions_bar.visible = has_custom_cats
+
+	if is_instance_valid(_custom_finish_btn):
+		_custom_finish_btn.visible = custom_partial
+		if custom_partial:
+			var c := _get_custom_counts()
+			_custom_finish_btn.text = "Finish Picking Cats (%d/%d, %d ★)" % [
+				int(c["normal"]), GameConstants.CUSTOM_NORMAL_COUNT, int(c["star"])
+			]
 
 	if is_instance_valid(_copy_code_btn):
-		var has_code = is_custom and is_instance_valid(_cat_code_edit) and not _cat_code_edit.text.strip_edges().is_empty()
+		var has_valid_code = custom_valid and is_instance_valid(_cat_code_edit) and not _cat_code_edit.text.strip_edges().is_empty()
 		_copy_code_btn.visible = is_custom
-		_copy_code_btn.disabled = not has_code
-		_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if has_code else Control.CURSOR_ARROW
+		_copy_code_btn.disabled = not has_valid_code
+		_copy_code_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if has_valid_code else Control.CURSOR_ARROW
 
 	if is_custom:
 		var valid = is_custom_selection_valid()
@@ -1459,16 +1492,19 @@ func get_cats_from_code(code): # -> Array[Cat]:
 	if selected_cats.is_empty():
 		return
 	var canonical = encode_short_bitmask(bitmask)
-	selected_scenario_code = canonical
 	selected_is_random = false
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
 		custom_cat_keys = selected_cats.duplicate()
 		if is_instance_valid(custom_picker):
 			custom_picker.set_selected_keys(custom_cat_keys)
-			custom_picker.set_share_code(canonical if is_custom_selection_valid() else "")
+		var valid = is_custom_selection_valid()
+		selected_scenario_code = canonical if valid else ""
+		if is_instance_valid(custom_picker):
+			custom_picker.set_share_code(selected_scenario_code)
 		load_cat_list(selected_cats)
 		_update_custom_controls_state()
 		return
+	selected_scenario_code = canonical
 	load_cat_list(selected_cats)
 
 
@@ -1498,7 +1534,19 @@ func _on_text_edit_text_changed() -> void:
 	if _syncing_code_text:
 		return
 	if is_instance_valid(_cat_code_edit):
-		get_cats_from_code(_cat_code_edit.text)
+		var trimmed = _cat_code_edit.text.strip_edges()
+		if trimmed.is_empty():
+			if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and not custom_cat_keys.is_empty():
+				custom_cat_keys.clear()
+				selected_is_random = false
+				selected_scenario_code = ""
+				if is_instance_valid(custom_picker):
+					custom_picker.set_selected_keys(custom_cat_keys)
+					custom_picker.set_share_code("")
+				set_cats_available([])
+				_update_custom_controls_state()
+			return
+		get_cats_from_code(trimmed)
 
 
 func _on_text_edit_text_set() -> void:

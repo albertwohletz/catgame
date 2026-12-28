@@ -1,6 +1,7 @@
 extends "res://tests/test_suite.gd"
 
 const HouseScene = preload("res://house.tscn")
+const GameConstants = preload("res://game_constants.gd")
 const CatLinkEffect = preload("res://cat_link_effect.gd")
 const CatAbilityEffects = preload("res://cat_ability_effects.gd")
 const CatExtraEffects = preload("res://cat_extra_effects.gd")
@@ -50,6 +51,7 @@ func get_tests() -> Array[String]:
 		"test_tnr_cat_permanently_removes_quiet_cat_and_respects_restrictions",
 		"test_cat_al_gaib_peek_and_bamboozle_cat_mechanics",
 		"test_librarian_cat_pop_penalty_excludes_already_silenced_and_unshaken_maracas",
+		"test_house_wall_color_presets_wheel_and_persistence",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -2249,4 +2251,73 @@ func test_librarian_cat_pop_penalty_excludes_already_silenced_and_unshaken_marac
 	await tree.create_timer(house.score_animation_delay * 2 + 0.08).timeout
 	assert_eq(lib1.popularity, 2, "lib1 Pop restores to 2 after cleanup")
 	assert_eq(copy.popularity, 3, "CopyCat Pop restores to 3 after cleanup")
+	await free_node(house)
+
+func test_house_wall_color_presets_wheel_and_persistence() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+
+	# Reset to default Soft Sage Green (#8CA98C) and verify constants + normalization
+	assert_eq(GameConstants.DEFAULT_WALL_COLOR, "#8CA98C", "Default wall color must be Soft Sage Green")
+	assert_eq(GameConstants.WALL_COLOR_PRESETS.size(), 20, "Must expose exactly 20 curated wall color presets")
+	assert_eq(GameConstants.normalize_wall_color("526980"), "#526980")
+	assert_eq(GameConstants.normalize_wall_color("not-a-color"), "#8CA98C")
+	assert_eq(GameConstants.get_wall_color_preset_name("#8CA98C"), "Soft Sage Green")
+	assert_eq(GameConstants.get_wall_color_preset_name("#123456"), "Custom")
+
+	var house = _spawn_house([load_cat_copy("chill_cat")], 5)
+	await wait_frames(1)
+
+	# 1. Verify 2-layer house background and default Soft Sage Green tint
+	var bg: Sprite2D = house.get_node_or_null("Background")
+	assert_not_null(bg, "Background Sprite2D must exist")
+	assert_not_null(bg.get_node_or_null("RoomForeground"), "RoomForeground layer must exist")
+	assert_eq("#" + bg.self_modulate.to_html(false).to_upper(), "#8CA98C", "Default wall tint must be Soft Sage Green")
+
+	# 2. Verify all 20 preset buttons exist inside Settings and clicking one tints wall + persists + syncs DB
+	var presets_grid = house.get_node_or_null("Settings/WallColorPresets")
+	assert_not_null(presets_grid, "Settings must contain WallColorPresets grid")
+	assert_eq(presets_grid.get_child_count(), 20, "WallColorPresets grid must contain 20 swatch buttons")
+
+	var navy_btn: Button = presets_grid.get_node_or_null("Swatch_526980")
+	assert_not_null(navy_btn, "Deep Slate Navy preset button must exist")
+	navy_btn.pressed.emit()
+	assert_eq(sm.get_wall_color(), "#526980", "Clicking preset updates SaveManager wall color")
+	assert_eq("#" + bg.self_modulate.to_html(false).to_upper(), "#526980", "Clicking preset updates Background self_modulate")
+	assert_eq(navy_btn.text, "✓", "Active preset shows checkmark")
+	assert_contains(house.get_node("Settings/WallColorValueLabel").text, "Deep Slate Navy")
+	assert_true("#526980" in bc.synced_wall_colors, "Selecting a preset syncs wall color to BackendClient")
+
+	# 3. Verify Color Wheel toggle + custom hex selection updates wall live and flushes on close
+	var wheel_btn: Button = house.get_node_or_null("Settings/ColorWheelButton")
+	var wheel_panel: Panel = house.get_node_or_null("WallColorWheelPanel")
+	var picker: ColorPicker = house.get_node_or_null("WallColorWheelPanel/WallColorPicker")
+	assert_not_null(wheel_btn)
+	assert_not_null(wheel_panel)
+	assert_not_null(picker)
+	assert_false(wheel_panel.visible, "Color wheel starts closed")
+	wheel_btn.button_pressed = true
+	assert_true(wheel_panel.visible, "Toggling ColorWheelButton opens floating Color Wheel")
+
+	picker.color = Color.html("#AB45CD")
+	picker.color_changed.emit(picker.color)
+	assert_eq(sm.get_wall_color(), "#AB45CD", "Custom color wheel selection persists in SaveManager")
+	assert_eq("#" + bg.self_modulate.to_html(false).to_upper(), "#AB45CD", "Custom color updates wall live")
+	assert_contains(house.get_node("Settings/WallColorValueLabel").text, "Custom (#AB45CD)")
+
+	# 4. Closing Settings hides Color Wheel & flushes custom color to backend; Reset restores Soft Sage Green
+	house._on_exit_settings_pressed()
+	assert_false(wheel_panel.visible, "Closing Settings closes Color Wheel popup")
+	assert_true("#AB45CD" in bc.synced_wall_colors, "Closing Settings flushes custom wall color to BackendClient")
+	var reset_btn: Button = house.get_node("Settings/WallColorResetButton")
+	reset_btn.pressed.emit()
+	assert_eq(sm.get_wall_color(), "#8CA98C", "Reset restores Soft Sage Green")
+
+	# 5. Remote stats restore updates live house wall via wall_color_changed signal
+	sm.apply_remote_stats({"wall_color": "#C4846F"}, false)
+	assert_eq(sm.get_wall_color(), "#C4846F", "apply_remote_stats restores valid remote wall_color")
+	assert_eq("#" + bg.self_modulate.to_html(false).to_upper(), "#C4846F", "Live house listens to wall_color_changed signal")
+
 	await free_node(house)

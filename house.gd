@@ -56,6 +56,16 @@ var _restart_btn : Button = null
 var _exit_scenarios_btn : Button = null
 var _mute_btn : Button = null
 var _vol_slider : HSlider = null
+var _wall_color_label : Label = null
+var _wall_color_preview : Panel = null
+var _wall_swatch_buttons : Dictionary = {}
+var _wall_color_wheel_btn : Button = null
+var _wall_color_reset_btn : Button = null
+var _wall_color_wheel_panel : Panel = null
+var _wall_color_picker : ColorPicker = null
+var _wall_color_sync_timer : Timer = null
+var _wall_color_dirty_for_backend : bool = false
+var _updating_wall_color_ui : bool = false
 var _ui_was_visible_before_shop : bool = true
 
 var cats_inside : Array[Cat]
@@ -1225,8 +1235,14 @@ func _ready():
 	_setup_targeting_overlay()
 	_setup_cancel_targeting_button()
 	_setup_settings_controls()
+	_setup_house_background()
 	refresh_ui()
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
+
+func _exit_tree() -> void:
+	_flush_wall_color_to_backend()
+	if has_node("/root/SaveManager") and SaveManager.wall_color_changed.is_connected(_on_saved_wall_color_changed):
+		SaveManager.wall_color_changed.disconnect(_on_saved_wall_color_changed)
 
 func _get_end_day_font_size(desktop_size: int = 34) -> int:
 	return 50 if UIStyle.is_mobile_web() else desktop_size
@@ -1457,24 +1473,130 @@ func _reset_run_control_confirmations() -> void:
 	if is_instance_valid(_exit_scenarios_btn):
 		_exit_scenarios_btn.text = "Back to Scenarios"
 
+func _setup_house_background() -> void:
+	var saved_hex: String = SaveManager.get_wall_color()
+	apply_wall_color(saved_hex)
+	if not SaveManager.wall_color_changed.is_connected(_on_saved_wall_color_changed):
+		SaveManager.wall_color_changed.connect(_on_saved_wall_color_changed)
+
+func _on_saved_wall_color_changed(hex: String) -> void:
+	apply_wall_color(hex)
+
+func apply_wall_color(raw_hex: String) -> void:
+	var hex: String = GameConstants.normalize_wall_color(raw_hex)
+	var col: Color = Color.html(hex)
+	var bg_node = get_node_or_null("Background")
+	if bg_node != null:
+		bg_node.self_modulate = col
+	_refresh_wall_color_ui(hex, col)
+
+func _make_swatch_style(col: Color, active: bool, hovered: bool = false) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = col
+	s.set_corner_radius_all(11)
+	if active:
+		s.border_color = UIStyle.WOOD_DARK
+		s.set_border_width_all(4)
+		s.shadow_color = Color(0.18, 0.10, 0.04, 0.35)
+		s.shadow_size = 5
+		s.shadow_offset = Vector2(0, 2)
+	elif hovered:
+		s.border_color = UIStyle.WOOD_BORDER
+		s.set_border_width_all(3)
+		s.shadow_color = Color(0.18, 0.10, 0.04, 0.22)
+		s.shadow_size = 4
+		s.shadow_offset = Vector2(0, 2)
+	else:
+		s.border_color = Color(0.30, 0.18, 0.10, 0.45)
+		s.set_border_width_all(2)
+	return s
+
+func _refresh_wall_color_ui(hex: String, col: Color) -> void:
+	var preset_name: String = GameConstants.get_wall_color_preset_name(hex)
+	if is_instance_valid(_wall_color_label):
+		_wall_color_label.text = "%s (%s)" % [preset_name, hex]
+	if is_instance_valid(_wall_color_preview):
+		_wall_color_preview.add_theme_stylebox_override("panel", _make_swatch_style(col, false, false))
+	var is_default := hex == GameConstants.DEFAULT_WALL_COLOR
+	if is_instance_valid(_wall_color_reset_btn):
+		_wall_color_reset_btn.disabled = is_default
+	for preset_hex in _wall_swatch_buttons.keys():
+		var btn: Button = _wall_swatch_buttons[preset_hex]
+		if not is_instance_valid(btn):
+			continue
+		var p_col := Color.html(str(preset_hex))
+		var is_active := str(preset_hex).to_upper() == hex
+		btn.add_theme_stylebox_override("normal", _make_swatch_style(p_col, is_active, false))
+		btn.add_theme_stylebox_override("hover", _make_swatch_style(p_col, is_active, true))
+		btn.add_theme_stylebox_override("pressed", _make_swatch_style(p_col.darkened(0.08), is_active, true))
+		btn.add_theme_stylebox_override("focus", _make_swatch_style(p_col, is_active, true))
+		btn.text = "✓" if is_active else ""
+		var lum := 0.2126 * p_col.r + 0.7152 * p_col.g + 0.0722 * p_col.b
+		btn.add_theme_color_override("font_color", UIStyle.WOOD_DARK if lum > 0.62 else Color.WHITE)
+		btn.add_theme_color_override("font_hover_color", UIStyle.WOOD_DARK if lum > 0.62 else Color.WHITE)
+		btn.add_theme_color_override("font_pressed_color", UIStyle.WOOD_DARK if lum > 0.62 else Color.WHITE)
+		btn.add_theme_color_override("font_outline_color", Color.WHITE if lum > 0.62 else Color(0.15, 0.09, 0.05, 0.85))
+		btn.add_theme_constant_override("outline_size", 3)
+	if is_instance_valid(_wall_color_picker):
+		_updating_wall_color_ui = true
+		_wall_color_picker.color = col
+		_updating_wall_color_ui = false
+
+func _select_preset_wall_color(hex: String) -> void:
+	_wall_color_dirty_for_backend = false
+	if is_instance_valid(_wall_color_sync_timer):
+		_wall_color_sync_timer.stop()
+	var norm: String = SaveManager.set_wall_color(hex, true)
+	apply_wall_color(norm)
+
+func _on_wall_color_picker_changed(col: Color) -> void:
+	if _updating_wall_color_ui:
+		return
+	var norm: String = SaveManager.set_wall_color(col, false)
+	apply_wall_color(norm)
+	_wall_color_dirty_for_backend = true
+	if is_instance_valid(_wall_color_sync_timer):
+		_wall_color_sync_timer.start()
+
+func _flush_wall_color_to_backend() -> void:
+	if not _wall_color_dirty_for_backend:
+		return
+	_wall_color_dirty_for_backend = false
+	if is_instance_valid(_wall_color_sync_timer):
+		_wall_color_sync_timer.stop()
+	if has_node("/root/SaveManager") and SaveManager.has_method("sync_wall_color_to_backend"):
+		SaveManager.sync_wall_color_to_backend()
+
 func _setup_settings_controls() -> void:
 	var settings_panel: Control = get_node_or_null("Settings")
 	if settings_panel == null:
 		return
 	settings_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 14, 0, 0))
-	settings_panel.position.y = 228.0
-	settings_panel.size.y = 608.0
+	settings_panel.position = Vector2(520.0, 178.0)
+	settings_panel.size = Vector2(880.0, 724.0)
+
+	var title_lbl = settings_panel.get_node_or_null("Label")
+	if title_lbl is Label:
+		title_lbl.position = Vector2(24, 14)
+		title_lbl.size = Vector2(832, 66)
 
 	var divider = ColorRect.new()
-	divider.position = Vector2(36, 108)
-	divider.size = Vector2(728, 3)
+	divider.position = Vector2(36, 86)
+	divider.size = Vector2(808, 3)
 	divider.color = Color(0.48, 0.29, 0.16, 0.28)
 	settings_panel.add_child(divider)
 
 	# Restore persisted Meow Frequency immediately so it doesn't reset each day
 	var saved_freq: float = SaveManager.get_meow_freq()
+	var meow_lbl = settings_panel.get_node_or_null("Label2")
+	if meow_lbl is Label:
+		meow_lbl.position = Vector2(52, 100)
+		meow_lbl.size = Vector2(368, 48)
+		meow_lbl.add_theme_font_size_override("font_size", 32)
 	var meow_slider = settings_panel.get_node_or_null("MeowFreq")
 	if meow_slider is HSlider:
+		meow_slider.position = Vector2(468, 108)
+		meow_slider.size = Vector2(360, 34)
 		meow_slider.set_value_no_signal(saved_freq)
 	if has_node("MeowPlayer"):
 		$MeowPlayer.meow_delay = SaveManager.get_meow_delay(saved_freq)
@@ -1482,16 +1604,16 @@ func _setup_settings_controls() -> void:
 	var exit_btn: Button = settings_panel.get_node_or_null("ExitSettings")
 	if exit_btn:
 		UIStyle.style_button(exit_btn, "green", 30, 16)
-		exit_btn.position = Vector2(592, 518)
-		exit_btn.size = Vector2(160, 62)
+		exit_btn.position = Vector2(668, 642)
+		exit_btn.size = Vector2(160, 58)
 
 	var vol_label = Label.new()
 	vol_label.text = "Master Volume"
-	vol_label.position = Vector2(52, 246)
-	vol_label.size = Vector2(368, 52)
+	vol_label.position = Vector2(52, 160)
+	vol_label.size = Vector2(368, 48)
 	vol_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	vol_label.add_theme_color_override("font_color", UIStyle.INK_DARK)
-	vol_label.add_theme_font_size_override("font_size", 34)
+	vol_label.add_theme_font_size_override("font_size", 32)
 	settings_panel.add_child(vol_label)
 
 	_vol_slider = HSlider.new()
@@ -1500,8 +1622,8 @@ func _setup_settings_controls() -> void:
 	_vol_slider.max_value = 1.0
 	_vol_slider.step = 0.05
 	_vol_slider.value = 0.0 if SaveManager.is_audio_muted() else SaveManager.get_master_volume()
-	_vol_slider.position = Vector2(448, 256)
-	_vol_slider.size = Vector2(220, 32)
+	_vol_slider.position = Vector2(468, 170)
+	_vol_slider.size = Vector2(284, 32)
 	_vol_slider.value_changed.connect(set_master_volume)
 	settings_panel.add_child(_vol_slider)
 
@@ -1517,35 +1639,184 @@ func _setup_settings_controls() -> void:
 	_mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
 	_mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	_mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
-	_mute_btn.position = Vector2(684, 244)
-	_mute_btn.size = Vector2(60, 52)
+	_mute_btn.position = Vector2(768, 158)
+	_mute_btn.size = Vector2(60, 50)
 	_mute_btn.toggled.connect(func(pressed: bool):
 		set_audio_muted(pressed)
 		_mute_btn.icon = tex_off if pressed else tex_on
 	)
 	settings_panel.add_child(_mute_btn)
 
+	# --- House Wall Color Section (20 curated presets + live Color Wheel) ---
+	var wall_divider = ColorRect.new()
+	wall_divider.position = Vector2(36, 224)
+	wall_divider.size = Vector2(808, 3)
+	wall_divider.color = Color(0.48, 0.29, 0.16, 0.22)
+	settings_panel.add_child(wall_divider)
+
+	var wall_title = Label.new()
+	wall_title.name = "WallColorHeading"
+	wall_title.text = "House Wall Color"
+	wall_title.position = Vector2(52, 238)
+	wall_title.size = Vector2(320, 44)
+	wall_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	wall_title.add_theme_color_override("font_color", UIStyle.INK_DARK)
+	wall_title.add_theme_font_size_override("font_size", 30)
+	settings_panel.add_child(wall_title)
+
+	_wall_color_preview = Panel.new()
+	_wall_color_preview.name = "WallColorPreview"
+	_wall_color_preview.position = Vector2(52, 290)
+	_wall_color_preview.size = Vector2(28, 28)
+	settings_panel.add_child(_wall_color_preview)
+
+	_wall_color_label = Label.new()
+	_wall_color_label.name = "WallColorValueLabel"
+	_wall_color_label.position = Vector2(90, 286)
+	_wall_color_label.size = Vector2(410, 34)
+	_wall_color_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_wall_color_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_wall_color_label.add_theme_font_size_override("font_size", 22)
+	settings_panel.add_child(_wall_color_label)
+
+	_wall_color_wheel_btn = Button.new()
+	_wall_color_wheel_btn.name = "ColorWheelButton"
+	_wall_color_wheel_btn.text = "Color Wheel"
+	_wall_color_wheel_btn.toggle_mode = true
+	_wall_color_wheel_btn.position = Vector2(516, 244)
+	_wall_color_wheel_btn.size = Vector2(194, 48)
+	_wall_color_wheel_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_wall_color_wheel_btn, "amber", 23, 14)
+	_wall_color_wheel_btn.toggled.connect(func(open: bool):
+		if is_instance_valid(_wall_color_wheel_panel):
+			_wall_color_wheel_panel.visible = open
+		if not open:
+			_flush_wall_color_to_backend()
+	)
+	settings_panel.add_child(_wall_color_wheel_btn)
+
+	_wall_color_reset_btn = Button.new()
+	_wall_color_reset_btn.name = "WallColorResetButton"
+	_wall_color_reset_btn.text = "Reset"
+	_wall_color_reset_btn.position = Vector2(722, 244)
+	_wall_color_reset_btn.size = Vector2(106, 48)
+	_wall_color_reset_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_wall_color_reset_btn, "cream", 22, 14)
+	_wall_color_reset_btn.pressed.connect(func():
+		_select_preset_wall_color(GameConstants.DEFAULT_WALL_COLOR)
+	)
+	settings_panel.add_child(_wall_color_reset_btn)
+
+	var preset_grid = GridContainer.new()
+	preset_grid.name = "WallColorPresets"
+	preset_grid.columns = 10
+	preset_grid.position = Vector2(52, 334)
+	preset_grid.size = Vector2(776, 128)
+	preset_grid.add_theme_constant_override("h_separation", 12)
+	preset_grid.add_theme_constant_override("v_separation", 12)
+	settings_panel.add_child(preset_grid)
+
+	_wall_swatch_buttons.clear()
+	for preset in GameConstants.WALL_COLOR_PRESETS:
+		var p_name: String = str(preset["name"])
+		var p_hex: String = str(preset["hex"]).to_upper()
+		var sw := Button.new()
+		sw.name = "Swatch_" + p_hex.substr(1)
+		sw.custom_minimum_size = Vector2(66, 54)
+		sw.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		sw.tooltip_text = "%s (%s)" % [p_name, p_hex]
+		sw.add_theme_font_size_override("font_size", 26)
+		sw.pressed.connect(_select_preset_wall_color.bind(p_hex))
+		preset_grid.add_child(sw)
+		_wall_swatch_buttons[p_hex] = sw
+
+	# Floating Color Wheel popup beside Settings so the live house wall remains visible while scrubbing
+	_wall_color_wheel_panel = Panel.new()
+	_wall_color_wheel_panel.name = "WallColorWheelPanel"
+	_wall_color_wheel_panel.visible = false
+	_wall_color_wheel_panel.z_index = 1510
+	_wall_color_wheel_panel.position = Vector2(1418, 224)
+	_wall_color_wheel_panel.size = Vector2(372, 466)
+	_wall_color_wheel_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 20, 4, 14, 0, 0))
+	add_child(_wall_color_wheel_panel)
+
+	var wheel_title = Label.new()
+	wheel_title.text = "Custom Wall Color"
+	wheel_title.position = Vector2(16, 14)
+	wheel_title.size = Vector2(340, 40)
+	wheel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wheel_title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	wheel_title.add_theme_font_size_override("font_size", 28)
+	_wall_color_wheel_panel.add_child(wheel_title)
+
+	_wall_color_picker = ColorPicker.new()
+	_wall_color_picker.name = "WallColorPicker"
+	_wall_color_picker.position = Vector2(20, 60)
+	_wall_color_picker.size = Vector2(332, 336)
+	_wall_color_picker.picker_shape = ColorPicker.SHAPE_HSV_WHEEL
+	_wall_color_picker.edit_alpha = false
+	_wall_color_picker.sliders_visible = false
+	_wall_color_picker.color_modes_visible = false
+	_wall_color_picker.presets_visible = false
+	_wall_color_picker.sampler_visible = false
+	_wall_color_picker.can_add_swatches = false
+	_wall_color_picker.hex_visible = true
+	_wall_color_picker.deferred_mode = false
+	var picker_theme := Theme.new()
+	picker_theme.set_color("font_color", "Label", UIStyle.INK_DARK)
+	picker_theme.set_color("font_color", "LineEdit", UIStyle.INK_DARK)
+	picker_theme.set_color("caret_color", "LineEdit", UIStyle.WOOD_DARK)
+	picker_theme.set_color("selection_color", "LineEdit", Color("#F0A52B", 0.35))
+	var hex_box := UIStyle.make_panel_style(Color.WHITE, UIStyle.WOOD_BORDER, 8, 2, 0, 10, 4)
+	picker_theme.set_stylebox("normal", "LineEdit", hex_box)
+	picker_theme.set_stylebox("focus", "LineEdit", UIStyle.make_panel_style(Color.WHITE, UIStyle.BTN_AMBER, 8, 2, 0, 10, 4))
+	_wall_color_picker.theme = picker_theme
+	_wall_color_picker.color = SaveManager.get_wall_color_obj()
+	_wall_color_picker.color_changed.connect(_on_wall_color_picker_changed)
+	_wall_color_wheel_panel.add_child(_wall_color_picker)
+
+	var wheel_done = Button.new()
+	wheel_done.name = "CloseWheelButton"
+	wheel_done.text = "Done"
+	wheel_done.position = Vector2(116, 404)
+	wheel_done.size = Vector2(140, 48)
+	wheel_done.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(wheel_done, "green", 24, 14)
+	wheel_done.pressed.connect(func():
+		_wall_color_wheel_panel.visible = false
+		if is_instance_valid(_wall_color_wheel_btn):
+			_wall_color_wheel_btn.set_pressed_no_signal(false)
+		_flush_wall_color_to_backend()
+	)
+	_wall_color_wheel_panel.add_child(wheel_done)
+
+	_wall_color_sync_timer = Timer.new()
+	_wall_color_sync_timer.one_shot = true
+	_wall_color_sync_timer.wait_time = 0.65
+	_wall_color_sync_timer.timeout.connect(_flush_wall_color_to_backend)
+	add_child(_wall_color_sync_timer)
+
+	var controls_divider = ColorRect.new()
+	controls_divider.position = Vector2(36, 480)
+	controls_divider.size = Vector2(808, 3)
+	controls_divider.color = Color(0.48, 0.29, 0.16, 0.22)
+	settings_panel.add_child(controls_divider)
+
 	var controls_label = Label.new()
 	controls_label.name = "ControlsHint"
 	controls_label.text = "Space: Next Cat  ·  Enter: End Day  ·  Esc / Right-Click: Cancel"
-	controls_label.position = Vector2(36, 336)
-	controls_label.size = Vector2(728, 38)
+	controls_label.position = Vector2(36, 496)
+	controls_label.size = Vector2(808, 36)
 	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	controls_label.add_theme_font_size_override("font_size", 21)
 	settings_panel.add_child(controls_label)
 
-	var run_divider = ColorRect.new()
-	run_divider.position = Vector2(36, 394)
-	run_divider.size = Vector2(728, 3)
-	run_divider.color = Color(0.48, 0.29, 0.16, 0.22)
-	settings_panel.add_child(run_divider)
-
 	_restart_btn = Button.new()
 	_restart_btn.name = "RestartRunButton"
 	_restart_btn.text = "Restart Run"
-	_restart_btn.position = Vector2(48, 418)
-	_restart_btn.size = Vector2(334, 68)
+	_restart_btn.position = Vector2(52, 548)
+	_restart_btn.size = Vector2(372, 66)
 	_restart_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_restart_btn, "amber", 28, 16)
 	_restart_btn.pressed.connect(func():
@@ -1557,7 +1828,7 @@ func _setup_settings_controls() -> void:
 				_exit_scenarios_btn.text = "Back to Scenarios"
 		else:
 			_reset_run_control_confirmations()
-			$Settings.hide()
+			_on_exit_settings_pressed()
 			emit_signal("restart_run")
 	)
 	settings_panel.add_child(_restart_btn)
@@ -1565,8 +1836,8 @@ func _setup_settings_controls() -> void:
 	_exit_scenarios_btn = Button.new()
 	_exit_scenarios_btn.name = "BackToScenariosButton"
 	_exit_scenarios_btn.text = "Back to Scenarios"
-	_exit_scenarios_btn.position = Vector2(418, 418)
-	_exit_scenarios_btn.size = Vector2(334, 68)
+	_exit_scenarios_btn.position = Vector2(456, 548)
+	_exit_scenarios_btn.size = Vector2(372, 66)
 	_exit_scenarios_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_exit_scenarios_btn, "coral", 28, 16)
 	_exit_scenarios_btn.pressed.connect(func():
@@ -1578,7 +1849,7 @@ func _setup_settings_controls() -> void:
 				_restart_btn.text = "Restart Run"
 		else:
 			_reset_run_control_confirmations()
-			$Settings.hide()
+			_on_exit_settings_pressed()
 			emit_signal("return_to_scenarios")
 	)
 	settings_panel.add_child(_exit_scenarios_btn)
@@ -2152,6 +2423,11 @@ func _on_settings_button_pressed() -> void:
 
 func _on_exit_settings_pressed() -> void:
 	_reset_run_control_confirmations()
+	if is_instance_valid(_wall_color_wheel_panel):
+		_wall_color_wheel_panel.visible = false
+	if is_instance_valid(_wall_color_wheel_btn):
+		_wall_color_wheel_btn.set_pressed_no_signal(false)
+	_flush_wall_color_to_backend()
 	$Settings.hide()
 
 

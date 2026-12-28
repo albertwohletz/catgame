@@ -22,6 +22,8 @@ from app.schemas import (
     PRESET_SCENARIO_IDS,
     SCENARIO_NAMES,
     canonicalize_scenario_code,
+    sanitize_wall_color,
+    wall_color_label,
 )
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -1038,10 +1040,14 @@ def admin_list_players(
 
     needle = q.strip().lower()
     items = []
+    wall_color_counts: Counter = Counter()
     for p in players:
+        wc = sanitize_wall_color(p.wall_color or "")
+        if wc:
+            wall_color_counts[wc] += 1
         if needle:
             haystack = " ".join(
-                [p.display_name or "", p.cat_name or "", p.recovery_code or "", str(p.id)]
+                [p.display_name or "", p.cat_name or "", p.recovery_code or "", wc, wall_color_label(wc), str(p.id)]
             ).lower()
             if needle not in haystack:
                 continue
@@ -1052,6 +1058,8 @@ def admin_list_players(
                 "player_id": str(p.id),
                 "display_name": p.display_name or "(Anonymous)",
                 "cat_name": p.cat_name or "",
+                "wall_color": wc,
+                "wall_color_name": wall_color_label(wc),
                 "recovery_code": p.recovery_code or "(not stored)",
                 "total_runs": st["total"],
                 "wins": st["won"],
@@ -1064,7 +1072,15 @@ def admin_list_players(
         if len(items) >= limit:
             break
 
-    return {"players": items, "total_matched": len(items)}
+    wall_color_summary = [
+        {"hex": hex_val, "name": wall_color_label(hex_val), "players": int(cnt)}
+        for hex_val, cnt in sorted(wall_color_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    ]
+    return {
+        "players": items,
+        "total_matched": len(items),
+        "wall_color_summary": wall_color_summary,
+    }
 
 
 @router.get("/api/runs")
