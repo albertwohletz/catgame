@@ -788,16 +788,29 @@ func get_end_badges(won: bool, max_count: int = 3) -> Array[Dictionary]:
 	var rare: Array[Dictionary] = eval["rare"]
 	var challenges: Array[Dictionary] = eval["challenges"]
 	var out: Array[Dictionary] = []
+	var unlimited: bool = max_count <= 0
+	var top_limit: int = 3 if unlimited else max_count
 	# Completed challenges always earn a featured spot first
-	if not challenges.is_empty() and max_count > 0:
+	if not challenges.is_empty() and top_limit > 0:
 		out.append(challenges[0])
 	var has_fastest: bool = not out.is_empty() and str(out[0].get("id", "")) == "fastest_in_west"
 	for item in rare:
-		if out.size() >= max_count:
+		if out.size() >= top_limit:
 			break
 		if has_fastest and str(item.get("id", "")) == "speedrunner":
 			continue
 		out.append(item)
+	if unlimited or out.size() < max_count:
+		var used_ids: Dictionary = {}
+		for existing in out:
+			used_ids[str(existing.get("id", ""))] = true
+		for item in challenges + rare:
+			if not unlimited and out.size() >= max_count:
+				break
+			var bid: String = str(item.get("id", ""))
+			if not used_ids.has(bid):
+				used_ids[bid] = true
+				out.append(item)
 	return out
 
 func get_all_earned_badge_ids(won: bool) -> Array[String]:
@@ -1253,14 +1266,19 @@ func get_highlights(max_count: int = 3) -> Array[Dictionary]:
 
 func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
 	# Completed Challenges always feature first in Run Highlights (in gold with sparkles!).
-	# Up to 2 slots total go to Challenges + Badges (at most 1 Challenge so a top rare Badge and
-	# at least 1 deduplicated Stat Highlight still shine alongside it).
+	# Top 3 slots keep the exact priority ranking: up to 2 slots for top Challenge + top rare Badge,
+	# followed by deduplicated Stat Highlight(s). When max_count <= 0 (or > 3), all remaining
+	# earned Challenges and Badges are appended in priority order below the top 3 so players can
+	# scroll down to see every badge earned on the run.
 	var eval = _evaluate_end_badges(true)
 	var rare: Array[Dictionary] = eval["rare"]
 	var challenges: Array[Dictionary] = eval["challenges"]
 
+	var unlimited: bool = max_count <= 0
+	var top_limit: int = 3 if unlimited else mini(3, max_count)
+
 	var chosen_badges: Array[Dictionary] = []
-	var max_badges: int = mini(2, max_count)
+	var max_badges: int = mini(2, top_limit)
 	var has_fastest: bool = false
 	if not challenges.is_empty() and max_badges > 0:
 		chosen_badges.append(challenges[0])
@@ -1292,19 +1310,31 @@ func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for b in chosen_badges:
 		out.append(b)
-	var remaining: int = max_count - out.size()
-	if remaining > 0:
-		for st in get_stat_highlights(remaining, suppress):
+	var remaining_top: int = top_limit - out.size()
+	if remaining_top > 0:
+		for st in get_stat_highlights(remaining_top, suppress):
 			out.append(st)
-	# If still room (e.g. a passive win with no stat highlights), allow extra earned challenges/badges to fill cleanly
-	if out.size() < max_count:
-		var used_ids: Dictionary = {}
-		for existing in out:
-			used_ids[str(existing.get("id", ""))] = true
-		if has_fastest:
-			used_ids["speedrunner"] = true
+
+	var used_ids: Dictionary = {}
+	for existing in out:
+		used_ids[str(existing.get("id", ""))] = true
+
+	# If still room in the top 3 (e.g. a passive win with no stat highlights), fill cleanly
+	if out.size() < top_limit:
 		for b in challenges + rare:
-			if out.size() >= max_count:
+			if out.size() >= top_limit:
+				break
+			var bid = str(b.get("id", ""))
+			if has_fastest and bid == "speedrunner":
+				continue
+			if not used_ids.has(bid):
+				used_ids[bid] = true
+				out.append(b)
+
+	# Append all remaining earned Challenges (first) and Rare Badges in priority order
+	if unlimited or out.size() < max_count:
+		for b in challenges + rare:
+			if not unlimited and out.size() >= max_count:
 				break
 			var bid = str(b.get("id", ""))
 			if not used_ids.has(bid):
@@ -1386,7 +1416,7 @@ func to_backend_summary_dict(won: bool = true) -> Dictionary:
 			"copies": int(cash_mvp_raw.get("copies", 0)),
 		}
 
-	var raw_highlights: Array[Dictionary] = get_victory_highlights(3) if won else get_end_badges(false, 3)
+	var raw_highlights: Array[Dictionary] = get_victory_highlights(0) if won else get_end_badges(false, 0)
 	var highlights_out: Array[Dictionary] = []
 	for item in raw_highlights:
 		var cat_obj = item.get("cat", null)

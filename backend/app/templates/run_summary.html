@@ -620,11 +620,66 @@
       margin: 2px 0 -4px 2px;
     }
 
+    .side-section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 2px 2px -4px 2px;
+    }
+
+    .side-section-header .side-section-label {
+      margin: 0;
+    }
+
+    .side-section-hint {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      opacity: 0.85;
+    }
+
     /* MVP & Highlight Cards */
     .card-stack {
       display: flex;
       flex-direction: column;
       gap: 8px;
+    }
+
+    .highlights-scroll {
+      max-height: 256px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 2px 6px 2px 0;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+      .highlights-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(122, 75, 42, 0.48) rgba(122, 75, 42, 0.12);
+      }
+    }
+
+    .highlights-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .highlights-scroll::-webkit-scrollbar-track {
+      background: rgba(122, 75, 42, 0.12);
+      border-radius: 999px;
+    }
+
+    .highlights-scroll::-webkit-scrollbar-thumb {
+      background: rgba(122, 75, 42, 0.48);
+      border-radius: 999px;
+    }
+
+    .highlights-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(122, 75, 42, 0.72);
+    }
+
+    .highlights-scroll .accent-card {
+      flex-shrink: 0;
     }
 
     .accent-card {
@@ -875,30 +930,37 @@
       font-size: 0.78rem;
     }
 
-    .badges-strip {
+    .badges-full-stack {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    .badge-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      border: 2px solid rgba(122, 75, 42, 0.35);
-      background: #FFF7E8;
-      color: var(--wood-dark);
-      cursor: pointer;
+    .badges-full-stack .accent-card {
+      padding: 10px 14px;
+      gap: 12px;
     }
 
-    .badge-chip.challenge {
-      background: linear-gradient(135deg, #FFF7CF, #FFE47A);
-      border-color: #C88400;
-      color: #6B3B00;
+    .badges-full-stack .portrait-tile {
+      width: 50px;
+      height: 50px;
+      font-size: 1rem;
+    }
+
+    .badges-full-stack .accent-name {
+      font-size: 1.02rem;
+    }
+
+    .badges-full-stack .accent-sub {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: unset;
+      line-height: 1.32;
+      margin-top: 2px;
+    }
+
+    .badges-full-stack .accent-val.hi-val {
+      font-size: 0.98rem;
     }
 
     /* Floating Cream & Wood Tooltip (matches CatTooltip in-game) */
@@ -1152,14 +1214,22 @@
       const pad = 12;
 
       let left = preferLeft ? (anchorRect.left - tr.width - 12) : (anchorRect.right + 12);
+      let centeredFallback = false;
       if (left + tr.width > vw - pad) {
         left = anchorRect.left - tr.width - 12;
       }
       if (left < pad) {
+        centeredFallback = true;
         left = Math.max(pad, Math.min(vw - tr.width - pad, anchorRect.left + anchorRect.width * 0.5 - tr.width * 0.5));
       }
 
       let top = anchorRect.top;
+      if (centeredFallback) {
+        top = anchorRect.top - tr.height - 10;
+        if (top < pad) {
+          top = anchorRect.bottom + 10;
+        }
+      }
       if (top + tr.height > vh - pad) {
         top = vh - tr.height - pad;
       }
@@ -1255,6 +1325,33 @@
           <span class="sparkle-dot" style="top:65%;left:32%;animation-delay:0.6s;">★</span>
           <span class="sparkle-dot" style="top:16%;right:22%;animation-delay:1.1s;">✦</span>
           <span class="sparkle-dot" style="bottom:14%;right:8%;animation-delay:1.6s;">✦</span>
+        </div>
+      `;
+    }
+
+    function renderHighlightCardHtml(item, isFullStack) {
+      const isBadge = item.kind === "badge" || isFullStack;
+      const isChallenge = isBadge && item.tier === "challenge";
+      const accCls = isChallenge ? "is-challenge" : `acc-${esc(item.accent || "amber")}`;
+      const tagText = isChallenge
+        ? "★ CHALLENGE ★"
+        : (isBadge ? `★ ${item.title || "BADGE"}` : (item.title || "HIGHLIGHT"));
+      const portrait = item.icon_url
+        ? `<img src="${esc(item.icon_url)}" alt="${esc(item.cat_name || item.name)}" />`
+        : esc(item.badge_text || "★");
+      const subText = item.subtitle || (isFullStack ? (item.description || "") : "");
+      const detailText = item.detail || (isFullStack ? (item.badge_text || "") : "");
+      const tip = item.tooltip || `${item.name}${subText ? "\n" + subText : ""}`;
+      return `
+        <div class="accent-card ${accCls}" data-tooltip="${esc(tip)}">
+          ${isChallenge ? makeSparklesHtml() : ""}
+          <div class="portrait-tile${isFullStack ? "" : " sm"}">${portrait}</div>
+          <div class="accent-mid">
+            <div class="accent-tag">${esc(tagText)}</div>
+            <div class="accent-name">${esc(item.name)}</div>
+            ${subText ? `<div class="accent-sub">${esc(subText)}</div>` : ""}
+          </div>
+          ${detailText ? `<div class="accent-val hi-val">${esc(detailText)}</div>` : ""}
         </div>
       `;
     }
@@ -1422,35 +1519,19 @@
         `;
       }
 
-      // Highlights
+      // Highlights (scrollable to show all earned badges in priority order)
       let highlightsHtml = "";
       if (highlights.length > 0) {
-        const cards = highlights.map((item) => {
-          const isBadge = item.kind === "badge";
-          const isChallenge = isBadge && item.tier === "challenge";
-          const accCls = isChallenge ? "is-challenge" : `acc-${esc(item.accent || "amber")}`;
-          const tagText = isChallenge ? "★ CHALLENGE ★" : (isBadge ? `★ ${item.title || "BADGE"}` : (item.title || "HIGHLIGHT"));
-          const portrait = item.icon_url
-            ? `<img src="${esc(item.icon_url)}" alt="${esc(item.cat_name || item.name)}" />`
-            : esc(item.badge_text || "★");
-          const tip = item.tooltip || `${item.name}${item.subtitle ? "\n" + item.subtitle : ""}`;
-          return `
-            <div class="accent-card ${accCls}" data-tooltip="${esc(tip)}">
-              ${isChallenge ? makeSparklesHtml() : ""}
-              <div class="portrait-tile sm">${portrait}</div>
-              <div class="accent-mid">
-                <div class="accent-tag">${esc(tagText)}</div>
-                <div class="accent-name">${esc(item.name)}</div>
-                ${item.subtitle ? `<div class="accent-sub">${esc(item.subtitle)}</div>` : ""}
-              </div>
-              ${item.detail ? `<div class="accent-val hi-val">${esc(item.detail)}</div>` : ""}
-            </div>
-          `;
-        }).join("");
+        const cards = highlights.map((item) => renderHighlightCardHtml(item, false)).join("");
+        const headerHtml = highlights.length > 3
+          ? `<div class="side-section-header"><div class="side-section-label">Run Highlights (${highlights.length})</div><span class="side-section-hint">Scroll for all</span></div>`
+          : `<div class="side-section-label">Run Highlights</div>`;
 
         highlightsHtml = `
-          <div class="side-section-label">Run Highlights</div>
-          <div class="card-stack">${cards}</div>
+          ${headerHtml}
+          <div class="highlights-scroll" id="highlights-scroll">
+            <div class="card-stack">${cards}</div>
+          </div>
         `;
       }
 
@@ -1463,7 +1544,7 @@
         </div>
       ` : "";
 
-      // Final Deck & All Badges strip below main Victory pair
+      // Final Deck & All Earned Badges stacked in full badge card form below main Victory pair
       let extraDetailsHtml = "";
       if (finalDeck.length > 0 || badgesEarned.length > 0) {
         const deckPills = finalDeck.map((c) => `
@@ -1476,16 +1557,11 @@
 
         const extraBadgesHtml = badgesEarned.length > 0 ? `
           <div>
-            <div class="details-header" style="margin-bottom:8px;">
+            <div class="details-header" style="margin-bottom:10px;">
               <h2 class="details-title">Earned Challenges &amp; Badges (${badgesEarned.length})</h2>
             </div>
-            <div class="badges-strip">
-              ${badgesEarned.map((b) => `
-                <div class="badge-chip ${b.tier === "challenge" ? "challenge" : ""}" data-tooltip="${esc(b.name + "\n" + b.description)}">
-                  <span>${b.tier === "challenge" ? "★" : "•"}</span>
-                  <span>${esc(b.name)}</span>
-                </div>
-              `).join("")}
+            <div class="badges-full-stack">
+              ${badgesEarned.map((b) => renderHighlightCardHtml(b, true)).join("")}
             </div>
           </div>
         ` : "";
@@ -1582,6 +1658,11 @@
           copyCodeBtn.textContent = ok ? "Copied!" : "Failed";
           setTimeout(() => { copyCodeBtn.textContent = "Copy"; }, 1500);
         });
+      }
+
+      const highlightsScrollEl = document.getElementById("highlights-scroll");
+      if (highlightsScrollEl) {
+        highlightsScrollEl.addEventListener("scroll", hideTooltip, { passive: true });
       }
 
       // Bind static hover/tap tooltips on MVP cards, Highlight cards, Mastery banner, Badges, Final Deck

@@ -93,6 +93,26 @@ _BADGE_CUSTOM_ICONS: Dict[str, str] = {
     "scaredy_cat": "/v1/assets/icons/meow_sweats2.png",
 }
 
+_CHALLENGE_RANK_ORDER: Dict[str, int] = {
+    "random_streak_10": 0,
+    "random_streak_5": 1,
+    "fastest_in_west": 2,
+    "untouchable": 3,
+    "ultimate_meowist": 4,
+    "tiny_house": 5,
+    "minimalist": 6,
+    "random_win_1": 7,
+}
+
+
+def _badge_rank_key(bid: str) -> Tuple[int, int, str]:
+    clean = (bid or "").strip().lower()
+    meta = BADGE_BY_ID.get(clean)
+    is_challenge = bool(meta and meta.get("tier") == "challenge")
+    if is_challenge:
+        return (0, _CHALLENGE_RANK_ORDER.get(clean, 500 + BADGE_ORDER.get(clean, 999)), clean)
+    return (1, BADGE_ORDER.get(clean, 999), clean)
+
 
 def _canonical_cat_name(raw_name: str) -> str:
     clean = (raw_name or "").strip()
@@ -196,35 +216,135 @@ def _enrich_highlight_item(raw: Dict[str, Any], catalog_subset: Dict[str, Dict[s
     }
 
 
+def _synthesize_badge_highlight(
+    bid: str,
+    run: Run,
+    summary_raw: Dict[str, Any],
+    catalog_subset: Dict[str, Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    clean = (bid or "").strip().lower()
+    meta = BADGE_BY_ID.get(clean)
+    if meta is None:
+        return None
+
+    days_played = int(run.days_played or 0)
+    days_failed = int(run.days_failed or 0)
+    tower_size = int(run.final_tower_size or 0)
+    deck_size = len(run.final_deck or [])
+    winning_stars = int(summary_raw.get("winning_stars", 0) or 0)
+    best_risky = int(summary_raw.get("best_risky_streak", 0) or 0)
+    risky_att = int(summary_raw.get("risky_draws_attempted", 0) or 0)
+    risky_surv = int(summary_raw.get("risky_draws_survived", 0) or 0)
+
+    subtitle = meta["description"]
+    detail = meta["badge_text"]
+    badge_text = meta["badge_text"]
+    tooltip = f"{meta['name']}\n{meta['description']}"
+
+    if clean == "fastest_in_west" and days_played > 0:
+        subtitle = f"Cleared in just {days_played} days!"
+        detail = f"{days_played} days"
+        badge_text = f"{days_played}d"
+        tooltip = f"{meta['name']}\nWon the scenario in {days_played} days (15 days or fewer)."
+    elif clean == "speedrunner" and days_played > 0:
+        subtitle = f"Cleared in {days_played} days!"
+        detail = f"{days_played} days"
+        badge_text = f"{days_played}d"
+        tooltip = f"{meta['name']}\nWon the scenario in {days_played} days (20 days or fewer)."
+    elif clean == "untouchable":
+        subtitle = "Zero busts all run!"
+        detail = "0 busts"
+    elif clean == "ultimate_meowist" and tower_size > 0 and deck_size > 0:
+        subtitle = f"Won with {tower_size} slots & {deck_size} cats!"
+        detail = f"{tower_size}s · {deck_size}c"
+        tooltip = f"{meta['name']}\nCompleted both Tiny House ({tower_size} tower slots) and Minimalist ({deck_size} cats in deck) in the same winning run!"
+    elif clean == "tiny_house" and tower_size > 0:
+        subtitle = f"Won with only {tower_size} tower slots!"
+        detail = f"{tower_size} slots"
+        badge_text = str(tower_size)
+        tooltip = f"{meta['name']}\nWon the run with a Cat Tower of only {tower_size} slots (8 slots or fewer)."
+    elif clean == "minimalist" and deck_size > 0:
+        subtitle = f"Won with just {deck_size} cats in deck!"
+        detail = f"{deck_size} cats"
+        badge_text = str(deck_size)
+        tooltip = f"{meta['name']}\nWon the run with a lean deck of only {deck_size} cats (14 or fewer)."
+    elif clean == "cat_hoarder" and deck_size > 0:
+        subtitle = f"Finished with {deck_size} cats in deck!"
+        detail = f"{deck_size} cats"
+        badge_text = str(deck_size)
+        tooltip = f"{meta['name']}\nBuilt a huge deck of {deck_size} cats by the end of the run (25+ required)."
+    elif clean == "skyscraper" and tower_size > 0:
+        subtitle = f"Built a {tower_size}-slot Cat Tower!"
+        detail = f"{tower_size} slots"
+        badge_text = str(tower_size)
+        tooltip = f"{meta['name']}\nUpgraded your Cat Tower to {tower_size} slots (20+ required)."
+    elif clean == "bustin_feel_good" and days_failed > 0:
+        subtitle = f"Won despite {days_failed} failed days!"
+        detail = f"{days_failed} busts"
+        badge_text = f"×{days_failed}"
+        tooltip = f"{meta['name']}\nWon the run despite failing {days_failed} days to busts or crashes (4+ required)."
+    elif clean == "bust_magnet" and days_failed > 0:
+        subtitle = f"Woke the top cat {days_failed} times"
+        detail = f"{days_failed} busts"
+        badge_text = f"×{days_failed}"
+        tooltip = f"{meta['name']}\nFailed {days_failed} days across the run from busts or tower crashes (6+ required)."
+    elif clean in ("nine_lives", "risk_taker") and best_risky > 0:
+        subtitle = f"Survived {best_risky} risky draws in a row!"
+        detail = f"{risky_surv}/{risky_att}" if risky_att > 0 else f"{best_risky} streak"
+        badge_text = f"{best_risky}×"
+        if risky_att > 0:
+            tooltip = (
+                f"{meta['name']}\nMade {risky_att} risky draw{'s' if risky_att != 1 else ''} at 2/3 Noise "
+                f"and survived {risky_surv} of them (best streak: {best_risky} in a row)."
+            )
+    elif clean == "scaredy_cat":
+        subtitle = "Never risked a draw at 2/3 Noise!"
+        detail = "0 risky"
+    elif clean == "no_buttons":
+        subtitle = "Won with 0 active abilities clicked!"
+        detail = "0 uses"
+    elif clean == "buzzer_beater":
+        subtitle = "Clutched the win on Day 25!"
+        detail = "Day 25"
+    elif clean == "star_studded" and winning_stars >= 5:
+        subtitle = f"Ended with {winning_stars} Star Cats on tower!"
+        detail = f"{winning_stars}★"
+        badge_text = f"{winning_stars}★"
+
+    item = _enrich_highlight_item(
+        {
+            "id": clean,
+            "kind": "badge",
+            "tier": meta.get("tier", "rare"),
+            "title": "CHALLENGE" if meta.get("tier") == "challenge" else "BADGE",
+            "name": meta["name"],
+            "subtitle": subtitle,
+            "detail": detail,
+            "badge_text": badge_text,
+            "accent": meta["accent"],
+            "tooltip": tooltip,
+        },
+        catalog_subset,
+    )
+    item["description"] = meta["description"]
+    return item
+
+
 def _build_fallback_highlights(
     db: Session,
     run: Run,
+    summary_raw: Dict[str, Any],
     catalog_subset: Dict[str, Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
-    """Synthesize up to 3 highlights for legacy DB runs that predate summary_data."""
+    """Synthesize ranked highlights (top-3 priority first, then all remaining earned badges) for legacy DB runs."""
     badge_ids = [str(b).strip().lower() for b in (run.badges_earned or []) if str(b).strip()]
     challenges: List[Dict[str, Any]] = []
     rare: List[Dict[str, Any]] = []
-    for bid in sorted(set(badge_ids), key=lambda x: (BADGE_ORDER.get(x, 999), x)):
-        meta = BADGE_BY_ID.get(bid)
-        if meta is None:
+    for bid in sorted(set(badge_ids), key=_badge_rank_key):
+        item = _synthesize_badge_highlight(bid, run, summary_raw, catalog_subset)
+        if item is None:
             continue
-        item = _enrich_highlight_item(
-            {
-                "id": bid,
-                "kind": "badge",
-                "tier": meta.get("tier", "rare"),
-                "title": "CHALLENGE" if meta.get("tier") == "challenge" else "BADGE",
-                "name": meta["name"],
-                "subtitle": meta["description"],
-                "detail": meta["badge_text"],
-                "badge_text": meta["badge_text"],
-                "accent": meta["accent"],
-                "tooltip": f"{meta['name']}: {meta['description']}",
-            },
-            catalog_subset,
-        )
-        if meta.get("tier") == "challenge":
+        if item.get("tier") == "challenge":
             challenges.append(item)
         else:
             rare.append(item)
@@ -239,7 +359,7 @@ def _build_fallback_highlights(
             continue
         chosen.append(r_item)
 
-    # Try computing Ability MVP from RunEvent rows if room remains
+    # Try computing Ability MVP from RunEvent rows for top-3 slot if room remains
     if len(chosen) < 3:
         ab_events = db.scalars(
             select(RunEvent).where(
@@ -268,20 +388,19 @@ def _build_fallback_highlights(
                         "badge_text": "",
                         "accent": "purple",
                         "cat_name": top_cat,
-                        "tooltip": f"Ability MVP: Activated {top_cat}'s ability {uses} time{'s' if uses != 1 else ''} ({total_uses} total active abilities used).",
+                        "tooltip": f"Ability MVP\nActivated {top_cat}'s ability {uses} time{'s' if uses != 1 else ''} ({total_uses} total active abilities used).",
                     },
                     catalog_subset,
                 )
             )
 
-    used_ids = {c["id"] for c in chosen}
+    used_ids = {str(c["id"]).strip().lower() for c in chosen}
     for extra in challenges + rare:
-        if len(chosen) >= 3:
-            break
-        if extra["id"] not in used_ids:
-            used_ids.add(extra["id"])
+        eid = str(extra["id"]).strip().lower()
+        if eid not in used_ids:
+            used_ids.add(eid)
             chosen.append(extra)
-    return chosen[:3]
+    return chosen
 
 
 def build_public_run_summary(db: Session, run: Run) -> Dict[str, Any]:
@@ -383,25 +502,44 @@ def build_public_run_summary(db: Session, run: Run) -> Dict[str, Any]:
     if isinstance(raw_highlights, list) and len(raw_highlights) > 0:
         highlights = [
             _enrich_highlight_item(item, catalog_subset)
-            for item in raw_highlights[:3]
+            for item in raw_highlights
             if isinstance(item, dict)
         ]
     else:
-        highlights = _build_fallback_highlights(db, run, catalog_subset)
+        highlights = _build_fallback_highlights(db, run, summary_raw, catalog_subset)
+
+    # Merge any earned badges not already present in highlights (e.g. runs saved before unlimited highlights)
+    ranked_badge_ids = sorted(
+        {str(b).strip().lower() for b in (run.badges_earned or []) if str(b).strip()},
+        key=_badge_rank_key,
+    )
+    present_highlight_ids = {str(h.get("id", "")).strip().lower() for h in highlights}
+    for bid in ranked_badge_ids:
+        if bid not in present_highlight_ids:
+            synth = _synthesize_badge_highlight(bid, run, summary_raw, catalog_subset)
+            if synth is not None:
+                present_highlight_ids.add(bid)
+                highlights.append(synth)
+
+    highlight_badge_by_id: Dict[str, Dict[str, Any]] = {}
+    for h in highlights:
+        if h.get("kind") == "badge":
+            hid = str(h.get("id", "")).strip().lower()
+            if hid and hid not in highlight_badge_by_id:
+                highlight_badge_by_id[hid] = h
 
     badges_earned_out: List[Dict[str, Any]] = []
-    for bid in sorted(
-        {str(b).strip().lower() for b in (run.badges_earned or []) if str(b).strip()},
-        key=lambda x: (BADGE_ORDER.get(x, 999), x),
-    ):
+    for bid in ranked_badge_ids:
         meta = BADGE_BY_ID.get(bid)
-        if meta:
-            cat_fallback = _BADGE_FALLBACK_CATS.get(bid, "")
-            cat_meta = _lookup_cat_meta(cat_fallback) if cat_fallback else None
-            if cat_meta:
-                catalog_subset[cat_meta["name"]] = cat_meta
-            badge_icon = cat_meta["icon_url"] if cat_meta else _BADGE_CUSTOM_ICONS.get(bid, "")
-            badges_earned_out.append({**meta, "icon_url": badge_icon})
+        if not meta:
+            continue
+        rich = highlight_badge_by_id.get(bid)
+        if rich is not None:
+            badges_earned_out.append({**rich, "description": meta["description"]})
+        else:
+            synth = _synthesize_badge_highlight(bid, run, summary_raw, catalog_subset)
+            if synth is not None:
+                badges_earned_out.append(synth)
 
     days_played = int(run.days_played or len(days_out) or 0)
     days_left = int(run.days_left) if run.days_left is not None else max(0, MAX_DAYS - days_played)

@@ -1436,7 +1436,8 @@ func test_victory_mvps_highlights_and_timeline_header_layout() -> void:
 	assert_true(RunStatsGraphScript._texture_has_visible_pixels(stretch_icon), "Stretch Cat icon texture region must have visible pixels (not blank Top frame 0)")
 	assert_eq(pop_card.get_node("HBoxContainer/VBoxContainer/CatNameLabel").text if pop_card.has_node("HBoxContainer/VBoxContainer/CatNameLabel") else pop_card.find_child("CatNameLabel", true, false).text, "Stretch Cat")
 	assert_eq(cash_card.find_child("CatNameLabel", true, false).text, "Fortune Cat")
-	assert_eq(wg.get_node("HighlightsBox").get_child_count(), 3, "Victory screen renders 3 applicable highlights")
+	assert_eq(wg.get_node("HighlightsScroll/HighlightsBox").get_child_count(), rs.get_victory_highlights(0).size(), "Victory screen renders all applicable highlights inside HighlightsScroll")
+	assert_true(wg.get_node("HighlightsScroll/HighlightsBox").get_child_count() >= 3, "Victory screen renders at least 3 highlights")
 
 	var sv = wg.get_node("StatsView")
 	assert_contains(sv.build_day_tooltip_text(2), "× BUSTED", "Noise bust day tooltip displays BUSTED")
@@ -1604,13 +1605,30 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	tree.root.add_child(wg_gold)
 	wg_gold.set_stats(rs_chal_win)
 	await wait_frames(2)
-	var gold_card: PanelContainer = wg_gold.get_node("HighlightsBox/Highlight_fastest_in_west")
+	var gold_card: PanelContainer = wg_gold.get_node("HighlightsScroll/HighlightsBox/Highlight_fastest_in_west")
 	assert_true(bool(gold_card.get_meta("is_challenge")), "Challenge card flagged as challenge")
 	assert_true(gold_card.has_node("ChallengeSparkles"), "Challenge card renders gold sparkle overlay in Run Highlights")
 	var gold_sb: StyleBoxFlat = gold_card.get_theme_stylebox("panel")
 	assert_eq(gold_sb.border_color, Color("#D48F00"), "Challenge card uses gleaming gold border")
-	var mew_card: PanelContainer = wg_gold.get_node("HighlightsBox/Highlight_mew_miracle")
+	var mew_card: PanelContainer = wg_gold.get_node("HighlightsScroll/HighlightsBox/Highlight_mew_miracle")
 	assert_false(mew_card.has_node("ChallengeSparkles"), "Regular badge card does not attach ChallengeSparkles")
+	# Unlimited highlights (max_count = 0) keeps exact top-3 ranking and appends ALL remaining earned challenges & badges
+	var all_cw = rs_chal_win.get_victory_highlights(0)
+	var all_cw_ids: Array[String] = []
+	for item in all_cw:
+		all_cw_ids.append(str(item["id"]))
+	assert_eq(all_cw_ids[0], "fastest_in_west", "Top challenge stays #1 in unlimited highlights")
+	assert_eq(all_cw_ids[1], "mew_miracle", "Top rare badge stays #2 in unlimited highlights")
+	assert_eq(all_cw_ids[2], "ability_mvp", "Top stat highlight stays #3 in unlimited highlights")
+	assert_true(all_cw_ids.has("untouchable"), "Additional earned Challenge appears below top 3")
+	assert_true(all_cw_ids.has("speedrunner"), "Speedrunner badge also appears when scrolling all badges")
+	assert_true(all_cw_ids.find("untouchable") < all_cw_ids.find("speedrunner"), "Remaining Challenges rank above remaining rare Badges")
+	var hi_scroll: ScrollContainer = wg_gold.get_node("HighlightsScroll")
+	var hi_vbox: VBoxContainer = wg_gold.get_node("HighlightsScroll/HighlightsBox")
+	assert_eq(hi_vbox.get_child_count(), all_cw.size(), "WinGame renders all ranked highlights inside HighlightsScroll")
+	assert_eq(gold_card.mouse_filter, Control.MOUSE_FILTER_PASS, "Highlight cards pass scroll events to ScrollContainer")
+	assert_eq(wg_gold.get_node("HighlightsSectionLabel").text, "RUN HIGHLIGHTS (%d)" % all_cw.size(), "Header shows count when >3 highlights are scrollable")
+	assert_eq(rs_chal_win.to_backend_summary_dict(true).get("highlights", []).size(), all_cw.size(), "Backend summary_data serializes all ranked highlights")
 	await free_node(wg_gold)
 
 	# Live House check: admitting a cat at 2/3 Noise with NO noisy cats outside keeps Scaredy Cat eligible
@@ -1722,7 +1740,7 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	tree.root.add_child(wg_tip)
 	wg_tip.set_stats(rs_dedup)
 	await wait_frames(2)
-	var nl_card = wg_tip.get_node("HighlightsBox/Highlight_nine_lives")
+	var nl_card = wg_tip.get_node("HighlightsScroll/HighlightsBox/Highlight_nine_lives")
 	nl_card.emit_signal("mouse_entered")
 	var win_tip = wg_tip.get_node("BadgeTooltip")
 	assert_true(win_tip.visible, "Hovering a Victory badge shows BadgeTooltip")
@@ -2042,15 +2060,15 @@ func test_victory_first_mastery_gold_star_and_winstreak() -> void:
 	assert_eq(summary_grid.get_node("WinStreakCell/ValueLabel").text, "2")
 	assert_eq(summary_grid.get_node("BestStreakCell/ValueLabel").text, "2")
 
-	# Verify banner + summary + MVPs + 3 highlights + Custom CodeLabel do not vertically overlap
+	# Verify banner + summary + MVPs + scrollable highlights + Custom CodeLabel do not vertically overlap
 	var sum_panel: Control = wg.get_node("SummaryPanel")
 	var mvp_box: Control = wg.get_node("MvpBox")
-	var hi_box: Control = wg.get_node("HighlightsBox")
+	var hi_scroll: Control = wg.get_node("HighlightsScroll")
 	var code_lbl: Control = wg.get_node("CodeLabel")
 	assert_true(banner.position.y + banner.size.y <= sum_panel.position.y, "MasteryBanner clears SummaryPanel (%s vs %s)" % [str(banner.position.y + banner.size.y), str(sum_panel.position.y)])
 	assert_true(sum_panel.position.y + sum_panel.size.y <= wg.get_node("MvpSectionLabel").position.y, "SummaryPanel clears MVPs header (%s vs %s)" % [str(sum_panel.position.y + sum_panel.size.y), str(wg.get_node("MvpSectionLabel").position.y)])
 	assert_true(mvp_box.position.y + mvp_box.size.y <= wg.get_node("HighlightsSectionLabel").position.y, "MvpBox clears Highlights header (%s vs %s)" % [str(mvp_box.position.y + mvp_box.size.y), str(wg.get_node("HighlightsSectionLabel").position.y)])
-	assert_true(hi_box.position.y + hi_box.size.y <= code_lbl.offset_top, "HighlightsBox clears Custom Level Code row (%s vs %s)" % [str(hi_box.position.y + hi_box.size.y), str(code_lbl.offset_top)])
+	assert_true(hi_scroll.position.y + hi_scroll.size.y <= code_lbl.offset_top, "HighlightsScroll clears Custom Level Code row (%s vs %s)" % [str(hi_scroll.position.y + hi_scroll.size.y), str(code_lbl.offset_top)])
 
 	sm.reset()
 	bc.reset()

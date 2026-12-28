@@ -1405,9 +1405,15 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
     assert payload["mvps"]["pop"]["icon_url"] == "/v1/assets/icons/roomba_cat.png"
     assert payload["mvps"]["cash"]["name"] == "DJ Cat"
     assert payload["mvps"]["cash"]["icon_url"] == "/v1/assets/icons/dj_cat.png"
-    assert len(payload["highlights"]) == 2
+    assert [h["id"] for h in payload["highlights"]] == ["nine_lives", "ability_mvp", "speedrunner"]
     assert payload["highlights"][0]["tooltip"] == "Nine Lives\nSurvived 9 risky draws in a row!"
     assert payload["highlights"][1]["icon_url"] == "/v1/assets/icons/maracas_cat.png"
+    assert payload["highlights"][2]["subtitle"] == "Cleared in 19 days!"
+    assert payload["highlights"][2]["detail"] == "19 days"
+    assert [b["id"] for b in payload["badges_earned"]] == ["nine_lives", "speedrunner"]
+    assert payload["badges_earned"][0]["subtitle"] == "Survived 9 risky draws in a row!"
+    assert payload["badges_earned"][0]["detail"] == "9 streak"
+    assert payload["badges_earned"][1]["subtitle"] == "Cleared in 19 days!"
     assert len(payload["days"]) == 3
     assert payload["days"][0]["cats_bought"] == [
         {"name": "DJ Cat", "icon_url": "/v1/assets/icons/dj_cat.png", "star": False, "count": 2}
@@ -1419,12 +1425,15 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
     assert api_uuid.status_code == 200
     assert api_uuid.json()["share_id"] == share_id
 
-    # 4. SSR HTML page renders with OpenGraph tags + embedded initial JSON
+    # 4. SSR HTML page renders with OpenGraph tags + scrollable highlights + stacked full badge cards
     html_res = client.get(f"/runs/{share_id}")
     assert html_res.status_code == 200
     assert "Al beat 4. Magic &amp; Quantum in 19 days!" in html_res.text
     assert 'property="og:title"' in html_res.text
     assert "Run Stats Timeline" in html_res.text
+    assert "highlights-scroll" in html_res.text
+    assert "badges-full-stack" in html_res.text
+    assert "badges-strip" not in html_res.text
     assert share_id in html_res.text
 
     # 5. Cat & Tower PNG assets serve cleanly and reject path traversal
@@ -1446,7 +1455,7 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
     assert recent[0]["share_id"] == share_id
     assert recent[0]["run_url"] == f"/runs/{share_id}"
 
-    # 7. Legacy run without summary_data gracefully synthesizes highlights from badges & ability events
+    # 7. Legacy run without summary_data gracefully synthesizes ALL badges in priority order + ability MVP
     legacy_start = client.post("/v1/runs", headers=h, json={"scenario_id": 0, "shop_cats": ["Fisher Cat"]}).json()
     legacy_id = legacy_start["run_id"]
     legacy_share = legacy_start["share_id"]
@@ -1456,8 +1465,11 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
         json={
             "status": "won",
             "days_played": 14,
+            "days_failed": 0,
+            "final_tower_size": 21,
+            "final_deck": ["Chill Cat"] * 26,
             "winning_stars": 4,
-            "badges_earned": ["fastest_in_west", "scaredy_cat"],
+            "badges_earned": ["cat_hoarder", "skyscraper", "speedrunner", "scaredy_cat", "untouchable", "fastest_in_west"],
             "events": [
                 {"seq": 1, "day_num": 1, "phase": "house", "action_type": "use_ability", "payload": {"source_cat": "Fisher Cat"}}
             ],
@@ -1466,11 +1478,111 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
     assert leg_fin.status_code == 200, leg_fin.text
     leg_sum = client.get(f"/v1/runs/{legacy_share}/summary").json()
     hi_ids = [item["id"] for item in leg_sum["highlights"]]
-    assert "fastest_in_west" in hi_ids
-    assert "scaredy_cat" in hi_ids
-    assert "ability_mvp" in hi_ids
+    assert hi_ids == [
+        "fastest_in_west",
+        "scaredy_cat",
+        "ability_mvp",
+        "untouchable",
+        "speedrunner",
+        "cat_hoarder",
+        "skyscraper",
+    ]
     scaredy_item = next(x for x in leg_sum["highlights"] if x["id"] == "scaredy_cat")
     assert scaredy_item["icon_url"] == "/v1/assets/icons/meow_sweats2.png"
+    assert [b["id"] for b in leg_sum["badges_earned"]] == [
+        "fastest_in_west",
+        "untouchable",
+        "scaredy_cat",
+        "speedrunner",
+        "cat_hoarder",
+        "skyscraper",
+    ]
+    assert leg_sum["badges_earned"][0]["detail"] == "14 days"
+    assert leg_sum["badges_earned"][4]["detail"] == "26 cats"
+    assert leg_sum["badges_earned"][5]["detail"] == "21 slots"
+
+    # 7b. Run with legacy 3-item summary_data.highlights merges all extra badges_earned & preserves per-run badge details
+    top3_start = client.post("/v1/runs", headers=h, json={"scenario_id": 7, "shop_cats": ["DJ Cat"]}).json()
+    top3_id = top3_start["run_id"]
+    top3_share = top3_start["share_id"]
+    top3_fin = client.post(
+        f"/v1/runs/{top3_id}/finish",
+        headers=h,
+        json={
+            "status": "won",
+            "days_played": 19,
+            "days_failed": 3,
+            "final_tower_size": 21,
+            "final_deck": ["DJ Cat"] * 26,
+            "winning_stars": 4,
+            "badges_earned": ["over_9000", "overcaffeinated", "paparazzi", "risk_taker", "speedrunner", "cat_hoarder", "skyscraper"],
+            "summary_data": {
+                "risky_draws_attempted": 11,
+                "risky_draws_survived": 8,
+                "best_risky_streak": 6,
+                "highlights": [
+                    {
+                        "id": "over_9000",
+                        "kind": "badge",
+                        "tier": "rare",
+                        "title": "BADGE",
+                        "name": "Over 9000!",
+                        "subtitle": "DJ Cat reached 25 base Pop!",
+                        "detail": "25 Pop",
+                        "badge_text": "9K+",
+                        "accent": "pop",
+                        "cat_name": "DJ Cat",
+                        "tooltip": "[b]Over 9000![/b]\nPermanently powered up DJ Cat to 25 base Popularity.",
+                    },
+                    {
+                        "id": "overcaffeinated",
+                        "kind": "badge",
+                        "tier": "rare",
+                        "title": "BADGE",
+                        "name": "Overcaffeinated",
+                        "subtitle": "Barista refreshed 9 cats in one sip!",
+                        "detail": "9 cats",
+                        "badge_text": "×9",
+                        "accent": "amber",
+                        "cat_name": "Barista Cat",
+                        "tooltip": "[b]Overcaffeinated[/b]\nBarista Cat refreshed 9 abilities.",
+                    },
+                    {
+                        "id": "ability_mvp",
+                        "kind": "stat",
+                        "tier": "",
+                        "title": "ABILITY MVP",
+                        "name": "Photographer Cat",
+                        "subtitle": "",
+                        "detail": "32 uses",
+                        "badge_text": "",
+                        "accent": "purple",
+                        "cat_name": "Photographer Cat",
+                        "tooltip": "[b]Ability MVP[/b]\nActivated Photographer Cat 32 times.",
+                    },
+                ],
+            },
+        },
+    )
+    assert top3_fin.status_code == 200, top3_fin.text
+    top3_sum = client.get(f"/v1/runs/{top3_share}/summary").json()
+    assert [h["id"] for h in top3_sum["highlights"]] == [
+        "over_9000",
+        "overcaffeinated",
+        "ability_mvp",
+        "paparazzi",
+        "risk_taker",
+        "speedrunner",
+        "cat_hoarder",
+        "skyscraper",
+    ]
+    assert top3_sum["highlights"][4]["subtitle"] == "Survived 6 risky draws in a row!"
+    assert top3_sum["highlights"][4]["detail"] == "8/11"
+    # Bottom badges_earned reuses DJ Cat portrait + per-run subtitle from Over 9000! highlight
+    assert top3_sum["badges_earned"][0]["id"] == "over_9000"
+    assert top3_sum["badges_earned"][0]["icon_url"] == "/v1/assets/icons/dj_cat.png"
+    assert top3_sum["badges_earned"][0]["subtitle"] == "DJ Cat reached 25 base Pop!"
+    assert top3_sum["badges_earned"][0]["detail"] == "25 Pop"
 
     # 8. Hidden runs and unknown keys return 404 on both API and HTML page
     hide_res = client.post(

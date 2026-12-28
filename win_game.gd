@@ -17,6 +17,7 @@ var _summary_grid: GridContainer = null
 var _mvp_section_lbl: Label = null
 var _mvp_box: VBoxContainer = null
 var _highlights_section_lbl: Label = null
+var _highlights_scroll: ScrollContainer = null
 var _highlights_box: VBoxContainer = null
 var _badge_tooltip: PanelContainer = null
 var _pinned_card: Control = null
@@ -116,7 +117,7 @@ func _setup_victory_breakdown() -> void:
 	_mvp_box.add_theme_constant_override("separation", 10)
 	add_child(_mvp_box)
 
-	# Conditional Highlights section
+	# Conditional Highlights section (scrollable when more than 3 badges/highlights are earned)
 	_highlights_section_lbl = Label.new()
 	_highlights_section_lbl.name = "HighlightsSectionLabel"
 	_highlights_section_lbl.text = "RUN HIGHLIGHTS"
@@ -128,12 +129,22 @@ func _setup_victory_breakdown() -> void:
 		_highlights_section_lbl.add_theme_font_override("font", font)
 	add_child(_highlights_section_lbl)
 
+	_highlights_scroll = ScrollContainer.new()
+	_highlights_scroll.name = "HighlightsScroll"
+	_highlights_scroll.position = Vector2(card_x, 572.0)
+	_highlights_scroll.size = Vector2(card_w, 288.0)
+	_highlights_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_highlights_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_highlights_scroll.follow_focus = false
+	_style_highlights_scrollbar(_highlights_scroll.get_v_scroll_bar())
+	add_child(_highlights_scroll)
+
 	_highlights_box = VBoxContainer.new()
 	_highlights_box.name = "HighlightsBox"
-	_highlights_box.position = Vector2(card_x, 572.0)
-	_highlights_box.size = Vector2(card_w, 250.0)
+	_highlights_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_highlights_box.mouse_filter = Control.MOUSE_FILTER_PASS
 	_highlights_box.add_theme_constant_override("separation", 8)
-	add_child(_highlights_box)
+	_highlights_scroll.add_child(_highlights_box)
 
 	_badge_tooltip = CatTooltipScene.instantiate()
 	_badge_tooltip.name = "BadgeTooltip"
@@ -351,10 +362,42 @@ func _hide_card_tooltip() -> void:
 	if is_instance_valid(_badge_tooltip):
 		_badge_tooltip.hide_tooltip()
 
-func _attach_card_tooltip(card: Control, tip_text: String) -> void:
+func _style_highlights_scrollbar(sb: VScrollBar) -> void:
+	if sb == null:
+		return
+	sb.custom_minimum_size = Vector2(14, 0)
+	var track = StyleBoxFlat.new()
+	track.bg_color = Color(0.48, 0.29, 0.16, 0.14)
+	track.border_color = Color(0, 0, 0, 0)
+	track.border_width_left = 6
+	track.set_corner_radius_all(4)
+	track.content_margin_left = 0
+	track.content_margin_right = 0
+	var grabber = StyleBoxFlat.new()
+	grabber.bg_color = Color(0.48, 0.29, 0.16, 0.50)
+	grabber.border_color = Color(0, 0, 0, 0)
+	grabber.border_width_left = 6
+	grabber.set_corner_radius_all(4)
+	var grabber_hl = StyleBoxFlat.new()
+	grabber_hl.bg_color = Color(0.48, 0.29, 0.16, 0.72)
+	grabber_hl.border_color = Color(0, 0, 0, 0)
+	grabber_hl.border_width_left = 6
+	grabber_hl.set_corner_radius_all(4)
+	var grabber_pr = StyleBoxFlat.new()
+	grabber_pr.bg_color = UIStyle.WOOD_BORDER
+	grabber_pr.border_color = Color(0, 0, 0, 0)
+	grabber_pr.border_width_left = 6
+	grabber_pr.set_corner_radius_all(4)
+	sb.add_theme_stylebox_override("scroll", track)
+	sb.add_theme_stylebox_override("grabber", grabber)
+	sb.add_theme_stylebox_override("grabber_highlight", grabber_hl)
+	sb.add_theme_stylebox_override("grabber_pressed", grabber_pr)
+	sb.value_changed.connect(func(_v: float): _hide_card_tooltip())
+
+func _attach_card_tooltip(card: Control, tip_text: String, pass_scroll: bool = false) -> void:
 	if tip_text.is_empty():
 		return
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.mouse_filter = Control.MOUSE_FILTER_PASS if pass_scroll else Control.MOUSE_FILTER_STOP
 	card.set_meta("tooltip_text", tip_text)
 	card.mouse_entered.connect(func():
 		_show_card_tooltip(card, tip_text)
@@ -445,6 +488,8 @@ func _make_highlight_card(item: Dictionary, compact: bool = false) -> PanelConta
 	var pal: Dictionary = UIStyle.get_challenge_gold_palette() if is_challenge else _get_accent_palette(str(item.get("accent", "amber")))
 	var card = PanelContainer.new()
 	card.name = "Highlight_" + str(item.get("id", "item"))
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.set_meta("is_challenge", is_challenge)
 	var card_h: int = (68 if is_badge else 64) if compact else (74 if is_badge else 70)
 	card.custom_minimum_size = Vector2(0, card_h)
@@ -523,12 +568,13 @@ func _make_highlight_card(item: Dictionary, compact: bool = false) -> PanelConta
 		hbox.add_child(val)
 	if is_challenge:
 		card.add_child(UIStyle.create_challenge_sparkle_overlay())
-	_attach_card_tooltip(card, str(item.get("tooltip", "")))
+	_attach_card_tooltip(card, str(item.get("tooltip", "")), true)
 	return card
 
-func _apply_victory_layout(has_banner: bool) -> void:
+func _apply_victory_layout(has_banner: bool, has_code_bar: bool = false) -> void:
 	var card_x: float = 1412.0
 	var card_w: float = 464.0
+	var scroll_bottom: float = 844.0 if has_code_bar else 904.0
 	if has_banner:
 		$Text.offset_top = 26.0
 		$Text.offset_bottom = 92.0
@@ -553,8 +599,8 @@ func _apply_victory_layout(has_banner: bool) -> void:
 		_mvp_box.size = Vector2(card_w, 158.0)
 		_mvp_box.add_theme_constant_override("separation", 8)
 		_highlights_section_lbl.position = Vector2(card_x + 2.0, 552.0)
-		_highlights_box.position = Vector2(card_x, 576.0)
-		_highlights_box.size = Vector2(card_w, 224.0)
+		_highlights_scroll.position = Vector2(card_x, 576.0)
+		_highlights_scroll.size = Vector2(card_w, scroll_bottom - 576.0)
 		_highlights_box.add_theme_constant_override("separation", 7)
 	else:
 		$Text.offset_top = 32.0
@@ -578,8 +624,8 @@ func _apply_victory_layout(has_banner: bool) -> void:
 		_mvp_box.size = Vector2(card_w, 174.0)
 		_mvp_box.add_theme_constant_override("separation", 10)
 		_highlights_section_lbl.position = Vector2(card_x + 2.0, 530.0)
-		_highlights_box.position = Vector2(card_x, 556.0)
-		_highlights_box.size = Vector2(card_w, 240.0)
+		_highlights_scroll.position = Vector2(card_x, 556.0)
+		_highlights_scroll.size = Vector2(card_w, scroll_bottom - 556.0)
 		_highlights_box.add_theme_constant_override("separation", 8)
 
 func _populate_mastery_banner() -> bool:
@@ -733,7 +779,8 @@ func _rebuild_victory_breakdown() -> void:
 	_clear_container(_highlights_box)
 
 	var has_banner: bool = _populate_mastery_banner()
-	_apply_victory_layout(has_banner)
+	var has_code_bar: bool = run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID
+	_apply_victory_layout(has_banner, has_code_bar)
 	if is_instance_valid(_mastery_banner_tween):
 		_mastery_banner_tween.kill()
 		_mastery_banner_tween = null
@@ -834,10 +881,12 @@ func _rebuild_victory_breakdown() -> void:
 			has_banner
 		))
 
-	var highlights: Array[Dictionary] = run_stats.get_victory_highlights(3)
+	var highlights: Array[Dictionary] = run_stats.get_victory_highlights(0)
 	var has_highlights: bool = not highlights.is_empty()
 	_highlights_section_lbl.visible = has_highlights
-	_highlights_box.visible = has_highlights
+	_highlights_section_lbl.text = ("RUN HIGHLIGHTS (%d)" % highlights.size()) if highlights.size() > 3 else "RUN HIGHLIGHTS"
+	_highlights_scroll.visible = has_highlights
+	_highlights_scroll.scroll_vertical = 0
 	for item in highlights:
 		_highlights_box.add_child(_make_highlight_card(item, has_banner))
 
