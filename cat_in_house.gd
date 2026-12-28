@@ -44,10 +44,17 @@ var _pop_pill: Panel
 var _cash_pill: Panel
 var _noise_badge: Panel
 var _noise_count_label: Label
+var _pop_pill_flash_tween: Tween
+var _cash_pill_flash_tween: Tween
+var _pop_pill_flashing: bool = false
+var _cash_pill_flashing: bool = false
 static var _sb_pop_pos: StyleBoxFlat = null
 static var _sb_pop_neg: StyleBoxFlat = null
+static var _sb_pop_flash: StyleBoxFlat = null
 static var _sb_cash_pos: StyleBoxFlat = null
 static var _sb_cash_neg: StyleBoxFlat = null
+static var _sb_cash_flash: StyleBoxFlat = null
+static var _sb_neg_flash: StyleBoxFlat = null
 static var _sb_ability_orb: StyleBoxFlat = null
 static var _sb_noise_red: StyleBoxFlat = null
 static var _sb_noise_green: StyleBoxFlat = null
@@ -658,6 +665,33 @@ static func _ensure_pill_styles() -> void:
 	_sb_cash_neg.shadow_size = 3
 	_sb_cash_neg.shadow_offset = Vector2(0, 2)
 
+	_sb_pop_flash = StyleBoxFlat.new()
+	_sb_pop_flash.bg_color = Color("#FFF49E")
+	_sb_pop_flash.border_color = Color("#FFFBE0")
+	_sb_pop_flash.set_border_width_all(3)
+	_sb_pop_flash.set_corner_radius_all(11)
+	_sb_pop_flash.shadow_color = Color("#FFD43B", 0.95)
+	_sb_pop_flash.shadow_size = 11
+	_sb_pop_flash.shadow_offset = Vector2.ZERO
+
+	_sb_cash_flash = StyleBoxFlat.new()
+	_sb_cash_flash.bg_color = Color("#7FFFB0")
+	_sb_cash_flash.border_color = Color("#EBFFF2")
+	_sb_cash_flash.set_border_width_all(3)
+	_sb_cash_flash.set_corner_radius_all(11)
+	_sb_cash_flash.shadow_color = Color("#2ECC71", 0.95)
+	_sb_cash_flash.shadow_size = 11
+	_sb_cash_flash.shadow_offset = Vector2.ZERO
+
+	_sb_neg_flash = StyleBoxFlat.new()
+	_sb_neg_flash.bg_color = Color("#FF8080")
+	_sb_neg_flash.border_color = Color("#FFE8E8")
+	_sb_neg_flash.set_border_width_all(3)
+	_sb_neg_flash.set_corner_radius_all(11)
+	_sb_neg_flash.shadow_color = Color("#EF4444", 0.95)
+	_sb_neg_flash.shadow_size = 11
+	_sb_neg_flash.shadow_offset = Vector2.ZERO
+
 	_sb_ability_orb = StyleBoxFlat.new()
 	_sb_ability_orb.bg_color = Color("#163547")
 	_sb_ability_orb.border_color = Color("#22D3EE")
@@ -704,14 +738,14 @@ func _apply_split_pills_visuals() -> void:
 	var pop_txt: String = $PopularityLabel.text.strip_edges()
 	var pop_is_zero: bool = (pop_txt == "0" or pop_txt.is_empty())
 	var pop_is_neg: bool = pop_txt.begins_with("-")
-	$PopularityLabel.visible = not pop_is_zero
+	$PopularityLabel.visible = (not pop_is_zero) or _pop_pill_flashing
 	if is_instance_valid(_pop_pill):
-		_pop_pill.visible = not pop_is_zero
-		if not pop_is_zero:
+		_pop_pill.visible = (not pop_is_zero) or _pop_pill_flashing
+		if not pop_is_zero and not _pop_pill_flashing:
 			_pop_pill.add_theme_stylebox_override("panel", _sb_pop_neg if pop_is_neg else _sb_pop_pos)
 	if not pop_is_zero:
 		$PopularityLabel.add_theme_color_override("font_color", Color("#B51B1B") if pop_is_neg else Color("#7A4800"))
-		var pop_sz: int = 19 if pop_txt.length() >= 3 else 22
+		var pop_sz: int = 18 if pop_txt.length() >= 3 else 21
 		$PopularityLabel.add_theme_font_size_override("font_size", pop_sz)
 
 	var cash_raw: String = _strip_cash_prefix($CashLabel.text)
@@ -719,19 +753,21 @@ func _apply_split_pills_visuals() -> void:
 	$CashLabel.text = cash_txt
 	var cash_is_zero: bool = (cash_raw == "0" or cash_raw.is_empty())
 	var cash_is_neg: bool = cash_raw.begins_with("-")
-	$CashLabel.visible = not cash_is_zero
+	$CashLabel.visible = (not cash_is_zero) or _cash_pill_flashing
 	if is_instance_valid(_cash_pill):
-		_cash_pill.visible = not cash_is_zero
-		if not cash_is_zero:
+		_cash_pill.visible = (not cash_is_zero) or _cash_pill_flashing
+		if not cash_is_zero and not _cash_pill_flashing:
 			_cash_pill.add_theme_stylebox_override("panel", _sb_cash_neg if cash_is_neg else _sb_cash_pos)
 	if not cash_is_zero:
 		$CashLabel.add_theme_color_override("font_color", Color("#B51B1B") if cash_is_neg else Color("#0F6630"))
-		var cash_sz: int = 16 if cash_txt.length() >= 4 else (18 if cash_txt.length() == 3 else 21)
+		var cash_sz: int = 16 if cash_txt.length() >= 4 else (18 if cash_txt.length() == 3 else 20)
 		$CashLabel.add_theme_font_size_override("font_size", cash_sz)
 
 func _layout_noise_pill(show_noisy: bool, show_quiet: bool, count_text: String) -> void:
 	_ensure_pill_styles()
-	var anchor := Vector2(172.0, 114.0) if placed_in_house else Vector2(162.0, 114.0)
+	# Unified top-left slot shared with AbilityBadge (offset right cleanly if a cat ever has both)
+	var ability_shown: bool = cat != null and cat.has_active_ability() and not cat.ability_used and not (cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced)
+	var anchor := Vector2(48.0, 25.0) if ability_shown else Vector2(10.0, 25.0)
 	var show_any: bool = show_noisy or show_quiet
 	var has_count: bool = show_noisy and not count_text.is_empty()
 	$NoiseIcon.visible = show_noisy
@@ -741,16 +777,17 @@ func _layout_noise_pill(show_noisy: bool, show_quiet: bool, count_text: String) 
 		if show_any:
 			_noise_badge.add_theme_stylebox_override("panel", _sb_noise_red if show_noisy else _sb_noise_green)
 			if has_count:
-				# Expand leftward into a tidy rounded capsule so right edge stays pinned inside the slot
-				var cap_w: float = 70.0 if count_text.length() >= 2 else 60.0
-				_noise_badge.position = Vector2(anchor.x + 16.0 - cap_w, anchor.y - 16.0)
+				# Left-aligned with the Pop/Cash pills (-19) so multi-noise capsules stay inside every card & slot
+				var cap_w: float = 68.0 if count_text.length() >= 2 else 60.0
+				var left_x: float = (anchor.x - 16.0) if ability_shown else -19.0
+				_noise_badge.position = Vector2(left_x, anchor.y - 16.0)
 				_noise_badge.size = Vector2(cap_w, 32.0)
-				$NoiseIcon.position = Vector2(_noise_badge.position.x + 15.0, anchor.y)
+				$NoiseIcon.position = Vector2(left_x + 15.0, anchor.y)
 				if is_instance_valid(_noise_count_label):
 					_noise_count_label.visible = true
 					_noise_count_label.text = count_text
-					_noise_count_label.position = Vector2(_noise_badge.position.x + 26.0, anchor.y - 14.0)
-					_noise_count_label.size = Vector2(cap_w - 30.0, 28.0)
+					_noise_count_label.position = Vector2(left_x + 25.0, anchor.y - 14.0)
+					_noise_count_label.size = Vector2(cap_w - 29.0, 28.0)
 			else:
 				_noise_badge.position = anchor - Vector2(16.0, 16.0)
 				_noise_badge.size = Vector2(32.0, 32.0)
@@ -812,6 +849,81 @@ func update_labels():
 			$PopularityLabel.text = str(cat.get_popularity([], 0))
 	_apply_split_pills_visuals()
 
+func _flash_stat_pill(is_cash: bool, amount: int, duration: float) -> void:
+	_ensure_pill_styles()
+	var pill: Panel = _cash_pill if is_cash else _pop_pill
+	var lbl: Label = $CashLabel if is_cash else $PopularityLabel
+	if not is_instance_valid(pill) or not is_instance_valid(lbl):
+		return
+
+	if is_cash:
+		if _cash_pill_flash_tween and _cash_pill_flash_tween.is_valid():
+			_cash_pill_flash_tween.kill()
+		_cash_pill_flashing = true
+	else:
+		if _pop_pill_flash_tween and _pop_pill_flash_tween.is_valid():
+			_pop_pill_flash_tween.kill()
+		_pop_pill_flashing = true
+
+	var flash_sb: StyleBoxFlat
+	var start_mod: Color
+	if amount < 0:
+		flash_sb = _sb_neg_flash
+		start_mod = Color(1.42, 1.05, 1.05, 1.0)
+	elif is_cash:
+		flash_sb = _sb_cash_flash
+		start_mod = Color(1.12, 1.46, 1.20, 1.0)
+	else:
+		flash_sb = _sb_pop_flash
+		start_mod = Color(1.44, 1.36, 1.05, 1.0)
+
+	pill.visible = true
+	lbl.visible = true
+	pill.pivot_offset = pill.size * 0.5
+	lbl.pivot_offset = lbl.size * 0.5
+	pill.add_theme_stylebox_override("panel", flash_sb)
+	pill.scale = Vector2.ONE
+	lbl.scale = Vector2.ONE
+	pill.modulate = start_mod
+	lbl.modulate = start_mod
+
+	var dur: float = maxf(0.05, duration)
+	var up_t: float = minf(0.09, dur * 0.25)
+	var down_t: float = maxf(0.03, dur - up_t)
+	var peak_scale := Vector2(1.24, 1.24)
+
+	var tw = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(pill, "scale", peak_scale, up_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "scale", peak_scale, up_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.chain().set_parallel(true)
+	tw.tween_property(pill, "scale", Vector2.ONE, down_t).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "scale", Vector2.ONE, down_t).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pill, "modulate", Color.WHITE, down_t).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "modulate", Color.WHITE, down_t).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(func():
+		if is_cash:
+			_cash_pill_flashing = false
+		else:
+			_pop_pill_flashing = false
+		if is_inside_tree():
+			pill.scale = Vector2.ONE
+			lbl.scale = Vector2.ONE
+			pill.modulate = Color.WHITE
+			lbl.modulate = Color.WHITE
+			_apply_split_pills_visuals()
+	)
+	if is_cash:
+		_cash_pill_flash_tween = tw
+	else:
+		_pop_pill_flash_tween = tw
+
+func is_pop_pill_flashing() -> bool:
+	return _pop_pill_flashing
+
+func is_cash_pill_flashing() -> bool:
+	return _cash_pill_flashing
+
 func score_popularity_animation(popularity, animation_duration):
 	if popularity == 0:
 		return
@@ -824,6 +936,7 @@ func score_popularity_animation(popularity, animation_duration):
 		$ScorePopLabel.text = str(popularity)
 		$ScorePopLabel.modulate = Color.RED
 		flash_highlight(Color(1.0, 0.2, 0.2, 1.0), animation_duration)
+	_flash_stat_pill(false, int(popularity), float(animation_duration))
 	$AudioStreamPlayer2D.stream = PopularityBingSound
 	$AudioStreamPlayer2D.play()
 		
@@ -847,6 +960,7 @@ func score_cash_animation(cash, animation_duration):
 		$ScoreCashLabel.text = str(cash)
 		$ScoreCashLabel.modulate = Color.RED
 		flash_highlight(Color(1.0, 0.2, 0.2, 1.0), animation_duration)
+	_flash_stat_pill(true, int(cash), float(animation_duration))
 		
 	await get_tree().create_timer(animation_duration).timeout
 	if not is_inside_tree():
@@ -886,8 +1000,8 @@ func _ready():
 	_pop_pill.visible = false
 	_pop_pill.z_index = 998
 	_pop_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pop_pill.position = Vector2(-19, 36)
-	_pop_pill.size = Vector2(58, 34)
+	_pop_pill.position = Vector2(-19, 47)
+	_pop_pill.size = Vector2(58, 32)
 	_pop_pill.add_theme_stylebox_override("panel", _sb_pop_pos)
 	add_child(_pop_pill)
 
@@ -896,8 +1010,8 @@ func _ready():
 	_cash_pill.visible = false
 	_cash_pill.z_index = 998
 	_cash_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cash_pill.position = Vector2(-19, 76)
-	_cash_pill.size = Vector2(58, 34)
+	_cash_pill.position = Vector2(-19, 83)
+	_cash_pill.size = Vector2(58, 32)
 	_cash_pill.add_theme_stylebox_override("panel", _sb_cash_pos)
 	add_child(_cash_pill)
 

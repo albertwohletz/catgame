@@ -2396,8 +2396,8 @@ func test_cat_in_house_4a_split_pills_and_zero_hiding() -> void:
 	assert_true(bongo_sp.get_node("NoiseBadge").size.x > 50.0, "x2 Noise capsule expands leftward cleanly")
 	assert_eq(bongo_sp.get_node("NoiseCountLabel").text, "×2")
 	assert_true(gaib_sp.get_node("AbilityBadge").visible, "Active Cat-Al-Gaib shows top-left cyan AbilityBadge")
-	assert_true(gaib_sp.get_node("AbilityBadge").position.x < 40.0 and gaib_sp.get_node("AbilityBadge").position.y < 30.0)
-	assert_true(cookie_sp.get_node("NoiseBadge").position.x > 130.0 and cookie_sp.get_node("NoiseBadge").position.y > 90.0)
+	assert_true(gaib_sp.get_node("AbilityBadge").position.x < 40.0 and gaib_sp.get_node("AbilityBadge").position.y >= 6.0 and gaib_sp.get_node("AbilityBadge").position.y < 30.0, "AbilityBadge sits cleanly inside top-left without spilling above card edge")
+	assert_true(cookie_sp.get_node("NoiseBadge").position.x < 40.0 and cookie_sp.get_node("NoiseBadge").position.y >= 6.0 and cookie_sp.get_node("NoiseBadge").position.y < 30.0, "NoiseBadge shares the clean top-left slot with AbilityBadge")
 
 	# 5. Dynamic mid-day hide when Librarian drops from 2 Pop to 0 Pop after silencing 2 noisy cats
 	assert_true(lib_sp.get_node("PopPill").visible, "Librarian starts with 2 Pop pill visible")
@@ -2406,5 +2406,24 @@ func test_cat_in_house_4a_split_pills_and_zero_hiding() -> void:
 	assert_false(lib_sp.get_node("PopPill").visible, "Librarian hides PopPill when Pop drops to 0")
 	assert_false(bongo_sp.get_node("NoiseBadge").visible, "Silenced Bongo hides NoiseBadge")
 	assert_false(cookie_sp.get_node("NoiseBadge").visible, "Silenced Cookie hides NoiseBadge")
+
+	# 6. Scoring Pop & Cash flashes the corresponding left pills and restores cleanly
+	assert_false(cookie_sp.is_pop_pill_flashing())
+	assert_false(cookie_sp.is_cash_pill_flashing())
+	cookie_sp.score_popularity_animation(0, 0.08)
+	assert_false(cookie_sp.is_pop_pill_flashing(), "0 Pop must not flash PopPill")
+	cookie_sp.score_popularity_animation(4, 0.08)
+	assert_true(cookie_sp.is_pop_pill_flashing(), "Positive Pop scoring flashes PopPill")
+	assert_false(cookie_sp.is_cash_pill_flashing(), "Pop scoring does not flash CashPill")
+	clown_sp.score_cash_animation(-1, 0.08)
+	assert_true(clown_sp.is_cash_pill_flashing(), "Negative Cash scoring flashes CashPill")
+	fortune_sp.score_cash_animation(3, 0.08)
+	assert_true(fortune_sp.is_cash_pill_flashing(), "Positive Cash scoring flashes CashPill")
+	await tree.create_timer(0.14).timeout
+	assert_false(cookie_sp.is_pop_pill_flashing(), "PopPill flash finishes and clears flag")
+	assert_false(clown_sp.is_cash_pill_flashing(), "Negative CashPill flash finishes and clears flag")
+	assert_false(fortune_sp.is_cash_pill_flashing(), "Positive CashPill flash finishes and clears flag")
+	assert_eq(cookie_sp.get_node("PopPill").scale, Vector2.ONE, "PopPill scale resets cleanly after flash")
+	assert_eq(fortune_sp.get_node("CashPill").scale, Vector2.ONE, "CashPill scale resets cleanly after flash")
 
 	await free_node(house)
