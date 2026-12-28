@@ -151,19 +151,20 @@ func _log_house_action(action_type: String, payload: Dictionary = {}) -> void:
 	if bc != null and bc.has_method("log_action"):
 		bc.log_action(day, "house", action_type, payload)
 
-func open_door():
+func open_door(forced_cat: Cat = null):
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	var starting_trouble = trouble
 	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting:
 		return
-	if next_cat == null and cats_outside.is_empty():
+	var is_forced: bool = (forced_cat != null)
+	if not is_forced and next_cat == null and cats_outside.is_empty():
 		print("There are no cats outside!")
 		return
 	if cat_tower_size <= len(cats_inside):
 		print("Cat Tower is full!")
 		return
 
-	var was_peeked: bool = (next_cat != null)
+	var was_peeked: bool = (not is_forced) and (next_cat != null)
 	var has_noise_outside: bool = calculate_trouble_chance() > 0
 	if not has_noise_outside:
 		for out_cat in cats_outside:
@@ -173,19 +174,29 @@ func open_door():
 	var was_risky_draw: bool = (
 		starting_trouble == GameConstants.MAX_NOISE - 1
 		and not was_peeked
+		and not is_forced
 		and calculate_trouble_chance() > 0
 	)
 	var was_scaredy_disqualifier: bool = false
 	if starting_trouble == GameConstants.MAX_NOISE - 1:
-		if not was_peeked:
+		if is_forced:
+			was_scaredy_disqualifier = (
+				forced_cat.get_enter_noise_delta(starting_trouble) > 0
+				or forced_cat.is_quantum()
+			)
+		elif not was_peeked:
 			was_scaredy_disqualifier = has_noise_outside
 		elif next_cat != null:
 			was_scaredy_disqualifier = (
 				next_cat.get_enter_noise_delta(starting_trouble) > 0
 				or next_cat.is_quantum()
 			)
-	var cat = get_next_cat()
-	clear_next_cat()
+	var cat: Cat
+	if is_forced:
+		cat = forced_cat
+	else:
+		cat = get_next_cat()
+		clear_next_cat()
 	
 	cat.on_enter()
 	if cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not cat.silenced:
@@ -476,9 +487,12 @@ func _play_photographer_animation(source_node: Node, target_node: Node) -> void:
 	var hold_dur = maxf(0.20, minf(1.45, score_animation_delay * 1.05))
 	var target_ref = weakref(target_node)
 	var target_cat: Cat = target_node.cat
-	var init_pop: int = target_cat.get_popularity(cats_inside, cat_tower_size) if target_cat != null else 0
-	var init_cash: int = target_cat.get_cash(cats_inside) if target_cat != null else 0
-	var fx = CatAbilityEffects.create_photo_flash(from_pt, to_pt, snap_tex, snap_dur, hold_dur, init_pop, init_cash, true)
+	# Commit the photographed score immediately so HUD, View Shop, and fast follow-up
+	# actions (Fetch, Boot, View Shop, End Day / Win Game) never see stale values or lose Cash.
+	var scored: Dictionary = _apply_cat_score_immediately(target_cat)
+	var scored_p: int = int(scored["pop"])
+	var scored_c: int = int(scored["cash"])
+	var fx = CatAbilityEffects.create_photo_flash(from_pt, to_pt, snap_tex, snap_dur, hold_dur, scored_p, scored_c, true)
 	add_child(fx)
 	fx.impact.connect(func():
 		if not is_inside_tree():
@@ -488,14 +502,9 @@ func _play_photographer_animation(source_node: Node, target_node: Node) -> void:
 			live_target = _find_sprite_for_cat(target_cat)
 		if not is_instance_valid(live_target):
 			return
-		if live_target.cat != null and is_instance_valid(fx) and fx.has_method("set_polaroid_scores"):
-			fx.set_polaroid_scores(
-				live_target.cat.get_popularity(cats_inside, cat_tower_size),
-				live_target.cat.get_cash(cats_inside)
-			)
 		if live_target.has_method("play_link_pop"):
 			live_target.play_link_pop(Color("#FFFFFF"), 0.38)
-		score_cat(live_target, score_animation_delay)
+		_play_score_cat_animations(live_target, target_cat, scored_p, scored_c, score_animation_delay)
 	)
 
 func _play_coffee_refresh_animation(source_node: Node, refreshed_sprites: Array[Node]) -> void:
@@ -1141,6 +1150,8 @@ func update_stats():
 	$UI.set_house_indicators(trouble, stars)
 	$CatTower.set_trouble(trouble)
 	$UI.update_trouble_chance(calculate_trouble_chance(), len(cats_outside))
+	if has_node("ViewShop") and $ViewShop.visible and $ViewShop.has_method("update_budget_summary"):
+		$ViewShop.update_budget_summary(total_pop, earned_pop, total_cash, earned_cash, false)
 	_update_end_day_button(stars)
 	
 	if trouble >= GameConstants.MAX_NOISE:
@@ -1161,6 +1172,8 @@ func lose_day(trouble: bool):
 			sp.interactive_in_house = false
 			sp.refresh_display()
 	$UI.visible = false
+	if has_node("ViewShop") and $ViewShop.visible and $ViewShop.has_method("update_budget_summary"):
+		$ViewShop.update_budget_summary(total_pop, 0, total_cash, 0, true)
 	$EndDayButton.text = "Continue →"
 	UIStyle.style_button($EndDayButton, "coral", _get_end_day_font_size(34), _get_end_day_radius())
 	_end_day_win_styled = false
@@ -2153,40 +2166,51 @@ func score_cats():
 		cat_in_house.score_cash_animation(cash, score_animation_delay)
 	$UI.set_cash(total_cash)
 		
-func score_cat(cat_in_house: Variant, animation_duration):
-	if not is_instance_valid(cat_in_house) or cat_in_house.cat == null:
-		return
-	var cat: Cat = cat_in_house.cat
-	var pop = cat.get_popularity(cats_inside, cat_tower_size)
-	var cash = cat.get_cash(cats_inside)
-		
+func _apply_cat_score_immediately(cat: Cat) -> Dictionary:
+	if cat == null:
+		return {"pop": 0, "cash": 0}
+	var pop: int = cat.get_popularity(cats_inside, cat_tower_size)
+	var cash: int = cat.get_cash(cats_inside)
 	if pop != 0:
 		total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
-		_play_synergy_accent_for(cat_in_house, false)
-		cat_in_house.score_popularity_animation(pop, animation_duration)
 		scored_pop += pop
 		if run_stats != null:
 			run_stats.record_cat_score(cat, pop, 0)
-		await get_tree().create_timer(animation_duration).timeout
-		if not is_inside_tree():
-			return
-		if not day_over and not ending_day:
-			update_stats()
-		
 	if cash != 0:
 		total_cash = min(GameConstants.MAX_CASH, total_cash + cash)
-		var live_sp = cat_in_house if is_instance_valid(cat_in_house) else _find_sprite_for_cat(cat)
-		if is_instance_valid(live_sp):
-			_play_synergy_accent_for(live_sp, true)
-			live_sp.score_cash_animation(cash, animation_duration)
 		scored_cash += cash
 		if run_stats != null:
 			run_stats.record_cat_score(cat, 0, cash)
+	if not day_over and not ending_day:
+		update_stats()
+	return {"pop": pop, "cash": cash}
+
+func _play_score_cat_animations(cat_in_house: Variant, cat: Cat, pop: int, cash: int, animation_duration: float) -> void:
+	if pop != 0:
+		var pop_sp = cat_in_house if is_instance_valid(cat_in_house) else _find_sprite_for_cat(cat)
+		if is_instance_valid(pop_sp):
+			_play_synergy_accent_for(pop_sp, false)
+			pop_sp.score_popularity_animation(pop, animation_duration)
+		await get_tree().create_timer(animation_duration).timeout
+		if not is_inside_tree():
+			return
+	if cash != 0:
+		var cash_sp = cat_in_house if is_instance_valid(cat_in_house) else _find_sprite_for_cat(cat)
+		if is_instance_valid(cash_sp):
+			_play_synergy_accent_for(cash_sp, true)
+			cash_sp.score_cash_animation(cash, animation_duration)
 		await get_tree().create_timer(animation_duration).timeout
 		if not is_inside_tree():
 			return
 	if not day_over and not ending_day:
 		update_stats()
+
+func score_cat(cat_in_house: Variant, animation_duration):
+	if not is_instance_valid(cat_in_house) or cat_in_house.cat == null:
+		return
+	var cat: Cat = cat_in_house.cat
+	var scored: Dictionary = _apply_cat_score_immediately(cat)
+	await _play_score_cat_animations(cat_in_house, cat, int(scored["pop"]), int(scored["cash"]), float(animation_duration))
 	
 func _clean_up_all_day_cats() -> void:
 	var seen: Dictionary = {}
@@ -2377,7 +2401,8 @@ func _on_view_deck_button_pressed() -> void:
 	view_deck(false)
 
 func _on_view_deck_picked_cat(cat: Cat) -> void:
-	$UI.show()
+	if not day_over:
+		$UI.show()
 	print("_on_view_deck_picked_cat")
 	var fetch_cat = _fetching_source_cat
 	var fetch_sprite = _fetching_source_sprite
@@ -2397,11 +2422,13 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 			"ability": "FETCH",
 			"target_cat": cat.name,
 		})
-		targeting_cat.ability_used = true
-		targeting_cat = null
-		next_cat = cat
+		if targeting_cat != null:
+			targeting_cat.ability_used = true
+			targeting_cat = null
 		cats_outside.erase(cat)
-		var admitted_node = open_door()
+		var admitted_node = open_door(cat)
+		if admitted_node == null and not cats_inside.has(cat) and not cats_outside.has(cat):
+			cats_outside.append(cat)
 		$Sounds/Fish.play()
 		_play_fetch_animation(fetch_cat, fetch_sprite, admitted_node)
 		refresh_ui()

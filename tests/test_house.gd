@@ -53,6 +53,7 @@ func get_tests() -> Array[String]:
 		"test_librarian_cat_pop_penalty_excludes_already_silenced_and_unshaken_maracas",
 		"test_house_wall_color_presets_wheel_and_persistence",
 		"test_cat_in_house_4a_split_pills_and_zero_hiding",
+		"test_photographer_and_fetch_roomba_update_projected_hud_immediately",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -2426,4 +2427,82 @@ func test_cat_in_house_4a_split_pills_and_zero_hiding() -> void:
 	assert_eq(cookie_sp.get_node("PopPill").scale, Vector2.ONE, "PopPill scale resets cleanly after flash")
 	assert_eq(fortune_sp.get_node("CashPill").scale, Vector2.ONE, "CashPill scale resets cleanly after flash")
 
+	await free_node(house)
+
+func test_photographer_and_fetch_roomba_update_projected_hud_immediately() -> void:
+	# Reproduces live-speed (score_animation_delay = 1.3s) Photographer Cat on a Pop+Cash cat
+	# (Witch-buffed DJ Cat) followed immediately by Fetch Roomba Cat, View Shop, and Win Game!
+	var dj = load_cat_copy("dj_cat") # 0 pop, 0+ cash (+2/noise)
+	dj.popularity = 5 # Witch-buffed so DJ Cat has BOTH Pop (+5) and Cash (+$2 / +$4)
+	var photo = load_cat_copy("photographer_cat") # 1 pop, -1 cash
+	var witch = load_cat_copy("witch_cat") # 0 pop, -1 cash
+	var fat = load_cat_copy("fat_cat") # 0 pop, +1 cash
+	var roomba1 = load_cat_copy("troublemaker_cat") # 2 pop, +1 noise
+	var roomba2 = load_cat_copy("troublemaker_cat") # 2 pop, +1 noise
+	var cowboy = load_cat_copy("cowboy_cat") # 0 pop, 0 cash, star, FETCH
+	var sus = load_cat_copy("amogus_cat") # PEEK
+	var chill = load_cat_copy("chill_cat")
+	var deck: Array[Cat] = [dj, photo, witch, fat, roomba1, roomba2, cowboy, sus, chill]
+	var house = _spawn_house(deck, 10, 40, 20)
+	house.score_animation_delay = 1.3 # Real gameplay timing!
+	await wait_frames(1)
+
+	var dj_sp = _admit_specific_cat(house, dj)
+	var photo_sp = _admit_specific_cat(house, photo)
+	_admit_specific_cat(house, witch)
+	_admit_specific_cat(house, fat)
+	_admit_specific_cat(house, roomba1)
+	var cowboy_sp = _admit_specific_cat(house, cowboy)
+	var sus_sp = _admit_specific_cat(house, sus)
+	# Board before photo: DJ (5 pop, $2), Photo (1 pop, -$1), Witch (-$1), Fat (+$1), Roomba1 (2 pop), Cowboy (0), Sus (2 pop)
+	# Projected Pop = 5 + 1 + 2 + 2 = +10; Projected Cash = 2 - 1 - 1 + 1 = +1
+	assert_eq(dj_sp.get_node("CashLabel").text, "$2+")
+	assert_contains(house.get_node("UI/Popularity").text, "40 / 65")
+	assert_contains(house.get_node("UI/Popularity").text, "+10")
+	assert_contains(house.get_node("UI/Cash").text, "20 / 30")
+	assert_contains(house.get_node("UI/Cash").text, "+1")
+
+	# 1. Photographer snaps Witch-buffed DJ Cat -> BOTH Pop (+5) and Cash (+$2) must update HUD IMMEDIATELY
+	# (not lag 1.46s / 2.76s behind while the Polaroid & Pop/Cash animations play!)
+	house._on_click_cat(photo, photo_sp)
+	house._on_click_cat(dj, dj_sp)
+	assert_eq(house.total_pop, 45, "Photographer commits Pop immediately")
+	assert_eq(house.total_cash, 22, "Photographer commits Cash immediately (no 1.3s split behind Pop)")
+	assert_contains(house.get_node("UI/Popularity").text, "45 / 65", "HUD banked Pop updates immediately on snap")
+	assert_contains(house.get_node("UI/Popularity").text, "+10", "HUD keeps projected Pop delta immediately on snap")
+	assert_contains(house.get_node("UI/Cash").text, "22 / 30", "HUD banked Cash updates immediately on snap")
+	assert_contains(house.get_node("UI/Cash").text, "+1", "HUD keeps projected Cash delta immediately on snap")
+	assert_true(house.get_node("UI/CashBarBg/CashBarPending").visible, "Cash pending bar remains visible")
+
+	# 2. Peek Chill Cat at the door, then Fetch Roomba #2 via Cowboy Cat ->
+	# Peeked Chill stays at the door, DJ jumps to $4+, and projected Cash jumps immediately from +1 to +3!
+	house.next_cat = chill
+	house.cats_outside.erase(chill)
+	house._on_click_cat(cowboy, cowboy_sp)
+	house._on_view_deck_picked_cat(roomba2)
+	assert_eq(house.next_cat, chill, "Fetching another cat must not overwrite or drop a peeked cat at the door")
+	assert_eq(dj_sp.get_node("CashLabel").text, "$4+", "DJ Cat badge updates immediately to $4+ after fetching Roomba")
+	assert_contains(house.get_node("UI/Cash").text, "22 / 30", "Banked Cash stays 22 after fetching Roomba")
+	assert_contains(house.get_node("UI/Cash").text, "+3", "Projected Cash updates immediately from +1 to +3 with DJ Cat's new value")
+	assert_contains(house.get_node("UI/Popularity").text, "+12", "Projected Pop updates immediately (+2 from Roomba2)")
+
+	# 3. View Shop opened while Photographer animations are still running shows exact up-to-date totals
+	house.view_shop()
+	var budget_txt: String = house.get_node("ViewShop/HeaderPanel/BudgetSummaryLabel").text
+	assert_contains(budget_txt, "45 + 12", "View Shop shows live banked + projected Pop")
+	assert_contains(budget_txt, "$22 + $3", "View Shop shows live banked + projected Cash")
+
+	# 4. Direct score_cat with 1.3s delay also updates BOTH Pop & Cash on HUD & open View Shop immediately!
+	house.score_cat(dj_sp, 1.3)
+	assert_eq(house.total_pop, 50)
+	assert_eq(house.total_cash, 26)
+	assert_contains(house.get_node("UI/Popularity").text, "50 / 65")
+	assert_contains(house.get_node("UI/Cash").text, "26 / 30")
+	assert_contains(house.get_node("UI/Cash").text, "+3")
+	var live_budget_txt: String = house.get_node("ViewShop/HeaderPanel/BudgetSummaryLabel").text
+	assert_contains(live_budget_txt, "$26 + $3", "Open View Shop budget updates live when score_cat runs")
+
+	# Suppress unused variable warning for sus_sp
+	assert_not_null(sus_sp)
+	house.get_node("ViewShop").clean_up()
 	await free_node(house)

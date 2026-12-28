@@ -132,6 +132,17 @@ func _sort_shop_cats(a: Cat, b: Cat) -> bool:
 		return a.cost < b.cost
 	return a.name < b.name
 
+func update_budget_summary(
+	banked_pop: int,
+	earned_pop: int,
+	banked_cash: int,
+	earned_cash: int,
+	busted: bool = false
+) -> void:
+	$HeaderPanel/BudgetSummaryLabel.text = format_budget_bbcode(
+		banked_pop, earned_pop, banked_cash, earned_cash, busted
+	)
+
 func open_shop_preview(
 	available_cats: Array[Cat],
 	owned_counts: Dictionary,
@@ -144,9 +155,7 @@ func open_shop_preview(
 ) -> void:
 	_clear_entries()
 
-	$HeaderPanel/BudgetSummaryLabel.text = format_budget_bbcode(
-		banked_pop, earned_pop, banked_cash, earned_cash, busted
-	)
+	update_budget_summary(banked_pop, earned_pop, banked_cash, earned_cash, busted)
 
 	var upgrade_cost := get_tower_upgrade_cost(tower_size)
 	$TowerCard/UpgradePreview/TreeLevelLabel.text = "%d → %d" % [tower_size, tower_size + 1]
