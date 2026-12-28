@@ -79,7 +79,7 @@ func _apply_shop_theme() -> void:
 
 	# Action buttons + bottom-right Mute button (consistent with House)
 	var mobile = UIStyle.is_mobile_web()
-	UIStyle.style_button($ViewDeckBtn, "cream", 36 if mobile else 30, 24 if mobile else 22)
+	UIStyle.style_button($ViewDeckBtn, "cream", 30 if mobile else 26, 24 if mobile else 22)
 	if mobile:
 		$ViewDeckBtn.position = Vector2(1310, 944)
 		$ViewDeckBtn.size = Vector2(238, 112)
@@ -266,6 +266,7 @@ func update_labels():
 	var upg_btn: Button = $UpgradeTree/UpgradeTreeButton
 	upg_btn.text = "$" + str(upgrade_cost)
 	$DayLabel.text = str(GameConstants.MAX_DAYS - day)
+	$ViewDeckBtn.text = "View Cats (%d)" % current_cats.size()
 
 	_refresh_upgrade_card_visuals()
 	

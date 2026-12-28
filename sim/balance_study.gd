@@ -606,7 +606,8 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 		if t.trouble < 0 or t.ability_type in [
 			Cat.AbilityType.SILENCE_CATS, Cat.AbilityType.BOOT, Cat.AbilityType.PEEK,
 			Cat.AbilityType.FETCH, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.TELEPORT,
-			Cat.AbilityType.REFRESH_CATS, Cat.AbilityType.COPY_CAT, Cat.AbilityType.REMOVE_CAT
+			Cat.AbilityType.REFRESH_CATS, Cat.AbilityType.COPY_CAT, Cat.AbilityType.REMOVE_CAT,
+			Cat.AbilityType.SCORE_AND_RETURN
 		]:
 			ctrl_cats.append(k)
 		if t.trouble < 0:
@@ -629,7 +630,7 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 	# Stage 1A: Screen compact 1-cat rush cores & 2-cat cores (crucial for tight clocks like 20 days)
 	var core_2_pool: Array[String] = []
 	for k in normals:
-		if k in cash_cats or k in quiet_cats or k in ["knife_cat", "therapist_cat", "pokemaster_cat", "super_saiyan_cat", "catjam", "love_cat", "king_cat", "coffee_cat", "photographer_cat", "bongo_cat", "chef_cat", "stretch_cat", "popcorn_cat"]:
+		if k in cash_cats or k in quiet_cats or k in ["knife_cat", "therapist_cat", "pokemaster_cat", "super_saiyan_cat", "catjam", "love_cat", "king_cat", "coffee_cat", "photographer_cat", "bongo_cat", "chef_cat", "stretch_cat", "popcorn_cat", "bug_catcher", "wizard_cat", "spock_cat"]:
 			if not (k in core_2_pool):
 				core_2_pool.append(k)
 	for k in core_2_pool:
@@ -693,15 +694,15 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 						tri_pool.append(r2)
 						best_overall.append(r2)
 
-	# Stage 1C: Seed dedicated Active-Combo Triples (Barista + Photographer/PokeMaster/Witch + Cash/Control)
+	# Stage 1C: Seed dedicated Active-Combo Triples (Barista + Photographer/PokeMaster/Witch/BugCatcher + Cash/Control)
 	if "coffee_cat" in normals:
-		for act_k in ["photographer_cat", "pokemaster_cat", "witch_cat"]:
+		for act_k in ["photographer_cat", "pokemaster_cat", "witch_cat", "bug_catcher"]:
 			if not (act_k in normals):
 				continue
 			for sup_k in normals:
 				if sup_k == "coffee_cat" or sup_k == act_k:
 					continue
-				if not (sup_k in cash_cats or sup_k in ctrl_cats):
+				if not (sup_k in cash_cats or sup_k in ctrl_cats or sup_k == "super_saiyan_cat"):
 					continue
 				for sk in stars:
 					var r_ac = eval_unique.call(_plan_from_pairs([[sup_k, 3], [act_k, 3], ["coffee_cat", 2]]), 50, false, sk, false, 0, eval_counter[0] * 13)

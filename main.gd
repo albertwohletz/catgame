@@ -127,6 +127,7 @@ func load_house():
 	_day_start_ms = Time.get_ticks_msec()
 	current_scene = house_scene.instantiate()
 	current_scene.cat_resources = cats.duplicate()
+	current_scene.available_shop_cats = available_cat_types
 	current_scene.cat_tower_size = tree_size
 	current_scene.total_pop = popularity
 	current_scene.total_cash = cash

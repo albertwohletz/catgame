@@ -33,6 +33,7 @@ func get_tests() -> Array[String]:
 		"test_shop_undo_restores_cats_sold_out_and_tower_upgrades",
 		"test_tap_to_inspect_tooltips_and_long_press_on_touch",
 		"test_mobile_web_only_larger_house_and_shop_buttons",
+		"test_house_view_shop_preview_modal_and_thresholds",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -573,9 +574,12 @@ func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:
 	assert_not_null(shop.get_node_or_null("BuyCatSound"), "Shop has BuyCatSound AudioStreamPlayer")
 
 	var card = shop.cats_in_shop[0]
+	var view_btn: Button = shop.get_node("ViewDeckBtn")
+	assert_eq(view_btn.text, "View Cats (3)", "Shop View Cats shows initial deck count")
 	card._on_buy_button_pressed()
 	assert_eq(shop.popularity, 0)
 	assert_eq(shop.current_cats.size(), 4)
+	assert_eq(view_btn.text, "View Cats (4)", "Shop View Cats count increments on buy")
 	assert_eq(card.num_available, 0)
 	assert_true(card.get_node("SoldOut").visible, "Buying last copy marks Sold Out")
 	assert_false(undo_btn.disabled, "Undo enables after buying cat")
@@ -597,6 +601,7 @@ func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:
 	assert_true(shop.undo_last_purchase())
 	assert_eq(shop.popularity, 5, "Undo refunds cat Popularity")
 	assert_eq(shop.current_cats.size(), 3, "Undo removes purchased cat from deck")
+	assert_eq(view_btn.text, "View Cats (3)", "Shop View Cats count decrements on undo")
 	assert_eq(card.num_available, 1, "Undo restores remaining stock")
 	assert_false(card.get_node("SoldOut").visible, "Undo clears Sold Out badge")
 	assert_false(card.get_node("BuyButton").disabled, "Undo re-enables affordable cat button")
@@ -775,18 +780,26 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	var d_end: Button = desktop_house.get_node("EndDayButton")
 	var d_next: Button = desktop_house.get_node("NextCatButton")
 	var d_view: Button = desktop_house.get_node("ViewDeckButton")
+	var d_shop: Button = desktop_house.get_node("ViewShopButton")
+	var d_settings: Button = desktop_house.get_node("SettingsButton")
 	var d_end_size = d_end.size
 	var d_next_size = d_next.size
 	var d_view_size = d_view.size
+	var d_shop_size = d_shop.size
 	assert_eq(d_end.position, Vector2(1350, 352), "Desktop End Day keeps original position")
 	assert_eq(d_end_size.x, 320.0, "Desktop End Day button keeps original width")
 	assert_eq(d_next.position, Vector2(1324, 892), "Desktop Next Cat keeps original position")
 	assert_eq(d_next_size.x, 372.0, "Desktop Next Cat button keeps original width")
-	assert_eq(d_view.position, Vector2(1324, 986), "Desktop View Cats keeps original position")
-	assert_eq(d_view_size.x, 372.0, "Desktop View Cats button keeps original width")
+	assert_eq(d_view.position, Vector2(1324, 980), "Desktop View Cats aligns with bottom-left of row")
+	assert_eq(d_view_size, Vector2(226, 72), "Desktop View Cats matches Shop 2-button width")
+	assert_eq(d_shop.position, Vector2(1564, 980), "Desktop View Shop sits right next to View Cats")
+	assert_eq(d_shop_size, Vector2(236, 72), "Desktop View Shop matches Shop 2-button width")
+	assert_false(Rect2(d_view.position, d_view.size).intersects(Rect2(d_shop.position, d_shop.size)), "Desktop View Cats and View Shop do not overlap")
+	assert_false(Rect2(d_shop.position, d_shop.size).intersects(Rect2(d_settings.position, d_settings.size)), "Desktop View Shop and Settings do not overlap")
 	var d_end_font = d_end.get_theme_font_size("font_size")
 	var d_next_font = d_next.get_theme_font_size("font_size")
 	var d_view_font = d_view.get_theme_font_size("font_size")
+	var d_shop_font = d_shop.get_theme_font_size("font_size")
 	await free_node(desktop_house)
 
 	var desktop_shop = _spawn_shop([load_cat_copy("bongo_cat")], d_cats.duplicate(), 20, 10)
@@ -795,8 +808,10 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	var d_shop_end: Button = desktop_shop.get_node("EndDay")
 	var d_shop_view_size = d_shop_view.size
 	var d_shop_end_size = d_shop_end.size
+	assert_eq(d_shop_view.text, "View Cats (2)", "Desktop Shop View Cats shows deck count")
 	assert_eq(d_shop_view_size, Vector2(226, 88), "Desktop Shop View Cats button keeps original size")
 	assert_eq(d_shop_end_size, Vector2(236, 88), "Desktop Shop Next Day button keeps original size")
+	assert_false(Rect2(d_shop_view.position, d_shop_view.size).intersects(Rect2(d_shop_end.position, d_shop_end.size)), "Desktop Shop View Cats does not overlap Next Day")
 	await free_node(desktop_shop)
 
 	# 2. Mobile Web mode enlarges End Day, Next Cat, and View Cats without overlaps
@@ -819,19 +834,23 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	var m_end: Button = mobile_house.get_node("EndDayButton")
 	var m_next: Button = mobile_house.get_node("NextCatButton")
 	var m_view: Button = mobile_house.get_node("ViewDeckButton")
+	var m_shop: Button = mobile_house.get_node("ViewShopButton")
 	var m_settings: Button = mobile_house.get_node("SettingsButton")
 
 	assert_true(m_end.size.x > d_end_size.x and m_end.size.y > d_end_size.y, "Mobile web End Day button is larger")
 	assert_true(m_next.size.x > d_next_size.x and m_next.size.y > d_next_size.y, "Mobile web Next Cat button is larger")
 	assert_true(m_view.size.x > d_view_size.x and m_view.size.y > d_view_size.y, "Mobile web View Cats button is larger")
+	assert_true(m_shop.size.x > d_shop_size.x and m_shop.size.y > d_shop_size.y, "Mobile web View Shop button is larger")
 	assert_true(m_end.get_theme_font_size("font_size") > d_end_font, "Mobile web End Day uses larger font")
 	assert_true(m_next.get_theme_font_size("font_size") > d_next_font, "Mobile web Next Cat uses larger font")
 	assert_true(m_view.get_theme_font_size("font_size") > d_view_font, "Mobile web View Cats uses larger font")
+	assert_true(m_shop.get_theme_font_size("font_size") > d_shop_font, "Mobile web View Shop uses larger font")
 
-	# Non-overlap checks: UI card, Peek card, Next Cat, View Cats, Settings button
+	# Non-overlap checks: UI card, Peek card, Next Cat, View Cats, View Shop, Settings button
 	var end_rect = Rect2(m_end.position, m_end.size)
 	var next_rect = Rect2(m_next.position, m_next.size)
 	var view_rect = Rect2(m_view.position, m_view.size)
+	var shop_rect = Rect2(m_shop.position, m_shop.size)
 	var settings_rect = Rect2(m_settings.position, m_settings.size)
 	var ui_rect = Rect2(mobile_house.get_node("UI").position + Vector2(0, 8), Vector2(568, 300))
 	var peek_card: Control = mobile_house.get_node("Door/PeekCard")
@@ -841,7 +860,9 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	assert_false(end_rect.intersects(peek_rect), "Mobile End Day must not overlap Peek card")
 	assert_false(next_rect.intersects(peek_rect), "Mobile Next Cat must not overlap Peek card")
 	assert_false(next_rect.intersects(view_rect), "Mobile Next Cat must not overlap View Cats")
-	assert_false(view_rect.intersects(settings_rect), "Mobile View Cats must not overlap Settings button")
+	assert_false(next_rect.intersects(shop_rect), "Mobile Next Cat must not overlap View Shop")
+	assert_false(view_rect.intersects(shop_rect), "Mobile View Cats must not overlap View Shop")
+	assert_false(shop_rect.intersects(settings_rect), "Mobile View Shop must not overlap Settings button")
 
 	# Dynamic restyling (4★ Win state & Bust state) must preserve the larger mobile font size
 	mobile_house._update_end_day_button(4)
@@ -863,3 +884,117 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	await free_node(mobile_shop)
 
 	UIStyle.set_mobile_web_override(-1)
+
+func test_house_view_shop_preview_modal_and_thresholds() -> void:
+	var HouseScene = preload("res://house.tscn")
+	var house = HouseScene.instantiate()
+
+	# Build a realistic mid-day state: 4 owned Fortune Cats (SOLD OUT), 1 transformed CopyCat,
+	# 1 Party Cat (Star), 1 Schrödinger's cat in shop pool, and banked + pending Pop/Cash.
+	var copy_c = load_cat_copy("copy_cat")
+	var cookie_c = load_cat_copy("cookie_cat")
+	copy_c.copy_from(cookie_c) # Transforms copy_c.name -> "CopyCat (Cookie Cat)"
+	assert_true(copy_c.name.begins_with("CopyCat ("), "CopyCat transforms its display name mid-day")
+
+	var deck: Array[Cat] = [
+		load_cat_copy("fortune_cat"),
+		load_cat_copy("fortune_cat"),
+		load_cat_copy("fortune_cat"),
+		load_cat_copy("fortune_cat"),
+		load_cat_copy("party_cat"),
+		copy_c,
+		load_cat_copy("chill_cat"),
+	]
+	var pool: Array[Cat] = [
+		load_cat_copy("party_cat"),       # cost 40 (Star, 1 owned)
+		load_cat_copy("fortune_cat"),     # cost 9 (4 owned -> SOLD OUT)
+		load_cat_copy("copy_cat"),        # cost 8 (1 transformed copy owned -> 3 left!)
+		load_cat_copy("shrodinger_cat"),  # cost 5 (0 owned -> 4 left, creates toggle timer)
+	]
+
+	house.cat_resources = deck
+	house.available_shop_cats = pool
+	house.cat_tower_size = 7
+	house.total_pop = 12
+	house.total_cash = 4
+	house.day = 3
+	tree.root.add_child(house)
+	await wait_frames(2)
+
+	# Put Fortune Cat (+0 pop, +3 cash) and Cookie Cat (+4 pop, +3 cash) inside so pending is +4 pop, +6 cash
+	var in_fort = load_cat_copy("fortune_cat")
+	var in_cook = load_cat_copy("cookie_cat")
+	house.cats_inside.append(in_fort)
+	house.cats_inside.append(in_cook)
+	# Also ensure transformed copy_c is inside (so it's counted via cats_inside)
+	house.cats_outside.erase(copy_c)
+	house.cats_inside.append(copy_c) # CopyCat has base 3 pop, 0 cash
+
+	var view_shop_btn: Button = house.get_node("ViewShopButton")
+	var view_shop = house.get_node("ViewShop")
+	assert_eq(view_shop_btn.text, "View Shop")
+	assert_false(view_shop.visible)
+
+	# Open via button
+	view_shop_btn.emit_signal("pressed")
+	await wait_frames(2)
+	assert_true(view_shop.visible, "ViewShop opens when ViewShopButton is pressed")
+	assert_false(house.get_node("UI").visible, "House HUD hides while ViewShop is open")
+	assert_true(house.is_modal_open(), "is_modal_open returns true while ViewShop is visible")
+	assert_false(house.handle_open_door_hotkey(), "Space blocked while ViewShop is open")
+	assert_false(house.handle_end_day_hotkey(), "Enter blocked while ViewShop is open")
+
+	# Verify sorting by ascending cost (Schrödinger 5 -> CopyCat 8 -> Fortune 9 -> Party 40)
+	assert_eq(view_shop.shop_cards.size(), 4, "All 4 shop cats rendered in preview")
+	assert_eq(view_shop.shop_cards[0].cat.name, "Schrödinger's cat")
+	assert_eq(view_shop.shop_cards[1].cat.name, "CopyCat")
+	assert_eq(view_shop.shop_cards[2].cat.name, "Fortune Cat")
+	assert_eq(view_shop.shop_cards[3].cat.name, "Party Cat")
+
+	# Verify remaining stock, SOLD OUT, Star Owned, and non-dimmed full-brightness read-only pills
+	assert_eq(view_shop.shop_cards[0].num_available, 4, "Unowned cat shows 4 left")
+	assert_false(view_shop.shop_cards[0].get_node("BuyButton").disabled, "Preview card stays full brightness")
+	assert_eq(view_shop.shop_cards[1].num_available, 3, "Transformed CopyCat still counts as 1 owned -> 3 left")
+	assert_eq(view_shop.shop_cards[2].num_available, 0, "4 owned Fortune Cats show 0 left")
+	assert_true(view_shop.shop_cards[2].get_node("SoldOut").visible, "Sold-out cat displays SOLD OUT stamp")
+	assert_eq(view_shop.shop_cards[3].num_owned, 1, "Star cat shows 1 owned")
+	assert_false(view_shop.shop_cards[3].get_node("BuyButton").disabled, "Unaffordable Star Cat is NOT dimmed in preview")
+
+	# Clicking price button in preview mode must NOT emit buy_cat or reduce stock
+	var bought: Array = []
+	view_shop.shop_cards[0].connect("buy_cat", func(c): bought.append(c))
+	view_shop.shop_cards[0].get_node("BuyButton").emit_signal("pressed")
+	assert_eq(bought.size(), 0, "Preview mode must not emit buy_cat")
+	assert_eq(view_shop.shop_cards[0].num_available, 4, "Preview mode must not decrement stock")
+
+	# Verify Cat Tower Upgrade preview (tower_size 7 -> 8, cost = 7 - 3 = $4)
+	assert_eq(view_shop.get_node("TowerCard/UpgradePreview/TreeLevelLabel").text, "7 → 8")
+	assert_eq(view_shop.get_node("TowerCard/UpgradePreview/UpgradeCostPill").text, "$4")
+
+	# Verify live header Pop & Cash summary (12 + 7 = 19, $4 + $6 = $10)
+	var budget_txt: String = view_shop.get_node("HeaderPanel/BudgetSummaryLabel").text
+	assert_true(budget_txt.contains("12 + 7 ="), "Header shows banked + pending Pop: " + budget_txt)
+	assert_true(budget_txt.contains("19"), "Header shows projected Pop total: " + budget_txt)
+	assert_true(budget_txt.contains("$4 + $6 ="), "Header shows banked + pending Cash: " + budget_txt)
+	assert_true(budget_txt.contains("$10"), "Header shows projected Cash total: " + budget_txt)
+
+	# Verify Schrödinger timer exists while open and cleans up when closed via Esc
+	assert_true(is_instance_valid(view_shop.shop_cards[0]._toggle_timer), "Schrödinger card animates in preview")
+	assert_true(house.handle_cancel_hotkey(), "Esc closes ViewShop")
+	await wait_frames(2)
+	assert_false(view_shop.visible, "ViewShop hidden after Esc")
+	assert_eq(view_shop.shop_cards.size(), 0, "Closing ViewShop clears cards and timers")
+	assert_true(house.get_node("UI").visible, "House HUD restored when closing ViewShop on active day")
+
+	# Verify busted day state: shows +0 today and keeps HUD hidden after closing
+	house.lose_day(true)
+	view_shop_btn.emit_signal("pressed")
+	await wait_frames(2)
+	var bust_budget: String = view_shop.get_node("HeaderPanel/BudgetSummaryLabel").text
+	assert_true(bust_budget.contains("Busted: +0 today"), "Busted header clearly indicates +0 earned today: " + bust_budget)
+	view_shop.get_node("Exit").emit_signal("pressed")
+	await wait_frames(2)
+	assert_false(view_shop.visible)
+	assert_false(house.get_node("UI").visible, "House HUD stays hidden on busted day after closing ViewShop")
+
+	await free_node(house)

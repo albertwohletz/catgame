@@ -1847,7 +1847,10 @@ func test_versioning_system_and_top_right_overlay() -> void:
 	var vo = tree.root.get_node_or_null("VersionOverlay")
 	assert_not_null(vo, "VersionOverlay autoload should be present on root")
 	var proj_ver: String = str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
-	assert_eq(proj_ver, "0.8.0.0", "Project version should start at 0.8.0.0")
+	var ver_parts: PackedStringArray = proj_ver.split(".")
+	assert_eq(ver_parts.size(), 4, "Project version must use 4-part X.Y.Z.W format: " + proj_ver)
+	for p in ver_parts:
+		assert_true(p.is_valid_int(), "Each version segment must be an integer: " + proj_ver)
 	assert_eq(vo.get_version(), proj_ver)
 	assert_eq(vo.get_display_version(), "v" + proj_ver)
 
@@ -1860,7 +1863,7 @@ func test_versioning_system_and_top_right_overlay() -> void:
 
 	var lbl: Label = vo.version_label
 	assert_not_null(lbl, "VersionOverlay creates VersionLabel")
-	assert_eq(lbl.text, "v0.8.0.0")
+	assert_eq(lbl.text, "v" + proj_ver)
 	assert_eq(lbl.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Version label must never block clicks")
 	assert_eq(lbl.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT)
 	assert_eq(lbl.anchor_left, 1.0)

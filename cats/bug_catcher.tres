@@ -7,13 +7,13 @@
 resource_local_to_scene = true
 script = ExtResource("2_poul4")
 name = "Bug Catcher"
-cost = 5
-popularity = 1
+cost = 7
+popularity = 0
 cash = 0
 trouble = 0
-ability_description = "Let the next cat into the house and score them."
+ability_description = "Score another cat and send it back outside."
 animated_sprite = ExtResource("1_stofa")
 ability_used = false
 star = false
-ability_type = 2
+ability_type = 23
 metadata/_custom_type_script = "uid://dak7klr482ix0"

@@ -25,7 +25,7 @@ func get_tests() -> Array[String]:
 		"test_buff_cat_increases_popularity",
 		"test_silence_cats_neutralizes_noise",
 		"test_refresh_cats_resets_other_abilities_only",
-		"test_bug_catcher_scores_next_cat",
+		"test_bug_catcher_scores_and_returns_cat",
 		"test_photographer_cat_scores_target_and_plays_sound",
 		"test_star_swap_preserves_deck_and_handles_no_match",
 		"test_kirby_cat_copies_active_ability_and_resets_on_cleanup",
@@ -383,26 +383,67 @@ func test_refresh_cats_resets_other_abilities_only() -> void:
 	assert_true(coffee1.ability_used, "Barista Cat consumes its own ability")
 	await free_node(house)
 
-func test_bug_catcher_scores_next_cat() -> void:
+func test_bug_catcher_scores_and_returns_cat() -> void:
+	# 1. Scores target cat (Pop + Cash), sends it back outside, plays net VFX/sound, and works on DBZ Cat re-entry!
 	var bug_catcher = load_cat_copy("bug_catcher")
+	var dbz = load_cat_copy("super_saiyan_cat") # +1 permanent pop per entrance
+	var bongo = load_cat_copy("bongo_cat") # +6 pop, sets noise to 2
 	var fortune = load_cat_copy("fortune_cat") # +3 cash
-	var spare = load_cat_copy("chill_cat")
-	var deck: Array[Cat] = [bug_catcher, fortune, spare]
-	var house = _spawn_house(deck, 5)
+	var deck: Array[Cat] = [bug_catcher, dbz, bongo, fortune]
+	var house = _spawn_house(deck, 4)
 	await wait_frames(1)
 
 	var bc_node = _admit_specific_cat(house, bug_catcher)
-	house.next_cat = fortune
-	house.cats_outside.erase(fortune)
+	var dbz_node = _admit_specific_cat(house, dbz)
+	var bongo_node = _admit_specific_cat(house, bongo)
+	var fort_node = _admit_specific_cat(house, fortune)
+	assert_eq(dbz.popularity, 1, "DBZ Cat enters at +1 Pop")
+	assert_eq(house.trouble, 2, "Bongo Cat sets noise to 2")
+	assert_eq(house.cats_outside.size(), 0, "All cats inside initially")
 
+	# Self-targeting must be rejected and preserve charge
 	house._on_click_cat(bug_catcher, bc_node)
-	await tree.create_timer(0.15).timeout
+	assert_true(house.targeting_ability, "Clicking Bug Catcher enters targeting mode")
+	assert_false(house._is_valid_ability_target(bug_catcher, bug_catcher), "Bug Catcher cannot target itself")
+	assert_true(house._is_valid_ability_target(bug_catcher, dbz), "Bug Catcher can target another cat on the tower")
+	house._on_click_cat(bug_catcher, bc_node)
+	assert_false(bug_catcher.ability_used, "Self-targeting Bug Catcher preserves charge")
+	assert_true(bug_catcher in house.cats_inside)
 
-	assert_true(bug_catcher.ability_used, "Bug Catcher should consume its ability")
-	assert_true(fortune in house.cats_inside, "Bug Catcher should admit the next cat")
-	assert_eq(house.total_cash, 3, "Bug Catcher should immediately score the admitted cat")
-	assert_contains(house.get_node("UI/Cash").text, "+3", "Mid-day score_cat must preserve pending end-of-day Cash preview")
-	assert_true(house.get_node("UI/CashBarBg/CashBarPending").visible, "Mid-day score_cat must preserve pending Cash bar")
+	# Target Bongo Cat: immediately banks +6 Pop, clears its +2 enter noise, and sends it back outside!
+	house._on_click_cat(bug_catcher, bc_node)
+	house._on_click_cat(bongo, bongo_node)
+	assert_true(bug_catcher.ability_used, "Bug Catcher consumes its ability on valid target")
+	assert_eq(house.total_pop, 6, "Bug Catcher immediately banks Bongo Cat's +6 Pop")
+	assert_false(bongo in house.cats_inside, "Target cat is removed from cats_inside")
+	assert_true(bongo in house.cats_outside, "Target cat is sent back to cats_outside")
+	assert_eq(bongo.trouble, 0, "Bongo Cat's enter noise resets when sent outside")
+	assert_eq(house.trouble, 0, "House noise drops after noisy target is sent outside")
+	assert_true(house.get_node("Sounds/Fish").playing, "Bug Catcher plays net/catch sound")
+	assert_false(house.get_node("NextCatButton").disabled, "NextCatButton re-enables once a cat is sent outside")
+	assert_eq(house.get_node("NextCatButton").text, "Next Cat (1)")
+	assert_contains(house.get_node("UI/Cash").text, "+3", "Pending Cash preview from remaining Fortune Cat stays intact")
+
+	# Refresh Bug Catcher and bounce DBZ Cat: scores +1 Pop, sends DBZ outside, re-admitting DBZ powers it up to +2 Pop!
+	bug_catcher.ability_used = false
+	bc_node = house._find_sprite_for_cat(bug_catcher)
+	dbz_node = house._find_sprite_for_cat(dbz)
+	house._on_click_cat(bug_catcher, bc_node)
+	house._on_click_cat(dbz, dbz_node)
+	assert_eq(house.total_pop, 7, "Bug Catcher scores DBZ Cat's +1 Pop")
+	assert_true(dbz in house.cats_outside, "DBZ Cat is sent back outside")
+	assert_eq(dbz.popularity, 1, "DBZ Cat keeps its permanent Pop while outside")
+	_admit_specific_cat(house, dbz)
+	assert_eq(dbz.popularity, 2, "Re-admitting DBZ Cat triggers Power Up (+1 permanent Pop) a second time in one day!")
+
+	# Bounce Fortune Cat (after another refresh): banks +$3 Cash immediately!
+	bug_catcher.ability_used = false
+	bc_node = house._find_sprite_for_cat(bug_catcher)
+	fort_node = house._find_sprite_for_cat(fortune)
+	house._on_click_cat(bug_catcher, bc_node)
+	house._on_click_cat(fortune, fort_node)
+	assert_eq(house.total_cash, 3, "Bug Catcher banks Fortune Cat's +$3 Cash immediately")
+	assert_true(fortune in house.cats_outside)
 	await free_node(house)
 
 func test_photographer_cat_scores_target_and_plays_sound() -> void:
@@ -1582,9 +1623,11 @@ func test_ability_and_hotkey_safeguards() -> void:
 	assert_false(fisher.ability_used, "Fetch must not waste charge when tower is full")
 	assert_false(house.get_node("ViewDeck").visible, "Fetch must not open ViewDeck when tower is full")
 
-	# Bug Catcher when tower is full -> rejected, keeps charge
+	# Bug Catcher enters targeting mode even on a full tower; cancelling via Esc preserves charge
 	house._on_click_cat(bug, bug_sp)
-	assert_false(bug.ability_used, "Bug Catcher must not waste charge when tower is full")
+	assert_true(house.targeting_ability, "Bug Catcher enters targeting mode on click")
+	assert_true(house.handle_cancel_hotkey(), "Esc cancels Bug Catcher targeting")
+	assert_false(bug.ability_used, "Cancelling Bug Catcher preserves charge")
 
 	# Peek works once -> second Peek while already peeked is rejected and keeps charge!
 	house._on_click_cat(sus, sus_sp)
@@ -1593,15 +1636,17 @@ func test_ability_and_hotkey_safeguards() -> void:
 	house._on_click_cat(spy, spy_sp)
 	assert_false(spy.ability_used, "Second Peek while a cat is already at door must preserve charge")
 
-	# Kick the peeked cat so outside deck is completely empty -> Peek, Fetch, and Bug Catcher all preserve charge
+	# Kick the peeked cat so outside deck is completely empty -> Peek and Fetch preserve charge
 	house._on_door_button_pressed()
 	house.cat_tower_size = 6 # plenty of room now, but 0 cats outside
 	house._on_click_cat(spy, spy_sp)
 	assert_false(spy.ability_used, "Peek with empty outside deck preserves charge")
 	house._on_click_cat(fisher, fisher_sp)
 	assert_false(fisher.ability_used, "Fetch with empty outside deck preserves charge")
+	# Bug Catcher self-click preserves charge even with empty outside deck
 	house._on_click_cat(bug, bug_sp)
-	assert_false(bug.ability_used, "Bug Catcher with empty outside deck preserves charge")
+	house._on_click_cat(bug, bug_sp)
+	assert_false(bug.ability_used, "Bug Catcher self-click preserves charge")
 	await free_node(house)
 
 	# 2. Modal hotkey blocking & Esc dismissal (Settings and ViewDeck)

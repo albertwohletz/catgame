@@ -66,7 +66,7 @@ static func style_for_cat(cat: Cat) -> int:
 	var eff = cat.get_effective_cat()
 	if cat.ability_type == Cat.AbilityType.EXTRA_2 or eff.name == "King Cat":
 		return LinkStyle.KING
-	if cat.ability_type == Cat.AbilityType.SCORE_NEXT_CAT or eff.name == "Bug Catcher":
+	if cat.ability_type == Cat.AbilityType.SCORE_NEXT_CAT or cat.ability_type == Cat.AbilityType.SCORE_AND_RETURN or eff.name == "Bug Catcher":
 		return LinkStyle.BUG_CATCHER
 	if eff.name == "Alien Cat":
 		return LinkStyle.ALIEN

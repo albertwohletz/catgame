@@ -22,6 +22,7 @@ enum EffectKind {
 	DOOR_KICK,
 	POKEBALL_SUMMON,
 	TNR_RELEASE,
+	BUG_CATCH,
 }
 
 signal impact
@@ -35,6 +36,8 @@ var ghost_texture: Texture2D = null
 var extra_targets: Array[Vector2] = []
 var swap_to_star: bool = false
 var accent_color: Color = Color("#EF4444")
+var catch_pop: int = 0
+var catch_cash: int = 0
 
 var _elapsed: float = 0.0
 var _impact_emitted: bool = false
@@ -216,6 +219,20 @@ static func create_tnr_release(p_from: Vector2, p_to: Vector2, p_ghost_tex: Text
 	fx.add_to_group("cat_extra_effects")
 	return fx
 
+static func create_bug_catch(p_from: Vector2, p_to: Vector2, p_ghost_tex: Texture2D, p_pop: int = 0, p_cash: int = 0, p_duration: float = 0.72) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.BUG_CATCH
+	fx.from_pos = p_from
+	fx.to_pos = p_to
+	fx.ghost_texture = p_ghost_tex
+	fx.catch_pop = p_pop
+	fx.catch_cash = p_cash
+	fx.travel_duration = 0.22
+	fx.hold_duration = maxf(0.24, p_duration)
+	fx.z_index = 975
+	fx.add_to_group("cat_extra_effects")
+	return fx
+
 func _ready() -> void:
 	match kind:
 		EffectKind.BOOT_POLICE, EffectKind.BOOT_KNIFE, EffectKind.BOOT_HERO, EffectKind.BOOT_WATERGUN, EffectKind.BOOT_GENERIC:
@@ -240,6 +257,8 @@ func _ready() -> void:
 			_setup_pokeball()
 		EffectKind.TNR_RELEASE:
 			_setup_tnr_release()
+		EffectKind.BUG_CATCH:
+			_setup_bug_catch()
 	queue_redraw()
 
 func _setup_boot() -> void:
@@ -342,6 +361,25 @@ func _setup_tnr_release() -> void:
 	_ghost_spin = dir_x * 3.0
 	_spawn_shh_label(to_pos + Vector2(0, -68), "Released!", Color("#6EE7B7"))
 	_spawn_burst(to_pos, [Color("#34D399"), Color("#A7F3D0"), Color("#CBD5E1"), Color("#FFFFFF")], 12, "star", 80.0, 190.0)
+	_impact_emitted = true
+
+func _setup_bug_catch() -> void:
+	_ghost_vel = Vector2(360.0, -360.0)
+	_ghost_spin = 3.6
+	if catch_pop != 0 and catch_cash != 0:
+		var pop_txt = ("+%d" % catch_pop) if catch_pop > 0 else ("%d" % catch_pop)
+		var cash_txt = ("+$%d" % catch_cash) if catch_cash > 0 else ("-$%d" % absi(catch_cash))
+		_spawn_shh_label(to_pos + Vector2(-36, -70), pop_txt, Color("#F5C542") if catch_pop > 0 else Color("#EF4444"))
+		_spawn_shh_label(to_pos + Vector2(38, -70), cash_txt, Color("#2ECC71") if catch_cash > 0 else Color("#EF4444"))
+	elif catch_pop != 0:
+		var pop_txt = ("+%d" % catch_pop) if catch_pop > 0 else ("%d" % catch_pop)
+		_spawn_shh_label(to_pos + Vector2(0, -70), pop_txt, Color("#F5C542") if catch_pop > 0 else Color("#EF4444"))
+	elif catch_cash != 0:
+		var cash_txt = ("+$%d" % catch_cash) if catch_cash > 0 else ("-$%d" % absi(catch_cash))
+		_spawn_shh_label(to_pos + Vector2(0, -70), cash_txt, Color("#2ECC71") if catch_cash > 0 else Color("#EF4444"))
+	else:
+		_spawn_shh_label(to_pos + Vector2(0, -70), "Outside!", Color("#6EE7B7"))
+	_spawn_burst(to_pos, [Color("#5CE1A8"), Color("#F5C542"), Color("#A7F3D0"), Color("#FFFFFF")], 12, "star", 80.0, 195.0)
 	_impact_emitted = true
 
 func _spawn_burst(center: Vector2, colors: Array, count: int, shape: String, min_spd: float, max_spd: float) -> void:
@@ -959,6 +997,37 @@ func _draw_tnr_release() -> void:
 
 	_draw_particles()
 
+func _draw_bug_catch() -> void:
+	var release_t = clampf((_elapsed - travel_duration) / maxf(0.05, hold_duration), 0.0, 1.0)
+	if _elapsed < travel_duration:
+		var ct = clampf(_elapsed / maxf(0.01, travel_duration), 0.0, 1.0)
+		_draw_ghost_sprite(to_pos, sin(ct * PI * 3.0) * 0.09, 1.0 - 0.08 * ct, 1.0)
+		var rim_a = clampf(ct * 1.9, 0.0, 0.95)
+		var rim_r = 52.0 - 6.0 * ct
+		# Wooden net handle angling from caster side toward target
+		var handle_dir = (from_pos - to_pos).normalized()
+		if handle_dir.length() < 0.1:
+			handle_dir = Vector2(-0.7, 0.7).normalized()
+		draw_line(to_pos + handle_dir * rim_r, to_pos + handle_dir * (rim_r + 58.0), Color("#A16207", rim_a), 8.0, true)
+		draw_line(to_pos + handle_dir * rim_r, to_pos + handle_dir * (rim_r + 58.0), Color("#D97706", rim_a), 4.0, true)
+		# Mint butterfly net hoop + light cross-mesh
+		draw_circle(to_pos, rim_r, Color("#5CE1A8", rim_a * 0.18))
+		for mi in range(-2, 3):
+			var off = float(mi) * 16.0
+			var half_span = sqrt(maxf(0.0, rim_r * rim_r - off * off))
+			draw_line(to_pos + Vector2(off, -half_span), to_pos + Vector2(off, half_span), Color("#A7F3D0", rim_a * 0.55), 2.0, true)
+			draw_line(to_pos + Vector2(-half_span, off), to_pos + Vector2(half_span, off), Color("#A7F3D0", rim_a * 0.55), 2.0, true)
+		draw_arc(to_pos, rim_r, 0.0, TAU, 28, Color("#10B981", rim_a), 5.5, true)
+		draw_arc(to_pos, rim_r, 0.0, TAU, 28, Color("#6EE7B7", rim_a), 2.5, true)
+	else:
+		var pos = to_pos + _ghost_vel * (release_t * 0.58) + Vector2(0.0, 340.0 * release_t * release_t * 0.35)
+		var alpha = clampf(1.0 - release_t * 1.15, 0.0, 1.0)
+		var sc = maxf(0.28, 0.94 * (1.0 - release_t * 0.60))
+		_draw_ghost_sprite(pos, _ghost_spin * release_t * 0.28, sc, alpha)
+		var ring_a = (1.0 - release_t) * 0.88
+		draw_arc(to_pos, 32.0 + release_t * 76.0, 0.0, TAU, 28, Color("#5CE1A8", ring_a), 5.0 * (1.0 - release_t) + 1.5, true)
+	_draw_particles()
+
 func _draw() -> void:
 	match kind:
 		EffectKind.BOOT_POLICE, EffectKind.BOOT_KNIFE, EffectKind.BOOT_HERO, EffectKind.BOOT_WATERGUN, EffectKind.BOOT_GENERIC:
@@ -987,3 +1056,5 @@ func _draw() -> void:
 			_draw_pokeball_summon()
 		EffectKind.TNR_RELEASE:
 			_draw_tnr_release()
+		EffectKind.BUG_CATCH:
+			_draw_bug_catch()

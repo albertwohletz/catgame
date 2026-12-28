@@ -13,7 +13,7 @@ class_name Cat
 @export var silenced : bool
 @export var targeting_ability : bool
 
-enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS, SET_NOISE_TWO, REMOVE_CAT, BAMBOOZLE_NOISE}
+enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS, SET_NOISE_TWO, REMOVE_CAT, BAMBOOZLE_NOISE, SCORE_AND_RETURN}
 @export var ability_type : AbilityType
 
 const MARACAS_SHAKE_CASH: int = 3
@@ -80,7 +80,8 @@ func has_active_ability():
 		AbilityType.BUFF_CAT,
 		AbilityType.SUMMON_POKEMON,
 		AbilityType.SHAKE_MARACAS,
-		AbilityType.REMOVE_CAT]
+		AbilityType.REMOVE_CAT,
+		AbilityType.SCORE_AND_RETURN]
 
 func can_be_refreshed() -> bool:
 	return ability_type != AbilityType.REFRESH_CATS and ability_type != AbilityType.SHAKE_MARACAS
@@ -155,7 +156,8 @@ func targeted_ability():
 		AbilityType.BUFF_CAT,
 		AbilityType.STAR_SWAP,
 		AbilityType.COPY_CAT,
-		AbilityType.REMOVE_CAT]
+		AbilityType.REMOVE_CAT,
+		AbilityType.SCORE_AND_RETURN]
 
 static func is_removable_quiet_target(source_cat: Cat, candidate: Cat) -> bool:
 	if candidate == null or candidate == source_cat:

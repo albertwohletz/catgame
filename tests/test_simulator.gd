@@ -18,6 +18,16 @@ func get_tests() -> Array[String]:
 		"test_simulator_bongo_set_noise_to_two_mechanics",
 		"test_simulator_tnr_cat_permanent_deck_removal",
 		"test_simulator_cat_al_gaib_and_bamboozle_mechanics",
+		"test_simulator_peek_waits_for_noise_or_star_hunt",
+		"test_simulator_bug_catcher_score_and_return",
+		"test_simulator_star_swap_holds_for_noise_two_or_win",
+		"test_simulator_fetch_waits_for_noise_or_full_slot_fill",
+		"test_simulator_boot_lookahead_and_clean_day_preservation",
+		"test_simulator_silence_preserves_dj_rave_on_clean_day",
+		"test_simulator_librarian_silences_all_noisy_and_guards_trigger",
+		"test_simulator_witch_stacks_carry_for_photographer_and_avoids_tnr",
+		"test_simulator_barista_waits_while_safe_to_draw",
+		"test_simulator_teleport_ev_synergies_and_keeps_good_board",
 	]
 
 func test_strategy_alias_resolution_and_buy_plan_parsing() -> void:
@@ -121,10 +131,11 @@ func test_simulator_maracas_rework_rules_and_cash_engine() -> void:
 	var lib = sim.instantiate_cat("therapist_cat", rng)
 	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
 	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r3 = sim.instantiate_cat("troublemaker_cat", rng)
 	var ds2: Dictionary = {
 		"day": 1, "tower_size": 5,
 		"cats_inside": [r1, r2, m2, lib] as Array[Cat],
-		"cats_outside": [] as Array[Cat],
+		"cats_outside": [r3] as Array[Cat],
 		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
 		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
 	}
@@ -265,3 +276,485 @@ func test_simulator_cat_al_gaib_and_bamboozle_mechanics() -> void:
 	assert_true(ds["day_over"] and ds["lost_noise"], "BamboozleCat at 2 Noise busts the day")
 	b3.clean_up()
 	assert_eq(b3.trouble, 0)
+
+func test_simulator_peek_waits_for_noise_or_star_hunt() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 9001
+	var st = SimStrategyScript.from_buy_spec("PeekTiming", "amogus:2, party:*", "risk_threshold", false, true)
+
+	# 1. At 0 Noise with plenty of tower room and not hunting Stars, Sus Cat must HOLD Peek
+	var sus = sim.instantiate_cat("amogus_cat", rng)
+	var chill = sim.instantiate_cat("chill_cat", rng)
+	var roomba = sim.instantiate_cat("troublemaker_cat", rng)
+	var ds_hold: Dictionary = {
+		"day": 3, "tower_size": 8,
+		"cats_inside": [sus] as Array[Cat],
+		"cats_outside": [chill, roomba] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_hold, st, rng, false), "Peek should wait at 0 Noise when not tight on slots or hunting Stars")
+	assert_false(sus.ability_used, "Sus Cat keeps its Peek saved for 2/3 Noise")
+
+	# 2. At 2 Noise with a noisy cat outside, Sus Cat fires Peek and kicks the noisy cat
+	var ds_noise: Dictionary = {
+		"day": 3, "tower_size": 8,
+		"cats_inside": [sus] as Array[Cat],
+		"cats_outside": [roomba] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_noise, st, rng, false), "Peek fires at 2/3 Noise with noisy cats outside")
+	assert_true(sus.ability_used)
+	assert_null(ds_noise["next_cat"], "Peek kicks the noisy Roomba at 2/3 Noise")
+
+	# 3. During a Star hunt on a tight tower (deck > tower, <= 3 slots left), Sus Cat fires Peek at 0 Noise and kicks filler
+	sus.ability_used = false
+	var p1 = sim.instantiate_cat("party_cat", rng)
+	var p2 = sim.instantiate_cat("party_cat", rng)
+	var p3 = sim.instantiate_cat("party_cat", rng)
+	var p4 = sim.instantiate_cat("party_cat", rng)
+	var c1 = sim.instantiate_cat("chill_cat", rng)
+	var c2 = sim.instantiate_cat("chill_cat", rng)
+	var ds_star: Dictionary = {
+		"day": 18, "tower_size": 5,
+		"cats_inside": [sus, p1, p2] as Array[Cat],
+		"cats_outside": [c1, c2, p3, p4] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_star, st, rng, false), "Peek fires during tight Star hunt even at 0 Noise")
+	assert_true(sus.ability_used)
+
+func test_simulator_bug_catcher_score_and_return() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 4242
+	var st = SimStrategyScript.from_buy_spec("BugCatcherSR", "bug_catcher:3, super_saiyan_cat:2, party:*", "risk_threshold", false, true)
+
+	# 1. Protected from TNR removal despite 0 Pop / $0 Cash stats
+	var bc = sim.instantiate_cat("bug_catcher", rng)
+	assert_eq(bc.cost, 7)
+	assert_eq(bc.popularity, 0)
+	assert_eq(bc.cash, 0)
+	assert_eq(bc.ability_type, Cat.AbilityType.SCORE_AND_RETURN)
+	assert_true(sim._tnr_is_protected_utility(bc), "TNRCat must protect Bug Catcher as utility")
+
+	# 2. Mid-day DBZ Cat synergy: scores DBZ, sends it outside, and re-entry gives +1 permanent Pop!
+	var dbz = sim.instantiate_cat("super_saiyan_cat", rng)
+	dbz.on_enter()
+	var ds_dbz: Dictionary = {
+		"day": 6, "tower_size": 8,
+		"cats_inside": [bc, dbz] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_dbz, st, rng, false), "Bug Catcher fires on DBZ Cat with empty outside")
+	assert_true(bc.ability_used)
+	assert_eq(ds_dbz["total_pop"], 1, "Bug Catcher banks DBZ Cat's current Pop")
+	assert_true(dbz in ds_dbz["cats_outside"], "DBZ Cat moved to cats_outside")
+	sim._admit_next_cat(ds_dbz, rng, false)
+	assert_eq(dbz.popularity, 2, "Re-admitting DBZ Cat permanently scales it to +2 Pop")
+
+	# 3. Noise relief on Bongo Cat at 2 Noise: banks +6 Pop and clears its enter noise!
+	bc.ability_used = false
+	var bongo = sim.instantiate_cat("bongo_cat", rng)
+	bongo.apply_bongo_enter_noise(0)
+	var chill = sim.instantiate_cat("chill_cat", rng)
+	var ds_bongo: Dictionary = {
+		"day": 8, "tower_size": 8,
+		"cats_inside": [bc, bongo] as Array[Cat],
+		"cats_outside": [chill] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_bongo, st, rng, false), "Bug Catcher scores & bounces Bongo Cat at 2 Noise")
+	assert_eq(ds_bongo["total_pop"], 6, "Bongo Cat's +6 Pop banked")
+	assert_eq(ds_bongo["trouble"], 0, "House noise cleared to 0")
+	assert_eq(bongo.trouble, 0, "Bongo Cat enter noise reset outside")
+	assert_true(bongo in ds_bongo["cats_outside"])
+
+func test_simulator_star_swap_holds_for_noise_two_or_win() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 10101
+	var st = SimStrategyScript.from_buy_spec("StarSwapTest", "trampoline:2, fortune:2, party:*", "risk_threshold", false, true)
+
+	var tramp = sim.instantiate_cat("trampoline_cat", rng)
+	var fort = sim.instantiate_cat("fortune_cat", rng)
+	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
+	var star = sim.instantiate_cat("party_cat", rng)
+	var chill = sim.instantiate_cat("chill_cat", rng)
+
+	# 1. At 0 Noise with room and < 4 Stars, Trampoline holds its swap
+	var ds_hold: Dictionary = {
+		"day": 10, "tower_size": 8,
+		"cats_inside": [tramp, fort] as Array[Cat],
+		"cats_outside": [star, chill, r1] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_hold, st, rng, false), "Trampoline should hold at 0 Noise")
+	assert_false(tramp.ability_used)
+
+	# 2. At 2 Noise with noisy cats inside, Trampoline swaps a noisy cat out for the Star Cat!
+	var ds_noise: Dictionary = {
+		"day": 10, "tower_size": 8,
+		"cats_inside": [tramp, fort, r1, r2] as Array[Cat],
+		"cats_outside": [star, chill] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_noise, st, rng, false), "Trampoline fires at 2 Noise")
+	assert_true(tramp.ability_used)
+	assert_true(star in ds_noise["cats_inside"], "Star Cat swapped inside")
+	assert_true(fort in ds_noise["cats_inside"], "Fortune Cat kept inside")
+	assert_eq(ds_noise["trouble"], 1, "Noisy cat swapped out, dropping Noise from 2 to 1")
+
+func test_simulator_fetch_waits_for_noise_or_full_slot_fill() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 20202
+	var st = SimStrategyScript.from_buy_spec("FetchTest", "fisher:2, coffee:2, fortune:2, party:*", "risk_threshold", false, true)
+
+	var fish = sim.instantiate_cat("fisher_cat", rng)
+	var bar = sim.instantiate_cat("coffee_cat", rng)
+	var fort = sim.instantiate_cat("fortune_cat", rng)
+	var dbz = sim.instantiate_cat("super_saiyan_cat", rng)
+	var chill = sim.instantiate_cat("chill_cat", rng)
+	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
+
+	# 1. At 0 Noise with 5 open slots and only 1 Fisher (capacity 1 < 3 outside), Fisher holds
+	var ds_hold: Dictionary = {
+		"day": 5, "tower_size": 6,
+		"cats_inside": [fish] as Array[Cat],
+		"cats_outside": [fort, chill, r1] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_hold, st, rng, false), "Fisher should wait at 0 Noise when it cannot fill all open slots")
+	assert_false(fish.ability_used)
+
+	# 2. With Fisher + Barista (capacity 2) and 2 open slots left, Fisher fires immediately and prioritizes DBZ Cat!
+	var ds_fill: Dictionary = {
+		"day": 5, "tower_size": 4,
+		"cats_inside": [fish, bar] as Array[Cat],
+		"cats_outside": [chill, dbz, r1] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_fill, st, rng, false), "Fisher fires when Fetch+Barista capacity covers all open slots")
+	assert_true(fish.ability_used)
+	assert_true(dbz in ds_fill["cats_inside"], "Fisher picks high-value DBZ Cat over Chill Cat")
+
+	# 3. At 2 Noise, Fisher fires and never picks a busting Roomba
+	fish.ability_used = false
+	var ds_noise: Dictionary = {
+		"day": 5, "tower_size": 8,
+		"cats_inside": [fish] as Array[Cat],
+		"cats_outside": [fort, r1] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_noise, st, rng, false), "Fisher fires at 2 Noise for a safe draw")
+	assert_true(fort in ds_noise["cats_inside"], "Fisher pulls safe Fortune Cat at 2 Noise")
+	assert_false(ds_noise["day_over"])
+
+func test_simulator_boot_lookahead_and_clean_day_preservation() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 30303
+	var st = SimStrategyScript.from_buy_spec("BootTest", "knife:2, cookie:2, party:*", "risk_threshold", false, true)
+
+	var knife = sim.instantiate_cat("knife_cat", rng)
+	var cookie = sim.instantiate_cat("cookie_cat", rng)
+	var photo = sim.instantiate_cat("photographer_cat", rng)
+	photo.ability_used = true
+	var chill = sim.instantiate_cat("chill_cat", rng)
+	var fort = sim.instantiate_cat("fortune_cat", rng)
+
+	# 1. Clean end of day at 1 Noise (cats_outside empty): Knife must NOT self-sabotage by booting Cookie Cat!
+	var ds_clean: Dictionary = {
+		"day": 8, "tower_size": 6,
+		"cats_inside": [knife, cookie] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": null, "trouble": 1, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_clean, st, rng, true), "Knife must not boot Cookie Cat on a clean day end")
+	assert_true(cookie in ds_clean["cats_inside"])
+
+	# 2. Clean end of day with I.O.U. risk (spent Photographer 1/-$1 causes -$1 Cash -> -3 Pop penalty): Knife boots Photographer!
+	var ds_iou: Dictionary = {
+		"day": 8, "tower_size": 6,
+		"cats_inside": [knife, photo] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 5, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_iou, st, rng, true), "Knife boots negative-Cash Photographer to avoid -$1 I.O.U.")
+	assert_false(photo in ds_iou["cats_inside"])
+
+	# 3. Full-tower lookahead: at 0 Noise with Chill (1/0) inside and Fortune ($3) + Cookie (4/$3) outside, Knife boots Chill!
+	knife.ability_used = false
+	var ds_rep: Dictionary = {
+		"day": 6, "tower_size": 2,
+		"cats_inside": [knife, chill] as Array[Cat],
+		"cats_outside": [fort, cookie] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_rep, st, rng, false), "Knife boots weak Chill Cat on full tower when lookahead EV is higher")
+	assert_false(chill in ds_rep["cats_inside"])
+
+func test_simulator_silence_preserves_dj_rave_on_clean_day() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 40404
+	var st = SimStrategyScript.from_buy_spec("SilenceDJ", "therapist:2, dj:2, cookie:2, party:*", "risk_threshold", false, true)
+
+	var lib = sim.instantiate_cat("therapist_cat", rng)
+	var dj = sim.instantiate_cat("dj_cat", rng)
+	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
+	var ds: Dictionary = {
+		"day": 8, "tower_size": 5,
+		"cats_inside": [lib, dj, r1, r2] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds, st, rng, true), "Librarian must not silence on clean day end when nothing remains to draw")
+	assert_false(r1.silenced)
+	assert_false(r2.silenced)
+	assert_eq(dj.get_cash(ds["cats_inside"]), 4, "DJ Cat retains +$4 Cash bonus from active noise")
+
+func test_simulator_librarian_silences_all_noisy_and_guards_trigger() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 40405
+	var st = SimStrategyScript.from_buy_spec("LibGuards", "therapist:2, quiet:2, party:*", "risk_threshold", true, true)
+	st.max_bust_risk = 0.25
+
+	# 1. Silences ALL 3 still-noisy cats at once when Quiet (-1) + 3 Troublemakers = 2/3 Noise
+	var q = sim.instantiate_cat("quiet_cat", rng)
+	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r3 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r4 = sim.instantiate_cat("troublemaker_cat", rng)
+	var lib = sim.instantiate_cat("therapist_cat", rng)
+	var ds3: Dictionary = {
+		"day": 5, "tower_size": 8,
+		"cats_inside": [q, r1, r2, r3, lib] as Array[Cat],
+		"cats_outside": [r4] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds3, st, rng, false), "Librarian fires at 2/3 Noise when next draw can bust")
+	assert_true(r1.silenced and r2.silenced and r3.silenced, "Librarian silences all 3 noisy cats at once")
+	assert_eq(int(ds3["trouble"]), -1, "Trouble drops from 2 to -1 after silencing all 3 noisy cats")
+
+	# 2. Does NOT fire at 1/3 Noise
+	var lib_1n = sim.instantiate_cat("therapist_cat", rng)
+	var ra = sim.instantiate_cat("troublemaker_cat", rng)
+	var rb = sim.instantiate_cat("troublemaker_cat", rng)
+	var ds_1n: Dictionary = {
+		"day": 5, "tower_size": 8,
+		"cats_inside": [ra, lib_1n] as Array[Cat],
+		"cats_outside": [rb] as Array[Cat],
+		"next_cat": null, "trouble": 1, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_1n, st, rng, false), "Librarian must not fire at 1/3 Noise")
+	assert_false(lib_1n.ability_used)
+
+	# 3. Does NOT fire at 2/3 Noise if outside cats cannot push Noise to 3/3 (Chill + Bongo)
+	var bongo = sim.instantiate_cat("bongo_cat", rng)
+	var chill = sim.instantiate_cat("chill_cat", rng)
+	var ds_safe_out: Dictionary = {
+		"day": 5, "tower_size": 8,
+		"cats_inside": [sim.instantiate_cat("troublemaker_cat", rng), sim.instantiate_cat("troublemaker_cat", rng), lib_1n] as Array[Cat],
+		"cats_outside": [chill, bongo] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_safe_out, st, rng, false), "Librarian must not fire when outside cats cannot cause 3/3 Noise")
+
+	# 4. DOES fire at 2/3 Noise when an unsilenced Schrodinger's Cat (even with stale trouble=0) is outside
+	var sch = sim.instantiate_cat("shrodinger_cat", rng)
+	assert_eq(sch.trouble, 0)
+	var ds_sch: Dictionary = {
+		"day": 5, "tower_size": 8,
+		"cats_inside": [sim.instantiate_cat("troublemaker_cat", rng), sim.instantiate_cat("troublemaker_cat", rng), lib_1n] as Array[Cat],
+		"cats_outside": [sch] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_sch, st, rng, false), "Librarian fires at 2/3 Noise when Schrodinger outside can cause 3/3 Noise")
+	assert_eq(int(ds_sch["trouble"]), 0)
+
+	# 5. Respects peeked next_cat: waits before a safe peeked cat, fires before a noisy peeked cat even if outside is empty
+	var lib_p = sim.instantiate_cat("therapist_cat", rng)
+	var ds_peek_safe: Dictionary = {
+		"day": 5, "tower_size": 8,
+		"cats_inside": [sim.instantiate_cat("troublemaker_cat", rng), sim.instantiate_cat("troublemaker_cat", rng), lib_p] as Array[Cat],
+		"cats_outside": [sim.instantiate_cat("troublemaker_cat", rng)] as Array[Cat],
+		"next_cat": sim.instantiate_cat("chill_cat", rng), "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_peek_safe, st, rng, false), "Librarian waits before admitting a guaranteed-safe peeked cat")
+
+	var ds_peek_noisy: Dictionary = {
+		"day": 5, "tower_size": 8,
+		"cats_inside": [sim.instantiate_cat("troublemaker_cat", rng), sim.instantiate_cat("troublemaker_cat", rng), lib_p] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": sim.instantiate_cat("troublemaker_cat", rng), "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_peek_noisy, st, rng, false), "Librarian fires at 2/3 Noise before a noisy peeked cat even when outside is empty")
+
+	# 6. If Librarian holds off silence to preserve a clean 2-Noise DJ board, stop cleanly instead of gambling a bust
+	var dj = sim.instantiate_cat("dj_cat", rng)
+	var lib_dj = sim.instantiate_cat("therapist_cat", rng)
+	var out_dj: Array[Cat] = [sim.instantiate_cat("troublemaker_cat", rng)]
+	for _k in range(5):
+		out_dj.append(sim.instantiate_cat("chill_cat", rng))
+	var ds_dj: Dictionary = {
+		"day": 5, "tower_size": 5,
+		"cats_inside": [dj, sim.instantiate_cat("troublemaker_cat", rng), sim.instantiate_cat("troublemaker_cat", rng), lib_dj] as Array[Cat],
+		"cats_outside": out_dj,
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_dj, st, rng, false), "Librarian declines to wipe +$4 DJ Cash for 1 slot")
+	assert_false(sim._should_draw_another_cat(ds_dj, st), "Must stop cleanly instead of risking bust at 2/3 Noise with unused Librarian")
+
+func test_simulator_witch_stacks_carry_for_photographer_and_avoids_tnr() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 50505
+	var st = SimStrategyScript.from_buy_spec("WitchStack", "witch:2, photographer:2, fortune:2, tnr:1, party:*", "risk_threshold", false, true)
+
+	var witch = sim.instantiate_cat("witch_cat", rng)
+	var photo = sim.instantiate_cat("photographer_cat", rng)
+	var fort = sim.instantiate_cat("fortune_cat", rng)
+	var chill = sim.instantiate_cat("chill_cat", rng)
+	var tnr = sim.instantiate_cat("tnr_cat", rng)
+
+	# 1. At 0 Noise with room and cats outside, Witch holds its buff
+	var ds_hold: Dictionary = {
+		"day": 6, "tower_size": 8,
+		"deck": [witch, photo, fort, chill, tnr],
+		"cats_inside": [witch, chill] as Array[Cat],
+		"cats_outside": [photo, fort, tnr] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_hold, st, rng, false), "Witch waits while safe at 0 Noise to find best carry")
+	assert_false(witch.ability_used)
+
+	# 2. At end of day with Photographer & TNR in deck, Witch stacks onto Fortune Cat (dual Pop + Cash snap!) instead of Chill Cat
+	var ds_stack: Dictionary = {
+		"day": 6, "tower_size": 8,
+		"deck": [witch, photo, fort, chill, tnr],
+		"cats_inside": [witch, chill, fort] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_stack, st, rng, true), "Witch fires at end of day")
+	assert_eq(fort.popularity, 1, "Witch stacks permanent Pop onto Fortune Cat carry for Photographer")
+	assert_eq(chill.popularity, 1, "Witch avoids buffing TNR-removable Chill Cat")
+
+func test_simulator_barista_waits_while_safe_to_draw() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 60606
+	var st = SimStrategyScript.from_buy_spec("BaristaWait", "coffee:2, witch:2, photographer:2, party:*", "risk_threshold", false, true)
+
+	var bar = sim.instantiate_cat("coffee_cat", rng)
+	var w1 = sim.instantiate_cat("witch_cat", rng)
+	var w2 = sim.instantiate_cat("witch_cat", rng)
+	var photo = sim.instantiate_cat("photographer_cat", rng)
+	w1.ability_used = true
+	w2.ability_used = true
+
+	# At 0 Noise with open slots and un-drawn Photographer outside, Barista holds to hit more targets!
+	var ds_hold: Dictionary = {
+		"day": 8, "tower_size": 8,
+		"cats_inside": [bar, w1, w2] as Array[Cat],
+		"cats_outside": [photo] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_hold, st, rng, false), "Barista waits while safe to draw another refreshable cat")
+	assert_false(bar.ability_used)
+
+	# At end of day, Barista refreshes both spent Witches!
+	assert_true(sim._run_active_abilities(ds_hold, st, rng, true), "Barista fires at end of day")
+	assert_true(bar.ability_used)
+	assert_false(w1.ability_used)
+	assert_false(w2.ability_used)
+
+func test_simulator_teleport_ev_synergies_and_keeps_good_board() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 70707
+	var st = SimStrategyScript.from_buy_spec("TeleportEV", "wizard:2, super_saiyan:2, knife:2, party:*", "risk_threshold", false, true)
+
+	# 1. Zero-bust DBZ re-entry synergy: empty outside, 0 noisy cats left -> Wizard teleports to double-trigger DBZ Cat!
+	var wiz = sim.instantiate_cat("wizard_cat", rng)
+	var dbz = sim.instantiate_cat("super_saiyan_cat", rng)
+	dbz.on_enter()
+	var fort = sim.instantiate_cat("fortune_cat", rng)
+	var ds_dbz: Dictionary = {
+		"day": 6, "tower_size": 6,
+		"cats_inside": [wiz, dbz, fort] as Array[Cat],
+		"cats_outside": [] as Array[Cat],
+		"next_cat": null, "trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_dbz, st, rng, true), "Wizard teleports on zero-bust DBZ board for extra permanent scaling")
+	assert_true(wiz.ability_used)
+	assert_eq(ds_dbz["cats_inside"].size(), 0, "All cats moved back outside")
+	assert_true(dbz in ds_dbz["cats_outside"])
+
+	# 2. Great draw on risky deck: Wizard KEEPS the strong board instead of gambling a retry!
+	wiz.ability_used = false
+	var c1 = sim.instantiate_cat("cookie_cat", rng)
+	var c2 = sim.instantiate_cat("cookie_cat", rng)
+	var ch = sim.instantiate_cat("chef_cat", rng)
+	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r3 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r4 = sim.instantiate_cat("troublemaker_cat", rng)
+	var chill1 = sim.instantiate_cat("chill_cat", rng)
+	var chill2 = sim.instantiate_cat("chill_cat", rng)
+	var ds_keep: Dictionary = {
+		"day": 8, "tower_size": 5,
+		"cats_inside": [wiz, c1, c2, fort, ch] as Array[Cat],
+		"cats_outside": [r1, r2, r3, r4, chill1, chill2] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_false(sim._run_active_abilities(ds_keep, st, rng, true), "Wizard keeps a great full-tower draw instead of teleporting into a risky deck")
+	assert_false(wiz.ability_used)
+
+	# 3. Pre-teleport Boot synergy: at 2 Noise with 2 Roombas + Knife + Wizard, Knife boots a Roomba BEFORE Wizard teleports!
+	var knife = sim.instantiate_cat("knife_cat", rng)
+	var f2 = sim.instantiate_cat("fortune_cat", rng)
+	var f3 = sim.instantiate_cat("fortune_cat", rng)
+	var ch2 = sim.instantiate_cat("chef_cat", rng)
+	var ds_boot_tp: Dictionary = {
+		"day": 6, "tower_size": 8,
+		"cats_inside": [wiz, knife, r1, r2] as Array[Cat],
+		"cats_outside": [f2, f3, ch2, r3] as Array[Cat],
+		"next_cat": null, "trouble": 2, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	assert_true(sim._run_active_abilities(ds_boot_tp, st, rng, false), "Knife fires first at 2 Noise to permanently banish a Roomba")
+	assert_true(knife.ability_used)
+	assert_eq(ds_boot_tp["trouble"], 1, "One Roomba permanently booted before retry")

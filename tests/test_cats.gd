@@ -181,7 +181,14 @@ func test_schrodinger_cat_quantum_states() -> void:
 
 func test_active_and_passive_ability_classification() -> void:
 	var bug_catcher = load_cat_copy("bug_catcher")
-	assert_true(bug_catcher.has_active_ability(), "Bug Catcher (SCORE_NEXT_CAT) must have an active clickable ability")
+	assert_eq(bug_catcher.cost, 7, "Bug Catcher costs 7 Pop")
+	assert_eq(bug_catcher.popularity, 0, "Bug Catcher has 0 base Pop")
+	assert_eq(bug_catcher.cash, 0, "Bug Catcher has $0 base Cash")
+	assert_eq(bug_catcher.ability_type, Cat.AbilityType.SCORE_AND_RETURN, "Bug Catcher uses SCORE_AND_RETURN")
+	assert_true(bug_catcher.has_active_ability(), "Bug Catcher (SCORE_AND_RETURN) must have an active clickable ability")
+	assert_true(bug_catcher.targeted_ability(), "Bug Catcher (SCORE_AND_RETURN) must be a targeted ability")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.SCORE_AND_RETURN), "CopyCat can copy SCORE_AND_RETURN")
+	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.SCORE_AND_RETURN), "Kirby Cat can copy SCORE_AND_RETURN")
 
 	var love = load_cat_copy("love_cat")
 	var alien = load_cat_copy("alien_cat")
@@ -220,6 +227,7 @@ func test_targeted_abilities_classification() -> void:
 	assert_true(load_cat_copy("photographer_cat").targeted_ability(), "SCORE_CAT is targeted")
 	assert_true(load_cat_copy("witch_cat").targeted_ability(), "BUFF_CAT is targeted")
 	assert_true(load_cat_copy("trampoline_cat").targeted_ability(), "STAR_SWAP is targeted")
+	assert_true(load_cat_copy("bug_catcher").targeted_ability(), "SCORE_AND_RETURN is targeted")
 	assert_false(load_cat_copy("amogus_cat").targeted_ability(), "PEEK is not targeted")
 	assert_false(load_cat_copy("coffee_cat").targeted_ability(), "REFRESH_CATS is not targeted")
 	assert_false(load_cat_copy("therapist_cat").targeted_ability(), "SILENCE_CATS is not targeted")

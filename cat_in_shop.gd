@@ -21,6 +21,11 @@ const UIStyle = preload("res://ui_style.gd")
 		num_owned = value
 		if is_node_ready():
 			refresh_display()
+@export var preview_mode : bool = false:
+	set(value):
+		preview_mode = value
+		if is_node_ready():
+			refresh_display()
 
 signal buy_cat(cat_resource)
 
@@ -101,10 +106,24 @@ func refresh_display() -> void:
 		else:
 			$BuyButton.get_node("CatRemaining").text = str(num_available)
 			$BuyButton.get_node("LeftLabel").text = "Left"
+		if preview_mode:
+			$BuyButton.disabled = false
+			$BuyButton.focus_mode = Control.FOCUS_NONE
+			$BuyButton.tooltip_text = ""
+			$BuyButton.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			# Keep full-brightness non-interactive pill look in preview mode
+			var normal_sb = $BuyButton.get_theme_stylebox("normal")
+			if normal_sb != null:
+				$BuyButton.add_theme_stylebox_override("hover", normal_sb)
+				$BuyButton.add_theme_stylebox_override("pressed", normal_sb)
+			$BuyButton/CatRemaining.add_theme_color_override("default_color", UIStyle.CREAM_BG)
+			$BuyButton/LeftLabel.add_theme_color_override("default_color", Color("#E8D3B9"))
 	else:
 		_style_buy_button(true)
 		$BuyButton.text = "SOLD OUT"
 		$BuyButton.disabled = true
+		$BuyButton.tooltip_text = ""
+		$BuyButton.mouse_default_cursor_shape = Control.CURSOR_ARROW if preview_mode else Control.CURSOR_FORBIDDEN
 		$BuyButton.get_node("CatRemaining").visible = false
 		$BuyButton.get_node("LeftLabel").visible = false
 		$SoldOut.visible = true
@@ -113,7 +132,7 @@ func refresh_display() -> void:
 
 
 func _on_buy_button_pressed() -> void:
-	if num_available <= 0:
+	if preview_mode or num_available <= 0:
 		return
 	emit_signal("buy_cat", cat) # Emit signal with cat resource
 	num_owned += 1

@@ -6,6 +6,7 @@ const CatLinkEffect = preload("res://cat_link_effect.gd")
 const CatAbilityEffects = preload("res://cat_ability_effects.gd")
 const CatExtraEffects = preload("res://cat_extra_effects.gd")
 const CopyCatScript = preload("res://cats/copy_cat.gd")
+const KirbyCatScript = preload("res://cats/kirby_cat.gd")
 const CatPassiveEffects = preload("res://cat_passive_effects.gd")
 const CatInHouseScript = preload("res://cat_in_house.gd")
 const LinkChimeSound = preload("res://sounds/popularity_bing.mp3")
@@ -22,6 +23,7 @@ const POKEMON_POOL: Array[String] = [
 ]
 
 @export var cat_resources : Array[Cat]
+@export var available_shop_cats : Array[Cat] = []
 @export var cat_tower_size: int = 5
 @export var total_pop: int = 0
 @export var total_cash: int = 0
@@ -54,6 +56,7 @@ var _restart_btn : Button = null
 var _exit_scenarios_btn : Button = null
 var _mute_btn : Button = null
 var _vol_slider : HSlider = null
+var _ui_was_visible_before_shop : bool = true
 
 var cats_inside : Array[Cat]
 var cats_outside : Array[Cat]
@@ -292,6 +295,32 @@ func remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
 	display_cats(cats_inside)
 	refresh_ui()
 	return true
+
+func can_score_and_return(source_cat: Cat, target: Cat) -> bool:
+	return target != null and target != source_cat and cats_inside.has(target)
+
+func score_and_return_cat(source_cat: Cat, target: Cat) -> Dictionary:
+	if not can_score_and_return(source_cat, target):
+		return {"ok": false}
+	if run_stats != null:
+		run_stats.record_cat_base_pop(target)
+	var pop: int = target.get_popularity(cats_inside, cat_tower_size)
+	var cash: int = target.get_cash(cats_inside)
+	if pop != 0:
+		total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
+		scored_pop += pop
+	if cash != 0:
+		total_cash = min(GameConstants.MAX_CASH, total_cash + cash)
+		scored_cash += cash
+	if run_stats != null and (pop != 0 or cash != 0):
+		run_stats.record_cat_score(target, pop, cash)
+	target.reset_bongo_noise()
+	target.reset_bamboozle_noise()
+	cats_inside.erase(target)
+	cats_outside.append(target)
+	display_cats(cats_inside)
+	refresh_ui()
+	return {"ok": true, "pop": pop, "cash": cash}
 	
 func show_next_cat(source_node: Node = null):
 	if next_cat == null and not cats_outside.is_empty():
@@ -515,6 +544,13 @@ func _play_tnr_remove_animation(caster_cat: Cat, caster_pos: Vector2, target_pos
 	var new_caster_sp = _find_sprite_for_cat(caster_cat)
 	if is_instance_valid(new_caster_sp) and new_caster_sp.has_method("play_link_pop"):
 		new_caster_sp.play_link_pop(Color("#34D399"), 0.40)
+
+func _play_bug_catch_animation(caster_cat: Cat, caster_pos: Vector2, target_pos: Vector2, target_tex: Texture2D, scored_p: int, scored_c: int) -> void:
+	var fx = CatExtraEffects.create_bug_catch(caster_pos, target_pos, target_tex, scored_p, scored_c, 0.72)
+	add_child(fx)
+	var new_caster_sp = _find_sprite_for_cat(caster_cat)
+	if is_instance_valid(new_caster_sp) and new_caster_sp.has_method("play_link_pop"):
+		new_caster_sp.play_link_pop(Color("#5CE1A8"), 0.40)
 
 func _play_kirby_copy_animation(kirby_sprite: Node, target_sprite: Node) -> void:
 	if not is_instance_valid(kirby_sprite):
@@ -877,6 +913,22 @@ func _on_click_cat(cat: Cat, cat_object):
 					_play_tnr_remove_animation(tnr_caster, tnr_from, tnr_to, tnr_tex)
 				else:
 					targeting_cat.ability_used = false
+			Cat.AbilityType.SCORE_AND_RETURN:
+				var bc_caster = targeting_cat
+				var bc_from = to_local(caster_sprite.get_sprite_center_global()) if is_instance_valid(caster_sprite) else Vector2(200, 500)
+				var bc_to = to_local(cat_object.get_sprite_center_global()) if is_instance_valid(cat_object) else bc_from + Vector2(100, 0)
+				var bc_tex: Texture2D = cat_object.get_current_frame_texture() if (is_instance_valid(cat_object) and cat_object.has_method("get_current_frame_texture")) else null
+				var bc_res: Dictionary = score_and_return_cat(bc_caster, cat)
+				if bool(bc_res.get("ok", false)):
+					$Sounds/Fish.play()
+					if (int(bc_res.get("pop", 0)) != 0 or int(bc_res.get("cash", 0)) != 0) and is_instance_valid(_link_chime_player):
+						_link_chime_player.pitch_scale = 1.42
+						_link_chime_player.play()
+					targeting_cat.ability_used = true
+					ab_succeeded = true
+					_play_bug_catch_animation(bc_caster, bc_from, bc_to, bc_tex, int(bc_res.get("pop", 0)), int(bc_res.get("cash", 0)))
+				else:
+					targeting_cat.ability_used = false
 
 		if ab_succeeded:
 			if run_stats != null:
@@ -1200,14 +1252,24 @@ func _style_house_controls() -> void:
 		$NextCatButton.position = Vector2(1324, 892)
 		$NextCatButton.size = Vector2(372, 80)
 
-	UIStyle.style_button($ViewDeckButton, "cream", 44 if mobile else 30, 24 if mobile else 18)
+	UIStyle.style_button($ViewDeckButton, "cream", 36 if mobile else 28, 24 if mobile else 18)
 	$ViewDeckButton.scale = Vector2.ONE
 	if mobile:
-		$ViewDeckButton.position = Vector2(1328, 956)
-		$ViewDeckButton.size = Vector2(468, 102)
+		$ViewDeckButton.position = Vector2(1310, 956)
+		$ViewDeckButton.size = Vector2(238, 102)
 	else:
-		$ViewDeckButton.position = Vector2(1324, 986)
-		$ViewDeckButton.size = Vector2(372, 66)
+		$ViewDeckButton.position = Vector2(1324, 980)
+		$ViewDeckButton.size = Vector2(226, 72)
+
+	if has_node("ViewShopButton"):
+		UIStyle.style_button($ViewShopButton, "cream", 36 if mobile else 28, 24 if mobile else 18)
+		$ViewShopButton.scale = Vector2.ONE
+		if mobile:
+			$ViewShopButton.position = Vector2(1560, 956)
+			$ViewShopButton.size = Vector2(244, 102)
+		else:
+			$ViewShopButton.position = Vector2(1564, 980)
+			$ViewShopButton.size = Vector2(236, 72)
 
 	$SettingsButton.modulate = Color.WHITE
 	$SettingsButton.scale = Vector2.ONE
@@ -1567,6 +1629,8 @@ func _is_valid_ability_target(source_cat: Cat, candidate: Cat) -> bool:
 		return candidate != source_cat and KirbyCat.is_copyable_ability(candidate.ability_type)
 	if source_cat.ability_type == Cat.AbilityType.REMOVE_CAT:
 		return can_remove_cat_from_deck(source_cat, candidate)
+	if source_cat.ability_type == Cat.AbilityType.SCORE_AND_RETURN:
+		return can_score_and_return(source_cat, candidate)
 	return true
 
 func _update_target_highlights(source_cat: Cat) -> void:
@@ -1662,7 +1726,7 @@ func refresh_ui() -> void:
 		$ToolTip.hide()
 
 func is_modal_open() -> bool:
-	return (has_node("Settings") and $Settings.visible) or (has_node("ViewDeck") and $ViewDeck.visible)
+	return (has_node("Settings") and $Settings.visible) or (has_node("ViewDeck") and $ViewDeck.visible) or (has_node("ViewShop") and $ViewShop.visible)
 
 func is_ready_to_win() -> bool:
 	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day:
@@ -1700,6 +1764,9 @@ func handle_cancel_hotkey() -> bool:
 		return true
 	if has_node("ViewDeck") and $ViewDeck.visible:
 		$ViewDeck._on_exit_pressed()
+		return true
+	if has_node("ViewShop") and $ViewShop.visible:
+		$ViewShop._on_exit_pressed()
 		return true
 	if targeting_ability or targeting_cat != null:
 		cancel_targeting()
@@ -1958,6 +2025,62 @@ func view_deck(pick_cat : bool):
 	var title = ("Pick a Cat to Fetch (%d)" % cats_outside.size()) if pick_cat else ("Cats Outside (%d)" % cats_outside.size())
 	$ViewDeck.draw_cats(cats_outside, pick_cat, title)
 	$UI.hide()
+
+func _canonical_shop_cat_name(cat: Cat) -> String:
+	if cat == null:
+		return ""
+	if cat is CopyCatScript:
+		return CopyCatScript.BASE_NAME
+	if cat is KirbyCatScript:
+		return KirbyCatScript.BASE_NAME
+	return cat.name
+
+func _collect_owned_shop_counts() -> Dictionary:
+	var counts: Dictionary = {}
+	var seen: Array[Cat] = []
+	for arr in [cats_inside, cats_outside]:
+		for c in arr:
+			if c == null or c in seen:
+				continue
+			seen.append(c)
+			var cname := _canonical_shop_cat_name(c)
+			counts[cname] = int(counts.get(cname, 0)) + 1
+	if next_cat != null and not (next_cat in seen):
+		var cname := _canonical_shop_cat_name(next_cat)
+		counts[cname] = int(counts.get(cname, 0)) + 1
+	return counts
+
+func view_shop() -> void:
+	if not has_node("ViewShop"):
+		return
+	CatInHouseScript.dismiss_all_pinned_tooltips()
+	var is_busted: bool = day_over or trouble >= GameConstants.MAX_NOISE or house_full
+	var earned_pop: int = 0
+	var earned_cash: int = 0
+	if not is_busted:
+		for c in cats_inside:
+			if c != null:
+				earned_pop += c.get_popularity(cats_inside, cat_tower_size)
+				earned_cash += c.get_cash(cats_inside)
+	_ui_was_visible_before_shop = $UI.visible
+	$UI.hide()
+	$ViewShop.visible = true
+	$ViewShop.open_shop_preview(
+		available_shop_cats,
+		_collect_owned_shop_counts(),
+		cat_tower_size,
+		total_pop,
+		earned_pop,
+		total_cash,
+		earned_cash,
+		is_busted
+	)
+
+func _on_view_shop_button_pressed() -> void:
+	view_shop()
+
+func _on_view_shop_closed() -> void:
+	$UI.visible = _ui_was_visible_before_shop and not day_over
 		
 func _on_door_button_pressed() -> void:
 	var kicked_name: String = next_cat.name if next_cat != null else ""
