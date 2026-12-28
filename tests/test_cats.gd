@@ -165,10 +165,15 @@ func test_super_saiyan_cat_power_up() -> void:
 	assert_eq(dbz.get_popularity(_cats([dbz]), 5), 0)
 	assert_true(dbz.is_dbz_cat())
 	assert_eq(dbz.get_dbz_power_stage(), 0, "0 Pop is Stage 0 Dormant")
+	assert_eq(dbz.get_animation_state(), "dormant", "Stage 0 Dormant uses Base Goku normal blob face animation")
 	dbz.on_enter()
 	assert_eq(dbz.get_popularity(_cats([dbz]), 5), 1)
 	dbz.on_enter()
 	assert_eq(dbz.get_popularity(_cats([dbz]), 5), 2)
+	assert_eq(dbz.get_animation_state(), "dormant", "2 Pop stays in dormant animation")
+	dbz.popularity = 4
+	assert_eq(dbz.get_animation_state(), "default", "4+ Pop transforms into golden Super Saiyan animation")
+	dbz.popularity = 2
 
 	# Verify exact 6-stage golden progression boundaries
 	assert_eq(SuperSaiyanScript.get_stage_for_popularity(0), 0)

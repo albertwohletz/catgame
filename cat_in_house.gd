@@ -238,7 +238,7 @@ func _is_override_anim_active() -> bool:
 	return false
 
 func _is_static_sprite() -> bool:
-	if cat == null or cat.has_power_bounce():
+	if cat == null or cat.has_power_bounce() or cat.is_dbz_cat():
 		return false
 	var sprites = _get_animated_sprites()
 	if sprites.is_empty():
@@ -291,13 +291,7 @@ func get_dbz_aura_stage() -> int:
 func _is_dbz_lightning_sheet(sp: AnimatedSprite2D) -> bool:
 	if sp == null or sp.sprite_frames == null:
 		return false
-	var anim_name: StringName = sp.animation
-	if anim_name == &"" or not sp.sprite_frames.has_animation(anim_name):
-		var names = sp.sprite_frames.get_animation_names()
-		if names.is_empty():
-			return false
-		anim_name = names[0]
-	return sp.sprite_frames.get_frame_count(anim_name) == 8
+	return sp.sprite_frames.has_animation(&"default") and sp.sprite_frames.get_frame_count(&"default") == 8
 
 func _sync_dbz_sprite_lightning() -> void:
 	if cat == null or not cat.is_dbz_cat():
@@ -306,24 +300,37 @@ func _sync_dbz_sprite_lightning() -> void:
 	if not (root_sp is AnimatedSprite2D) or not _is_dbz_lightning_sheet(root_sp):
 		return
 	match _dbz_stage:
-		0, 1:
+		0:
+			if root_sp.sprite_frames.has_animation(&"dormant"):
+				root_sp.animation = &"dormant"
+			else:
+				root_sp.animation = &"default"
+			root_sp.pause()
+			root_sp.frame = 0
+			root_sp.speed_scale = 1.0
+		1:
+			root_sp.animation = &"default"
 			root_sp.pause()
 			root_sp.frame = 0
 			root_sp.speed_scale = 1.0
 		2:
+			root_sp.animation = &"default"
 			root_sp.pause()
 			if _dbz_crackle_flash_left <= 0.0:
 				root_sp.frame = 0
 			root_sp.speed_scale = 1.0
 		3:
+			root_sp.animation = &"default"
 			root_sp.speed_scale = 0.85
 			if not root_sp.is_playing():
 				root_sp.play()
 		4:
+			root_sp.animation = &"default"
 			root_sp.speed_scale = 1.35
 			if not root_sp.is_playing():
 				root_sp.play()
 		_:
+			root_sp.animation = &"default"
 			root_sp.speed_scale = 1.75
 			if not root_sp.is_playing():
 				root_sp.play()

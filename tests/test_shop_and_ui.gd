@@ -512,13 +512,10 @@ func test_static_cats_get_basic_idle_animation_without_affecting_animated_cats()
 				var has_multiframe = false
 				for s in node._get_animated_sprites():
 					if s.sprite_frames != null:
-						var anim = s.animation
-						if anim == &"" or not s.sprite_frames.has_animation(anim):
-							var names = s.sprite_frames.get_animation_names()
-							if not names.is_empty():
-								anim = names[0]
-						if s.sprite_frames.has_animation(anim) and s.sprite_frames.get_frame_count(anim) > 1:
-							has_multiframe = true
+						for anim_name in s.sprite_frames.get_animation_names():
+							if s.sprite_frames.get_frame_count(anim_name) > 1:
+								has_multiframe = true
+								break
 				assert_true(has_multiframe or node.has_procedural_idle(), "%s must have either multi-frame animation or procedural idle" % fname)
 				assert_not_null(sp)
 				await free_node(node)

@@ -34,3 +34,6 @@ func is_dbz_cat() -> bool:
 
 func get_dbz_power_stage() -> int:
 	return get_stage_for_popularity(popularity)
+
+func get_animation_state() -> String:
+	return "dormant" if get_dbz_power_stage() == 0 else "default"

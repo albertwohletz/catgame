@@ -116,6 +116,13 @@ func get_dbz_power_stage() -> int:
 func has_power_bounce() -> bool:
 	return is_dbz_cat() and popularity > 0
 
+func get_animation_state() -> String:
+	if is_dbz_cat():
+		return "dormant" if get_dbz_power_stage() == 0 else "default"
+	if _copied_template != null:
+		return _copied_template.get_animation_state()
+	return super.get_animation_state()
+
 func clean_up():
 	super.clean_up()
 	if _has_copied:

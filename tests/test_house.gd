@@ -1387,12 +1387,13 @@ func test_passive_entry_and_end_day_synergy_animations() -> void:
 	var dbz_sp = h1._find_sprite_for_cat(dbz)
 	assert_eq(dbz_sp.get_dbz_aura_stage(), 0, "Pop 1 DBZ Cat has Stage 0 dormant aura")
 	var dbz_anim: AnimatedSprite2D = dbz_sp.get_node("AnimatedSprite")
-	assert_false(dbz_anim.is_playing(), "Stage 0 DBZ Cat pauses on clean non-lightning frame")
+	assert_eq(dbz_anim.animation, &"dormant", "Stage 0 DBZ Cat uses Base Goku dormant normal blob face")
+	assert_false(dbz_anim.is_playing(), "Stage 0 DBZ Cat pauses on clean dormant frame")
 	assert_eq(dbz_anim.frame, 0)
 	pfx[0].queue_free()
 	await wait_frames(1)
 
-	# Crossing Pop 3 -> 4 via entry triggers Stage 1 breakthrough + persistent golden aura
+	# Crossing Pop 3 -> 4 via entry triggers Stage 1 breakthrough + switches from dormant to golden Super Saiyan
 	var dbz_bt = load_cat_copy("super_saiyan_cat")
 	dbz_bt.popularity = 3
 	var witch = load_cat_copy("witch_cat")
@@ -1407,6 +1408,7 @@ func test_passive_entry_and_end_day_synergy_animations() -> void:
 	assert_eq(bt_fx[0].dbz_stage, 1)
 	var bt_sp = h_dbz._find_sprite_for_cat(dbz_bt)
 	assert_eq(bt_sp.get_dbz_aura_stage(), 1)
+	assert_eq(bt_sp.get_node("AnimatedSprite").animation, &"default", "Stage 1 DBZ Cat transforms to golden Super Saiyan animation")
 	assert_true(bt_sp.has_node("DbzAuraBack") and bt_sp.get_node("DbzAuraBack").visible, "Stage 1 mounts visible persistent DbzAuraBack")
 	bt_fx[0].queue_free()
 
