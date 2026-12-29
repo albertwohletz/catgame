@@ -1825,7 +1825,7 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 	assert_eq(maracas.trouble, 0, "End-of-day cleanup resets Maracas Noise back to 0")
 	await free_node(house)
 
-	# 2. Librarian silences BOTH shaken (keeps +$3, cancels noise) and unshaken (locks shake ability) Maracas Cats
+	# 2. Librarian silences shaken Maracas (keeps +$3, cancels noise) but does NOT silence unshaken Maracas
 	var lib = load_cat_copy("therapist_cat")
 	var m_unshaken = load_cat_copy("maracas_cat")
 	var m_shaken = load_cat_copy("maracas_cat")
@@ -1843,19 +1843,19 @@ func test_maracas_cat_shake_barista_librarian_and_copy_interactions() -> void:
 
 	h2._on_click_cat(lib, lib_sp)
 	assert_true(m_shaken.silenced, "Librarian silences already-shaken Maracas Cat")
-	assert_true(m_unshaken.silenced, "Librarian silences unshaken Maracas Cat too")
+	assert_false(m_unshaken.silenced, "Librarian must NOT silence an unshaken Maracas Cat")
 	assert_eq(m_sh_sp.get_node("AnimatedSprite").animation, &"default", "Silencing shaken Maracas stops shaking animation")
 	assert_eq(h2.trouble, 0, "Shaken Maracas noise is neutralized by Librarian")
 	assert_eq(m_shaken.cash, 3, "Shaken Maracas keeps its +$3 Cash after being silenced")
 	assert_eq(m_sh_sp.get_node("CashLabel").text, "$3", "Silenced shaken Maracas keeps $3 cash label")
-	assert_eq(m_un_sp.get_node("CashLabel").text, "$0", "Silenced unshaken Maracas drops the + suffix from its cash label")
-	assert_false(m_un_sp.get_node("CashPill").visible, "Silenced unshaken Maracas hides $0 cash pill")
-	assert_false(m_unshaken.has_active_ability(), "Silenced unshaken Maracas cannot use its ability")
-	assert_false(m_un_sp.get_node("AbilityIcon").visible, "Ability icon hides when Maracas is silenced")
-	assert_contains(m_un_sp.get_cat_tooltip_text(), "Silenced", "Tooltip indicates silenced state on unshaken Maracas")
+	assert_eq(m_un_sp.get_node("CashLabel").text, "$0+", "Unshaken Maracas keeps $0+ cash label after Librarian")
+	assert_true(m_un_sp.get_node("CashPill").visible, "Unshaken Maracas keeps CashPill visible after Librarian")
+	assert_true(m_unshaken.has_active_ability(), "Unshaken Maracas can still shake after Librarian")
+	assert_true(m_un_sp.get_node("AbilityIcon").visible, "Ability icon stays visible on unshaken Maracas")
 	h2._on_click_cat(m_unshaken, m_un_sp)
-	assert_eq(m_unshaken.cash, 0, "Clicking silenced Maracas grants no cash")
-	assert_eq(m_unshaken.trouble, 0, "Clicking silenced Maracas adds no noise")
+	assert_eq(m_unshaken.cash, 3, "Clicking unshaken Maracas after Librarian grants +$3 Cash")
+	assert_eq(m_unshaken.trouble, 1, "Clicking unshaken Maracas after Librarian adds +1 Noise")
+	assert_eq(h2.trouble, 1, "House Noise reflects post-Librarian shake")
 	await free_node(h2)
 
 	# 3. Shaking Maracas at 2 Noise pushes Noise to 3 and busts the day
@@ -2282,9 +2282,10 @@ func test_librarian_cat_pop_penalty_excludes_already_silenced_and_unshaken_marac
 	_admit_specific_cat(house, r2)
 	_admit_specific_cat(house, m_unshaken)
 
-	# 1. lib1 silences r1, r2 (noisy) + m_unshaken (0 noise) -> only -2 Pop penalty (2 -> 0)
+	# 1. lib1 silences r1, r2 (noisy) and leaves m_unshaken (0 noise) unsilenced -> -2 Pop penalty (2 -> 0)
 	house._on_click_cat(lib1, lib1_sp)
-	assert_true(r1.silenced and r2.silenced and m_unshaken.silenced)
+	assert_true(r1.silenced and r2.silenced)
+	assert_false(m_unshaken.silenced, "Librarian does not silence unshaken 0-noise Maracas")
 	assert_eq(lib1.popularity, 0, "Librarian loses -2 Pop for 2 noisy cats, ignoring unshaken 0-noise Maracas")
 	assert_eq(lib1_sp.get_node("PopularityLabel").text, "0", "Librarian label updates immediately after silence")
 

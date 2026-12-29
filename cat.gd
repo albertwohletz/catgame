@@ -95,7 +95,7 @@ func can_be_refreshed() -> bool:
 	return ability_type != AbilityType.REFRESH_CATS and ability_type != AbilityType.SHAKE_MARACAS
 
 func is_silenceable() -> bool:
-	return trouble > 0 or ability_type == AbilityType.SHAKE_MARACAS
+	return trouble > 0
 
 func apply_maracas_shake() -> bool:
 	if ability_type != AbilityType.SHAKE_MARACAS or ability_used or silenced:

@@ -126,7 +126,7 @@ func test_simulator_maracas_rework_rules_and_cash_engine() -> void:
 	assert_false(sim._run_active_abilities(ds, st, rng, true), "Barista should not fire solely for an unrefreshable Maracas Cat")
 	assert_true(m.ability_used, "Maracas Cat remains used")
 
-	# 2. Verify Librarian at 2 Noise silences unshaken Maracas Cat and locks its shake
+	# 2. Verify Librarian at 2 Noise leaves unshaken Maracas Cat unsilenced and still shakeable
 	var m2 = sim.instantiate_cat("maracas_cat", rng)
 	var lib = sim.instantiate_cat("therapist_cat", rng)
 	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
@@ -141,10 +141,13 @@ func test_simulator_maracas_rework_rules_and_cash_engine() -> void:
 		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
 	}
 	assert_true(sim._run_active_abilities(ds2, st, rng, true), "Librarian fires at 2 Noise")
-	assert_true(m2.silenced, "Librarian silences unshaken Maracas Cat in simulator")
-	assert_false(m2.has_active_ability(), "Silenced Maracas Cat cannot shake in simulator")
+	assert_false(m2.silenced, "Librarian leaves unshaken Maracas Cat unsilenced in simulator")
+	assert_true(m2.has_active_ability(), "Unshaken Maracas Cat remains shakeable after Librarian in simulator")
 	assert_eq(m2.cash, 0)
 	assert_eq(lib.popularity, 0, "Librarian loses -2 Pop for 2 noisy Roombas (not unshaken Maracas)")
+	assert_true(m2.apply_maracas_shake(), "Unshaken Maracas Cat can shake after Librarian")
+	assert_eq(m2.cash, 3)
+	assert_eq(m2.trouble, 1)
 
 	# 3. Verify Maracas batch funds tower upgrades via SHAKE_MARACAS
 	var res = sim.run_batch(st, 30, -1, [], 2025)
