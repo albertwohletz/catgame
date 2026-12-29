@@ -35,6 +35,8 @@ const POKEMON_POOL: Array[String] = [
 var trouble = 0
 var house_full : bool = false
 var bamboozled_bust : bool = false
+var _day_draws_taken : int = 0
+var _day_opening_roombas : int = 0
 
 var targeting_ability = false
 var targeting_cat : Cat
@@ -217,6 +219,11 @@ func open_door(forced_cat: Cat = null):
 				stars_after += 1
 	if noise_after >= GameConstants.MAX_NOISE and cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and cat._bamboozle_entered_trouble > 0:
 		bamboozled_bust = true
+	_day_draws_taken += 1
+	if _day_draws_taken <= 3 and RunStats.get_canonical_cat_name(cat) == "Roomba Cat":
+		_day_opening_roombas += 1
+		if _day_draws_taken == 3 and _day_opening_roombas == 3 and run_stats != null:
+			run_stats.record_triple_roomba_start(cat)
 	if run_stats != null:
 		run_stats.record_cat_base_pop(cat)
 		if cat.is_quantum():

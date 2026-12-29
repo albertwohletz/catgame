@@ -1708,6 +1708,55 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	assert_eq(live_rs.maracas_busts, 1, "Shaking Maracas at 2/3 Noise records maracas_busts")
 	await free_node(h)
 
+	# 5b. Live House hook for BAMBOOZLED (first 3 draws of a day are all Roomba Cats)
+	var bamb_rs = RunStats.new()
+	var h_bamb = HouseScene.instantiate()
+	var br1 = load_cat_copy("troublemaker_cat")
+	var br2 = load_cat_copy("troublemaker_cat")
+	var br3 = load_cat_copy("troublemaker_cat")
+	var b_chill = load_cat_copy("chill_cat")
+	h_bamb.cat_resources.assign([br1, br2, br3, b_chill])
+	h_bamb.cat_tower_size = 5
+	h_bamb.run_stats = bamb_rs
+	h_bamb.score_animation_delay = 0.01
+	tree.root.add_child(h_bamb)
+	await wait_frames(1)
+	for c_in in [br1, br2, br3]:
+		h_bamb.next_cat = c_in
+		h_bamb.cats_outside.erase(c_in)
+		h_bamb.open_door()
+	assert_eq(bamb_rs.triple_roomba_starts, 1, "Opening a day with 3 Roomba Cats records triple_roomba_starts")
+	assert_true(bamb_rs.get_all_earned_badge_ids(true).has("bamboozled"), "BAMBOOZLED badge earned on win")
+	assert_true(bamb_rs.get_all_earned_badge_ids(false).has("bamboozled"), "BAMBOOZLED badge earned on loss")
+	var bamb_item: Dictionary = {}
+	for b in bamb_rs._evaluate_end_badges(true)["rare"]:
+		if str(b.get("id", "")) == "bamboozled":
+			bamb_item = b
+			break
+	assert_eq(str(bamb_item.get("name", "")), "BAMBOOZLED")
+	await free_node(h_bamb)
+
+	# Negative check: Chill Cat first, then 3 Roomba Cats must NOT trigger BAMBOOZLED
+	var no_bamb_rs = RunStats.new()
+	var h_nobamb = HouseScene.instantiate()
+	var nc = load_cat_copy("chill_cat")
+	var nr1 = load_cat_copy("troublemaker_cat")
+	var nr2 = load_cat_copy("troublemaker_cat")
+	var nr3 = load_cat_copy("troublemaker_cat")
+	h_nobamb.cat_resources.assign([nc, nr1, nr2, nr3])
+	h_nobamb.cat_tower_size = 5
+	h_nobamb.run_stats = no_bamb_rs
+	h_nobamb.score_animation_delay = 0.01
+	tree.root.add_child(h_nobamb)
+	await wait_frames(1)
+	for c_in in [nc, nr1, nr2, nr3]:
+		h_nobamb.next_cat = c_in
+		h_nobamb.cats_outside.erase(c_in)
+		h_nobamb.open_door()
+	assert_eq(no_bamb_rs.triple_roomba_starts, 0, "Chill Cat before 3 Roombas must not trigger BAMBOOZLED")
+	assert_false(no_bamb_rs.get_all_earned_badge_ids(true).has("bamboozled"))
+	await free_node(h_nobamb)
+
 	# 6. Game Over screen renders earned consolation badges in StatsView/BadgesBar and hides when empty
 	var rs_loss = RunStats.new()
 	rs_loss.scenario = 10
@@ -1829,11 +1878,11 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
 	assert_true(pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").visible)
 	assert_false(pm.get_node("ProfilePanel/FilterAllButton").visible, "Cat-alogue filters hide on Badges tab")
-	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Badges: 4 / 32 Seen")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Badges: 4 / 33 Seen")
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "7 Total")
 
 	var bgrid: GridContainer = pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").find_child("BadgesGrid", true, false)
-	assert_eq(bgrid.get_child_count(), 32, "Badges grid renders all 32 catalog badges/challenges (achieved on top, ghostly unachieved below)")
+	assert_eq(bgrid.get_child_count(), 33, "Badges grid renders all 33 catalog badges/challenges (achieved on top, ghostly unachieved below)")
 	assert_eq(bgrid.get_child(0).name, "BadgeCard_bustin_feel_good", "Highest-count achieved badge sorts first")
 	assert_true(bool(bgrid.get_child(0).get_meta("achieved")), "Top badge is marked achieved")
 	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×3")
@@ -1860,11 +1909,11 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_true(pm.get_node("ProfilePanel/FilterAllButton").visible)
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Cat-alogue: Won with 2 /")
 
-	# When 0 badges discovered, all 32 badges render in ghostly state
+	# When 0 badges discovered, all 33 badges render in ghostly state
 	sm.reset()
 	pm.set_active_tab(pm.ProfileTab.BADGES)
 	await wait_frames(1)
-	assert_eq(bgrid.get_child_count(), 32, "All 32 badges still render ghostly when 0 seen")
+	assert_eq(bgrid.get_child_count(), 33, "All 33 badges still render ghostly when 0 seen")
 	assert_false(bool(bgrid.get_child(0).get_meta("achieved")))
 	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×0")
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/EmptyBadgesLabel").visible)

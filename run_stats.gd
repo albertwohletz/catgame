@@ -61,6 +61,7 @@ var cat_templates: Dictionary = {}
 @export var tower_collapses: int = 0
 @export var jenga_culprit_name: String = ""
 @export var maracas_busts: int = 0
+@export var triple_roomba_starts: int = 0
 @export var max_single_cat_base_pop: int = 0
 @export var max_single_cat_base_pop_name: String = ""
 @export var quantum_noisy_rolls: int = 0
@@ -189,6 +190,11 @@ func record_maracas_bust(maracas_cat: Cat = null) -> void:
 	maracas_busts += 1
 	if maracas_cat != null:
 		_remember_cat_template(maracas_cat, get_canonical_cat_name(maracas_cat))
+
+func record_triple_roomba_start(roomba_cat: Cat = null) -> void:
+	triple_roomba_starts += 1
+	if roomba_cat != null:
+		_remember_cat_template(roomba_cat, get_canonical_cat_name(roomba_cat))
 
 func record_cat_base_pop(cat: Cat) -> void:
 	if cat == null:
@@ -384,6 +390,21 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"rare",
 			null,
 			"[b]Shook Too Hard[/b]\nBusted a day by shaking Maracas Cat at 2/3 Noise (%d time%s)." % [maracas_busts, "" if maracas_busts == 1 else "s"]
+		))
+
+	if triple_roomba_starts > 0:
+		var tr_sub: String = "First 3 draws were all Roomba Cats!" if triple_roomba_starts == 1 else ("3 opening Roombas %d×!" % triple_roomba_starts)
+		rare.append(_make_badge_item(
+			"bamboozled",
+			"BAMBOOZLED",
+			tr_sub,
+			"3× Roomba" if triple_roomba_starts == 1 else ("%d×" % triple_roomba_starts),
+			_get_cat_for_badge("Roomba Cat", "res://cats/troublemaker_cat.tres"),
+			"3×♫",
+			"coral",
+			"rare",
+			null,
+			"[b]BAMBOOZLED[/b]\nDrew 3 Roomba Cats as your very first 3 draws of a day (%d time%s)." % [triple_roomba_starts, "" if triple_roomba_starts == 1 else "s"]
 		))
 
 	if won and winning_stars >= 5:
@@ -878,6 +899,16 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"tier": "rare",
 		},
 		{
+			"id": "bamboozled",
+			"name": "BAMBOOZLED",
+			"description": "Drew 3 Roomba Cats as your very first 3 draws of a day.",
+			"cat_tres": "res://cats/troublemaker_cat.tres",
+			"icon_path": "",
+			"badge_text": "3×♫",
+			"accent": "coral",
+			"tier": "rare",
+		},
+		{
 			"id": "star_studded",
 			"name": "Star-Studded",
 			"description": "Ended a winning day with 5 or more Star Cats on the tower.",
@@ -1304,7 +1335,7 @@ func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
 			"paparazzi":
 				if str(ab_mvp.get("name", "")) == "Photographer Cat":
 					suppress["ability_mvp"] = true
-			"bustin_feel_good", "jenga_master", "shook_too_hard":
+			"bustin_feel_good", "jenga_master", "shook_too_hard", "bamboozled":
 				suppress["troublemaker"] = true
 
 	var out: Array[Dictionary] = []

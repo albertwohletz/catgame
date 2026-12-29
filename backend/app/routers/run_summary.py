@@ -71,6 +71,7 @@ _BADGE_FALLBACK_CATS: Dict[str, str] = {
     "so_close": "Party Cat",
     "jenga_master": "King Cat",
     "shook_too_hard": "Maracas Cat",
+    "bamboozled": "Roomba Cat",
     "star_studded": "Party Cat",
     "debt_collector": "Thief Cat",
     "debt_spiral": "Chef Cat",
@@ -303,6 +304,9 @@ def _synthesize_badge_highlight(
     elif clean == "no_buttons":
         subtitle = "Won with 0 active abilities clicked!"
         detail = "0 uses"
+    elif clean == "bamboozled":
+        subtitle = "First 3 draws were all Roomba Cats!"
+        detail = "3× Roomba"
     elif clean == "buzzer_beater":
         subtitle = "Clutched the win on Day 25!"
         detail = "Day 25"

@@ -1081,11 +1081,13 @@ def test_public_single_player_stats_page_and_api(client: TestClient) -> None:
     assert api_res.status_code == 200, api_res.text
     data = api_res.json()
     assert data["total_players"] == 3
-    assert data["total_badges_catalog"] == 32
+    assert data["total_badges_catalog"] == 33
     assert data["total_challenges_catalog"] == 8
-    assert data["total_badges_only_catalog"] == 24
-    assert len(data["badge_catalog"]) == 32
+    assert data["total_badges_only_catalog"] == 25
+    assert len(data["badge_catalog"]) == 33
     by_id = {b["id"]: b for b in data["badge_catalog"]}
+    assert by_id["bamboozled"]["name"] == "BAMBOOZLED"
+    assert by_id["bamboozled"]["tier"] == "rare"
     assert by_id["speedrunner"]["tier"] == "rare"
     assert by_id["bouncer"]["tier"] == "rare"
     assert by_id["cat_hoarder"]["tier"] == "rare"
