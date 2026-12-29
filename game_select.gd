@@ -48,7 +48,7 @@ var _pool_clear_btn: Button = null
 enum LeaderboardTab { FASTEST = 0, STREAKS = 1 }
 
 var _leaderboard_tab: int = LeaderboardTab.FASTEST
-var _lb_tabs_container: Panel = null
+var _lb_tabs_container: Control = null
 var _lb_fastest_tab_btn: Button = null
 var _lb_streaks_tab_btn: Button = null
 var _lb_empty_overlay: Label = null
@@ -387,6 +387,9 @@ func _apply_theme() -> void:
 	lb.add_theme_color_override("font_hovered_dimmed_color", UIStyle.WOOD_DARK)
 	lb.add_theme_color_override("font_selected_color", UIStyle.WOOD_DARK)
 	lb.add_theme_color_override("guide_color", Color(0.48, 0.29, 0.16, 0.12))
+	lb.add_theme_constant_override("h_separation", 8)
+	lb.add_theme_constant_override("inner_item_margin_left", 6)
+	lb.add_theme_constant_override("inner_item_margin_right", 10)
 	lb.add_theme_font_size_override("font_size", 20)
 	lb.add_theme_font_size_override("title_button_font_size", 19)
 	if font:
@@ -1155,6 +1158,41 @@ func _setup_your_stats_ui() -> void:
 	footer_pill.add_child(_stats_footer_hint_lbl)
 
 
+func _create_underline_tab_button(parent: Node, btn_name: String, label_text: String, pos: Vector2, sz: Vector2, font_sz: int, tip: String = "") -> Button:
+	var btn := Button.new()
+	btn.name = btn_name
+	btn.text = label_text
+	if not tip.is_empty():
+		btn.tooltip_text = tip
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.set_meta("underline_font_size", font_sz)
+
+	var bar := Panel.new()
+	bar.name = "ActiveBar"
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bar_sb := StyleBoxFlat.new()
+	bar_sb.bg_color = UIStyle.WOOD_BORDER
+	bar_sb.set_corner_radius_all(2)
+	bar.add_theme_stylebox_override("panel", bar_sb)
+	bar.anchor_left = 0.0
+	bar.anchor_right = 1.0
+	bar.anchor_top = 1.0
+	bar.anchor_bottom = 1.0
+	bar.offset_left = 6.0
+	bar.offset_right = -6.0
+	bar.offset_top = -3.5
+	bar.offset_bottom = 0.0
+	bar.visible = false
+	btn.add_child(bar)
+
+	# Override ALL button states before adding to tree, then lock position & size AFTER add_child
+	_style_segmented_tab(btn, false)
+	parent.add_child(btn)
+	btn.position = pos
+	btn.size = sz
+	return btn
+
+
 func _setup_leaderboard_tabs() -> void:
 	if is_instance_valid(_lb_tabs_container):
 		return
@@ -1164,33 +1202,24 @@ func _setup_leaderboard_tabs() -> void:
 	_lb_divider.position = Vector2(20, 54)
 	$Leaderboard.add_child(_lb_divider)
 
-	# Segmented pill track docked cleanly in the Leaderboard header
-	_lb_tabs_container = Panel.new()
+	# Option C: Minimal Underline Tabs resting flush on the y=54..56 header divider
+	_lb_tabs_container = Control.new()
 	_lb_tabs_container.name = "LeaderboardTabs"
-	_lb_tabs_container.position = Vector2(354, 10)
-	_lb_tabs_container.size = Vector2(236, 38)
-	_lb_tabs_container.add_theme_stylebox_override("panel", UIStyle.make_well_style(12, 0, 0))
+	_lb_tabs_container.position = Vector2(372, 14)
+	_lb_tabs_container.size = Vector2(216, 42)
 	$Leaderboard.add_child(_lb_tabs_container)
 
-	_lb_fastest_tab_btn = Button.new()
-	_lb_fastest_tab_btn.name = "FastestTabButton"
-	_lb_fastest_tab_btn.text = "Fastest"
-	_lb_fastest_tab_btn.tooltip_text = "Fewest days to beat this scenario"
-	_lb_fastest_tab_btn.position = Vector2(3, 3)
-	_lb_fastest_tab_btn.size = Vector2(114, 32)
-	_lb_fastest_tab_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_lb_fastest_tab_btn = _create_underline_tab_button(
+		_lb_tabs_container, "FastestTabButton", "Fastest", Vector2(0, 0), Vector2(98, 42), 19,
+		"Fewest days to beat this scenario"
+	)
 	_lb_fastest_tab_btn.pressed.connect(func(): set_leaderboard_tab(LeaderboardTab.FASTEST))
-	_lb_tabs_container.add_child(_lb_fastest_tab_btn)
 
-	_lb_streaks_tab_btn = Button.new()
-	_lb_streaks_tab_btn.name = "StreaksTabButton"
-	_lb_streaks_tab_btn.text = "Streaks"
-	_lb_streaks_tab_btn.tooltip_text = "Most consecutive wins on this scenario"
-	_lb_streaks_tab_btn.position = Vector2(119, 3)
-	_lb_streaks_tab_btn.size = Vector2(114, 32)
-	_lb_streaks_tab_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_lb_streaks_tab_btn = _create_underline_tab_button(
+		_lb_tabs_container, "StreaksTabButton", "Streaks", Vector2(114, 0), Vector2(102, 42), 19,
+		"Most consecutive wins on this scenario"
+	)
 	_lb_streaks_tab_btn.pressed.connect(func(): set_leaderboard_tab(LeaderboardTab.STREAKS))
-	_lb_tabs_container.add_child(_lb_streaks_tab_btn)
 
 	# Full-width centered empty/loading overlay over Tree (fixes Col 0 truncation!)
 	_lb_empty_overlay = Label.new()
@@ -1215,27 +1244,57 @@ func _style_segmented_tab(btn: Button, active: bool) -> void:
 	if not is_instance_valid(btn):
 		return
 	var font = UIStyle.get_font()
+	var font_sz: int = int(btn.get_meta("underline_font_size", 19))
+
+	var normal_sb := StyleBoxEmpty.new()
+	normal_sb.content_margin_left = 4.0
+	normal_sb.content_margin_right = 4.0
+	normal_sb.content_margin_top = 0.0
+	normal_sb.content_margin_bottom = 4.0
+
+	var hover_sb := StyleBoxFlat.new()
+	hover_sb.bg_color = Color(0.478431, 0.294118, 0.164706, 0.08)
+	hover_sb.set_corner_radius_all(8)
+	hover_sb.content_margin_left = 4.0
+	hover_sb.content_margin_right = 4.0
+	hover_sb.content_margin_top = 0.0
+	hover_sb.content_margin_bottom = 4.0
+
+	var pressed_sb := StyleBoxFlat.new()
+	pressed_sb.bg_color = Color(0.478431, 0.294118, 0.164706, 0.13)
+	pressed_sb.set_corner_radius_all(8)
+	pressed_sb.content_margin_left = 4.0
+	pressed_sb.content_margin_right = 4.0
+	pressed_sb.content_margin_top = 0.0
+	pressed_sb.content_margin_bottom = 4.0
+
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", hover_sb)
+	btn.add_theme_stylebox_override("pressed", pressed_sb)
+	btn.add_theme_stylebox_override("hover_pressed", pressed_sb)
+	btn.add_theme_stylebox_override("disabled", normal_sb)
+	btn.add_theme_stylebox_override("focus", UIStyle.make_focus_ring_style(8, false))
+
+	var active_ink := UIStyle.INK_DARK
+	var idle_ink := Color("#7A5B47")
 	if active:
-		var act_sb := UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 9, 2, 2, 6, 2)
-		for st in ["normal", "hover", "pressed"]:
-			btn.add_theme_stylebox_override(st, act_sb)
-		btn.add_theme_stylebox_override("focus", UIStyle.make_focus_ring_style(9, false))
-		btn.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-		btn.add_theme_color_override("font_hover_color", UIStyle.WOOD_DARK)
-		btn.add_theme_color_override("font_pressed_color", UIStyle.WOOD_DARK)
+		btn.add_theme_color_override("font_color", active_ink)
+		btn.add_theme_color_override("font_hover_color", active_ink)
+		btn.add_theme_color_override("font_pressed_color", active_ink)
+		btn.add_theme_color_override("font_focus_color", active_ink)
 	else:
-		var idle_sb := StyleBoxEmpty.new()
-		var hov_sb := UIStyle.make_panel_style(Color(1, 0.97, 0.92, 0.55), Color(0, 0, 0, 0), 9, 0, 0, 6, 2)
-		btn.add_theme_stylebox_override("normal", idle_sb)
-		btn.add_theme_stylebox_override("hover", hov_sb)
-		btn.add_theme_stylebox_override("pressed", hov_sb)
-		btn.add_theme_stylebox_override("focus", UIStyle.make_focus_ring_style(9, false))
-		btn.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+		btn.add_theme_color_override("font_color", idle_ink)
 		btn.add_theme_color_override("font_hover_color", UIStyle.WOOD_DARK)
-		btn.add_theme_color_override("font_pressed_color", UIStyle.WOOD_DARK)
-	btn.add_theme_font_size_override("font_size", 17)
+		btn.add_theme_color_override("font_pressed_color", active_ink)
+		btn.add_theme_color_override("font_focus_color", UIStyle.WOOD_DARK)
+
+	btn.add_theme_font_size_override("font_size", font_sz)
 	if font:
 		btn.add_theme_font_override("font", font)
+
+	var bar := btn.get_node_or_null("ActiveBar")
+	if bar is CanvasItem:
+		bar.visible = active
 
 
 func _update_leaderboard_tab_styles() -> void:
@@ -2019,32 +2078,6 @@ func _setup_how_to_play_modal() -> void:
 		title.add_theme_font_override("font", font)
 	card.add_child(title)
 
-	# Segmented modal tabs: Core Rules | Icons & Hotkeys
-	var tab_well := Panel.new()
-	tab_well.name = "HowToPlayTabs"
-	tab_well.position = Vector2(782, 26)
-	tab_well.size = Vector2(400, 42)
-	tab_well.add_theme_stylebox_override("panel", UIStyle.make_well_style(12, 0, 0))
-	card.add_child(tab_well)
-
-	_htp_rules_tab_btn = Button.new()
-	_htp_rules_tab_btn.name = "CoreRulesTabButton"
-	_htp_rules_tab_btn.text = "Core Rules"
-	_htp_rules_tab_btn.position = Vector2(4, 4)
-	_htp_rules_tab_btn.size = Vector2(194, 34)
-	_htp_rules_tab_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_htp_rules_tab_btn.pressed.connect(func(): _set_htp_tab(0))
-	tab_well.add_child(_htp_rules_tab_btn)
-
-	_htp_icons_tab_btn = Button.new()
-	_htp_icons_tab_btn.name = "IconsHotkeysTabButton"
-	_htp_icons_tab_btn.text = "Icons & Hotkeys"
-	_htp_icons_tab_btn.position = Vector2(202, 4)
-	_htp_icons_tab_btn.size = Vector2(194, 34)
-	_htp_icons_tab_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_htp_icons_tab_btn.pressed.connect(func(): _set_htp_tab(1))
-	tab_well.add_child(_htp_icons_tab_btn)
-
 	var top_close_btn := UIStyle.make_close_button(close_how_to_play, 44, "Close (Esc)")
 	top_close_btn.position = Vector2(1204, 24)
 	card.add_child(top_close_btn)
@@ -2052,6 +2085,23 @@ func _setup_how_to_play_modal() -> void:
 	var div := UIStyle.make_divider(1208.0, 2.0)
 	div.position = Vector2(36, 84)
 	card.add_child(div)
+
+	# Option C: Minimal Underline Tabs resting flush on the y=84..86 modal divider
+	var tab_well := Control.new()
+	tab_well.name = "HowToPlayTabs"
+	tab_well.position = Vector2(780, 40)
+	tab_well.size = Vector2(396, 46)
+	card.add_child(tab_well)
+
+	_htp_rules_tab_btn = _create_underline_tab_button(
+		tab_well, "CoreRulesTabButton", "Core Rules", Vector2(0, 0), Vector2(158, 46), 20
+	)
+	_htp_rules_tab_btn.pressed.connect(func(): _set_htp_tab(0))
+
+	_htp_icons_tab_btn = _create_underline_tab_button(
+		tab_well, "IconsHotkeysTabButton", "Icons & Hotkeys", Vector2(182, 0), Vector2(214, 46), 20
+	)
+	_htp_icons_tab_btn.pressed.connect(func(): _set_htp_tab(1))
 
 	# --- TAB 0: CORE RULES (scroll-safe container) ---
 	_htp_rules_pane = ScrollContainer.new()
@@ -3114,9 +3164,9 @@ func _init_leaderboard_columns(leaderboard: Tree, value_title: String = "") -> T
 	leaderboard.set_column_expand(1, true)
 	leaderboard.set_column_expand(2, false)
 	leaderboard.set_column_expand(3, false)
-	leaderboard.set_column_custom_minimum_width(0, 56)
-	leaderboard.set_column_custom_minimum_width(2, 148)
-	leaderboard.set_column_custom_minimum_width(3, 102)
+	leaderboard.set_column_custom_minimum_width(0, 68)
+	leaderboard.set_column_custom_minimum_width(2, 152)
+	leaderboard.set_column_custom_minimum_width(3, 108)
 	leaderboard.set_column_title(0, "#")
 	leaderboard.set_column_title(1, "Player")
 	var col2_title = value_title
