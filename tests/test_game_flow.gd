@@ -199,8 +199,15 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 
 	gs._on_scenario_list_item_selected(8)
 	assert_eq(gs.selected_scenario, GameConstants.NOISE_COMPLAINT_SCENARIO_ID, "Row 8 -> 9. Noise Complaint (ID 8)")
+	var nc_names: Array[String] = []
 	for c in gs.cats_out:
+		nc_names.append(c.name)
 		assert_true(c.trouble >= 0, "9. Noise Complaint must have zero quiet (-1 noise) cats")
+		assert_true(c.ability_type != Cat.AbilityType.BOOT and c.ability_type != Cat.AbilityType.SILENCE_CATS and c.ability_type != Cat.AbilityType.TELEPORT,
+			"9. Noise Complaint relies on Bug Catcher rather than Boot, Silence, or Teleport")
+	assert_true("Bug Catcher" in nc_names and "Stretch Cat" in nc_names and "Cookie Cat" in nc_names, "9. Noise Complaint includes Bug Catcher, Stretch Cat, and Cookie Cat")
+	assert_true("DBZ Cat" in nc_names and "Photographer Cat" in nc_names, "9. Noise Complaint includes DBZ Cat and Photographer Cat")
+	assert_false("Coder Cat" in nc_names or "Witch Cat" in nc_names, "9. Noise Complaint swapped out Coder Cat and Witch Cat")
 
 	gs._on_scenario_list_item_selected(9)
 	assert_eq(gs.selected_scenario, GameConstants.CAT_AGEDDON_SCENARIO_ID, "Row 9 -> 10. Cat-ageddon (ID 11)")
