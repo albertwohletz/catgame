@@ -54,6 +54,7 @@ func get_tests() -> Array[String]:
 		"test_house_wall_color_presets_wheel_and_persistence",
 		"test_cat_in_house_4a_split_pills_and_zero_hiding",
 		"test_photographer_and_fetch_roomba_update_projected_hud_immediately",
+		"test_schrodinger_cat_counts_as_half_in_noise_chance",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -2555,4 +2556,41 @@ func test_photographer_and_fetch_roomba_update_projected_hud_immediately() -> vo
 	# Suppress unused variable warning for sus_sp
 	assert_not_null(sus_sp)
 	house.get_node("ViewShop").clean_up()
+	await free_node(house)
+
+func test_schrodinger_cat_counts_as_half_in_noise_chance() -> void:
+	var sch1 = load_cat_copy("shrodinger_cat")
+	var sch2 = load_cat_copy("shrodinger_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var chill = load_cat_copy("chill_cat")
+	# Simulate a Schrödinger's cat that previously rolled dead (trouble = 1) vs alive (trouble = 0)
+	sch1.alive = true
+	sch1.trouble = 0
+	sch2.alive = false
+	sch2.trouble = 1
+
+	var house = _spawn_house([sch1, sch2, roomba, chill], 6)
+	await wait_frames(1)
+
+	# 2 Schrödinger's cats (0.5 + 0.5) + 1 Roomba (1.0) = 2.0 / 4 -> formatted as "2 / 4"
+	assert_eq(house.calculate_trouble_chance(), 2.0, "Two Schrödingers + Roomba equals 2.0 noise chance")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Noise Chance: 2 / 4")
+	assert_false(house.get_node("UI/TroubleChanceLabel").text.contains("2.0"), "Whole noise chance renders without .0")
+
+	# Admit one Schrödinger -> 1 Schrödinger (0.5) + 1 Roomba (1.0) = 1.5 / 3
+	_admit_specific_cat(house, sch1)
+	assert_eq(house.calculate_trouble_chance(), 1.5, "One Schrödinger + Roomba equals 1.5 noise chance")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Noise Chance: 1.5 / 3")
+
+	# Admit Roomba -> only 1 Schrödinger (whose trouble was 1!) + 1 Chill left -> 0.5 / 2
+	_admit_specific_cat(house, roomba)
+	assert_eq(house.calculate_trouble_chance(), 0.5, "Single outside Schrödinger equals 0.5 noise chance even if trouble was 1")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Noise Chance: 0.5 / 2")
+
+	# If Schrödinger outside was silenced, it contributes 0.0 noise chance
+	sch2.silenced = true
+	house.update_stats()
+	assert_eq(house.calculate_trouble_chance(), 0.0, "Silenced outside Schrödinger equals 0.0 noise chance")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Noise Chance: 0 / 2")
+
 	await free_node(house)

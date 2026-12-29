@@ -163,14 +163,22 @@ func set_cash(cash):
 		$Cash.text = "[color=%s]Cash: %d / %d[/color]" % [UIStyle.NOISE_HEX, cash, GameConstants.MAX_CASH]
 	_update_bar($CashBarBg/CashBarFill, $CashBarBg/CashBarPending, cash, 0, GameConstants.MAX_CASH)
 	
+static func _format_trouble_count(num_trouble: float) -> String:
+	var rounded: float = roundf(num_trouble)
+	if is_equal_approx(num_trouble, rounded):
+		return str(int(rounded))
+	return "%.1f" % num_trouble
+
 func update_trouble_chance(num_trouble, num_cats):
-	var ratio = float(num_trouble) / float(num_cats) if num_cats > 0 else 0.0
+	var trouble_val: float = float(num_trouble)
+	var ratio: float = trouble_val / float(num_cats) if num_cats > 0 else 0.0
+	var trouble_text: String = _format_trouble_count(trouble_val)
 	if ratio > 0.5:
-		$TroubleChanceLabel.text = "[color=%s]Noise Chance: %s / %s[/color]" % [UIStyle.NOISE_HEX_BRIGHT, num_trouble, num_cats]
+		$TroubleChanceLabel.text = "[color=%s]Noise Chance: %s / %s[/color]" % [UIStyle.NOISE_HEX_BRIGHT, trouble_text, num_cats]
 	elif ratio > 0.25:
-		$TroubleChanceLabel.text = "[color=%s]Noise Chance: %s / %s[/color]" % [UIStyle.POP_HEX_BRIGHT, num_trouble, num_cats]
+		$TroubleChanceLabel.text = "[color=%s]Noise Chance: %s / %s[/color]" % [UIStyle.POP_HEX_BRIGHT, trouble_text, num_cats]
 	else:
-		$TroubleChanceLabel.text = "[color=%s]Noise Chance: %s / %s[/color]" % [UIStyle.CASH_HEX_BRIGHT, num_trouble, num_cats]
+		$TroubleChanceLabel.text = "[color=%s]Noise Chance: %s / %s[/color]" % [UIStyle.CASH_HEX_BRIGHT, trouble_text, num_cats]
 
 func set_house_indicators(trouble: int, stars: int) -> void:
 	var clamped_trouble = clampi(trouble, 0, GameConstants.MAX_NOISE)

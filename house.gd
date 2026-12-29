@@ -190,32 +190,21 @@ func open_door(forced_cat: Cat = null):
 		return
 
 	var was_peeked: bool = (not is_forced) and (next_cat != null)
-	var has_noise_outside: bool = calculate_trouble_chance() > 0
-	if not has_noise_outside:
-		for out_cat in cats_outside:
-			if out_cat != null and out_cat.is_quantum():
-				has_noise_outside = true
-				break
+	var has_noise_outside: bool = calculate_trouble_chance() > 0.0
 	var was_risky_draw: bool = (
 		starting_trouble == GameConstants.MAX_NOISE - 1
 		and not was_peeked
 		and not is_forced
-		and calculate_trouble_chance() > 0
+		and has_noise_outside
 	)
 	var was_scaredy_disqualifier: bool = false
 	if starting_trouble == GameConstants.MAX_NOISE - 1:
 		if is_forced:
-			was_scaredy_disqualifier = (
-				forced_cat.get_enter_noise_delta(starting_trouble) > 0
-				or forced_cat.is_quantum()
-			)
+			was_scaredy_disqualifier = forced_cat.get_enter_noise_chance(starting_trouble) > 0.0
 		elif not was_peeked:
 			was_scaredy_disqualifier = has_noise_outside
 		elif next_cat != null:
-			was_scaredy_disqualifier = (
-				next_cat.get_enter_noise_delta(starting_trouble) > 0
-				or next_cat.is_quantum()
-			)
+			was_scaredy_disqualifier = next_cat.get_enter_noise_chance(starting_trouble) > 0.0
 	var cat: Cat
 	if is_forced:
 		cat = forced_cat
@@ -1186,11 +1175,11 @@ func _reject_ability_click(cat_object: Node) -> void:
 	if is_instance_valid(cat_object) and cat_object.has_method("play_link_pop"):
 		cat_object.play_link_pop(Color("#EF4444"), 0.30)
 	
-func calculate_trouble_chance():
-	var trouble_count = 0
+func calculate_trouble_chance() -> float:
+	var trouble_count: float = 0.0
 	for cat in cats_outside:
-		if cat.get_enter_noise_delta(trouble) > 0:
-			trouble_count += 1
+		if cat != null:
+			trouble_count += cat.get_enter_noise_chance(trouble)
 	return trouble_count
 	
 func update_stats():

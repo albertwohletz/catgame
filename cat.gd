@@ -116,6 +116,13 @@ func get_enter_noise_delta(current_trouble: int) -> int:
 		return 1 if current_trouble == BAMBOOZLE_TRIGGER_NOISE else 0
 	return trouble
 
+func get_enter_noise_chance(current_trouble: int) -> float:
+	if silenced:
+		return 0.0
+	if is_quantum():
+		return 0.5
+	return 1.0 if get_enter_noise_delta(current_trouble) > 0 else 0.0
+
 func apply_bongo_enter_noise(current_trouble: int) -> int:
 	if ability_type != AbilityType.SET_NOISE_TWO:
 		return 0

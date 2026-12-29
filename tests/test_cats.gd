@@ -219,12 +219,18 @@ func test_schrodinger_cat_quantum_states() -> void:
 	sch.trouble = 0
 	assert_eq(sch.get_popularity(_cats([sch]), 5), 4, "Alive Schrödinger gives 4 popularity")
 	assert_eq(sch.get_cash(_cats([sch])), 0, "Alive Schrödinger gives 0 cash")
+	assert_eq(sch.get_enter_noise_chance(0), 0.5, "Schrödinger's cat contributes 0.5 noise chance when alive")
+	assert_eq(sch.get_enter_noise_chance(2), 0.5, "Schrödinger's cat contributes 0.5 noise chance at 2 Noise")
 
 	sch.shop_toggle_alive()
 	assert_false(sch.alive, "shop_toggle_alive flips alive state")
 	assert_eq(sch.trouble, 1, "Dead Schrödinger causes 1 noise")
 	assert_eq(sch.get_popularity(_cats([sch]), 5), 0, "Dead Schrödinger gives 0 popularity")
 	assert_eq(sch.get_cash(_cats([sch])), 4, "Dead Schrödinger gives 4 cash")
+	assert_eq(sch.get_enter_noise_chance(0), 0.5, "Schrödinger's cat still contributes 0.5 noise chance even if trouble was 1")
+
+	sch.silenced = true
+	assert_eq(sch.get_enter_noise_chance(0), 0.0, "Silenced Schrödinger's cat contributes 0.0 noise chance")
 
 func test_active_and_passive_ability_classification() -> void:
 	var bug_catcher = load_cat_copy("bug_catcher")
