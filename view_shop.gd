@@ -92,33 +92,52 @@ func _apply_theme() -> void:
 	var badge := PanelContainer.new()
 	badge.name = "StockBadge"
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.z_index = 25
-	badge.anchor_left = 1.0
+	badge.anchor_left = 0.0
 	badge.anchor_top = 0.0
-	badge.anchor_right = 1.0
+	badge.anchor_right = 0.0
 	badge.anchor_bottom = 0.0
-	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	badge.offset_top = 98.0
-	badge.offset_right = -12.0
-	badge.custom_minimum_size = Vector2(54, 0)
-	badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#146B37"), Color("#4CE68A"), 12, 3, 4, 10, 2))
+	badge.offset_left = 170.0
+	badge.offset_top = 184.0
+	badge.offset_right = 234.0
+	badge.offset_bottom = 242.0
+	badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#12291C"), Color("#269956"), 10, 2, 0, 4, 2))
 	upg_panel.add_child(badge)
 
+	var badge_vbox := VBoxContainer.new()
+	badge_vbox.name = "VBox"
+	badge_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	badge_vbox.add_theme_constant_override("separation", -1)
+	badge.add_child(badge_vbox)
+
 	var badge_lbl := Label.new()
+	badge_lbl.name = "StockLabel"
 	badge_lbl.text = "+1"
 	badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	badge_lbl.add_theme_color_override("font_color", Color("#E3FCEB"))
-	badge_lbl.add_theme_font_size_override("font_size", 26)
+	badge_lbl.add_theme_color_override("font_color", Color("#79F2A8"))
+	badge_lbl.add_theme_font_size_override("font_size", 20)
 	if font:
 		badge_lbl.add_theme_font_override("font", font)
-	badge.add_child(badge_lbl)
+	badge_vbox.add_child(badge_lbl)
+
+	var badge_sub := Label.new()
+	badge_sub.name = "StockSubLabel"
+	badge_sub.text = "Slot"
+	badge_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_sub.add_theme_color_override("font_color", Color("#64D990"))
+	badge_sub.add_theme_font_size_override("font_size", 11)
+	if font:
+		badge_sub.add_theme_font_override("font", font)
+	badge_vbox.add_child(badge_sub)
 
 	var upg_btn: Button = $TowerCard/UpgradePreview/UpgradeCostPill
 	upg_btn.offset_left = 6.0
 	upg_btn.offset_top = 184.0
-	upg_btn.offset_right = 234.0
+	upg_btn.offset_right = 164.0
 	upg_btn.offset_bottom = 242.0
 	UIStyle.style_shop_action_button(upg_btn, "cash", 11)
 	var normal_sb = upg_btn.get_theme_stylebox("normal")
@@ -135,53 +154,53 @@ func _apply_theme() -> void:
 	row.name = "ActionRow"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.add_theme_constant_override("margin_left", 16)
+	row.add_theme_constant_override("margin_left", 8)
 	row.add_theme_constant_override("margin_right", 8)
-	row.add_theme_constant_override("margin_top", 6)
-	row.add_theme_constant_override("margin_bottom", 10)
+	row.add_theme_constant_override("margin_top", 2)
+	row.add_theme_constant_override("margin_bottom", 6)
 	upg_btn.add_child(row)
+
+	var center := CenterContainer.new()
+	center.name = "Center"
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(center)
 
 	var hbox := HBoxContainer.new()
 	hbox.name = "HBox"
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_theme_constant_override("separation", 6)
-	row.add_child(hbox)
-
-	var verb := Label.new()
-	verb.name = "ActionLabel"
-	verb.text = "Cost"
-	verb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	verb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	verb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	verb.add_theme_color_override("font_color", Color.WHITE)
-	verb.add_theme_color_override("font_shadow_color", Color(0.04, 0.22, 0.10, 0.72))
-	verb.add_theme_constant_override("shadow_offset_x", 0)
-	verb.add_theme_constant_override("shadow_offset_y", 2)
-	verb.add_theme_constant_override("outline_size", 0)
-	verb.add_theme_font_size_override("font_size", 21)
-	if font:
-		verb.add_theme_font_override("font", font)
-	hbox.add_child(verb)
-
-	var pill := PanelContainer.new()
-	pill.name = "PricePill"
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.custom_minimum_size = Vector2(62, 36)
-	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#0F4B26"), Color("#1D6E3B"), 8, 1, 0, 10, 2))
-	hbox.add_child(pill)
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	hbox.add_theme_constant_override("separation", 5)
+	center.add_child(hbox)
 
 	_upgrade_preview_price_label = Label.new()
 	_upgrade_preview_price_label.name = "PriceLabel"
 	_upgrade_preview_price_label.text = "$2"
 	_upgrade_preview_price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_upgrade_preview_price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_upgrade_preview_price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_upgrade_preview_price_label.add_theme_color_override("font_color", Color("#79F2A8"))
-	_upgrade_preview_price_label.add_theme_font_size_override("font_size", 23)
+	_upgrade_preview_price_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_upgrade_preview_price_label.add_theme_color_override("font_color", Color.WHITE)
+	_upgrade_preview_price_label.add_theme_color_override("font_shadow_color", Color(0.04, 0.22, 0.10, 0.72))
+	_upgrade_preview_price_label.add_theme_constant_override("shadow_offset_x", 0)
+	_upgrade_preview_price_label.add_theme_constant_override("shadow_offset_y", 2)
+	_upgrade_preview_price_label.add_theme_constant_override("outline_size", 0)
+	_upgrade_preview_price_label.add_theme_font_size_override("font_size", 25)
 	if font:
 		_upgrade_preview_price_label.add_theme_font_override("font", font)
-	pill.add_child(_upgrade_preview_price_label)
+	hbox.add_child(_upgrade_preview_price_label)
+
+	var unit := Label.new()
+	unit.name = "UnitLabel"
+	unit.text = "Cash"
+	unit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	unit.size_flags_vertical = Control.SIZE_SHRINK_END
+	unit.add_theme_color_override("font_color", Color("#E6FFF0"))
+	unit.add_theme_color_override("font_shadow_color", Color(0.04, 0.22, 0.10, 0.72))
+	unit.add_theme_constant_override("shadow_offset_x", 0)
+	unit.add_theme_constant_override("shadow_offset_y", 2)
+	unit.add_theme_constant_override("outline_size", 0)
+	unit.add_theme_font_size_override("font_size", 15)
+	if font:
+		unit.add_theme_font_override("font", font)
+	hbox.add_child(unit)
 
 	var help_lbl: RichTextLabel = $TowerCard/TowerHintLabel
 	help_lbl.add_theme_color_override("default_color", UIStyle.INK_DARK)

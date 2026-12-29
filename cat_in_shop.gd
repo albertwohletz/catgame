@@ -36,14 +36,16 @@ var _can_afford: bool = true
 var _portrait_frame: Panel = null
 var _stock_badge: PanelContainer = null
 var _stock_label: Label = null
+var _stock_sub_label: Label = null
 var _star_sparkles: Control = null
 var _action_row: MarginContainer = null
-var _action_label: Label = null
-var _price_pill: PanelContainer = null
+var _star_prefix_label: Label = null
 var _price_label: Label = null
+var _unit_label: Label = null
 var _locked_row: CenterContainer = null
 var _padlock_icon: TextureRect = null
 var _locked_price_label: Label = null
+var _locked_unit_label: Label = null
 var _sold_out_border: Panel = null
 
 func cat_toggle():
@@ -81,34 +83,51 @@ func _ensure_chalkboard_chrome() -> void:
 
 	$BuyButton.offset_left = 6.0
 	$BuyButton.offset_top = 184.0
-	$BuyButton.offset_right = 234.0
+	$BuyButton.offset_right = 164.0
 	$BuyButton.offset_bottom = 242.0
 
-	# Stock / owned corner badge inside PortraitFrame
-	# Normal cats: View-Deck-style "×3" stamp in bottom-right above NameLabel
-	# Star cats: "3 Owned" pill in top-right
+	# Option E side stock box right beside BuyButton ("3 left" for normal cats, "2 / Owned" for Star Cats)
 	_stock_badge = PanelContainer.new()
 	_stock_badge.name = "StockBadge"
 	_stock_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stock_badge.z_index = 1001
-	_stock_badge.anchor_left = 1.0
+	_stock_badge.anchor_left = 0.0
 	_stock_badge.anchor_top = 0.0
-	_stock_badge.anchor_right = 1.0
+	_stock_badge.anchor_right = 0.0
 	_stock_badge.anchor_bottom = 0.0
-	_stock_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_stock_badge.offset_top = 100.0
-	_stock_badge.offset_right = -12.0
+	_stock_badge.offset_left = 170.0
+	_stock_badge.offset_top = 184.0
+	_stock_badge.offset_right = 234.0
+	_stock_badge.offset_bottom = 242.0
 	add_child(_stock_badge)
+
+	var stock_vbox := VBoxContainer.new()
+	stock_vbox.name = "VBox"
+	stock_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stock_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	stock_vbox.add_theme_constant_override("separation", -1)
+	_stock_badge.add_child(stock_vbox)
 
 	_stock_label = Label.new()
 	_stock_label.name = "StockLabel"
 	_stock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_stock_label.add_theme_font_size_override("font_size", 26)
+	_stock_label.add_theme_font_size_override("font_size", 16)
 	if font:
 		_stock_label.add_theme_font_override("font", font)
-	_stock_badge.add_child(_stock_label)
+	stock_vbox.add_child(_stock_label)
+
+	_stock_sub_label = Label.new()
+	_stock_sub_label.name = "StockSubLabel"
+	_stock_sub_label.text = "Owned"
+	_stock_sub_label.visible = false
+	_stock_sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stock_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stock_sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_stock_sub_label.add_theme_font_size_override("font_size", 11)
+	if font:
+		_stock_sub_label.add_theme_font_override("font", font)
+	stock_vbox.add_child(_stock_sub_label)
 
 	# Sparkle overlay for affordable Star Cats
 	_star_sparkles = UIStyle.create_challenge_sparkle_overlay()
@@ -123,66 +142,64 @@ func _ensure_chalkboard_chrome() -> void:
 	$BuyButton/CatRemaining.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$BuyButton/LeftLabel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# Option B BuyButton content: left "Buy" / "Buy ★" verb + right dark-espresso inset price pill
+	# Option E BuyButton content: bold "5 Pop" (or "★ 40 Pop" for Star Cats)
 	_action_row = MarginContainer.new()
 	_action_row.name = "ActionRow"
 	_action_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_action_row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_action_row.add_theme_constant_override("margin_left", 16)
+	_action_row.add_theme_constant_override("margin_left", 8)
 	_action_row.add_theme_constant_override("margin_right", 8)
-	_action_row.add_theme_constant_override("margin_top", 6)
-	_action_row.add_theme_constant_override("margin_bottom", 10)
+	_action_row.add_theme_constant_override("margin_top", 2)
+	_action_row.add_theme_constant_override("margin_bottom", 6)
 	$BuyButton.add_child(_action_row)
+
+	var center := CenterContainer.new()
+	center.name = "Center"
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_action_row.add_child(center)
 
 	var hbox := HBoxContainer.new()
 	hbox.name = "HBox"
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_theme_constant_override("separation", 6)
-	_action_row.add_child(hbox)
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	hbox.add_theme_constant_override("separation", 4)
+	center.add_child(hbox)
 
-	_action_label = Label.new()
-	_action_label.name = "ActionLabel"
-	_action_label.text = "Buy"
-	_action_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_action_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_action_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_action_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_action_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_action_label.add_theme_color_override("font_color", Color("#361A04"))
-	_action_label.add_theme_font_size_override("font_size", 21)
+	_star_prefix_label = Label.new()
+	_star_prefix_label.name = "StarPrefix"
+	_star_prefix_label.text = "★"
+	_star_prefix_label.visible = false
+	_star_prefix_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_star_prefix_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_star_prefix_label.add_theme_color_override("font_color", Color("#361A04"))
+	_star_prefix_label.add_theme_font_size_override("font_size", 18)
 	if font:
-		_action_label.add_theme_font_override("font", font)
-	hbox.add_child(_action_label)
-
-	_price_pill = PanelContainer.new()
-	_price_pill.name = "PricePill"
-	_price_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_price_pill.custom_minimum_size = Vector2(62, 36)
-	_price_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_price_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
-		Color("#4A2804"),
-		Color("#7C4704"),
-		8,
-		1,
-		0,
-		10,
-		2
-	))
-	hbox.add_child(_price_pill)
+		_star_prefix_label.add_theme_font_override("font", font)
+	hbox.add_child(_star_prefix_label)
 
 	_price_label = Label.new()
 	_price_label.name = "PriceLabel"
 	_price_label.text = "0"
 	_price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_price_label.add_theme_color_override("font_color", Color("#FFE066"))
-	_price_label.add_theme_font_size_override("font_size", 23)
+	_price_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_price_label.add_theme_color_override("font_color", Color("#361A04"))
+	_price_label.add_theme_font_size_override("font_size", 26)
 	if font:
 		_price_label.add_theme_font_override("font", font)
-	_price_pill.add_child(_price_label)
+	hbox.add_child(_price_label)
 
-	# Quiet recessed locked row (padlock + dimmed cost) when unaffordable
+	_unit_label = Label.new()
+	_unit_label.name = "UnitLabel"
+	_unit_label.text = "Pop"
+	_unit_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_unit_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	_unit_label.add_theme_color_override("font_color", Color("#4D2706"))
+	_unit_label.add_theme_font_size_override("font_size", 15)
+	if font:
+		_unit_label.add_theme_font_override("font", font)
+	hbox.add_child(_unit_label)
+
+	# Quiet recessed locked row (padlock + dimmed "9 Pop") when unaffordable
 	_locked_row = CenterContainer.new()
 	_locked_row.name = "LockedRow"
 	_locked_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -194,14 +211,14 @@ func _ensure_chalkboard_chrome() -> void:
 	lock_box.name = "LockBox"
 	lock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lock_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	lock_box.add_theme_constant_override("separation", 7)
+	lock_box.add_theme_constant_override("separation", 5)
 	_locked_row.add_child(lock_box)
 
 	_padlock_icon = TextureRect.new()
 	_padlock_icon.name = "PadlockIcon"
 	_padlock_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_padlock_icon.texture = UIStyle.create_padlock_icon(24)
-	_padlock_icon.custom_minimum_size = Vector2(18, 18)
+	_padlock_icon.custom_minimum_size = Vector2(16, 16)
 	_padlock_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_padlock_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_padlock_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -212,12 +229,23 @@ func _ensure_chalkboard_chrome() -> void:
 	_locked_price_label.name = "LockedPriceLabel"
 	_locked_price_label.text = "0"
 	_locked_price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_locked_price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_locked_price_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_locked_price_label.add_theme_color_override("font_color", Color("#9C8778"))
-	_locked_price_label.add_theme_font_size_override("font_size", 21)
+	_locked_price_label.add_theme_font_size_override("font_size", 20)
 	if font:
 		_locked_price_label.add_theme_font_override("font", font)
 	lock_box.add_child(_locked_price_label)
+
+	_locked_unit_label = Label.new()
+	_locked_unit_label.name = "LockedUnitLabel"
+	_locked_unit_label.text = "Pop"
+	_locked_unit_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_locked_unit_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	_locked_unit_label.add_theme_color_override("font_color", Color("#877466"))
+	_locked_unit_label.add_theme_font_size_override("font_size", 13)
+	if font:
+		_locked_unit_label.add_theme_font_override("font", font)
+	lock_box.add_child(_locked_unit_label)
 
 	# Polish SoldOut ribbon with rounded burgundy fill + warm gold trim
 	$SoldOut.color = Color(0, 0, 0, 0)
@@ -250,11 +278,11 @@ func _apply_card_style() -> void:
 	if font:
 		$NameLabel.add_theme_font_override("font", font)
 
-	# Keep StarIcon cleanly behind and nestled just below the top-right "X Owned" pill
+	# With stock/owned moved to the right of BuyButton, StarIcon fits cleanly in its top-right spot
 	if has_node("CatInHouse/StarIcon"):
 		if cat != null and cat.star:
-			var star_pos := Vector2(150.0, 48.0)
-			$CatInHouse/StarIcon.scale = Vector2(0.085, 0.085)
+			var star_pos := Vector2(154.0, 28.0)
+			$CatInHouse/StarIcon.scale = Vector2(0.095, 0.095)
 			if "_star_base_pos" in $CatInHouse:
 				if $CatInHouse._star_base_pos != star_pos:
 					$CatInHouse._star_base_pos = star_pos
@@ -308,46 +336,47 @@ func _update_visual_state() -> void:
 
 	_star_sparkles.visible = is_star and is_active
 
-	# 2. Stock / Owned badge:
-	# - Star Cats: "3 Owned" pill in the top-right
-	# - Normal Cats: View-Deck-style "×3" badge in the bottom-right above NameLabel
+	# 2. Option E side stock box (right of BuyButton):
+	# - Star Cats: "2 / Owned" stacked
+	# - Normal Cats: "3 left" (crimson tint on last remaining copy)
 	if is_sold_out:
 		_stock_badge.visible = false
+		$BuyButton.offset_right = 234.0
 	else:
 		_stock_badge.visible = true
+		$BuyButton.offset_right = 164.0
 		if is_star:
-			_stock_badge.offset_top = 9.0
-			_stock_badge.offset_right = -10.0
-			_stock_badge.custom_minimum_size = Vector2.ZERO
-			_stock_label.text = "%d Owned" % num_owned
-			_stock_label.add_theme_font_size_override("font_size", 17)
-			var sb_bg := Color("#9E6500") if is_active else Color("#755A2E")
-			var sb_bd := Color("#FFE47A") if is_active else Color("#B89E68")
-			_stock_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(sb_bg, sb_bd, 999, 2, 2, 10, 3))
-			_stock_label.add_theme_color_override("font_color", Color("#FFF9DB") if is_active else Color("#E6D9BE"))
+			_stock_label.text = str(num_owned)
+			_stock_label.add_theme_font_size_override("font_size", 20)
+			_stock_sub_label.text = "Owned"
+			_stock_sub_label.visible = true
+			var sb_bg := Color("#3D2B10") if is_active else Color("#2B2012")
+			var sb_bd := Color("#C4911F") if is_active else Color("#6B5326")
+			var sb_txt := Color("#FFE47A") if is_active else Color("#B8A070")
+			var sb_sub := Color("#E8CD6B") if is_active else Color("#9E895E")
+			_stock_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(sb_bg, sb_bd, 10, 2, 0, 4, 2))
+			_stock_label.add_theme_color_override("font_color", sb_txt)
+			_stock_sub_label.add_theme_color_override("font_color", sb_sub)
 		else:
-			_stock_badge.offset_top = 98.0
-			_stock_badge.offset_right = -12.0
-			_stock_badge.custom_minimum_size = Vector2(58, 0)
-			_stock_label.text = "×%d" % num_available
-			_stock_label.add_theme_font_size_override("font_size", 26)
+			_stock_label.text = "%d left" % num_available
+			_stock_label.add_theme_font_size_override("font_size", 16)
+			_stock_sub_label.visible = false
 			var is_last := num_available == 1
 			var sb_bg: Color
 			var sb_bd: Color
 			var sb_txt: Color
 			if is_last:
-				sb_bg = Color("#A93226") if is_active else Color("#6E342D")
-				sb_bd = Color("#FFD9C0") if is_active else Color("#C9A79B")
-				sb_txt = UIStyle.CREAM_BG if is_active else Color("#E8D7CE")
+				sb_bg = Color("#4F1B17") if is_active else Color("#361816")
+				sb_bd = Color("#E06B5E") if is_active else Color("#7D3C35")
+				sb_txt = Color("#FFD9C0") if is_active else Color("#C79990")
 			else:
-				sb_bg = UIStyle.WOOD_DARK if is_active else Color("#5E4B3E")
-				sb_bd = UIStyle.CREAM_BG if is_active else Color("#C4B4A2")
-				sb_txt = UIStyle.CREAM_BG if is_active else Color("#DFD3C3")
-			_stock_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(sb_bg, sb_bd, 12, 3, 4, 10, 2))
+				sb_bg = Color("#241A14") if is_active else Color("#1D1612")
+				sb_bd = Color("#6E4B35") if is_active else Color("#46362C")
+				sb_txt = UIStyle.CREAM_BG if is_active else Color("#A69282")
+			_stock_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(sb_bg, sb_bd, 10, 2, 0, 4, 2))
 			_stock_label.add_theme_color_override("font_color", sb_txt)
-		_stock_badge.reset_size()
 
-	# 3. Option B BuyButton styling & content
+	# 3. Option E BuyButton styling & content ("5 Pop" / "★ 40 Pop")
 	if is_sold_out:
 		UIStyle.style_shop_action_button($BuyButton, "sold_out", 11)
 		$BuyButton.text = "SOLD OUT"
@@ -361,7 +390,9 @@ func _update_visual_state() -> void:
 		$SoldOut.visible = false
 		UIStyle.style_shop_action_button($BuyButton, "star" if is_star else "cat", 11)
 		$BuyButton.text = ""
+		_star_prefix_label.visible = is_star
 		_price_label.text = str(cat.cost)
+		_price_label.add_theme_font_size_override("font_size", 24 if is_star else 26)
 		_locked_price_label.text = str(cat.cost)
 
 		if preview_mode:
@@ -373,14 +404,12 @@ func _update_visual_state() -> void:
 			if normal_sb != null:
 				$BuyButton.add_theme_stylebox_override("hover", normal_sb)
 				$BuyButton.add_theme_stylebox_override("pressed", normal_sb)
-			_action_label.text = "★ Cost" if is_star else "Cost"
 			_action_row.visible = true
 			_locked_row.visible = false
 		elif _can_afford:
 			$BuyButton.disabled = false
 			$BuyButton.tooltip_text = "Click to buy!"
 			$BuyButton.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			_action_label.text = "Buy ★" if is_star else "Buy"
 			_action_row.visible = true
 			_locked_row.visible = false
 		else:
