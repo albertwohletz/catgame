@@ -34,6 +34,7 @@ func get_tests() -> Array[String]:
 		"test_tap_to_inspect_tooltips_and_long_press_on_touch",
 		"test_mobile_web_only_larger_house_and_shop_buttons",
 		"test_house_view_shop_preview_modal_and_thresholds",
+		"test_p0_ui_audit_regressions",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -97,7 +98,7 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 	assert_eq(item.get_node("BuyButton").offset_right, 234.0, "Sold-out BuyButton expands across full card bottom")
 	assert_false(item.get_node("BuyButton/ActionRow").visible, "ActionRow hides when sold out")
 	assert_false(item.get_node("BuyButton/LockedRow").visible, "LockedRow hides when sold out")
-	assert_eq(item.get_node("BuyButton").text, "SOLD OUT")
+	assert_eq(item.get_node("BuyButton").text, "Owned 4/4 · 5 Pop", "Sold-out footer retains price without duplicating SOLD OUT stamp")
 	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when sold out")
 	await free_node(shop)
 
@@ -254,15 +255,15 @@ func test_ui_stats_formatting() -> void:
 	assert_eq(ui.get_node("StarsLabel").text, "★ 4 / 4")
 
 	ui.update_trouble_chance(3, 4)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=red]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.NOISE_HEX_BRIGHT)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "3 / 4")
 	ui.update_trouble_chance(1, 3)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=yellow]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.POP_HEX_BRIGHT)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "1 / 3")
 	ui.update_trouble_chance(1, 5)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=green]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.CASH_HEX_BRIGHT)
 	ui.update_trouble_chance(0, 0)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=green]")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.CASH_HEX_BRIGHT)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "0 / 0")
 	await free_node(ui)
 
@@ -584,13 +585,13 @@ func test_view_deck_scrolls_sorts_and_groups_duplicates() -> void:
 	assert_eq(vd.sprites[2].cat.popularity, 3, "Buffed Chill Cat sorts ahead of unbuffed copies")
 	assert_eq(vd.sprites[3].cat.popularity, 1)
 
-	# CountBadge appears on the grouped Chill Cat slot (×2) with large 2x dimensions
+	# CountBadge appears on the grouped Chill Cat slot (×2) as a compact non-occluding corner pill
 	var grouped_slot = vd.sprites[3].get_parent()
 	var badge = grouped_slot.get_node_or_null("CountBadge")
 	assert_not_null(badge, "Duplicate cat stack should display ×N CountBadge")
-	assert_eq(badge.size, Vector2(92, 56), "ViewDeck CountBadge should be ~2x original size")
+	assert_eq(badge.size, Vector2(46, 26), "ViewDeck CountBadge uses compact corner pill dimensions")
 	var badge_lbl: Label = badge.get_child(0)
-	assert_eq(badge_lbl.get_theme_font_size("font_size"), 34, "ViewDeck CountBadge font should be 2x original size")
+	assert_eq(badge_lbl.get_theme_font_size("font_size"), 15, "ViewDeck CountBadge font fits compact corner pill")
 	await free_node(vd)
 
 func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:
@@ -1028,6 +1029,79 @@ func test_house_view_shop_preview_modal_and_thresholds() -> void:
 	view_shop.get_node("Exit").emit_signal("pressed")
 	await wait_frames(2)
 	assert_false(view_shop.visible)
-	assert_false(house.get_node("UI").visible, "House HUD stays hidden on busted day after closing ViewShop")
+	assert_true(house.get_node("UI").visible, "House HUD stays visible on busted day with banked totals after closing ViewShop")
 
 	await free_node(house)
+
+func test_p0_ui_audit_regressions() -> void:
+	# 1. Shop/ViewDeck.z_index must sit strictly below UIStyle.Z_TOOLTIP so Deck tooltips stay visible from Shop
+	var shop = _spawn_shop([load_cat_copy("bongo_cat")], [load_cat_copy("chill_cat")], 20, 10)
+	await wait_frames(1)
+	assert_true(shop.get_node("ViewDeck").z_index < UIStyle.Z_TOOLTIP, "Shop/ViewDeck z_index must be below CatTooltip Z_TOOLTIP")
+	await free_node(shop)
+
+	# 2. CatTooltip RichTextLabel must ignore mouse events and render at UIStyle.Z_TOOLTIP
+	var tt = TooltipScene.instantiate()
+	tree.root.add_child(tt)
+	await wait_frames(1)
+	assert_eq(tt.z_index, UIStyle.Z_TOOLTIP, "CatTooltip uses canonical Z_TOOLTIP tier")
+	assert_eq(tt.mouse_filter, Control.MOUSE_FILTER_IGNORE, "CatTooltip root ignores mouse")
+	assert_eq(tt.get_node("RichTextLabel").mouse_filter, Control.MOUSE_FILTER_IGNORE, "CatTooltip RichTextLabel must ignore mouse to prevent hover flicker")
+	await free_node(tt)
+
+	# 3. House Settings modal has click-blocking scrim and toggles UIStyle modal registry cleanly
+	var HouseScene = preload("res://house.tscn")
+	var house = HouseScene.instantiate()
+	var h_cats: Array[Cat] = [load_cat_copy("chill_cat"), load_cat_copy("bongo_cat")]
+	house.cat_resources = h_cats
+	house.cat_tower_size = 5
+	tree.root.add_child(house)
+	await wait_frames(2)
+	var scrim = house.get_node_or_null("SettingsScrim")
+	assert_not_null(scrim, "House Settings includes full-viewport modal scrim")
+	assert_eq(scrim.mouse_filter, Control.MOUSE_FILTER_STOP, "SettingsScrim blocks click-through")
+	house.get_node("SettingsButton").emit_signal("pressed")
+	await wait_frames(1)
+	assert_true(scrim.visible and house.get_node("Settings").visible, "Opening Settings shows scrim and panel")
+	assert_true(UIStyle.is_any_modal_active(), "Opening Settings marks modal active")
+	scrim.emit_signal("pressed")
+	await wait_frames(1)
+	assert_false(scrim.visible or house.get_node("Settings").visible, "Clicking scrim dismisses Settings")
+	assert_false(UIStyle.is_any_modal_active(), "Closing Settings clears modal active state")
+	await free_node(house)
+
+	# 4. WinGame NamePopup has modal scrim & WinGame exposes retry_scenario signal on Play Again
+	var WinScene = preload("res://win_game.tscn")
+	var wg = WinScene.instantiate()
+	tree.root.add_child(wg)
+	await wait_frames(1)
+	var np_scrim = wg.get_node_or_null("NamePopupScrim")
+	assert_not_null(np_scrim, "WinGame NamePopup includes modal scrim")
+	assert_eq(np_scrim.mouse_filter, Control.MOUSE_FILTER_STOP, "NamePopupScrim blocks click-through")
+	assert_true(wg.has_signal("retry_scenario"), "WinGame exposes retry_scenario signal")
+	var retried := [false]
+	var went_scenarios := [false]
+	wg.retry_scenario.connect(func(): retried[0] = true)
+	wg.new_game.connect(func(): went_scenarios[0] = true)
+	assert_eq(wg.get_node("ReplayButton").text, "Play Again")
+	wg.get_node("ReplayButton").emit_signal("pressed")
+	assert_true(retried[0], "WinGame Play Again (ReplayButton) emits retry_scenario")
+	wg.get_node("NewGameButton").emit_signal("pressed")
+	assert_true(went_scenarios[0], "WinGame Scenarios (NewGameButton) emits new_game")
+	await free_node(wg)
+
+	# 5. ViewDeck quantum cat visual toggle must NOT mutate live deck Cat resource
+	var vd = ViewDeckScene.instantiate()
+	tree.root.add_child(vd)
+	await wait_frames(1)
+	var live_sch = load_cat_copy("shrodinger_cat")
+	live_sch.alive = true
+	live_sch.trouble = 0
+	var deck: Array[Cat] = [live_sch]
+	vd.draw_cats(deck, false)
+	await wait_frames(1)
+	for t in vd._toggle_timers:
+		t.emit_signal("timeout")
+	assert_true(live_sch.alive and live_sch.trouble == 0, "ViewDeck Schrödinger preview toggle must not mutate live deck cat")
+	vd.clean_up()
+	await free_node(vd)

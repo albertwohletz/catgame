@@ -452,20 +452,19 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	for row_i in range(sl.item_count):
 		assert_false(sl.get_item_text(row_i).contains("Random Cats"), "Random Cats scenario should be removed")
 
-	# Select Custom Scenario -> empty state hides Start button & Custom Builder, moves Level Code into Start slot, keeps ScenarioList full height
+	# Select Custom Scenario -> empty state keeps bottom-right card visible (CustomSetupPanel + LevelCodeCard), keeps Start Scenario disabled
 	sl.select(custom_row)
 	gs._on_scenario_list_item_selected(custom_row)
 	await wait_frames(1)
 
-	assert_eq(sl.size.y, 368.0, "ScenarioList stays full height so Custom Scenario is never covered")
-	assert_false(gs.get_node("Leaderboard").visible, "Empty Custom Scenario hides redundant bottom-right Custom Builder panel")
+	assert_true(gs.get_node("Leaderboard").visible, "Bottom-right card stays visible in Custom Scenario (no 608x536 empty void)")
+	assert_true(gs.get_node("Leaderboard/CustomSetupPanel").visible, "Empty Custom Scenario displays CustomSetupPanel inside Leaderboard card")
 	assert_false(gs.get_node("Leaderboard/Tree").visible, "Custom Scenario hides public leaderboard while empty")
-	assert_false(gs.get_node("Button").visible, "Start Scenario button is hidden while custom selection is empty")
+	assert_true(gs.get_node("Button").visible, "Start Scenario button stays anchored in bottom-left slot")
 	assert_true(gs.get_node("Button").disabled, "Start Scenario must disable while custom selection is empty")
-	var code_card: Panel = gs.get_node("LevelCodeCard")
-	assert_true(code_card.visible, "Level Code bar is shown in the Start button slot when Custom Scenario is empty")
-	assert_eq(code_card.position, Vector2(28, 960), "Level Code bar sits where the disabled Pick button used to be")
-	assert_true(gs.get_node("CustomEmptyPrompt/EmptyPlayRandomButton").visible, "Main section shows Play Random next to Pick Custom Cats")
+	var code_card: Panel = gs.get_node("Leaderboard/LevelCodeCard")
+	assert_true(code_card.visible, "Level Code card is shown inside Leaderboard card when Custom Scenario is empty")
+	assert_true(gs.get_node("CustomEmptyPrompt/EmptyPlayRandomButton").visible, "Main section shows Blind Random next to Pick Custom Cats")
 	var started_payloads: Array = []
 	gs.start_game.connect(func(c): started_payloads.append(c))
 	gs._on_button_pressed()
@@ -490,14 +489,13 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	await wait_frames(1)
 	assert_false(gs.is_custom_selection_valid(), "1 normal + 0 star is incomplete")
 	assert_false(empty_prompt.visible, "Empty prompt hides once cats are shown in preview")
-	assert_false(gs.get_node("Button").visible, "Start Scenario stays hidden while incomplete")
 	assert_true(gs.get_node("Button").disabled, "Start Scenario stays disabled while incomplete")
-	var finish_btn: Button = gs.get_node("FinishPickingButton")
-	assert_true(finish_btn.visible, "Amber Finish Picking Cats CTA shows in Start slot while incomplete")
-	assert_eq(finish_btn.position, Vector2(28, 960), "Finish Picking button sits in bottom-left Start slot")
+	var setup_panel: Control = gs.get_node("Leaderboard/CustomSetupPanel")
+	var finish_btn: Button = gs.get_node("Leaderboard/CustomSetupPanel/FinishPickingButton")
+	assert_true(setup_panel.visible and finish_btn.visible, "Amber Finish Picking Cats CTA shows inside CustomSetupPanel while incomplete")
 	assert_eq(finish_btn.text, "Finish Picking Cats (1/12, 0 ★)")
-	assert_true(gs.get_node("YourStats/CustomActionsBar").visible, "Edit Cats / Play Random / Clear bar stays visible while incomplete")
-	assert_eq(code_card.position, Vector2(760, 882), "Compact Level Code stays in YourStats while incomplete")
+	assert_true(gs.get_node("CatsCard/PoolCustomActionsBar").visible, "Edit Cats / Blind Random / Clear bar stays visible in CatsCard header while incomplete")
+	assert_true(code_card.visible, "Level Code card stays docked inside Leaderboard while incomplete")
 	assert_eq(gs.selected_scenario_code, "", "Incomplete selection must not expose a partial share code")
 	assert_eq(gs._cat_code_edit.text, "", "Level Code text stays empty while incomplete")
 	assert_true(gs._copy_code_btn.disabled, "Copy button stays disabled while incomplete")
@@ -505,19 +503,19 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	finish_btn.emit_signal("pressed")
 	assert_true(picker.visible, "Finish Picking Cats button reopens CustomScenarioPicker")
 	picker.close_picker()
-	# Switching to a preset scenario hides FinishPickingButton and shows normal Start Scenario
+	# Switching to a preset scenario hides CustomSetupPanel and shows normal Start Scenario
 	gs._on_scenario_list_item_selected(0)
-	assert_false(finish_btn.visible, "Preset scenario hides FinishPickingButton")
-	assert_true(gs.get_node("Button").visible, "Preset scenario shows Start Scenario")
+	assert_false(setup_panel.visible, "Preset scenario hides CustomSetupPanel")
+	assert_true(gs.get_node("Button").visible and not gs.get_node("Button").disabled, "Preset scenario enables Start Scenario")
 	# Switching back to Custom Scenario preserves partial selection & recovery controls cleanly
 	gs._on_scenario_list_item_selected(custom_row)
-	assert_true(finish_btn.visible, "Returning to incomplete Custom Scenario keeps FinishPickingButton visible")
-	assert_true(gs.get_node("YourStats/CustomActionsBar").visible, "Returning keeps Edit/Play Random/Clear visible")
+	assert_true(setup_panel.visible and finish_btn.visible, "Returning to incomplete Custom Scenario keeps CustomSetupPanel visible")
+	assert_true(gs.get_node("CatsCard/PoolCustomActionsBar").visible, "Returning keeps Edit/Blind Random/Clear visible")
 	# Clicking Clear returns cleanly to Empty state
-	gs.get_node("YourStats/CustomActionsBar/CustomClearButton").emit_signal("pressed")
-	assert_false(finish_btn.visible, "Clear hides FinishPickingButton")
+	gs.get_node("CatsCard/PoolCustomActionsBar/CustomClearButton").emit_signal("pressed")
+	assert_eq(finish_btn.text, "Pick Custom Cats", "Clear resets FinishPickingButton to Pick Custom Cats")
 	assert_true(empty_prompt.visible, "Clear restores empty prompt")
-	assert_eq(code_card.position, Vector2(28, 960), "Clear restores wide LevelCodeCard")
+	assert_true(code_card.visible, "Clear keeps LevelCodeCard visible in CustomSetupPanel")
 
 	# Pick 12 normal cats -> 13th normal blocked, still invalid without a star cat
 	for i in range(12):
@@ -526,14 +524,14 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_eq(picker.get_counts()["normal"], 12)
 	assert_false(picker.is_selection_valid(), "12 normal + 0 star is still invalid")
 	assert_true(gs.get_node("Button").disabled)
-	assert_true(finish_btn.visible, "12 normal + 0 star keeps FinishPickingButton visible")
+	assert_true(setup_panel.visible, "12 normal + 0 star keeps CustomSetupPanel visible")
 	assert_eq(finish_btn.text, "Finish Picking Cats (12/12, 0 ★)")
 
 	# Pick 1 star cat -> valid (13 cats)! Pick 2nd star cat -> valid (14 cats)! 3rd star blocked!
 	assert_true(picker.toggle_cat(gs.star_cats[0]), "1st star cat should toggle on")
 	assert_true(picker.is_selection_valid(), "12 normal + 1 star should be valid")
 	assert_false(gs.get_node("Button").disabled, "Start Scenario enables at 12 normal + 1 star")
-	assert_false(finish_btn.visible, "FinishPickingButton hides once selection becomes valid")
+	assert_false(setup_panel.visible, "CustomSetupPanel hides once selection becomes valid")
 	assert_eq(gs.cats_out.size(), 13)
 
 	assert_true(picker.toggle_cat(gs.star_cats[1]), "2nd star cat should toggle on")
@@ -569,9 +567,10 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	assert_true(gs.get_node("Leaderboard/Tree").visible, "Valid custom scenario displays its shared leaderboard")
 	assert_true(bc.fetched_custom_boards.has(saved_code), "Valid custom scenario fetches custom leaderboard by canonical code")
 	var lb_tree: Tree = gs.get_node("Leaderboard/Tree")
-	assert_eq(lb_tree.get_column_title(1), "Fastest Clear", "Leaderboard column header displays Fastest Clear")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "FriendCat", "Custom leaderboard renders friend score")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "19 days", "6 days left renders as 19 days fastest clear")
+	assert_eq(lb_tree.get_column_title(2), "Fastest Clear", "Leaderboard column 2 displays Fastest Clear")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "#1", "Custom leaderboard renders rank medal")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "FriendCat", "Custom leaderboard renders friend score")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(2), "19 days", "6 days left renders as 19 days fastest clear")
 
 	# Legacy Base64 code backwards compatibility
 	var legacy_mask: int = gs.decode_short_bitmask(saved_code)
@@ -585,7 +584,7 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	gs._on_text_edit_text_changed()
 	assert_eq(gs.cats_out.size(), 0, "Clearing Level Code input clears custom cats")
 	assert_true(empty_prompt.visible, "Clearing Level Code input restores empty prompt")
-	assert_false(finish_btn.visible, "Clearing Level Code input hides FinishPickingButton")
+	assert_eq(finish_btn.text, "Pick Custom Cats", "Clearing Level Code input resets FinishPickingButton to Pick Custom Cats")
 
 	# Play Random button in main section fills a valid 12 + 2 build and immediately starts the game
 	picker.clear_selection()
@@ -612,8 +611,9 @@ func test_custom_scenario_picker_validation_and_share_codes() -> void:
 	main.win_game()
 	await wait_frames(2)
 
-	assert_true(main.get_node("WinGame/CodeLabel").visible, "WinGame shows Level Code for Custom Scenario")
-	assert_eq(main.get_node("WinGame/CodeLabel/Label").text, saved_code)
+	var custom_code_bar: Control = main.get_node("WinGame/StatsCard/RightMargin/RightVBox/CustomCodeBar")
+	assert_true(custom_code_bar.visible, "WinGame shows Level Code bar for Custom Scenario")
+	assert_eq(main.get_node("WinGame")._code_bar_val.text, saved_code)
 	assert_true(main.get_node("WinGame/NamePopup").visible, "Custom Scenario prompts for name when unset so friends appear on shared leaderboard")
 	assert_eq(bc.started_runs.size(), 1, "Custom Scenario starts a tracked backend run")
 	assert_eq(bc.started_runs[0]["scenario_code"], saved_code)
@@ -682,7 +682,7 @@ func test_persisted_settings_and_house_restart_controls() -> void:
 	var restart_btn: Button = main.current_scene.get_node("Settings/RestartRunButton")
 	assert_eq(restart_btn.text, "Restart Run")
 	restart_btn.emit_signal("pressed")
-	assert_eq(restart_btn.text, "Confirm Restart?", "First click arms restart confirmation")
+	assert_eq(restart_btn.text, "! Confirm Restart?", "First click arms restart confirmation")
 	assert_eq(main.day, 2, "First click does not immediately wipe run")
 	restart_btn.emit_signal("pressed")
 	await wait_frames(2)
@@ -746,9 +746,9 @@ func test_scenario_badges_difficulty_tags_and_on_demand_leaderboard() -> void:
 	var gold_badge: Button = gs.get_node("ScenarioCard/GoldMasteredBadge")
 	var gold_badge_rtl: RichTextLabel = gold_badge.get_node("GoldBadgeLabel")
 	var badge_tip: RichTextLabel = gs.get_node("ScenarioBadgeTooltip")
-	assert_eq(cleared_badge.text, "(3 / 10 ✓)", "ClearedBadge tracks cleared preset count")
-	assert_eq(mastered_badge.text, "(2 / 10 ★)", "MasteredBadge tracks mastered preset count (<= 20 days)")
-	assert_eq(gold_badge_rtl.get_parsed_text(), "(1 / 10 ★)", "GoldMasteredBadge tracks consecutive <= 20-day Gold Star count")
+	assert_eq(cleared_badge.text, "✓ 3/10", "ClearedBadge tracks cleared preset count")
+	assert_eq(mastered_badge.text, "★ 2/10", "MasteredBadge tracks mastered preset count (<= 20 days)")
+	assert_eq(gold_badge_rtl.get_parsed_text(), "★★ 1/10", "GoldMasteredBadge tracks consecutive <= 20-day Gold Star count")
 	assert_false(badge_tip.visible, "Scenario badge tooltip starts hidden")
 
 	cleared_badge.emit_signal("mouse_entered")
@@ -774,31 +774,28 @@ func test_scenario_badges_difficulty_tags_and_on_demand_leaderboard() -> void:
 	gold_badge.emit_signal("mouse_exited")
 	assert_false(badge_tip.visible, "Leaving GoldMasteredBadge hides tooltip")
 
-	# Hovering the ★ icon on a mastered row shows "Mastered: Cleared in 20 days"
-	var row2_rect: Rect2 = sl.get_item_rect(2, true)
-	var star_hover_ev = InputEventMouseMotion.new()
-	star_hover_ev.position = Vector2(24.0, row2_rect.position.y + row2_rect.size.y * 0.5)
-	sl.emit_signal("gui_input", star_hover_ev)
-	assert_true(badge_tip.visible, "Hovering the ★ badge in ScenarioList shows mastery tooltip")
-	assert_contains(badge_tip.text, "Mastered: Cleared in 20 days")
+	# Hovering a mastered row in ScenarioRowsContainer shows "Mastered: Cleared in 20 days"
+	var row2_btn: Button = gs.get_node("ScenarioCard/ScenarioRowsContainer/ScenarioRow_2")
+	row2_btn.emit_signal("mouse_entered")
+	assert_true(badge_tip.visible, "Hovering mastered scenario row shows mastery tooltip")
+	assert_contains(badge_tip.get_parsed_text(), "Mastered: Cleared in 20 days")
 
-	# Hovering the Gold Star icon on row 3 shows "Gold Star: Cleared twice in a row in 20 days"
-	var row3_rect: Rect2 = sl.get_item_rect(3, true)
-	var gold_hover_ev = InputEventMouseMotion.new()
-	gold_hover_ev.position = Vector2(24.0, row3_rect.position.y + row3_rect.size.y * 0.5)
-	sl.emit_signal("gui_input", gold_hover_ev)
-	assert_true(badge_tip.visible, "Hovering the Gold Star icon in ScenarioList shows Gold Star tooltip")
-	assert_contains(badge_tip.text, "Gold Star: Cleared twice in a row in 20 days")
-	sl.emit_signal("mouse_exited")
-	assert_false(badge_tip.visible, "Leaving ScenarioList hides row star tooltip")
+	# Hovering the Gold Star row 3 shows "Gold Star: Cleared twice in a row in 20 days"
+	var row3_btn: Button = gs.get_node("ScenarioCard/ScenarioRowsContainer/ScenarioRow_3")
+	row3_btn.emit_signal("mouse_entered")
+	assert_true(badge_tip.visible, "Hovering Gold Star scenario row shows Gold Star tooltip")
+	assert_contains(badge_tip.get_parsed_text(), "Gold Star: Cleared twice in a row in 20 days")
+	row3_btn.emit_signal("mouse_exited")
+	assert_false(badge_tip.visible, "Leaving scenario row hides row tooltip")
 
 	# On-demand leaderboard loading: only selected scenario 0 fetched initially (NOT all 11!)
 	assert_eq(bc.fetched_preset_boards.size(), 1, "Only the initially selected scenario leaderboard should be fetched on open")
 	assert_eq(bc.fetched_preset_boards[0], 0)
 
-	# Clicking scenario 10 (id 11) fetches scenario 11 immediately and shows Loading placeholder before completion
+	# Clicking scenario 10 (id 11) fetches scenario 11 immediately and shows Loading overlay before completion
 	gs._on_scenario_list_item_selected(9)
-	assert_eq(gs.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(0), "Loading scores...", "Leaderboard shows Loading placeholder immediately")
+	var empty_ov: Label = gs.get_node("Leaderboard/LeaderboardEmptyOverlay")
+	assert_true(empty_ov.visible and empty_ov.text == "Loading scores...", "Leaderboard shows centered Loading overlay immediately")
 	await wait_frames(2)
 	assert_eq(bc.fetched_preset_boards.size(), 2, "Selecting scenario 10 fetches its leaderboard immediately")
 	assert_eq(bc.fetched_preset_boards[1], 11)
@@ -862,29 +859,30 @@ func test_profile_modal_editable_names_and_catalogue_tracking() -> void:
 	assert_eq(sm.get_catname(), "Mochi", "Profile saves updated cat name")
 	assert_eq(pm.get_node("ProfilePanel/GreetingLabel").text, "Albert  &  Mochi")
 	assert_eq(bc.synced_profiles.size(), 1, "Saving profile syncs names to BackendClient")
-	assert_eq(pm.get_node("ProfilePanel/DeviceLinkCard/RecoveryCodeLabel").text, "CAT-TEST-2345-ABCD", "Profile displays permanent recovery code")
 
-	# Hovering the '?' icon next to Recovery Code shows/hides the explanatory tooltip
-	var help_btn: Button = pm.get_node("ProfilePanel/DeviceLinkCard/RecoveryHelpButton")
-	var help_popup: RichTextLabel = pm.get_node("ProfilePanel/RecoveryHelpPopup")
-	assert_eq(help_btn.text, "?")
-	assert_false(help_popup.visible, "Recovery help popup starts hidden")
-	help_btn.emit_signal("mouse_entered")
-	assert_true(help_popup.visible, "Hovering '?' reveals recovery help explanation")
-	assert_contains(help_popup.text, "another browser or device")
-	help_btn.emit_signal("mouse_exited")
-	assert_false(help_popup.visible, "Leaving '?' hides recovery help explanation")
+	# Switch to Account & Sync tab -> Recovery Code is masked by default and reveals on Reveal toggle
+	pm.get_node("ProfilePanel/TabSyncButton").emit_signal("pressed")
+	await wait_frames(1)
+	var sync_pane: Control = pm.get_node("ProfilePanel/CollectionFrame/SyncPane")
+	assert_true(sync_pane.visible, "Account & Sync tab reveals SyncPane")
+	var rec_lbl: Label = sync_pane.find_child("RecoveryCodeLabel", true, false)
+	var reveal_btn: Button = sync_pane.find_child("RevealRecoveryButton", true, false)
+	assert_eq(rec_lbl.text, "CAT-••••-••••-ABCD", "Recovery code is masked by default for screenshot/stream privacy")
+	reveal_btn.emit_signal("pressed")
+	assert_eq(rec_lbl.text, "CAT-TEST-2345-ABCD", "Reveal button exposes full recovery code")
 
 	# Pasting into Link Device sanitizes whitespace/newlines and populates the field cleanly
-	var paste_btn: Button = pm.get_node("ProfilePanel/DeviceLinkCard/PasteLinkButton")
-	var link_edit: LineEdit = pm.get_node("ProfilePanel/DeviceLinkCard/LinkCodeEdit")
+	var link_card: Control = sync_pane.get_node("DeviceLinkCard")
+	var paste_btn: Button = link_card.get_node("PasteLinkButton")
+	var link_edit: LineEdit = link_card.get_node("LinkCodeEdit")
+	var link_status: Label = link_card.get_node("LinkStatusLabel")
 	assert_eq(paste_btn.text, "Paste", "Device link row includes a dedicated Paste button")
 	pm._apply_pasted_link_code("  CAT-9999-8888-7777\r\n  ")
 	assert_eq(link_edit.text, "CAT-9999-8888-7777", "Pasting strips surrounding whitespace and newlines")
-	assert_contains(pm.get_node("ProfilePanel/DeviceLinkCard/LinkStatusLabel").text, "Pasted")
+	assert_contains(link_status.text, "Pasted")
 	pm._apply_pasted_link_code("   \n ")
 	assert_eq(link_edit.text, "CAT-9999-8888-7777", "Empty clipboard does not erase an entered code")
-	assert_contains(pm.get_node("ProfilePanel/DeviceLinkCard/LinkStatusLabel").text, "Clipboard empty")
+	assert_contains(link_status.text, "Clipboard empty")
 
 	# Real BackendClient.apply_pasted_text routes pasted recovery codes into focused LinkCodeEdit
 	var BackendClientScript = load("res://backend_client.gd")
@@ -906,14 +904,16 @@ func test_profile_modal_editable_names_and_catalogue_tracking() -> void:
 		"cat_name": "Biscuit",
 		"merged_runs": 1,
 	}
-	pm.get_node("ProfilePanel/DeviceLinkCard/LinkDeviceButton").emit_signal("pressed")
+	link_card.get_node("LinkDeviceButton").emit_signal("pressed")
 	await wait_frames(2)
 	assert_eq(sm.get_username(), "LinkedPlayer", "Device link restores leaderboard name")
 	assert_eq(sm.get_catname(), "Biscuit", "Device link restores cat name")
-	assert_eq(pm.get_node("ProfilePanel/DeviceLinkCard/RecoveryCodeLabel").text, "CAT-9999-8888-7777", "Device link updates displayed recovery code")
-	assert_contains(pm.get_node("ProfilePanel/DeviceLinkCard/LinkStatusLabel").text, "Linked")
+	assert_eq(rec_lbl.text, "CAT-9999-8888-7777", "Device link updates displayed recovery code")
+	assert_contains(link_status.text, "Linked")
 
-	# Filter to Won only -> exactly 4 visible cards!
+	# Switch back to Cat-alogue tab & filter to Won only -> exactly 4 visible cards!
+	pm.get_node("ProfilePanel/TabCatalogueButton").emit_signal("pressed")
+	await wait_frames(1)
 	pm.set_filter_mode(pm.FilterMode.WON)
 	var visible_won = 0
 	for child in pm._catalogue_grid.get_children():
@@ -938,7 +938,8 @@ func test_run_stats_daily_history_shop_undo_and_winning_board() -> void:
 	assert_eq(sc_dual["cash_max"], 10, "Peak Cash 8 keeps right axis at 10 (step 2)")
 
 	var sc_neg = RunStatsGraphScript.compute_dual_axis_scale([5, 22], [4, -5], 5)
-	assert_true(sc_neg["neg_intervals"] >= 3, "Negative cash -5 extends below zero")
+	assert_true(sc_neg["neg_intervals"] >= 1 and sc_neg["neg_intervals"] <= 2, "Negative cash -5 extends below zero while bounding negative plot height")
+	assert_true(sc_neg["cash_min"] <= -5, "Bounded negative cash axis still covers -5 cleanly")
 	assert_eq(sc_neg["pop_min"], -sc_neg["pop_step"] * sc_neg["neg_intervals"], "Left axis aligns 0-baseline with right axis")
 	assert_eq(sc_neg["cash_min"], -sc_neg["cash_step"] * sc_neg["neg_intervals"], "Right axis aligns 0-baseline with left axis")
 
@@ -1197,9 +1198,9 @@ func test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh() -> void
 	assert_eq(sm.get_cat_win_count("Fortune Cat"), 2, "DB sync populates Cat-alogue won_cats")
 	assert_eq(sm.get_username(), "DbPlayer", "DB sync updates username")
 	assert_contains(gs_online.get_node("YourStats/Stats").text, "14 days", "YourStats panel updates live after DB sync")
-	assert_eq(gs_online.get_node("ScenarioCard/ClearedBadge").text, "(2 / 10 ✓)", "Cleared header badge updates from DB")
-	assert_eq(gs_online.get_node("ScenarioCard/MasteredBadge").text, "(2 / 10 ★)", "Mastered header badge updates from DB")
-	assert_eq(gs_online.get_node("ScenarioCard/GoldMasteredBadge/GoldBadgeLabel").get_parsed_text(), "(1 / 10 ★)", "Gold Star header badge updates from DB")
+	assert_eq(gs_online.get_node("ScenarioCard/ClearedBadge").text, "✓ 2/10", "Cleared header badge updates from DB")
+	assert_eq(gs_online.get_node("ScenarioCard/MasteredBadge").text, "★ 2/10", "Mastered header badge updates from DB")
+	assert_eq(gs_online.get_node("ScenarioCard/GoldMasteredBadge/GoldBadgeLabel").get_parsed_text(), "★★ 1/10", "Gold Star header badge updates from DB")
 
 	# 3. Saving a leaderboard name in ProfileModal immediately refreshes the Scenario Leaderboard
 	bc.fetched_preset_boards.clear()
@@ -1213,8 +1214,9 @@ func test_db_first_stats_sync_offline_fallback_and_leaderboard_refresh() -> void
 	pm.get_node("ProfilePanel/NamesCard/SaveNamesButton").emit_signal("pressed")
 	await wait_frames(3)
 	assert_true(bc.fetched_preset_boards.has(0), "Saving profile name re-fetches active scenario leaderboard")
-	assert_eq(gs_online.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(0), "RenamedCat")
-	assert_eq(gs_online.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(1), "14 days")
+	assert_eq(gs_online.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(0), "#1")
+	assert_eq(gs_online.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(1), "RenamedCat (You)")
+	assert_eq(gs_online.get_node("Leaderboard/Tree").get_root().get_first_child().get_text(2), "14 days")
 
 	sm.reset()
 	bc.reset()
@@ -1248,30 +1250,34 @@ func test_leaderboard_streaks_tab_switching_and_custom_layout() -> void:
 	var streaks_btn: Button = gs.get_node("Leaderboard/LeaderboardTabs/StreaksTabButton")
 
 	assert_true(tabs.visible, "Preset scenario shows LeaderboardTabs")
-	assert_eq(lb_tree.get_column_title(1), "Fastest Clear")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "SpeedCat")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "14 days")
+	assert_eq(lb_tree.get_column_title(1), "Player")
+	assert_eq(lb_tree.get_column_title(2), "Fastest Clear")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "#1")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "SpeedCat")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(2), "14 days")
 	assert_eq(bc.fetched_preset_boards.size(), 1)
 
 	# Switch to Win Streaks tab -> instant swap from cached bundle (no extra network call)
 	streaks_btn.emit_signal("pressed")
 	await wait_frames(1)
 	assert_eq(bc.fetched_preset_boards.size(), 1, "Switching to Win Streaks uses already-fetched bundle without re-fetching")
-	assert_eq(lb_tree.get_column_title(1), "Best Streak")
+	assert_eq(lb_tree.get_column_title(2), "Best Streak")
 	var first_streak = lb_tree.get_root().get_first_child()
-	assert_eq(first_streak.get_text(0), "StreakCat")
-	assert_eq(first_streak.get_text(1), "4 wins")
+	assert_eq(first_streak.get_text(0), "#1")
+	assert_eq(first_streak.get_text(1), "StreakCat")
+	assert_eq(first_streak.get_text(2), "4 wins")
 	var second_streak = first_streak.get_next()
-	assert_eq(second_streak.get_text(0), "OneWinCat")
-	assert_eq(second_streak.get_text(1), "1 win")
+	assert_eq(second_streak.get_text(0), "#2")
+	assert_eq(second_streak.get_text(1), "OneWinCat")
+	assert_eq(second_streak.get_text(2), "1 win")
 
 	# Selecting another scenario preserves Win Streaks tab selection
 	gs._on_scenario_list_item_selected(9)
-	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "Loading streaks...")
+	assert_eq(gs.get_node("Leaderboard/LeaderboardEmptyOverlay").text, "Loading win streaks...")
 	await wait_frames(3)
-	assert_eq(lb_tree.get_column_title(1), "Best Streak")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "ExpertStreak")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "3 wins")
+	assert_eq(lb_tree.get_column_title(2), "Best Streak")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "ExpertStreak")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(2), "3 wins")
 
 	# Custom scenario: empty hides tabs; valid shows tabs and renders custom streaks
 	var custom_row = gs.get_list_index_for_scenario_id(GameConstants.CUSTOM_SCENARIO_ID)
@@ -1293,16 +1299,16 @@ func test_leaderboard_streaks_tab_switching_and_custom_layout() -> void:
 	gs._ensure_custom_leaderboard_loaded(custom_code)
 	await wait_frames(3)
 	assert_true(tabs.visible, "Valid custom scenario shows LeaderboardTabs")
-	assert_eq(lb_tree.get_column_title(1), "Best Streak")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "CustomStreaker")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "5 wins")
+	assert_eq(lb_tree.get_column_title(2), "Best Streak")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "CustomStreaker")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(2), "5 wins")
 
 	# Switch back to Fastest Clear on Custom Scenario
 	fastest_btn.emit_signal("pressed")
 	await wait_frames(1)
-	assert_eq(lb_tree.get_column_title(1), "Fastest Clear")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(0), "CustomFast")
-	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "17 days")
+	assert_eq(lb_tree.get_column_title(2), "Fastest Clear")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(1), "CustomFast")
+	assert_eq(lb_tree.get_root().get_first_child().get_text(2), "17 days")
 
 	sm.reset()
 	bc.reset()
@@ -1435,16 +1441,17 @@ func test_victory_mvps_highlights_and_timeline_header_layout() -> void:
 	wg.set_stats(rs)
 	await wait_frames(2)
 
-	var pop_card = wg.get_node_or_null("MvpBox/PopMvpCard")
-	var cash_card = wg.get_node_or_null("MvpBox/CashMvpCard")
+	var wg_vbox = wg.get_node("StatsCard/RightMargin/RightVBox")
+	var pop_card = wg_vbox.get_node_or_null("MvpBox/PopMvpCard")
+	var cash_card = wg_vbox.get_node_or_null("MvpBox/CashMvpCard")
 	assert_true(pop_card != null, "Victory screen builds PopMvpCard")
 	assert_true(cash_card != null, "Victory screen builds CashMvpCard")
 	var stretch_icon = RunStatsGraphScript.get_cat_icon_texture(stretch)
 	assert_true(RunStatsGraphScript._texture_has_visible_pixels(stretch_icon), "Stretch Cat icon texture region must have visible pixels (not blank Top frame 0)")
 	assert_eq(pop_card.get_node("HBoxContainer/VBoxContainer/CatNameLabel").text if pop_card.has_node("HBoxContainer/VBoxContainer/CatNameLabel") else pop_card.find_child("CatNameLabel", true, false).text, "Stretch Cat")
 	assert_eq(cash_card.find_child("CatNameLabel", true, false).text, "Fortune Cat")
-	assert_eq(wg.get_node("HighlightsScroll/HighlightsBox").get_child_count(), rs.get_victory_highlights(0).size(), "Victory screen renders all applicable highlights inside HighlightsScroll")
-	assert_true(wg.get_node("HighlightsScroll/HighlightsBox").get_child_count() >= 3, "Victory screen renders at least 3 highlights")
+	assert_eq(wg_vbox.get_node("HighlightsScroll/HighlightsBox").get_child_count(), rs.get_victory_highlights(0).size(), "Victory screen renders all applicable highlights inside HighlightsScroll")
+	assert_true(wg_vbox.get_node("HighlightsScroll/HighlightsBox").get_child_count() >= 3, "Victory screen renders at least 3 highlights")
 
 	var sv = wg.get_node("StatsView")
 	assert_contains(sv.build_day_tooltip_text(2), "× BUSTED", "Noise bust day tooltip displays BUSTED")
@@ -1612,14 +1619,15 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	tree.root.add_child(wg_gold)
 	wg_gold.set_stats(rs_chal_win)
 	await wait_frames(2)
-	var gold_card: PanelContainer = wg_gold.get_node("HighlightsScroll/HighlightsBox/Highlight_fastest_in_west")
+	var wg_gold_vbox = wg_gold.get_node("StatsCard/RightMargin/RightVBox")
+	var gold_card: PanelContainer = wg_gold_vbox.get_node("HighlightsScroll/HighlightsBox/Highlight_fastest_in_west")
 	assert_true(bool(gold_card.get_meta("is_challenge")), "Challenge card flagged as challenge")
 	assert_true(gold_card.has_node("ChallengeSparkles"), "Challenge card renders gold sparkle overlay in Run Highlights")
 	var gold_sb: StyleBoxFlat = gold_card.get_theme_stylebox("panel")
 	assert_eq(gold_sb.border_color, Color("#D48F00"), "Challenge card uses gleaming gold border")
-	var mew_card: PanelContainer = wg_gold.get_node("HighlightsScroll/HighlightsBox/Highlight_mew_miracle")
+	var mew_card: PanelContainer = wg_gold_vbox.get_node("HighlightsScroll/HighlightsBox/Highlight_mew_miracle")
 	assert_false(mew_card.has_node("ChallengeSparkles"), "Regular badge card does not attach ChallengeSparkles")
-	# Unlimited highlights (max_count = 0) keeps exact top-3 ranking and appends ALL remaining earned challenges & badges
+	# Unlimited highlights (max_count = 0) keeps exact top-3 ranking and appends remaining earned challenges/badges without duplicating superseded Speedrunner
 	var all_cw = rs_chal_win.get_victory_highlights(0)
 	var all_cw_ids: Array[String] = []
 	for item in all_cw:
@@ -1628,13 +1636,12 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	assert_eq(all_cw_ids[1], "mew_miracle", "Top rare badge stays #2 in unlimited highlights")
 	assert_eq(all_cw_ids[2], "ability_mvp", "Top stat highlight stays #3 in unlimited highlights")
 	assert_true(all_cw_ids.has("untouchable"), "Additional earned Challenge appears below top 3")
-	assert_true(all_cw_ids.has("speedrunner"), "Speedrunner badge also appears when scrolling all badges")
-	assert_true(all_cw_ids.find("untouchable") < all_cw_ids.find("speedrunner"), "Remaining Challenges rank above remaining rare Badges")
-	var hi_scroll: ScrollContainer = wg_gold.get_node("HighlightsScroll")
-	var hi_vbox: VBoxContainer = wg_gold.get_node("HighlightsScroll/HighlightsBox")
+	assert_false(all_cw_ids.has("speedrunner"), "Fastest Cat in the West suppresses duplicate Speedrunner card in Run Highlights")
+	assert_true(rs_chal_win.get_all_earned_badge_ids(true).has("speedrunner"), "Speedrunner is still credited in earned badge catalog IDs")
+	var hi_vbox: VBoxContainer = wg_gold_vbox.get_node("HighlightsScroll/HighlightsBox")
 	assert_eq(hi_vbox.get_child_count(), all_cw.size(), "WinGame renders all ranked highlights inside HighlightsScroll")
 	assert_eq(gold_card.mouse_filter, Control.MOUSE_FILTER_PASS, "Highlight cards pass scroll events to ScrollContainer")
-	assert_eq(wg_gold.get_node("HighlightsSectionLabel").text, "RUN HIGHLIGHTS (%d)" % all_cw.size(), "Header shows count when >3 highlights are scrollable")
+	assert_eq(wg_gold_vbox.get_node("HighlightsHeaderRow/HighlightsSectionLabel").text, "RUN HIGHLIGHTS (%d)" % all_cw.size(), "Header shows count when >3 highlights are scrollable")
 	assert_eq(rs_chal_win.to_backend_summary_dict(true).get("highlights", []).size(), all_cw.size(), "Backend summary_data serializes all ranked highlights")
 	await free_node(wg_gold)
 
@@ -1796,7 +1803,7 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	tree.root.add_child(wg_tip)
 	wg_tip.set_stats(rs_dedup)
 	await wait_frames(2)
-	var nl_card = wg_tip.get_node("HighlightsScroll/HighlightsBox/Highlight_nine_lives")
+	var nl_card = wg_tip.get_node("StatsCard/RightMargin/RightVBox/HighlightsScroll/HighlightsBox/Highlight_nine_lives")
 	nl_card.emit_signal("mouse_entered")
 	var win_tip = wg_tip.get_node("BadgeTooltip")
 	assert_true(win_tip.visible, "Hovering a Victory badge shows BadgeTooltip")
@@ -1885,7 +1892,7 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
 	assert_true(pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").visible)
 	assert_false(pm.get_node("ProfilePanel/FilterAllButton").visible, "Cat-alogue filters hide on Badges tab")
-	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Badges: 4 / 33 Seen")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "4 / 33 Unlocked")
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "7 Total")
 
 	var bgrid: GridContainer = pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").find_child("BadgesGrid", true, false)
@@ -1898,7 +1905,7 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_eq(bgrid.get_child(1).find_child("CountLabel", true, false).text, "×2")
 	assert_true(bool(bgrid.get_child(3).get_meta("achieved")), "4th badge is still achieved")
 	assert_false(bool(bgrid.get_child(4).get_meta("achieved")), "5th badge is the first ghostly unachieved badge below achieved ones")
-	assert_eq(bgrid.get_child(4).find_child("CountLabel", true, false).text, "×0")
+	assert_not_null(bgrid.get_child(4).find_child("LockIcon", true, false), "Locked badge displays padlock icon instead of noisy ×0")
 	assert_eq(bgrid.get_node("BadgeCard_speedrunner").find_child("TierLabel", true, false).text, "★ BADGE")
 	assert_eq(bgrid.get_node("BadgeCard_bouncer").find_child("TierLabel", true, false).text, "★ BADGE")
 	assert_eq(bgrid.get_node("BadgeCard_cat_hoarder").find_child("TierLabel", true, false).text, "★ BADGE")
@@ -1914,7 +1921,7 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	await wait_frames(1)
 	assert_true(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
 	assert_true(pm.get_node("ProfilePanel/FilterAllButton").visible)
-	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Cat-alogue: Won with 2 /")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Won with 2 /")
 
 	# When 0 badges discovered, all 33 badges render in ghostly state
 	sm.reset()
@@ -1922,7 +1929,7 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	await wait_frames(1)
 	assert_eq(bgrid.get_child_count(), 33, "All 33 badges still render ghostly when 0 seen")
 	assert_false(bool(bgrid.get_child(0).get_meta("achieved")))
-	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×0")
+	assert_not_null(bgrid.get_child(0).find_child("LockIcon", true, false), "Locked badge displays padlock icon when 0 seen")
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/EmptyBadgesLabel").visible)
 
 	# 3. Random Scenario streak Challenges (1, 5, 10 consecutive wins) and anti-cheese manual/restart resets
@@ -1985,16 +1992,28 @@ func test_versioning_system_and_top_right_overlay() -> void:
 	vf.close()
 	assert_eq(file_ver, proj_ver, "VERSION file must match application/config/version in project.godot")
 
+	var pill: PanelContainer = vo.version_pill
+	assert_not_null(pill, "VersionOverlay creates translucent bottom-left VersionPill")
+	assert_eq(pill.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Version pill must never block clicks")
+	assert_eq(pill.anchor_left, 0.0, "Version pill anchors bottom-left")
+	assert_eq(pill.anchor_right, 0.0)
+	assert_eq(pill.anchor_top, 1.0)
+	assert_eq(pill.anchor_bottom, 1.0)
 	var lbl: Label = vo.version_label
 	assert_not_null(lbl, "VersionOverlay creates VersionLabel")
 	assert_eq(lbl.text, "v" + proj_ver)
 	assert_eq(lbl.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Version label must never block clicks")
-	assert_eq(lbl.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT)
-	assert_eq(lbl.anchor_left, 1.0)
-	assert_eq(lbl.anchor_right, 1.0)
-	assert_eq(lbl.anchor_top, 0.0)
+	assert_eq(lbl.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
 	var col: Color = lbl.get_theme_color("font_color")
-	assert_true(col.r >= 0.95 and col.g >= 0.95 and col.b >= 0.95, "Version text uses light white color")
+	assert_true(col.r >= 0.95 and col.g >= 0.95 and col.b >= 0.95, "Version text uses high-contrast light cream-white color on dark cocoa pill")
+	var UIStyleRef = preload("res://ui_style.gd")
+	var dummy_modal := Control.new()
+	tree.root.add_child(dummy_modal)
+	UIStyleRef.set_modal_active(dummy_modal, true)
+	assert_false(pill.visible, "VersionOverlay yields cleanly beneath active modals")
+	UIStyleRef.set_modal_active(dummy_modal, false)
+	assert_true(pill.visible, "VersionOverlay restores once modal closes")
+	await free_node(dummy_modal)
 
 
 func test_victory_first_mastery_gold_star_and_winstreak() -> void:
@@ -2015,8 +2034,9 @@ func test_victory_first_mastery_gold_star_and_winstreak() -> void:
 	main.start_time = Time.get_unix_time_from_system() - 180.0
 
 	var wg = main.get_node("WinGame")
-	var banner: PanelContainer = wg.get_node("MasteryBanner")
-	var summary_grid: GridContainer = wg.get_node("SummaryPanel/SummaryGrid")
+	var wg_vbox: Control = wg.get_node("StatsCard/RightMargin/RightVBox")
+	var banner: PanelContainer = wg_vbox.get_node("MasteryBanner")
+	var summary_grid: GridContainer = wg_vbox.get_node("SummaryPanel/SummaryGrid")
 
 	# 1. Slow first win on Scenario 1 (22 days > 20): no mastery banner, Win Streak 1 / Best 1
 	main._current_scenario = 1
@@ -2116,15 +2136,17 @@ func test_victory_first_mastery_gold_star_and_winstreak() -> void:
 	assert_eq(summary_grid.get_node("WinStreakCell/ValueLabel").text, "2")
 	assert_eq(summary_grid.get_node("BestStreakCell/ValueLabel").text, "2")
 
-	# Verify banner + summary + MVPs + scrollable highlights + Custom CodeLabel do not vertically overlap
-	var sum_panel: Control = wg.get_node("SummaryPanel")
-	var mvp_box: Control = wg.get_node("MvpBox")
-	var hi_scroll: Control = wg.get_node("HighlightsScroll")
-	var code_lbl: Control = wg.get_node("CodeLabel")
-	assert_true(banner.position.y + banner.size.y <= sum_panel.position.y, "MasteryBanner clears SummaryPanel (%s vs %s)" % [str(banner.position.y + banner.size.y), str(sum_panel.position.y)])
-	assert_true(sum_panel.position.y + sum_panel.size.y <= wg.get_node("MvpSectionLabel").position.y, "SummaryPanel clears MVPs header (%s vs %s)" % [str(sum_panel.position.y + sum_panel.size.y), str(wg.get_node("MvpSectionLabel").position.y)])
-	assert_true(mvp_box.position.y + mvp_box.size.y <= wg.get_node("HighlightsSectionLabel").position.y, "MvpBox clears Highlights header (%s vs %s)" % [str(mvp_box.position.y + mvp_box.size.y), str(wg.get_node("HighlightsSectionLabel").position.y)])
-	assert_true(hi_scroll.position.y + hi_scroll.size.y <= code_lbl.offset_top, "HighlightsScroll clears Custom Level Code row (%s vs %s)" % [str(hi_scroll.position.y + hi_scroll.size.y), str(code_lbl.offset_top)])
+	# Verify banner + summary + MVPs + scrollable highlights + CustomCodeBar do not vertically overlap
+	var sum_panel: Control = wg_vbox.get_node("SummaryPanel")
+	var mvp_lbl: Control = wg_vbox.get_node("MvpSectionLabel")
+	var mvp_box: Control = wg_vbox.get_node("MvpBox")
+	var hi_hdr: Control = wg_vbox.get_node("HighlightsHeaderRow")
+	var hi_scroll: Control = wg_vbox.get_node("HighlightsScroll")
+	var code_bar: Control = wg_vbox.get_node("CustomCodeBar")
+	assert_true(banner.get_global_rect().end.y <= sum_panel.get_global_rect().position.y + 0.5, "MasteryBanner clears SummaryPanel")
+	assert_true(sum_panel.get_global_rect().end.y <= mvp_lbl.get_global_rect().position.y + 0.5, "SummaryPanel clears MVPs header")
+	assert_true(mvp_box.get_global_rect().end.y <= hi_hdr.get_global_rect().position.y + 0.5, "MvpBox clears Highlights header")
+	assert_true(hi_scroll.get_global_rect().end.y <= code_bar.get_global_rect().position.y + 0.5, "HighlightsScroll clears CustomCodeBar")
 
 	sm.reset()
 	bc.reset()

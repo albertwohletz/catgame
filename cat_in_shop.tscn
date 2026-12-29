@@ -41,11 +41,10 @@ cat = ExtResource("2_va247")
 
 [node name="BuyButton" type="Button" parent="."]
 layout_mode = 0
-offset_left = 10.0
-offset_top = 176.0
-offset_right = 230.0
-offset_bottom = 238.0
-tooltip_text = "Click to buy!"
+offset_left = 6.0
+offset_top = 184.0
+offset_right = 164.0
+offset_bottom = 242.0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.941176, 0.886275, 0.192157, 1)
 theme_override_font_sizes/font_size = 36
@@ -75,23 +74,24 @@ vertical_alignment = 1
 
 [node name="CatInHouse" parent="." instance=ExtResource("3_48whw")]
 layout_mode = 0
-offset_left = 42.0
-offset_top = 4.0
-offset_right = 222.0
-offset_bottom = 144.0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = 234.0
+offset_bottom = 180.0
 cat = SubResource("Resource_l1o83")
 
 [node name="NameLabel" type="Label" parent="."]
 layout_mode = 0
-offset_left = 6.0
-offset_top = 139.0
-offset_right = 234.0
-offset_bottom = 173.0
-theme_override_font_sizes/font_size = 22
+offset_left = 10.0
+offset_top = 126.0
+offset_right = 230.0
+offset_bottom = 150.0
+theme_override_font_sizes/font_size = 18
 text = "CatName"
 horizontal_alignment = 1
 vertical_alignment = 1
-autowrap_mode = 2
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="SoldOut" type="ColorRect" parent="."]
 visible = false

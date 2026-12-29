@@ -36,6 +36,9 @@ func _ready():
 	run_stats = RunStats.new()
 	_starting_deck_templates = cats.duplicate()
 	cats = _make_fresh_starting_deck()
+	if has_node("WinGame") and $WinGame.has_signal("retry_scenario"):
+		if not $WinGame.retry_scenario.is_connected(_on_win_game_retry_scenario):
+			$WinGame.retry_scenario.connect(_on_win_game_retry_scenario)
 
 func _make_fresh_starting_deck() -> Array[Cat]:
 	var duplicated_cats: Array[Cat] = []
@@ -175,12 +178,15 @@ func win_game():
 			win_cash = int(ws.get("cash", 0))
 		if "cats_inside" in current_scene:
 			var counted_stars: int = 0
+			var win_star_cats: Array[Cat] = []
 			for c in current_scene.cats_inside:
 				if c != null and c.star:
 					counted_stars += 1
+					win_star_cats.append(c)
 			win_admitted = current_scene.cats_inside.size()
 			if counted_stars >= GameConstants.STARS_TO_WIN:
 				win_stars = counted_stars
+			run_stats.winning_board_cats = win_star_cats
 		if "trouble" in current_scene:
 			win_noise = int(current_scene.trouble)
 		current_scene.queue_free()
@@ -310,7 +316,7 @@ func _on_house_switch_scene(lost: bool):
 	if cash < 0:
 		current_scene.queue_free()
 		current_scene = null
-		$IOUScene.set_penalty(true, popularity, cash, iou_penalty)
+		$IOUScene.set_penalty(true, popularity, cash, iou_penalty, day, day >= max_days)
 		$IOUScene.show()
 		await _wait_for_iou_or_timeout(5.0)
 		if not is_inside_tree():
@@ -321,7 +327,7 @@ func _on_house_switch_scene(lost: bool):
 	elif popularity < 0:
 		current_scene.queue_free()
 		current_scene = null
-		$IOUScene.set_penalty(false, popularity, cash, iou_penalty)
+		$IOUScene.set_penalty(false, popularity, cash, iou_penalty, day, day >= max_days)
 		$IOUScene.show()
 		await _wait_for_iou_or_timeout(5.0)
 		if not is_inside_tree():
@@ -395,8 +401,19 @@ func _wait_for_iou_or_timeout(seconds: float = 5.0) -> void:
 	var btn: Button = $IOUScene.get_node_or_null("Button")
 	if btn and not btn.pressed.is_connected(_dismiss_iou):
 		btn.pressed.connect(_dismiss_iou, CONNECT_ONE_SHOT)
-	get_tree().create_timer(seconds).timeout.connect(_dismiss_iou)
+	var uses_scene_countdown: bool = $IOUScene.has_method("start_countdown") and $IOUScene.has_signal("countdown_finished")
+	if uses_scene_countdown:
+		if not $IOUScene.countdown_finished.is_connected(_dismiss_iou):
+			$IOUScene.countdown_finished.connect(_dismiss_iou, CONNECT_ONE_SHOT)
+		$IOUScene.start_countdown(seconds)
+	else:
+		get_tree().create_timer(seconds).timeout.connect(_dismiss_iou)
 	await _iou_dismissed
+	if uses_scene_countdown:
+		if $IOUScene.has_method("stop_countdown"):
+			$IOUScene.stop_countdown()
+		if $IOUScene.countdown_finished.is_connected(_dismiss_iou):
+			$IOUScene.countdown_finished.disconnect(_dismiss_iou)
 	if btn and btn.pressed.is_connected(_dismiss_iou):
 		btn.pressed.disconnect(_dismiss_iou)
 
@@ -406,6 +423,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_win_game_new_game() -> void:
 	get_tree().reload_current_scene()
+
+func _on_win_game_retry_scenario() -> void:
+	restart_current_run()
 
 func _on_game_over_new_game() -> void:
 	return_to_scenarios()

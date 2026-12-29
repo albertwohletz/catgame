@@ -1421,15 +1421,13 @@ offset_bottom = 393.0
 visible = false
 z_index = 1000
 material = SubResource("CanvasItemMaterial_0l6dv")
-offset_left = -336.0
-offset_top = 24.0
-offset_right = 789.0
-offset_bottom = 163.0
-color = Color(1, 0.415686, 0.262745, 0)
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.094118, 0.054902, 0.031373, 0)
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="TroublePanel"]
-position = Vector2(460, 90)
-scale = Vector2(3, 3)
+position = Vector2(328, 396)
+scale = Vector2(0.88, 0.88)
 sprite_frames = SubResource("SpriteFrames_rsccs")
 
 [node name="TroubleLabel" type="Label" parent="TroublePanel"]
@@ -1454,10 +1452,10 @@ visible = false
 z_index = 1000
 
 [node name="ToolTip" parent="." instance=ExtResource("14_umavc")]
-offset_left = 160.0
-offset_top = 32.0
-offset_right = 1184.0
-offset_bottom = 160.0
+offset_left = 240.0
+offset_top = 20.0
+offset_right = 920.0
+offset_bottom = 110.0
 
 [node name="OverflowLabel" type="Label" parent="."]
 visible = false
@@ -1512,11 +1510,11 @@ script = ExtResource("27_jtd6f")
 
 [node name="Settings" type="Panel" parent="."]
 visible = false
-z_index = 1500
-offset_left = 560.0
-offset_top = 248.0
-offset_right = 1360.0
-offset_bottom = 832.0
+z_index = 2000
+offset_left = 500.0
+offset_top = 148.0
+offset_right = 1420.0
+offset_bottom = 932.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_56pte")
 
 [node name="MeowFreq" type="HSlider" parent="Settings"]

@@ -6,111 +6,123 @@
 [ext_resource type="Texture2D" uid="uid://qmfkwf34ca7f" path="res://sprites/areyawinningson.png" id="5_ftari"]
 
 [node name="GameOver" type="Node2D"]
+z_index = 1000
 script = ExtResource("1_8u835")
 
-[node name="Background" type="Sprite2D" parent="."]
-position = Vector2(957.55, 538.473)
-rotation = 3.14159
-scale = Vector2(1.03198, -1.09833)
+[node name="Background" type="TextureRect" parent="."]
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
 texture = ExtResource("1_ccer4")
+expand_mode = 1
+stretch_mode = 6
+flip_h = true
 
 [node name="BackdropDim" type="ColorRect" parent="."]
 offset_right = 1920.0
 offset_bottom = 1080.0
 mouse_filter = 2
-color = Color(0.11, 0.06, 0.04, 0.34)
+color = Color(0.094, 0.055, 0.031, 0.48)
 
-[node name="MeowSweats2" type="Sprite2D" parent="."]
-position = Vector2(104, 104)
+[node name="MeowMedallion" type="PanelContainer" parent="."]
+offset_left = 36.0
+offset_top = 20.0
+offset_right = 128.0
+offset_bottom = 112.0
+
+[node name="MeowSweats2" type="TextureRect" parent="MeowMedallion"]
+layout_mode = 2
+mouse_filter = 2
 texture = ExtResource("1_y26ei")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="GameOver" type="Label" parent="."]
-offset_left = 200.0
-offset_top = 30.0
-offset_right = 1720.0
-offset_bottom = 140.0
-theme_override_colors/font_color = Color(0.94902, 0.360784, 0.329412, 1)
-theme_override_font_sizes/font_size = 94
-text = "Game Over"
-horizontal_alignment = 1
+offset_left = 148.0
+offset_top = 14.0
+offset_right = 1180.0
+offset_bottom = 80.0
+theme_override_colors/font_color = Color(1, 0.419608, 0.419608, 1)
+theme_override_font_sizes/font_size = 58
+text = "GAME OVER"
 vertical_alignment = 1
 
 [node name="Subtitle" type="Label" parent="."]
-offset_left = 200.0
-offset_top = 142.0
-offset_right = 1720.0
-offset_bottom = 192.0
-theme_override_colors/font_color = Color(1, 0.968627, 0.909804, 1)
-theme_override_font_sizes/font_size = 28
+offset_left = 148.0
+offset_top = 78.0
+offset_right = 1368.0
+offset_bottom = 120.0
+theme_override_colors/font_color = Color(1, 0.972549, 0.92549, 1)
+theme_override_font_sizes/font_size = 22
 text = "Your \"owner\" came back before you could host 4 ★ Star Cats!"
-horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="MemeFrame" type="Panel" parent="."]
-offset_left = 1424.0
-offset_top = 216.0
-offset_right = 1880.0
-offset_bottom = 868.0
+offset_left = 1396.0
+offset_top = 136.0
+offset_right = 1884.0
+offset_bottom = 946.0
 
 [node name="Areyawinningson" type="Sprite2D" parent="MemeFrame"]
+visible = false
 position = Vector2(228, 326)
-scale = Vector2(1.22, 1.22)
+scale = Vector2(0.5, 0.5)
 texture = ExtResource("5_ftari")
 
 [node name="CodeRow" type="Panel" parent="."]
 visible = false
-offset_left = 40.0
-offset_top = 924.0
-offset_right = 456.0
-offset_bottom = 992.0
+offset_left = 1412.0
+offset_top = 868.0
+offset_right = 1868.0
+offset_bottom = 932.0
 
 [node name="CodeCaption" type="Label" parent="CodeRow"]
 layout_mode = 0
-offset_left = 14.0
-offset_top = 12.0
-offset_right = 92.0
-offset_bottom = 54.0
-theme_override_font_sizes/font_size = 20
-text = "Code:"
+offset_left = 12.0
+offset_top = 10.0
+offset_right = 132.0
+offset_bottom = 52.0
+theme_override_font_sizes/font_size = 18
+text = "Level Code:"
 vertical_alignment = 1
 
 [node name="CodeValue" type="Label" parent="CodeRow"]
 layout_mode = 0
-offset_left = 94.0
+offset_left = 136.0
 offset_top = 10.0
-offset_right = 312.0
-offset_bottom = 56.0
-theme_override_font_sizes/font_size = 22
+offset_right = 326.0
+offset_bottom = 52.0
+theme_override_font_sizes/font_size = 20
 text = "ABCD-1234"
 vertical_alignment = 1
 clip_text = true
 
 [node name="CopyCodeButton" type="Button" parent="CodeRow"]
 layout_mode = 0
-offset_left = 318.0
-offset_top = 11.0
-offset_right = 402.0
-offset_bottom = 55.0
+offset_left = 330.0
+offset_top = 8.0
+offset_right = 446.0
+offset_bottom = 54.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
 text = "Copy"
 
 [node name="RetryButton" type="Button" parent="."]
-offset_left = 486.0
-offset_top = 908.0
-offset_right = 936.0
-offset_bottom = 1008.0
+offset_left = 1586.0
+offset_top = 964.0
+offset_right = 1884.0
+offset_bottom = 1048.0
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 26
 text = "Retry Scenario"
 
 [node name="NewGameButton" type="Button" parent="."]
-offset_left = 984.0
-offset_top = 908.0
-offset_right = 1434.0
-offset_bottom = 1008.0
+offset_left = 1252.0
+offset_top = 964.0
+offset_right = 1568.0
+offset_bottom = 1048.0
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 26
 text = "Back to Scenarios"
 
 [connection signal="pressed" from="CodeRow/CopyCodeButton" to="." method="_on_copy_code_button_pressed"]

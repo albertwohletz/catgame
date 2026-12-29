@@ -56,6 +56,7 @@ var cat_templates: Dictionary = {}
 
 # Novel / funny end-game badge triggers
 @export var winning_stars: int = 0
+@export var winning_board_cats: Array[Cat] = []
 @export var won_with_mew: bool = false
 @export var max_stars_on_final_day: int = 0
 @export var tower_collapses: int = 0
@@ -246,6 +247,18 @@ func get_deck_star_count() -> int:
 			total += 1
 	return total
 
+func get_winning_star_cats() -> Array[Cat]:
+	var out: Array[Cat] = []
+	for c in winning_board_cats:
+		if c != null and c.star:
+			out.append(c)
+	if not out.is_empty():
+		return out
+	for c in cats:
+		if c != null and c.star:
+			out.append(c)
+	return out
+
 func _pick_top_entry(totals: Dictionary) -> Dictionary:
 	var best_name: String = ""
 	var best_val: int = 0
@@ -422,6 +435,7 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 		))
 
 	var iou_cnt: int = get_iou_count()
+	var iou_tex: Texture2D = load("res://sprites/cats/meow_iou.png") if ResourceLoader.exists("res://sprites/cats/meow_iou.png") else null
 	if won and iou_cnt >= 1:
 		rare.append(_make_badge_item(
 			"debt_collector",
@@ -432,7 +446,7 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"IOU",
 			"amber",
 			"rare",
-			null,
+			iou_tex,
 			"[b]Debt Collector[/b]\nEnded %d day%s with negative Cash or Popularity (paying an I.O.U. penalty) and still won." % [iou_cnt, "" if iou_cnt == 1 else "s"]
 		))
 	elif not won and iou_cnt >= 2:
@@ -445,7 +459,7 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"IOU",
 			"red",
 			"rare",
-			null,
+			iou_tex,
 			"[b]Debt Spiral[/b]\nEnded %d days with negative Cash or Popularity, triggering repeated I.O.U. penalties." % iou_cnt
 		))
 
@@ -679,7 +693,7 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 		rare.append(_make_badge_item(
 			"bust_magnet",
 			"Bust Magnet",
-			"Woke the top cat %d times" % days_failed,
+			"Busted or crashed %d days" % days_failed,
 			"%d busts" % days_failed,
 			_get_cat_for_badge("Roomba Cat", "res://cats/troublemaker_cat.tres"),
 			"×%d" % days_failed,
@@ -923,7 +937,7 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"name": "Debt Collector",
 			"description": "Paid an I.O.U. penalty (negative Cash or Pop) and still won.",
 			"cat_tres": "",
-			"icon_path": "",
+			"icon_path": "res://sprites/cats/meow_iou.png",
 			"badge_text": "IOU",
 			"accent": "amber",
 			"tier": "rare",
@@ -933,7 +947,7 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"name": "Debt Spiral",
 			"description": "Triggered 2 or more I.O.U. penalties during a lost run.",
 			"cat_tres": "",
-			"icon_path": "",
+			"icon_path": "res://sprites/cats/meow_iou.png",
 			"badge_text": "IOU",
 			"accent": "red",
 			"tier": "rare",
@@ -1311,9 +1325,12 @@ func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
 	var chosen_badges: Array[Dictionary] = []
 	var max_badges: int = mini(2, top_limit)
 	var has_fastest: bool = false
+	for ch in challenges:
+		if str(ch.get("id", "")) == "fastest_in_west":
+			has_fastest = true
+			break
 	if not challenges.is_empty() and max_badges > 0:
 		chosen_badges.append(challenges[0])
-		has_fastest = str(challenges[0].get("id", "")) == "fastest_in_west"
 
 	for b in rare:
 		if chosen_badges.size() >= max_badges:
@@ -1368,6 +1385,8 @@ func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
 			if not unlimited and out.size() >= max_count:
 				break
 			var bid = str(b.get("id", ""))
+			if has_fastest and bid == "speedrunner":
+				continue
 			if not used_ids.has(bid):
 				used_ids[bid] = true
 				out.append(b)

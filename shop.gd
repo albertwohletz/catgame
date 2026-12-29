@@ -46,10 +46,10 @@ signal restart_run
 signal return_to_scenarios
 	
 func cat_sorter(a, b):
-	# Sorts by ascending cost
-	if a.cost < b.cost:
-		return true
-	return false
+	# Sorts by ascending cost, tie-breaking alphabetically to match ViewShop
+	if a.cost != b.cost:
+		return a.cost < b.cost
+	return a.name < b.name
 	
 func get_cat_tower_upgrade_cost(cat_tower_size):
 	return min(cat_tower_size - 3, GameConstants.MAX_TOWER_UPGRADE_COST)
@@ -70,8 +70,8 @@ func _apply_shop_theme() -> void:
 	if $ColorRect4 is Panel:
 		$ColorRect4.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 3, 6, 14, 10))
 	var bubble_lbl: RichTextLabel = $ColorRect4/ShopHeaderLabel
-	bubble_lbl.add_theme_font_size_override("normal_font_size", 30)
-	bubble_lbl.text = "[center][color=#2E1D12]Buy more cats with\n[/color][outline_size=5][outline_color=#3B2314][color=%s]Popularity[/color][/outline_color][/outline_size][color=#2E1D12]![/color][/center]" % UIStyle.POP_HEX_BRIGHT
+	UIStyle.apply_rich_text_fonts(bubble_lbl, 30, 30)
+	bubble_lbl.text = "[center][color=%s]Buy more cats with\n[/color][b][color=%s]Popularity[/color][/b][color=%s]![/color][/center]" % [UIStyle.INK_HEX_DARK, UIStyle.POP_HEX_ON_CREAM, UIStyle.INK_HEX_DARK]
 
 	# Chalkboard easel labels (unified bright gold Pop + vibrant emerald Cash)
 	UIStyle.style_pop_label($PopularityText, 28, 4)
@@ -347,7 +347,7 @@ func _apply_shop_theme() -> void:
 	lock_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	lock_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	lock_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	lock_ic.modulate = Color("#7AA18B")
+	lock_ic.modulate = Color("#8EB59E")
 	lock_box.add_child(lock_ic)
 
 	_upgrade_locked_price_label = Label.new()
@@ -355,7 +355,7 @@ func _apply_shop_theme() -> void:
 	_upgrade_locked_price_label.text = "$2"
 	_upgrade_locked_price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_upgrade_locked_price_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_upgrade_locked_price_label.add_theme_color_override("font_color", Color("#7AA18B"))
+	_upgrade_locked_price_label.add_theme_color_override("font_color", Color("#8EB59E"))
 	_upgrade_locked_price_label.add_theme_font_size_override("font_size", 20)
 	if font:
 		_upgrade_locked_price_label.add_theme_font_override("font", font)
@@ -366,7 +366,7 @@ func _apply_shop_theme() -> void:
 	lock_unit.text = "Cash"
 	lock_unit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lock_unit.size_flags_vertical = Control.SIZE_SHRINK_END
-	lock_unit.add_theme_color_override("font_color", Color("#648572"))
+	lock_unit.add_theme_color_override("font_color", Color("#7CA38C"))
 	lock_unit.add_theme_font_size_override("font_size", 13)
 	if font:
 		lock_unit.add_theme_font_override("font", font)
@@ -375,8 +375,8 @@ func _apply_shop_theme() -> void:
 	var help_lbl: RichTextLabel = $UpgradeTree/UpgradeHelp
 	help_lbl.add_theme_stylebox_override("normal", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 14, 3, 6, 14, 12))
 	help_lbl.add_theme_color_override("default_color", UIStyle.INK_DARK)
-	help_lbl.add_theme_font_size_override("normal_font_size", 22)
-	help_lbl.text = "[color=%s]Cash[/color] upgrades your cat tower.\nEach level lets one more cat safely sit on it." % UIStyle.CASH_HEX_ON_CREAM
+	UIStyle.apply_rich_text_fonts(help_lbl, UIStyle.TEXT_BASE, UIStyle.TEXT_BASE)
+	help_lbl.text = "[b][color=%s]Cash[/color][/b] upgrades your cat tower.\nEach level lets one more cat safely sit on it." % UIStyle.CASH_HEX_ON_CREAM
 
 	# Make the entire UpgradeTree card clickable (not only the bottom emerald button)
 	_upgrade_card_btn = Button.new()
@@ -492,9 +492,10 @@ func update_labels():
 	
 func _ready():
 	_apply_shop_theme()
-	# Sort cats by price
-	available_cat_types.sort_custom(cat_sorter)
-	for cat in available_cat_types:
+	# Sort a local copy so we don't mutate main.gd's shared scenario pool
+	var sorted_cats: Array[Cat] = available_cat_types.duplicate()
+	sorted_cats.sort_custom(cat_sorter)
+	for cat in sorted_cats:
 		# Count how many of this cat is owned
 		var num_owned = 0
 		for owned_cat in current_cats:
@@ -505,11 +506,11 @@ func _ready():
 		var cat_shop_instance = cat_in_shop.instantiate()
 		cat_shop_instance.connect("buy_cat", _on_buy_cat) # Connect
 		cat_shop_instance.cat = cat
+		cat_shop_instance.num_owned = num_owned
 		if cat.star:
-			cat_shop_instance.num_owned = num_owned
 			cat_shop_instance.num_available = 999
 		else:
-			cat_shop_instance.num_available = max_each_cat - num_owned
+			cat_shop_instance.num_available = maxi(0, max_each_cat - num_owned)
 			
 		$ShopContainer.add_child(cat_shop_instance)
 		cats_in_shop.append(cat_shop_instance)

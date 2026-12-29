@@ -38,6 +38,13 @@ var bamboozled_bust : bool = false
 var _day_draws_taken : int = 0
 var _day_opening_roombas : int = 0
 
+const SPEED_PREF_PATH := "user://anim_speed.cfg"
+const BASE_SCORE_ANIMATION_DELAY := 1.3
+const BASE_TELEPORT_DURATION := 3.0
+const BASE_EXTRA_CAT_DELAY := 0.45
+const BASE_LINK_TRAVEL_DURATION := 0.35
+static var _saved_speed_mode: String = ""
+
 var targeting_ability = false
 var targeting_cat : Cat
 var _targeting_source_sprite : Node = null
@@ -46,11 +53,18 @@ var _fetching_source_cat : Cat = null
 var targeted_from : Vector2
 var mouse_position = Vector2(0, 0)
 var cancel_targeting_button : Button
+var _targeting_banner : PanelContainer = null
+var _targeting_avatar : TextureRect = null
+var _targeting_kicker : Label = null
+var _targeting_prompt : RichTextLabel = null
 var _hovered_target_sprite : Node = null
 var _last_input_was_touch : bool = false
 var _targeting_overlay : Node2D = null
 var _peek_card : Panel = null
 var _overflow_card : Panel = null
+var _overflow_scrim : ColorRect = null
+var _bust_summary_label : Label = null
+var _overflow_summary_label : Label = null
 var _crash_sound_player : AudioStreamPlayer = null
 var _end_day_win_styled : bool = false
 var _restart_armed : bool = false
@@ -59,6 +73,14 @@ var _restart_btn : Button = null
 var _exit_scenarios_btn : Button = null
 var _mute_btn : Button = null
 var _vol_slider : HSlider = null
+var _meow_val_label : Label = null
+var _vol_val_label : Label = null
+var _speed_buttons : Dictionary = {}
+var _settings_scrim : Button = null
+var _settings_close_x : Button = null
+var _settings_subtitle : Label = null
+var _settings_header_divider : ColorRect = null
+var _settings_footer_divider : ColorRect = null
 var _wall_color_label : Label = null
 var _wall_color_preview : Panel = null
 var _wall_swatch_buttons : Dictionary = {}
@@ -1004,6 +1026,8 @@ func _on_click_cat(cat: Cat, cat_object):
 		targeting_ability = false
 		_hovered_target_sprite = null
 		_clear_target_highlights()
+		if is_instance_valid(_targeting_banner):
+			_targeting_banner.visible = false
 		if cancel_targeting_button:
 			cancel_targeting_button.visible = false
 		$ToolTip.hide_tooltip()
@@ -1029,9 +1053,8 @@ func _on_click_cat(cat: Cat, cat_object):
 		targeting_cat = cat
 		cat_object.cat.targeting_ability = true
 		_update_target_highlights(cat)
-		$ToolTip.show_tooltip("[b]%s[/b]: %s" % [cat.name, cat.ability_description])
-		if cancel_targeting_button:
-			cancel_targeting_button.visible = true
+		$ToolTip.hide_tooltip()
+		_show_targeting_banner(cat, cat_object)
 		refresh_ui()
 		_redraw_targeting_overlay()
 		return
@@ -1211,12 +1234,19 @@ func lose_day(trouble: bool):
 		if is_instance_valid(sp):
 			sp.interactive_in_house = false
 			sp.refresh_display()
-	$UI.visible = false
+	# Keep HUD visible on Bust so players retain Day/Banked context while inspecting Shop/Cats,
+	# and clear pending gains to show true banked totals (+0 earned today).
+	$UI.visible = true
+	$UI.set_popularity(total_pop)
+	$UI.set_cash(total_cash)
 	if has_node("ViewShop") and $ViewShop.visible and $ViewShop.has_method("update_budget_summary"):
 		$ViewShop.update_budget_summary(total_pop, 0, total_cash, 0, true)
-	$EndDayButton.text = "Continue →"
+	# Disable EndDayButton so only the unified Bust card presents the single active Continue CTA
+	$EndDayButton.text = "Day Ended"
 	UIStyle.style_button($EndDayButton, "coral", _get_end_day_font_size(34), _get_end_day_radius())
+	$EndDayButton.disabled = true
 	_end_day_win_styled = false
+	var summary_text := "Banked: %d Pop  ·  $%d Cash  ·  Inspect View Shop or View Cats anytime" % [total_pop, total_cash]
 	if trouble:
 		var t_title = $TroublePanel.get_node_or_null("TroubleCard/BustTitle")
 		var t_sub = $TroublePanel.get_node_or_null("TroubleCard/BustSubtitle")
@@ -1224,12 +1254,14 @@ func lose_day(trouble: bool):
 			if t_title is Label:
 				t_title.text = "BAMBOOZLED!"
 			if t_sub is Label:
-				t_sub.text = "BamboozleCat struck at 2/3 Noise! No Pop or Cash earned today."
+				t_sub.text = "BamboozleCat struck at 2/3 Noise! Today's pending Popularity and Cash were forfeited."
 		else:
 			if t_title is Label:
 				t_title.text = "You woke me up!!"
 			if t_sub is Label:
-				t_sub.text = "Too much Noise (3 / 3). No Popularity or Cash earned today."
+				t_sub.text = "Too much Noise (3 / 3). Today's pending Popularity and Cash were forfeited."
+		if is_instance_valid(_bust_summary_label):
+			_bust_summary_label.text = summary_text
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 		$TroublePanel.get_node("AudioStreamPlayer").play()
@@ -1239,6 +1271,10 @@ func lose_day(trouble: bool):
 		var cat_in_house_instance = cat_in_house.instantiate()
 		cat_in_house_instance.cat = cat
 		$OverflowLabel.visible = true
+		if is_instance_valid(_overflow_summary_label):
+			_overflow_summary_label.text = "Tower: %d Slots  ·  Banked: %d Pop  ·  $%d Cash" % [cat_tower_size, total_pop, total_cash]
+		if is_instance_valid(_overflow_scrim):
+			_overflow_scrim.visible = true
 		if is_instance_valid(_overflow_card):
 			_overflow_card.visible = true
 		if is_instance_valid(_crash_sound_player):
@@ -1288,11 +1324,14 @@ func _ready():
 	_setup_targeting_overlay()
 	_setup_cancel_targeting_button()
 	_setup_settings_controls()
+	_apply_speed_mode(_load_speed_mode(), false)
 	_setup_house_background()
 	refresh_ui()
 	print('house_ready with ' + str(len(cats_outside)) + ' cats outside ')
 
 func _exit_tree() -> void:
+	if has_node("Settings"):
+		UIStyle.set_modal_active($Settings, false)
 	_flush_wall_color_to_backend()
 	if has_node("/root/SaveManager") and SaveManager.wall_color_changed.is_connected(_on_saved_wall_color_changed):
 		SaveManager.wall_color_changed.disconnect(_on_saved_wall_color_changed)
@@ -1359,100 +1398,198 @@ func _style_house_controls() -> void:
 		$SettingsButton.size = Vector2(80, 80)
 
 func _setup_bust_banners() -> void:
-	# 1. Noise Bust alert card next to the waking angry cat on top of the tower
+	var bust_card_pos := Vector2(246, 316)
+	var bust_card_size := Vector2(820, 290)
+	var playfield_scrim_col := Color(0.094118, 0.054902, 0.031373, 0.44)
+
+	# 1. Unified Noise Bust modal (playfield scrim + centered card + framed unclipped waking cat)
 	var trouble_panel = get_node_or_null("TroublePanel")
 	if trouble_panel != null:
-		trouble_panel.size = Vector2(1400, 230)
+		trouble_panel.position = Vector2.ZERO
+		trouble_panel.size = Vector2(1920, 1080)
+		trouble_panel.z_index = UIStyle.Z_OVERLAY
+		trouble_panel.color = Color(0, 0, 0, 0)
 		trouble_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var raw_lbl = trouble_panel.get_node_or_null("TroubleLabel")
 		if raw_lbl is Label:
 			raw_lbl.visible = false
+
+		var t_scrim = ColorRect.new()
+		t_scrim.name = "BustScrim"
+		t_scrim.position = Vector2.ZERO
+		t_scrim.size = Vector2(1312, 1080)
+		t_scrim.color = playfield_scrim_col
+		t_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+		trouble_panel.add_child(t_scrim)
+		trouble_panel.move_child(t_scrim, 0)
+
 		var t_card = Panel.new()
 		t_card.name = "TroubleCard"
-		t_card.position = Vector2(596, 8)
-		t_card.size = Vector2(760, 206)
+		t_card.position = bust_card_pos
+		t_card.size = bust_card_size
 		t_card.mouse_filter = Control.MOUSE_FILTER_STOP
-		t_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 10, 0, 0))
+		t_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 16, 0, 0))
 		trouble_panel.add_child(t_card)
+
+		var t_avatar_well = Panel.new()
+		t_avatar_well.name = "BustAvatarWell"
+		t_avatar_well.position = Vector2(28, 26)
+		t_avatar_well.size = Vector2(108, 108)
+		t_avatar_well.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_COLOR, 18, 3, 0, 0, 0))
+		t_card.add_child(t_avatar_well)
+
+		# Frame waking AnimatedSprite2D cleanly inside the avatar well (zero viewport clipping!)
+		var waking_sp = trouble_panel.get_node_or_null("AnimatedSprite2D")
+		if waking_sp is AnimatedSprite2D:
+			waking_sp.position = bust_card_pos + Vector2(28 + 54, 26 + 54)
+			waking_sp.scale = Vector2(0.88, 0.88)
+			trouble_panel.move_child(waking_sp, trouble_panel.get_child_count() - 1)
 
 		var t_title = Label.new()
 		t_title.name = "BustTitle"
 		t_title.text = "You woke me up!!"
-		t_title.position = Vector2(20, 14)
-		t_title.size = Vector2(720, 62)
-		t_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t_title.position = Vector2(156, 26)
+		t_title.size = Vector2(636, 52)
+		t_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		t_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		t_title.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
-		t_title.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-		t_title.add_theme_constant_override("outline_size", 6)
-		t_title.add_theme_font_size_override("font_size", 46)
+		t_title.add_theme_constant_override("outline_size", 0)
+		t_title.add_theme_font_size_override("font_size", 40)
 		t_card.add_child(t_title)
 
 		var t_sub = Label.new()
 		t_sub.name = "BustSubtitle"
-		t_sub.text = "Too much Noise (3 / 3). No Popularity or Cash earned today."
-		t_sub.position = Vector2(24, 78)
-		t_sub.size = Vector2(712, 40)
-		t_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t_sub.position = Vector2(156, 82)
+		t_sub.size = Vector2(632, 56)
+		t_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		t_sub.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		t_sub.add_theme_color_override("font_color", UIStyle.INK_DARK)
-		t_sub.add_theme_font_size_override("font_size", 21)
+		t_sub.add_theme_font_size_override("font_size", 20)
+		var body_f := UIStyle.get_body_font()
+		if body_f != null:
+			t_sub.add_theme_font_override("font", body_f)
+		t_sub.text = "Too much Noise (3 / 3). Today's pending Popularity and Cash were forfeited."
 		t_card.add_child(t_sub)
+		t_sub.size = Vector2(632, 56)
+
+		var t_summary_well = Panel.new()
+		t_summary_well.position = Vector2(28, 152)
+		t_summary_well.size = Vector2(764, 46)
+		t_summary_well.add_theme_stylebox_override("panel", UIStyle.make_well_style(12, 14, 6))
+		t_card.add_child(t_summary_well)
+
+		_bust_summary_label = Label.new()
+		_bust_summary_label.name = "BustSummaryLabel"
+		_bust_summary_label.text = "Banked: 0 Pop  ·  $0 Cash  ·  Inspect View Shop or View Cats anytime"
+		_bust_summary_label.position = Vector2(12, 4)
+		_bust_summary_label.size = Vector2(740, 38)
+		_bust_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_bust_summary_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_bust_summary_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+		_bust_summary_label.add_theme_font_size_override("font_size", 18)
+		t_summary_well.add_child(_bust_summary_label)
 
 		var t_btn = Button.new()
 		t_btn.name = "ContinueButton"
 		t_btn.text = "Continue"
-		t_btn.position = Vector2(250, 130)
-		t_btn.size = Vector2(260, 56)
+		t_btn.position = Vector2(260, 214)
+		t_btn.size = Vector2(300, 56)
 		t_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		UIStyle.style_button(t_btn, "coral", 30, 16)
+		UIStyle.style_button(t_btn, "coral", 26, 14)
 		t_btn.pressed.connect(func():
 			t_btn.disabled = true
 			_on_end_day_button_pressed()
 		)
 		t_card.add_child(t_btn)
 
-	# 2. Stack Overflow alert card (keeps OverflowLabel visible for tests, renders framed card cleanly)
+	# 2. Unified Stack Overflow modal (matching Noise Bust geometry, typography & single CTA)
+	_overflow_scrim = ColorRect.new()
+	_overflow_scrim.name = "OverflowScrim"
+	_overflow_scrim.visible = false
+	_overflow_scrim.z_index = UIStyle.Z_OVERLAY
+	_overflow_scrim.position = Vector2.ZERO
+	_overflow_scrim.size = Vector2(1312, 1080)
+	_overflow_scrim.color = playfield_scrim_col
+	_overflow_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_overflow_scrim)
+
 	_overflow_card = Panel.new()
 	_overflow_card.name = "OverflowCard"
 	_overflow_card.visible = false
-	_overflow_card.z_index = 1000
-	_overflow_card.position = Vector2(530, 232)
-	_overflow_card.size = Vector2(760, 220)
+	_overflow_card.z_index = UIStyle.Z_OVERLAY + 1
+	_overflow_card.position = bust_card_pos
+	_overflow_card.size = bust_card_size
 	_overflow_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	_overflow_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 10, 0, 0))
+	_overflow_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 16, 0, 0))
 	add_child(_overflow_card)
+
+	var o_avatar_well = Panel.new()
+	o_avatar_well.position = Vector2(28, 26)
+	o_avatar_well.size = Vector2(108, 108)
+	o_avatar_well.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_COLOR, 18, 3, 0, 0, 0))
+	_overflow_card.add_child(o_avatar_well)
+
+	var o_avatar = TextureRect.new()
+	o_avatar.texture = load("res://sprites/trouble/meow_buting.png")
+	o_avatar.position = Vector2(10, 10)
+	o_avatar.size = Vector2(88, 88)
+	o_avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	o_avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	o_avatar_well.add_child(o_avatar)
 
 	var o_title = Label.new()
 	o_title.name = "OverflowTitle"
 	o_title.text = "Cat Stack Overflow!"
-	o_title.position = Vector2(20, 16)
-	o_title.size = Vector2(720, 66)
-	o_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	o_title.position = Vector2(156, 26)
+	o_title.size = Vector2(636, 52)
+	o_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	o_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	o_title.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
-	o_title.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-	o_title.add_theme_constant_override("outline_size", 6)
-	o_title.add_theme_font_size_override("font_size", 48)
+	o_title.add_theme_constant_override("outline_size", 0)
+	o_title.add_theme_font_size_override("font_size", 40)
 	_overflow_card.add_child(o_title)
 
 	var o_sub = Label.new()
-	o_sub.text = "It's a Catastrophe! The tower collapsed and no Pop or Cash was earned."
-	o_sub.position = Vector2(24, 88)
-	o_sub.size = Vector2(712, 42)
-	o_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	o_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	o_sub.name = "OverflowSubtitle"
+	o_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	o_sub.position = Vector2(156, 82)
+	o_sub.size = Vector2(632, 56)
+	o_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	o_sub.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	o_sub.add_theme_color_override("font_color", UIStyle.INK_DARK)
-	o_sub.add_theme_font_size_override("font_size", 21)
+	o_sub.add_theme_font_size_override("font_size", 20)
+	var body_f2 := UIStyle.get_body_font()
+	if body_f2 != null:
+		o_sub.add_theme_font_override("font", body_f2)
+	o_sub.text = "It's a Catastrophe! Tower capacity was exceeded and today's Popularity and Cash were forfeited."
 	_overflow_card.add_child(o_sub)
+	o_sub.size = Vector2(632, 56)
+
+	var o_summary_well = Panel.new()
+	o_summary_well.position = Vector2(28, 152)
+	o_summary_well.size = Vector2(764, 46)
+	o_summary_well.add_theme_stylebox_override("panel", UIStyle.make_well_style(12, 14, 6))
+	_overflow_card.add_child(o_summary_well)
+
+	_overflow_summary_label = Label.new()
+	_overflow_summary_label.name = "OverflowSummaryLabel"
+	_overflow_summary_label.text = "Tip: Upgrade your Cat Tower capacity in the Shop!"
+	_overflow_summary_label.position = Vector2(12, 4)
+	_overflow_summary_label.size = Vector2(740, 38)
+	_overflow_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_overflow_summary_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_overflow_summary_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_overflow_summary_label.add_theme_font_size_override("font_size", 18)
+	o_summary_well.add_child(_overflow_summary_label)
 
 	var o_btn = Button.new()
 	o_btn.name = "ContinueButton"
 	o_btn.text = "Continue"
-	o_btn.position = Vector2(250, 142)
-	o_btn.size = Vector2(260, 56)
+	o_btn.position = Vector2(260, 214)
+	o_btn.size = Vector2(300, 56)
 	o_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(o_btn, "coral", 30, 16)
+	UIStyle.style_button(o_btn, "coral", 26, 14)
 	o_btn.pressed.connect(func():
 		o_btn.disabled = true
 		_on_end_day_button_pressed()
@@ -1508,6 +1645,7 @@ func set_audio_muted(muted: bool) -> void:
 	SaveManager.set_audio_muted(muted)
 	if is_instance_valid(_vol_slider):
 		_vol_slider.set_value_no_signal(0.0 if muted else SaveManager.get_master_volume())
+	_refresh_audio_readouts()
 
 func set_master_volume(linear: float) -> void:
 	SaveManager.set_master_volume(linear)
@@ -1517,14 +1655,69 @@ func set_master_volume(linear: float) -> void:
 		var tex_on = load("res://sprites/icons/speaker.png")
 		var tex_off = load("res://sprites/icons/speaker-off.png")
 		_mute_btn.icon = tex_off if is_muted else tex_on
+	_refresh_audio_readouts()
+
+func _refresh_audio_readouts() -> void:
+	if is_instance_valid(_meow_val_label):
+		var freq: int = int(round(SaveManager.get_meow_freq()))
+		_meow_val_label.text = "Off" if freq <= 0 else ("%d / 10" % freq)
+	if is_instance_valid(_vol_val_label):
+		var muted := SaveManager.is_audio_muted()
+		var pct: int = int(round(SaveManager.get_master_volume() * 100.0))
+		_vol_val_label.text = "Muted" if (muted or pct <= 0) else ("%d%%" % pct)
+	if is_instance_valid(_mute_btn):
+		var muted := SaveManager.is_audio_muted()
+		UIStyle.style_button(_mute_btn, "coral" if muted else "icon_cream", 0, 12)
+		_mute_btn.add_theme_color_override("icon_normal_color", Color.WHITE if muted else UIStyle.WOOD_DARK)
+		_mute_btn.add_theme_color_override("icon_hover_color", Color.WHITE if muted else UIStyle.WOOD_BORDER)
+		_mute_btn.add_theme_color_override("icon_pressed_color", Color.WHITE if muted else UIStyle.NOISE_COLOR)
+
+func _load_speed_mode() -> String:
+	if not _saved_speed_mode.is_empty():
+		return _saved_speed_mode
+	var cfg := ConfigFile.new()
+	if cfg.load(SPEED_PREF_PATH) == OK:
+		var v := str(cfg.get_value("gameplay", "speed_mode", "1x"))
+		if v in ["1x", "2x", "fast"]:
+			_saved_speed_mode = v
+			return _saved_speed_mode
+	_saved_speed_mode = "1x"
+	return _saved_speed_mode
+
+func _apply_speed_mode(mode: String, persist: bool = true) -> void:
+	var norm: String = mode if (mode in ["1x", "2x", "fast"]) else "1x"
+	_saved_speed_mode = norm
+	var mult := 1.0
+	if norm == "2x":
+		mult = 0.5
+	elif norm == "fast":
+		mult = 0.2
+	# Respect external test overrides (e.g. score_animation_delay = 0.05) on initial load
+	if persist or is_equal_approx(score_animation_delay, BASE_SCORE_ANIMATION_DELAY):
+		score_animation_delay = BASE_SCORE_ANIMATION_DELAY * mult
+	teleport_duration = BASE_TELEPORT_DURATION * mult
+	_extra_cat_delay = BASE_EXTRA_CAT_DELAY * mult
+	_link_travel_duration = BASE_LINK_TRAVEL_DURATION * mult
+	for k in _speed_buttons.keys():
+		var btn: Button = _speed_buttons[k]
+		if not is_instance_valid(btn):
+			continue
+		var active := (str(k) == norm)
+		UIStyle.style_button(btn, "amber" if active else "cream", 20, 12)
+	if persist:
+		var cfg := ConfigFile.new()
+		cfg.set_value("gameplay", "speed_mode", norm)
+		cfg.save(SPEED_PREF_PATH)
 
 func _reset_run_control_confirmations() -> void:
 	_restart_armed = false
 	_exit_armed = false
 	if is_instance_valid(_restart_btn):
 		_restart_btn.text = "Restart Run"
+		UIStyle.style_button(_restart_btn, "amber", 24, 14)
 	if is_instance_valid(_exit_scenarios_btn):
 		_exit_scenarios_btn.text = "Back to Scenarios"
+		UIStyle.style_button(_exit_scenarios_btn, "coral", 24, 14)
 
 func _setup_house_background() -> void:
 	var saved_hex: String = SaveManager.get_wall_color()
@@ -1620,53 +1813,167 @@ func _flush_wall_color_to_backend() -> void:
 	if has_node("/root/SaveManager") and SaveManager.has_method("sync_wall_color_to_backend"):
 		SaveManager.sync_wall_color_to_backend()
 
+func _set_settings_wheel_open(open: bool) -> void:
+	var settings_panel: Control = get_node_or_null("Settings")
+	if settings_panel == null:
+		return
+	var target_w: float = 1260.0 if open else 920.0
+	var target_x: float = (1920.0 - target_w) * 0.5
+	settings_panel.position = Vector2(target_x, 148.0)
+	settings_panel.size = Vector2(target_w, 784.0)
+	if is_instance_valid(_settings_close_x):
+		_settings_close_x.position = Vector2(target_w - 74.0, 22.0)
+	if is_instance_valid(_settings_header_divider):
+		_settings_header_divider.size.x = target_w - 64.0
+	if is_instance_valid(_settings_footer_divider):
+		_settings_footer_divider.size.x = target_w - 64.0
+	var ctrl_hint = settings_panel.get_node_or_null("ControlsHint")
+	if ctrl_hint is Label:
+		ctrl_hint.size.x = target_w - 64.0
+	var footer_w: float = target_w - 64.0
+	var gap: float = 18.0
+	var btn_w: float = (footer_w - gap * 2.0) / 3.0
+	if is_instance_valid(_restart_btn):
+		_restart_btn.position = Vector2(32.0, 672.0)
+		_restart_btn.size = Vector2(btn_w, 66.0)
+	if is_instance_valid(_exit_scenarios_btn):
+		_exit_scenarios_btn.position = Vector2(32.0 + btn_w + gap, 672.0)
+		_exit_scenarios_btn.size = Vector2(btn_w, 66.0)
+	var exit_btn: Button = settings_panel.get_node_or_null("ExitSettings")
+	if exit_btn:
+		exit_btn.position = Vector2(32.0 + (btn_w + gap) * 2.0, 672.0)
+		exit_btn.size = Vector2(btn_w, 66.0)
+	if is_instance_valid(_wall_color_wheel_btn):
+		_wall_color_wheel_btn.text = "Hide Wheel" if open else "Color Wheel"
+	if is_instance_valid(_wall_color_wheel_panel):
+		# Embedded cleanly inside the expanded right section of the centered Settings modal (zero HUD collision!)
+		_wall_color_wheel_panel.position = Vector2(target_x + 904.0, 148.0 + 110.0)
+		_wall_color_wheel_panel.size = Vector2(328.0, 474.0)
+		_wall_color_wheel_panel.visible = open
+	if not open:
+		_flush_wall_color_to_backend()
+
+func _refresh_settings_subtitle() -> void:
+	if not is_instance_valid(_settings_subtitle):
+		return
+	var scen_id: int = run_stats.scenario if run_stats != null else 0
+	var scen_name: String = str(GameConstants.SCENARIO_NAMES.get(scen_id, "Cat House"))
+	var scen_diff: String = str(GameConstants.SCENARIO_DIFFICULTY.get(scen_id, ""))
+	var diff_part := (" (%s)" % scen_diff) if not scen_diff.is_empty() else ""
+	_settings_subtitle.text = "%s%s  ·  Day %d / %d" % [scen_name, diff_part, max(1, day), GameConstants.MAX_DAYS]
+
+func _on_settings_visibility_changed() -> void:
+	var settings_panel: Control = get_node_or_null("Settings")
+	if settings_panel == null:
+		return
+	var is_open: bool = settings_panel.visible
+	if is_instance_valid(_settings_scrim):
+		_settings_scrim.visible = is_open
+	UIStyle.set_modal_active(settings_panel, is_open)
+	if is_open:
+		CatInHouseScript.dismiss_all_pinned_tooltips()
+		_refresh_settings_subtitle()
+		_refresh_audio_readouts()
+	else:
+		_set_settings_wheel_open(false)
+		if is_instance_valid(_wall_color_wheel_btn):
+			_wall_color_wheel_btn.set_pressed_no_signal(false)
+
 func _setup_settings_controls() -> void:
 	var settings_panel: Control = get_node_or_null("Settings")
 	if settings_panel == null:
 		return
-	settings_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 14, 0, 0))
-	settings_panel.position = Vector2(520.0, 178.0)
-	settings_panel.size = Vector2(880.0, 724.0)
 
+	# Full-viewport modal scrim blocking click-through and background cat hover leaks
+	_settings_scrim = UIStyle.make_modal_scrim(_on_exit_settings_pressed, Vector2(1920, 1080))
+	_settings_scrim.name = "SettingsScrim"
+	_settings_scrim.visible = false
+	_settings_scrim.z_index = UIStyle.Z_MODAL - 1
+	add_child(_settings_scrim)
+
+	settings_panel.z_index = UIStyle.Z_MODAL
+	UIStyle.apply_modal_card_style(settings_panel, 22, 0, 0)
+	settings_panel.position = Vector2(500.0, 148.0)
+	settings_panel.size = Vector2(920.0, 784.0)
+	if not settings_panel.visibility_changed.is_connected(_on_settings_visibility_changed):
+		settings_panel.visibility_changed.connect(_on_settings_visibility_changed)
+
+	# Header: Title + Scenario Subtitle + standardized top-right "×" Close button
 	var title_lbl = settings_panel.get_node_or_null("Label")
 	if title_lbl is Label:
-		title_lbl.position = Vector2(24, 14)
-		title_lbl.size = Vector2(832, 66)
+		title_lbl.position = Vector2(34, 12)
+		title_lbl.size = Vector2(640, 44)
+		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title_lbl.add_theme_font_size_override("font_size", 34)
+		title_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 
-	var divider = ColorRect.new()
-	divider.position = Vector2(36, 86)
-	divider.size = Vector2(808, 3)
-	divider.color = Color(0.48, 0.29, 0.16, 0.28)
-	settings_panel.add_child(divider)
+	_settings_subtitle = Label.new()
+	_settings_subtitle.name = "SettingsSubtitle"
+	_settings_subtitle.position = Vector2(36, 62)
+	_settings_subtitle.size = Vector2(760, 26)
+	_settings_subtitle.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_settings_subtitle.add_theme_font_size_override("font_size", 17)
+	var body_font := UIStyle.get_body_font()
+	if body_font != null:
+		_settings_subtitle.add_theme_font_override("font", body_font)
+	settings_panel.add_child(_settings_subtitle)
+	_refresh_settings_subtitle()
+
+	_settings_close_x = UIStyle.make_close_button(_on_exit_settings_pressed, 46, "Close (Esc)")
+	_settings_close_x.position = Vector2(920.0 - 74.0, 22.0)
+	settings_panel.add_child(_settings_close_x)
+
+	_settings_header_divider = UIStyle.make_divider(856.0, 2.0)
+	_settings_header_divider.position = Vector2(32, 94)
+	settings_panel.add_child(_settings_header_divider)
+
+	# --- Audio & Animation Speed Well ---
+	var audio_well = Panel.new()
+	audio_well.name = "AudioSpeedWell"
+	audio_well.position = Vector2(32, 110)
+	audio_well.size = Vector2(856, 192)
+	audio_well.add_theme_stylebox_override("panel", UIStyle.make_well_style(16, 0, 0))
+	settings_panel.add_child(audio_well)
+	settings_panel.move_child(audio_well, 0)
 
 	# Restore persisted Meow Frequency immediately so it doesn't reset each day
 	var saved_freq: float = SaveManager.get_meow_freq()
 	var meow_lbl = settings_panel.get_node_or_null("Label2")
 	if meow_lbl is Label:
-		meow_lbl.position = Vector2(52, 100)
-		meow_lbl.size = Vector2(368, 48)
-		meow_lbl.add_theme_font_size_override("font_size", 32)
+		meow_lbl.position = Vector2(52, 126)
+		meow_lbl.size = Vector2(246, 40)
+		meow_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+		meow_lbl.add_theme_font_size_override("font_size", 23)
 	var meow_slider = settings_panel.get_node_or_null("MeowFreq")
 	if meow_slider is HSlider:
-		meow_slider.position = Vector2(468, 108)
-		meow_slider.size = Vector2(360, 34)
+		meow_slider.position = Vector2(310, 132)
+		meow_slider.size = Vector2(376, 30)
 		meow_slider.set_value_no_signal(saved_freq)
 	if has_node("MeowPlayer"):
 		$MeowPlayer.meow_delay = SaveManager.get_meow_delay(saved_freq)
 
-	var exit_btn: Button = settings_panel.get_node_or_null("ExitSettings")
-	if exit_btn:
-		UIStyle.style_button(exit_btn, "green", 30, 16)
-		exit_btn.position = Vector2(668, 642)
-		exit_btn.size = Vector2(160, 58)
+	var meow_badge = Panel.new()
+	meow_badge.position = Vector2(702, 127)
+	meow_badge.size = Vector2(106, 38)
+	meow_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_SUBTLE, 10, 2, 0, 0, 0))
+	settings_panel.add_child(meow_badge)
+	_meow_val_label = Label.new()
+	_meow_val_label.name = "MeowValueLabel"
+	_meow_val_label.position = Vector2(0, 0)
+	_meow_val_label.size = Vector2(106, 38)
+	_meow_val_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_meow_val_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_meow_val_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_meow_val_label.add_theme_font_size_override("font_size", 18)
+	meow_badge.add_child(_meow_val_label)
 
 	var vol_label = Label.new()
 	vol_label.text = "Master Volume"
-	vol_label.position = Vector2(52, 160)
-	vol_label.size = Vector2(368, 48)
+	vol_label.position = Vector2(52, 184)
+	vol_label.size = Vector2(246, 40)
 	vol_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	vol_label.add_theme_color_override("font_color", UIStyle.INK_DARK)
-	vol_label.add_theme_font_size_override("font_size", 32)
+	vol_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	vol_label.add_theme_font_size_override("font_size", 23)
 	settings_panel.add_child(vol_label)
 
 	_vol_slider = HSlider.new()
@@ -1675,86 +1982,130 @@ func _setup_settings_controls() -> void:
 	_vol_slider.max_value = 1.0
 	_vol_slider.step = 0.05
 	_vol_slider.value = 0.0 if SaveManager.is_audio_muted() else SaveManager.get_master_volume()
-	_vol_slider.position = Vector2(468, 170)
-	_vol_slider.size = Vector2(284, 32)
+	_vol_slider.position = Vector2(310, 190)
+	_vol_slider.size = Vector2(376, 30)
 	_vol_slider.value_changed.connect(set_master_volume)
 	settings_panel.add_child(_vol_slider)
+
+	var vol_badge = Panel.new()
+	vol_badge.position = Vector2(702, 185)
+	vol_badge.size = Vector2(98, 38)
+	vol_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_SUBTLE, 10, 2, 0, 0, 0))
+	settings_panel.add_child(vol_badge)
+	_vol_val_label = Label.new()
+	_vol_val_label.name = "VolumeValueLabel"
+	_vol_val_label.position = Vector2(0, 0)
+	_vol_val_label.size = Vector2(98, 38)
+	_vol_val_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_vol_val_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_vol_val_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_vol_val_label.add_theme_font_size_override("font_size", 18)
+	vol_badge.add_child(_vol_val_label)
 
 	_mute_btn = Button.new()
 	_mute_btn.name = "MuteButton"
 	_mute_btn.toggle_mode = true
 	_mute_btn.button_pressed = SaveManager.is_audio_muted()
 	_mute_btn.expand_icon = true
+	_mute_btn.tooltip_text = "Mute / Unmute Audio"
+	_mute_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var tex_on = load("res://sprites/icons/speaker.png")
 	var tex_off = load("res://sprites/icons/speaker-off.png")
 	_mute_btn.icon = tex_off if _mute_btn.button_pressed else tex_on
-	UIStyle.style_button(_mute_btn, "icon_cream", 0, 12)
-	_mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
-	_mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
-	_mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
-	_mute_btn.position = Vector2(768, 158)
-	_mute_btn.size = Vector2(60, 50)
+	_mute_btn.position = Vector2(812, 181)
+	_mute_btn.size = Vector2(56, 46)
 	_mute_btn.toggled.connect(func(pressed: bool):
 		set_audio_muted(pressed)
 		_mute_btn.icon = tex_off if pressed else tex_on
 	)
 	settings_panel.add_child(_mute_btn)
 
-	# --- House Wall Color Section (20 curated presets + live Color Wheel) ---
-	var wall_divider = ColorRect.new()
-	wall_divider.position = Vector2(36, 224)
-	wall_divider.size = Vector2(808, 3)
-	wall_divider.color = Color(0.48, 0.29, 0.16, 0.22)
-	settings_panel.add_child(wall_divider)
+	# Row 3: Animation Speed selector
+	var speed_label = Label.new()
+	speed_label.name = "SpeedHeading"
+	speed_label.text = "Animation Speed"
+	speed_label.position = Vector2(52, 244)
+	speed_label.size = Vector2(246, 42)
+	speed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	speed_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	speed_label.add_theme_font_size_override("font_size", 23)
+	settings_panel.add_child(speed_label)
+
+	_speed_buttons.clear()
+	var speed_specs := [
+		["1x", "1× Normal"],
+		["2x", "2× Brisk"],
+		["fast", "Fast"],
+	]
+	for si in range(speed_specs.size()):
+		var skey: String = speed_specs[si][0]
+		var stext: String = speed_specs[si][1]
+		var sbtn := Button.new()
+		sbtn.name = "SpeedButton_" + skey
+		sbtn.text = stext
+		sbtn.position = Vector2(310.0 + float(si) * 190.0, 242.0)
+		sbtn.size = Vector2(178.0, 44.0)
+		sbtn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		sbtn.pressed.connect(_apply_speed_mode.bind(skey, true))
+		settings_panel.add_child(sbtn)
+		_speed_buttons[skey] = sbtn
+
+	_refresh_audio_readouts()
+
+	# --- Embedded House Wall Color Well (20 curated presets + inline-expanded Color Wheel) ---
+	var wall_well = Panel.new()
+	wall_well.name = "WallColorWell"
+	wall_well.position = Vector2(32, 318)
+	wall_well.size = Vector2(856, 266)
+	wall_well.add_theme_stylebox_override("panel", UIStyle.make_well_style(16, 0, 0))
+	settings_panel.add_child(wall_well)
+	settings_panel.move_child(wall_well, 1)
 
 	var wall_title = Label.new()
 	wall_title.name = "WallColorHeading"
 	wall_title.text = "House Wall Color"
-	wall_title.position = Vector2(52, 238)
-	wall_title.size = Vector2(320, 44)
+	wall_title.position = Vector2(52, 334)
+	wall_title.size = Vector2(280, 38)
 	wall_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	wall_title.add_theme_color_override("font_color", UIStyle.INK_DARK)
-	wall_title.add_theme_font_size_override("font_size", 30)
+	wall_title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	wall_title.add_theme_font_size_override("font_size", 24)
 	settings_panel.add_child(wall_title)
 
 	_wall_color_preview = Panel.new()
 	_wall_color_preview.name = "WallColorPreview"
-	_wall_color_preview.position = Vector2(52, 290)
-	_wall_color_preview.size = Vector2(28, 28)
+	_wall_color_preview.position = Vector2(52, 378)
+	_wall_color_preview.size = Vector2(26, 26)
 	settings_panel.add_child(_wall_color_preview)
 
 	_wall_color_label = Label.new()
 	_wall_color_label.name = "WallColorValueLabel"
-	_wall_color_label.position = Vector2(90, 286)
-	_wall_color_label.size = Vector2(410, 34)
+	_wall_color_label.position = Vector2(88, 374)
+	_wall_color_label.size = Vector2(440, 32)
 	_wall_color_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_wall_color_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
-	_wall_color_label.add_theme_font_size_override("font_size", 22)
+	_wall_color_label.add_theme_font_size_override("font_size", 19)
 	settings_panel.add_child(_wall_color_label)
 
 	_wall_color_wheel_btn = Button.new()
 	_wall_color_wheel_btn.name = "ColorWheelButton"
 	_wall_color_wheel_btn.text = "Color Wheel"
 	_wall_color_wheel_btn.toggle_mode = true
-	_wall_color_wheel_btn.position = Vector2(516, 244)
+	_wall_color_wheel_btn.position = Vector2(552, 338)
 	_wall_color_wheel_btn.size = Vector2(194, 48)
 	_wall_color_wheel_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_wall_color_wheel_btn, "amber", 23, 14)
+	UIStyle.style_button(_wall_color_wheel_btn, "amber", 21, 14)
 	_wall_color_wheel_btn.toggled.connect(func(open: bool):
-		if is_instance_valid(_wall_color_wheel_panel):
-			_wall_color_wheel_panel.visible = open
-		if not open:
-			_flush_wall_color_to_backend()
+		_set_settings_wheel_open(open)
 	)
 	settings_panel.add_child(_wall_color_wheel_btn)
 
 	_wall_color_reset_btn = Button.new()
 	_wall_color_reset_btn.name = "WallColorResetButton"
 	_wall_color_reset_btn.text = "Reset"
-	_wall_color_reset_btn.position = Vector2(722, 244)
-	_wall_color_reset_btn.size = Vector2(106, 48)
+	_wall_color_reset_btn.position = Vector2(758, 338)
+	_wall_color_reset_btn.size = Vector2(110, 48)
 	_wall_color_reset_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_wall_color_reset_btn, "cream", 22, 14)
+	UIStyle.style_button(_wall_color_reset_btn, "cream", 20, 14)
 	_wall_color_reset_btn.pressed.connect(func():
 		_select_preset_wall_color(GameConstants.DEFAULT_WALL_COLOR)
 	)
@@ -1763,9 +2114,9 @@ func _setup_settings_controls() -> void:
 	var preset_grid = GridContainer.new()
 	preset_grid.name = "WallColorPresets"
 	preset_grid.columns = 10
-	preset_grid.position = Vector2(52, 334)
-	preset_grid.size = Vector2(776, 128)
-	preset_grid.add_theme_constant_override("h_separation", 12)
+	preset_grid.position = Vector2(52, 422)
+	preset_grid.size = Vector2(816, 142)
+	preset_grid.add_theme_constant_override("h_separation", 10)
 	preset_grid.add_theme_constant_override("v_separation", 12)
 	settings_panel.add_child(preset_grid)
 
@@ -1775,37 +2126,37 @@ func _setup_settings_controls() -> void:
 		var p_hex: String = str(preset["hex"]).to_upper()
 		var sw := Button.new()
 		sw.name = "Swatch_" + p_hex.substr(1)
-		sw.custom_minimum_size = Vector2(66, 54)
+		sw.custom_minimum_size = Vector2(72, 60)
 		sw.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		sw.tooltip_text = "%s (%s)" % [p_name, p_hex]
-		sw.add_theme_font_size_override("font_size", 26)
+		sw.add_theme_font_size_override("font_size", 24)
 		sw.pressed.connect(_select_preset_wall_color.bind(p_hex))
 		preset_grid.add_child(sw)
 		_wall_swatch_buttons[p_hex] = sw
 
-	# Floating Color Wheel popup beside Settings so the live house wall remains visible while scrubbing
+	# Embedded Custom Wall Color pane (sits cleanly INSIDE the expanded centered Settings modal — never overlaps HUD!)
 	_wall_color_wheel_panel = Panel.new()
 	_wall_color_wheel_panel.name = "WallColorWheelPanel"
 	_wall_color_wheel_panel.visible = false
-	_wall_color_wheel_panel.z_index = 1510
-	_wall_color_wheel_panel.position = Vector2(1418, 224)
-	_wall_color_wheel_panel.size = Vector2(372, 466)
-	_wall_color_wheel_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 20, 4, 14, 0, 0))
+	_wall_color_wheel_panel.z_index = UIStyle.Z_MODAL + 2
+	_wall_color_wheel_panel.position = Vector2(1234, 258)
+	_wall_color_wheel_panel.size = Vector2(328, 474)
+	_wall_color_wheel_panel.add_theme_stylebox_override("panel", UIStyle.make_well_style(16, 0, 0))
 	add_child(_wall_color_wheel_panel)
 
 	var wheel_title = Label.new()
 	wheel_title.text = "Custom Wall Color"
-	wheel_title.position = Vector2(16, 14)
-	wheel_title.size = Vector2(340, 40)
+	wheel_title.position = Vector2(12, 14)
+	wheel_title.size = Vector2(304, 34)
 	wheel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wheel_title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-	wheel_title.add_theme_font_size_override("font_size", 28)
+	wheel_title.add_theme_font_size_override("font_size", 23)
 	_wall_color_wheel_panel.add_child(wheel_title)
 
 	_wall_color_picker = ColorPicker.new()
 	_wall_color_picker.name = "WallColorPicker"
-	_wall_color_picker.position = Vector2(20, 60)
-	_wall_color_picker.size = Vector2(332, 336)
+	_wall_color_picker.position = Vector2(14, 54)
+	_wall_color_picker.size = Vector2(300, 342)
 	_wall_color_picker.picker_shape = ColorPicker.SHAPE_HSV_WHEEL
 	_wall_color_picker.edit_alpha = false
 	_wall_color_picker.sliders_visible = false
@@ -1819,10 +2170,10 @@ func _setup_settings_controls() -> void:
 	picker_theme.set_color("font_color", "Label", UIStyle.INK_DARK)
 	picker_theme.set_color("font_color", "LineEdit", UIStyle.INK_DARK)
 	picker_theme.set_color("caret_color", "LineEdit", UIStyle.WOOD_DARK)
-	picker_theme.set_color("selection_color", "LineEdit", Color("#F0A52B", 0.35))
+	picker_theme.set_color("selection_color", "LineEdit", Color(UIStyle.BTN_AMBER.r, UIStyle.BTN_AMBER.g, UIStyle.BTN_AMBER.b, 0.35))
 	var hex_box := UIStyle.make_panel_style(Color.WHITE, UIStyle.WOOD_BORDER, 8, 2, 0, 10, 4)
 	picker_theme.set_stylebox("normal", "LineEdit", hex_box)
-	picker_theme.set_stylebox("focus", "LineEdit", UIStyle.make_panel_style(Color.WHITE, UIStyle.BTN_AMBER, 8, 2, 0, 10, 4))
+	picker_theme.set_stylebox("focus", "LineEdit", UIStyle.make_panel_style(Color.WHITE, UIStyle.FOCUS_RING_LIGHT, 8, 3, 0, 10, 4))
 	_wall_color_picker.theme = picker_theme
 	_wall_color_picker.color = SaveManager.get_wall_color_obj()
 	_wall_color_picker.color_changed.connect(_on_wall_color_picker_changed)
@@ -1831,15 +2182,14 @@ func _setup_settings_controls() -> void:
 	var wheel_done = Button.new()
 	wheel_done.name = "CloseWheelButton"
 	wheel_done.text = "Done"
-	wheel_done.position = Vector2(116, 404)
-	wheel_done.size = Vector2(140, 48)
+	wheel_done.position = Vector2(94, 412)
+	wheel_done.size = Vector2(140, 46)
 	wheel_done.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(wheel_done, "green", 24, 14)
+	UIStyle.style_button(wheel_done, "green", 22, 14)
 	wheel_done.pressed.connect(func():
-		_wall_color_wheel_panel.visible = false
 		if is_instance_valid(_wall_color_wheel_btn):
 			_wall_color_wheel_btn.set_pressed_no_signal(false)
-		_flush_wall_color_to_backend()
+		_set_settings_wheel_open(false)
 	)
 	_wall_color_wheel_panel.add_child(wheel_done)
 
@@ -1849,34 +2199,34 @@ func _setup_settings_controls() -> void:
 	_wall_color_sync_timer.timeout.connect(_flush_wall_color_to_backend)
 	add_child(_wall_color_sync_timer)
 
-	var controls_divider = ColorRect.new()
-	controls_divider.position = Vector2(36, 480)
-	controls_divider.size = Vector2(808, 3)
-	controls_divider.color = Color(0.48, 0.29, 0.16, 0.22)
-	settings_panel.add_child(controls_divider)
-
+	# --- Shortcuts Hint + Balanced 3-Button Footer ---
 	var controls_label = Label.new()
 	controls_label.name = "ControlsHint"
 	controls_label.text = "Space: Next Cat  ·  Enter: End Day  ·  Esc / Right-Click: Cancel"
-	controls_label.position = Vector2(36, 496)
-	controls_label.size = Vector2(808, 36)
+	controls_label.position = Vector2(32, 602)
+	controls_label.size = Vector2(856, 32)
 	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
-	controls_label.add_theme_font_size_override("font_size", 21)
+	controls_label.add_theme_font_size_override("font_size", 19)
 	settings_panel.add_child(controls_label)
+
+	_settings_footer_divider = UIStyle.make_divider(856.0, 2.0)
+	_settings_footer_divider.position = Vector2(32, 646)
+	settings_panel.add_child(_settings_footer_divider)
 
 	_restart_btn = Button.new()
 	_restart_btn.name = "RestartRunButton"
 	_restart_btn.text = "Restart Run"
-	_restart_btn.position = Vector2(52, 548)
-	_restart_btn.size = Vector2(372, 66)
+	_restart_btn.position = Vector2(32, 672)
+	_restart_btn.size = Vector2(270, 66)
 	_restart_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_restart_btn, "amber", 28, 16)
+	UIStyle.style_button(_restart_btn, "amber", 24, 14)
 	_restart_btn.pressed.connect(func():
 		if not _restart_armed:
 			_restart_armed = true
 			_exit_armed = false
-			_restart_btn.text = "Confirm Restart?"
+			_restart_btn.text = "! Confirm Restart?"
+			UIStyle.style_button(_restart_btn, "coral", 23, 14)
 			if is_instance_valid(_exit_scenarios_btn):
 				_exit_scenarios_btn.text = "Back to Scenarios"
 		else:
@@ -1889,23 +2239,32 @@ func _setup_settings_controls() -> void:
 	_exit_scenarios_btn = Button.new()
 	_exit_scenarios_btn.name = "BackToScenariosButton"
 	_exit_scenarios_btn.text = "Back to Scenarios"
-	_exit_scenarios_btn.position = Vector2(456, 548)
-	_exit_scenarios_btn.size = Vector2(372, 66)
+	_exit_scenarios_btn.position = Vector2(320, 672)
+	_exit_scenarios_btn.size = Vector2(298, 66)
 	_exit_scenarios_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_exit_scenarios_btn, "coral", 28, 16)
+	UIStyle.style_button(_exit_scenarios_btn, "coral", 24, 14)
 	_exit_scenarios_btn.pressed.connect(func():
 		if not _exit_armed:
 			_exit_armed = true
 			_restart_armed = false
-			_exit_scenarios_btn.text = "Confirm Exit?"
+			_exit_scenarios_btn.text = "! Confirm Exit?"
 			if is_instance_valid(_restart_btn):
 				_restart_btn.text = "Restart Run"
+				UIStyle.style_button(_restart_btn, "amber", 24, 14)
 		else:
 			_reset_run_control_confirmations()
 			_on_exit_settings_pressed()
 			emit_signal("return_to_scenarios")
 	)
 	settings_panel.add_child(_exit_scenarios_btn)
+
+	var exit_btn: Button = settings_panel.get_node_or_null("ExitSettings")
+	if exit_btn:
+		exit_btn.text = "Resume"
+		exit_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		UIStyle.style_button(exit_btn, "green", 24, 14)
+		exit_btn.position = Vector2(636, 672)
+		exit_btn.size = Vector2(252, 66)
 
 func _setup_targeting_overlay() -> void:
 	_targeting_overlay = Node2D.new()
@@ -1918,32 +2277,129 @@ func _redraw_targeting_overlay() -> void:
 	if is_instance_valid(_targeting_overlay):
 		_targeting_overlay.queue_redraw()
 
+func _get_targeting_action_verb(cat: Cat) -> String:
+	if cat == null:
+		return "Target"
+	match cat.ability_type:
+		Cat.AbilityType.BOOT:
+			return "Boot"
+		Cat.AbilityType.SCORE_CAT:
+			return "Score"
+		Cat.AbilityType.BUFF_CAT:
+			return "Buff (+1 Pop)"
+		Cat.AbilityType.STAR_SWAP:
+			return "Star Swap"
+		Cat.AbilityType.COPY_CAT:
+			return "Copy"
+		Cat.AbilityType.REMOVE_CAT:
+			return "Remove"
+		Cat.AbilityType.SCORE_AND_RETURN:
+			return "Catch & Score"
+		_:
+			return "Target"
+
+func _update_targeting_banner_prompt() -> void:
+	if not is_instance_valid(_targeting_prompt) or targeting_cat == null:
+		return
+	var verb := _get_targeting_action_verb(targeting_cat)
+	if is_instance_valid(_hovered_target_sprite) and _hovered_target_sprite.is_valid_target() and _hovered_target_sprite.cat != null:
+		_targeting_prompt.text = "Click to [b][color=%s]%s[/color][/b] [b]%s[/b]" % [
+			UIStyle.CASH_HEX_ON_CREAM, verb, _hovered_target_sprite.cat.name
+		]
+	else:
+		var desc := UIStyle.remap_bbcode_for_cream(targeting_cat.ability_description.strip_edges())
+		_targeting_prompt.text = "Select a target to [b][color=%s]%s[/color][/b]  ·  %s" % [
+			UIStyle.ABILITY_HEX_ON_CREAM, verb, desc
+		]
+
+func _show_targeting_banner(cat: Cat, source_sprite: Node) -> void:
+	if is_instance_valid(_targeting_kicker):
+		_targeting_kicker.text = "ACTIVE ABILITY  ·  %s" % cat.name.to_upper()
+	if is_instance_valid(_targeting_avatar):
+		var tex: Texture2D = null
+		if is_instance_valid(source_sprite) and source_sprite.has_method("get_current_frame_texture"):
+			tex = source_sprite.get_current_frame_texture()
+		_targeting_avatar.texture = tex
+	_update_targeting_banner_prompt()
+	if is_instance_valid(_targeting_banner):
+		_targeting_banner.visible = true
+	if cancel_targeting_button:
+		cancel_targeting_button.visible = true
+
 func _setup_cancel_targeting_button() -> void:
 	$ToolTip.tooltip_delay = 0.0
-	$ToolTip.position = Vector2(240, 20)
-	$ToolTip.size = Vector2(680, 90)
-	$ToolTip._base_position = $ToolTip.position
+	$ToolTip.hide_tooltip()
+
+	# Dedicated compact HBoxContainer TargetingBanner — never overlaps CancelTargetingButton!
+	_targeting_banner = PanelContainer.new()
+	_targeting_banner.name = "TargetingBanner"
+	_targeting_banner.visible = false
+	_targeting_banner.z_index = UIStyle.Z_OVERLAY + 10
+	_targeting_banner.position = Vector2(180, 18)
+	_targeting_banner.custom_minimum_size = Vector2(1060, 82)
+	_targeting_banner.size = Vector2(1060, 82)
+	_targeting_banner.mouse_filter = Control.MOUSE_FILTER_STOP
+	_targeting_banner.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.ABILITY_ORB_BORDER, 18, 3, 10, 16, 10)
+	)
+	add_child(_targeting_banner)
+
+	var hbox := HBoxContainer.new()
+	hbox.name = "BannerRow"
+	hbox.add_theme_constant_override("separation", 16)
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	_targeting_banner.add_child(hbox)
+
+	var avatar_well := PanelContainer.new()
+	avatar_well.custom_minimum_size = Vector2(58, 58)
+	avatar_well.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	avatar_well.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_panel_style(UIStyle.ABILITY_ORB_BG, UIStyle.ABILITY_ORB_BORDER, 12, 2, 0, 4, 4)
+	)
+	hbox.add_child(avatar_well)
+
+	_targeting_avatar = TextureRect.new()
+	_targeting_avatar.name = "CasterAvatar"
+	_targeting_avatar.custom_minimum_size = Vector2(46, 46)
+	_targeting_avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_targeting_avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	avatar_well.add_child(_targeting_avatar)
+
+	var copy_box := VBoxContainer.new()
+	copy_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	copy_box.add_theme_constant_override("separation", 2)
+	hbox.add_child(copy_box)
+
+	_targeting_kicker = Label.new()
+	_targeting_kicker.name = "TargetingKicker"
+	_targeting_kicker.text = "ACTIVE ABILITY"
+	_targeting_kicker.add_theme_color_override("font_color", UIStyle.ABILITY_COLOR_ON_CREAM)
+	_targeting_kicker.add_theme_font_size_override("font_size", 14)
+	copy_box.add_child(_targeting_kicker)
+
+	_targeting_prompt = RichTextLabel.new()
+	_targeting_prompt.name = "TargetingPrompt"
+	_targeting_prompt.bbcode_enabled = true
+	_targeting_prompt.fit_content = true
+	_targeting_prompt.scroll_active = false
+	_targeting_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_targeting_prompt.add_theme_color_override("default_color", UIStyle.INK_DARK)
+	UIStyle.apply_rich_text_fonts(_targeting_prompt, 20, 21)
+	copy_box.add_child(_targeting_prompt)
 
 	cancel_targeting_button = Button.new()
 	cancel_targeting_button.name = "CancelTargetingButton"
-	cancel_targeting_button.text = "Cancel"
+	cancel_targeting_button.text = "Cancel (Esc)"
 	cancel_targeting_button.visible = false
-	cancel_targeting_button.z_index = 1001
-	cancel_targeting_button.position = Vector2(960, 24)
-	cancel_targeting_button.size = Vector2(210, 68)
-	cancel_targeting_button.add_theme_font_size_override("font_size", 34)
-	var btn_style = StyleBoxFlat.new()
-	btn_style.bg_color = Color(0.75, 0.18, 0.22, 0.92)
-	btn_style.set_corner_radius_all(12)
-	btn_style.border_color = Color(1, 1, 1, 0.85)
-	btn_style.set_border_width_all(3)
-	cancel_targeting_button.add_theme_stylebox_override("normal", btn_style)
-	var hover_style = btn_style.duplicate()
-	hover_style.bg_color = Color(0.88, 0.22, 0.26, 0.98)
-	cancel_targeting_button.add_theme_stylebox_override("hover", hover_style)
-	cancel_targeting_button.add_theme_color_override("font_color", Color.WHITE)
+	cancel_targeting_button.custom_minimum_size = Vector2(190, 54)
+	cancel_targeting_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cancel_targeting_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(cancel_targeting_button, "coral", 22, 14)
 	cancel_targeting_button.pressed.connect(cancel_targeting)
-	add_child(cancel_targeting_button)
+	hbox.add_child(cancel_targeting_button)
 
 func _is_valid_ability_target(source_cat: Cat, candidate: Cat) -> bool:
 	if source_cat.ability_type == Cat.AbilityType.STAR_SWAP:
@@ -1981,9 +2437,11 @@ func _on_cat_hover_changed(cat_object: Node, is_hovered: bool) -> void:
 	if is_hovered:
 		if targeting_ability and is_instance_valid(cat_object) and cat_object.is_valid_target():
 			_hovered_target_sprite = cat_object
+			_update_targeting_banner_prompt()
 			_redraw_targeting_overlay()
 	elif _hovered_target_sprite == cat_object:
 		_hovered_target_sprite = null
+		_update_targeting_banner_prompt()
 		_redraw_targeting_overlay()
 
 func cancel_targeting() -> void:
@@ -1996,6 +2454,8 @@ func cancel_targeting() -> void:
 	targeting_ability = false
 	_hovered_target_sprite = null
 	_clear_target_highlights()
+	if is_instance_valid(_targeting_banner):
+		_targeting_banner.visible = false
 	if cancel_targeting_button:
 		cancel_targeting_button.visible = false
 	$ToolTip.hide_tooltip()
@@ -2163,6 +2623,9 @@ func _draw_targeting_overlay() -> void:
 	var p3 = tip - n * head_len - perp * head_half_w
 	_targeting_overlay.draw_colored_polygon(PackedVector2Array([p1 + n * 3.0, p2 - n * 2.0 + perp * 3.0, p3 - n * 2.0 - perp * 3.0]), glow_color)
 	_targeting_overlay.draw_colored_polygon(PackedVector2Array([p1, p2, p3]), core_color)
+	if snapped:
+		_targeting_overlay.draw_arc(target_pos, 34.0, 0.0, TAU, 32, glow_color, 6.0, true)
+		_targeting_overlay.draw_arc(target_pos, 34.0, 0.0, TAU, 32, core_color, 2.5, true)
 
 func _highlight_synergies_for(source_cat: Cat) -> void:
 	for sprite in cat_sprites:
@@ -2419,7 +2882,7 @@ func _on_view_shop_button_pressed() -> void:
 	view_shop()
 
 func _on_view_shop_closed() -> void:
-	$UI.visible = _ui_was_visible_before_shop and not day_over
+	$UI.visible = _ui_was_visible_before_shop
 		
 func _on_door_button_pressed() -> void:
 	var kicked_name: String = next_cat.name if next_cat != null else ""
@@ -2441,8 +2904,7 @@ func _on_view_deck_button_pressed() -> void:
 	view_deck(false)
 
 func _on_view_deck_picked_cat(cat: Cat) -> void:
-	if not day_over:
-		$UI.show()
+	$UI.show()
 	print("_on_view_deck_picked_cat")
 	var fetch_cat = _fetching_source_cat
 	var fetch_sprite = _fetching_source_sprite
@@ -2485,19 +2947,20 @@ func _on_next_cat_button_pressed() -> void:
 func _on_settings_button_pressed() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	_reset_run_control_confirmations()
+	_refresh_settings_subtitle()
+	_refresh_audio_readouts()
 	$Settings.show()
 
 
 func _on_exit_settings_pressed() -> void:
 	_reset_run_control_confirmations()
-	if is_instance_valid(_wall_color_wheel_panel):
-		_wall_color_wheel_panel.visible = false
 	if is_instance_valid(_wall_color_wheel_btn):
 		_wall_color_wheel_btn.set_pressed_no_signal(false)
-	_flush_wall_color_to_backend()
+	_set_settings_wheel_open(false)
 	$Settings.hide()
 
 
 func _on_meow_freq_value_changed(value: float) -> void:
 	SaveManager.set_meow_freq(value)
 	$MeowPlayer.meow_delay = SaveManager.get_meow_delay(value)
+	_refresh_audio_readouts()

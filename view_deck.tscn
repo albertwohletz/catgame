@@ -1,29 +1,17 @@
-[gd_scene load_steps=5 format=3 uid="uid://cmym41b1xe306"]
+[gd_scene load_steps=3 format=3 uid="uid://cmym41b1xe306"]
 
 [ext_resource type="Script" uid="uid://ca1hdt5qbaxdg" path="res://view_deck.gd" id="1_qaewq"]
 [ext_resource type="PackedScene" uid="uid://5dp6jyn5hd4q" path="res://cat_in_house.tscn" id="2_vyqdu"]
-[ext_resource type="Texture2D" uid="uid://dn0mdnngevhy4" path="res://sprites/grass.jpg" id="3_t6kkm"]
-[ext_resource type="Texture2D" uid="uid://ck04udr84o2et" path="res://sprites/cartoon_house.png" id="7_alk7n"]
 
 [node name="ViewDeck" type="Node2D"]
 script = ExtResource("1_qaewq")
 cat_in_house = ExtResource("2_vyqdu")
 
-[node name="TextureRect" type="TextureRect" parent="."]
-offset_right = 1928.0
-offset_bottom = 1080.0
-texture = ExtResource("3_t6kkm")
-
 [node name="BackdropDim" type="ColorRect" parent="."]
-offset_right = 1928.0
+offset_right = 1920.0
 offset_bottom = 1080.0
-mouse_filter = 2
-color = Color(0.11, 0.08, 0.05, 0.34)
-
-[node name="CartoonHouse" type="Sprite2D" parent="."]
-position = Vector2(1660, 560)
-scale = Vector2(1.22, 1.35)
-texture = ExtResource("7_alk7n")
+mouse_filter = 0
+color = Color(0.094, 0.055, 0.031, 0.62)
 
 [node name="HeaderPanel" type="Panel" parent="."]
 offset_left = 36.0
@@ -33,23 +21,22 @@ offset_bottom = 102.0
 
 [node name="TitleLabel" type="Label" parent="HeaderPanel"]
 layout_mode = 0
-offset_left = 26.0
+offset_left = 24.0
 offset_top = 10.0
-offset_right = 920.0
+offset_right = 680.0
 offset_bottom = 68.0
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 34
 text = "Cats Outside"
 vertical_alignment = 1
 
 [node name="SubtitleLabel" type="Label" parent="HeaderPanel"]
 layout_mode = 0
-offset_left = 930.0
-offset_top = 14.0
-offset_right = 1822.0
-offset_bottom = 64.0
-theme_override_font_sizes/font_size = 22
-text = "Sorted: ★ Star → Active → Cost  ·  Hover any cat for abilities"
-horizontal_alignment = 2
+offset_left = 688.0
+offset_top = 16.0
+offset_right = 1430.0
+offset_bottom = 62.0
+theme_override_font_sizes/font_size = 18
+text = "Click outside or Esc to close"
 vertical_alignment = 1
 
 [node name="DeckCard" type="Panel" parent="."]
@@ -61,7 +48,7 @@ offset_bottom = 1044.0
 [node name="DeckScroll" type="ScrollContainer" parent="DeckCard"]
 layout_mode = 0
 offset_left = 14.0
-offset_top = 14.0
+offset_top = 68.0
 offset_right = 1378.0
 offset_bottom = 912.0
 horizontal_scroll_mode = 0
@@ -69,37 +56,38 @@ horizontal_scroll_mode = 0
 [node name="DeckMargin" type="MarginContainer" parent="DeckCard/DeckScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 18
 
 [node name="DeckGrid" type="GridContainer" parent="DeckCard/DeckScroll/DeckMargin"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/h_separation = 16
-theme_override_constants/v_separation = 16
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 14
 columns = 6
 
 [node name="EmptyLabel" type="Label" parent="DeckCard"]
 visible = false
 layout_mode = 0
 offset_left = 40.0
-offset_top = 380.0
+offset_top = 410.0
 offset_right = 1352.0
-offset_bottom = 470.0
-theme_override_font_sizes/font_size = 34
+offset_bottom = 500.0
+theme_override_font_sizes/font_size = 30
 text = "No cats here right now!"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Exit" type="Button" parent="."]
-offset_left = 1468.0
+offset_left = 1452.0
 offset_top = 936.0
-offset_right = 1880.0
+offset_right = 1884.0
 offset_bottom = 1032.0
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 36
 text = "← Back"
 
+[connection signal="gui_input" from="BackdropDim" to="." method="_on_backdrop_gui_input"]
 [connection signal="pressed" from="Exit" to="." method="_on_exit_pressed"]

@@ -808,95 +808,16 @@ func remove_button_styling():
 static func _ensure_pill_styles() -> void:
 	if _sb_pop_pos != null:
 		return
-	_sb_pop_pos = StyleBoxFlat.new()
-	_sb_pop_pos.bg_color = Color("#FDE493")
-	_sb_pop_pos.border_color = Color("#8C5B15")
-	_sb_pop_pos.set_border_width_all(2)
-	_sb_pop_pos.set_corner_radius_all(11)
-	_sb_pop_pos.shadow_color = Color(0.11, 0.067, 0.039, 0.28)
-	_sb_pop_pos.shadow_size = 3
-	_sb_pop_pos.shadow_offset = Vector2(0, 2)
-
-	_sb_pop_neg = StyleBoxFlat.new()
-	_sb_pop_neg.bg_color = Color("#FCD6C2")
-	_sb_pop_neg.border_color = Color("#A83824")
-	_sb_pop_neg.set_border_width_all(2)
-	_sb_pop_neg.set_corner_radius_all(11)
-	_sb_pop_neg.shadow_color = Color(0.11, 0.067, 0.039, 0.28)
-	_sb_pop_neg.shadow_size = 3
-	_sb_pop_neg.shadow_offset = Vector2(0, 2)
-
-	_sb_cash_pos = StyleBoxFlat.new()
-	_sb_cash_pos.bg_color = Color("#C2F0D3")
-	_sb_cash_pos.border_color = Color("#1D7340")
-	_sb_cash_pos.set_border_width_all(2)
-	_sb_cash_pos.set_corner_radius_all(11)
-	_sb_cash_pos.shadow_color = Color(0.11, 0.067, 0.039, 0.28)
-	_sb_cash_pos.shadow_size = 3
-	_sb_cash_pos.shadow_offset = Vector2(0, 2)
-
-	_sb_cash_neg = StyleBoxFlat.new()
-	_sb_cash_neg.bg_color = Color("#FACDCD")
-	_sb_cash_neg.border_color = Color("#A82424")
-	_sb_cash_neg.set_border_width_all(2)
-	_sb_cash_neg.set_corner_radius_all(11)
-	_sb_cash_neg.shadow_color = Color(0.11, 0.067, 0.039, 0.28)
-	_sb_cash_neg.shadow_size = 3
-	_sb_cash_neg.shadow_offset = Vector2(0, 2)
-
-	_sb_pop_flash = StyleBoxFlat.new()
-	_sb_pop_flash.bg_color = Color("#FFF49E")
-	_sb_pop_flash.border_color = Color("#FFFBE0")
-	_sb_pop_flash.set_border_width_all(3)
-	_sb_pop_flash.set_corner_radius_all(11)
-	_sb_pop_flash.shadow_color = Color("#FFD43B", 0.95)
-	_sb_pop_flash.shadow_size = 11
-	_sb_pop_flash.shadow_offset = Vector2.ZERO
-
-	_sb_cash_flash = StyleBoxFlat.new()
-	_sb_cash_flash.bg_color = Color("#7FFFB0")
-	_sb_cash_flash.border_color = Color("#EBFFF2")
-	_sb_cash_flash.set_border_width_all(3)
-	_sb_cash_flash.set_corner_radius_all(11)
-	_sb_cash_flash.shadow_color = Color("#2ECC71", 0.95)
-	_sb_cash_flash.shadow_size = 11
-	_sb_cash_flash.shadow_offset = Vector2.ZERO
-
-	_sb_neg_flash = StyleBoxFlat.new()
-	_sb_neg_flash.bg_color = Color("#FF8080")
-	_sb_neg_flash.border_color = Color("#FFE8E8")
-	_sb_neg_flash.set_border_width_all(3)
-	_sb_neg_flash.set_corner_radius_all(11)
-	_sb_neg_flash.shadow_color = Color("#EF4444", 0.95)
-	_sb_neg_flash.shadow_size = 11
-	_sb_neg_flash.shadow_offset = Vector2.ZERO
-
-	_sb_ability_orb = StyleBoxFlat.new()
-	_sb_ability_orb.bg_color = Color("#163547")
-	_sb_ability_orb.border_color = Color("#22D3EE")
-	_sb_ability_orb.set_border_width_all(3)
-	_sb_ability_orb.set_corner_radius_all(18)
-	_sb_ability_orb.shadow_color = Color("#22D3EE", 0.72)
-	_sb_ability_orb.shadow_size = 6
-	_sb_ability_orb.shadow_offset = Vector2(0, 1)
-
-	_sb_noise_red = StyleBoxFlat.new()
-	_sb_noise_red.bg_color = Color("#D93838")
-	_sb_noise_red.border_color = Color("#FFFBF0")
-	_sb_noise_red.set_border_width_all(2)
-	_sb_noise_red.set_corner_radius_all(16)
-	_sb_noise_red.shadow_color = Color(0, 0, 0, 0.28)
-	_sb_noise_red.shadow_size = 3
-	_sb_noise_red.shadow_offset = Vector2(0, 2)
-
-	_sb_noise_green = StyleBoxFlat.new()
-	_sb_noise_green.bg_color = Color("#1E9E52")
-	_sb_noise_green.border_color = Color("#FFFBF0")
-	_sb_noise_green.set_border_width_all(2)
-	_sb_noise_green.set_corner_radius_all(16)
-	_sb_noise_green.shadow_color = Color(0, 0, 0, 0.28)
-	_sb_noise_green.shadow_size = 3
-	_sb_noise_green.shadow_offset = Vector2(0, 2)
+	_sb_pop_pos = UIStyle.make_resource_pill_style("pop")
+	_sb_pop_neg = UIStyle.make_resource_pill_style("pop_neg")
+	_sb_cash_pos = UIStyle.make_resource_pill_style("cash")
+	_sb_cash_neg = UIStyle.make_resource_pill_style("cash_neg")
+	_sb_pop_flash = UIStyle.make_resource_pill_style("pop_flash")
+	_sb_cash_flash = UIStyle.make_resource_pill_style("cash_flash")
+	_sb_neg_flash = UIStyle.make_resource_pill_style("neg_flash")
+	_sb_ability_orb = UIStyle.make_resource_pill_style("ability_orb")
+	_sb_noise_red = UIStyle.make_resource_pill_style("noise")
+	_sb_noise_green = UIStyle.make_resource_pill_style("quiet")
 
 static func _strip_cash_prefix(raw: String) -> String:
 	var s = raw.strip_edges()
@@ -923,7 +844,7 @@ func _apply_split_pills_visuals() -> void:
 		if not pop_is_zero and not _pop_pill_flashing:
 			_pop_pill.add_theme_stylebox_override("panel", _sb_pop_neg if pop_is_neg else _sb_pop_pos)
 	if not pop_is_zero:
-		$PopularityLabel.add_theme_color_override("font_color", Color("#B51B1B") if pop_is_neg else Color("#7A4800"))
+		$PopularityLabel.add_theme_color_override("font_color", UIStyle.NOISE_NEG_INK if pop_is_neg else UIStyle.POP_PILL_INK)
 		var pop_sz: int = 18 if pop_txt.length() >= 3 else 21
 		$PopularityLabel.add_theme_font_size_override("font_size", pop_sz)
 
@@ -938,7 +859,7 @@ func _apply_split_pills_visuals() -> void:
 		if not cash_is_zero and not _cash_pill_flashing:
 			_cash_pill.add_theme_stylebox_override("panel", _sb_cash_neg if cash_is_neg else _sb_cash_pos)
 	if not cash_is_zero:
-		$CashLabel.add_theme_color_override("font_color", Color("#B51B1B") if cash_is_neg else Color("#0F6630"))
+		$CashLabel.add_theme_color_override("font_color", UIStyle.NOISE_NEG_INK if cash_is_neg else UIStyle.CASH_PILL_INK)
 		var cash_sz: int = 16 if cash_txt.length() >= 4 else (18 if cash_txt.length() == 3 else 20)
 		$CashLabel.add_theme_font_size_override("font_size", cash_sz)
 
@@ -1174,10 +1095,19 @@ func _ready():
 	$ScoreCat.visible = false
 	$AbilityInUseRect.visible = false
 
+	$PopularityLabel.z_index = 31
+	$CashLabel.z_index = 31
+	$AbilityIcon.z_index = 31
+	$NoiseIcon.z_index = 31
+	$NoiseIcon2.z_index = 31
+	$StarIcon.z_index = 31
+	$ScorePopLabel.z_index = 31
+	$ScoreCashLabel.z_index = 31
+
 	_pop_pill = Panel.new()
 	_pop_pill.name = "PopPill"
 	_pop_pill.visible = false
-	_pop_pill.z_index = 998
+	_pop_pill.z_index = 30
 	_pop_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pop_pill.position = Vector2(-19, 47)
 	_pop_pill.size = Vector2(58, 32)
@@ -1187,7 +1117,7 @@ func _ready():
 	_cash_pill = Panel.new()
 	_cash_pill.name = "CashPill"
 	_cash_pill.visible = false
-	_cash_pill.z_index = 998
+	_cash_pill.z_index = 30
 	_cash_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cash_pill.position = Vector2(-19, 83)
 	_cash_pill.size = Vector2(58, 32)
@@ -1197,7 +1127,7 @@ func _ready():
 	_ability_badge = Panel.new()
 	_ability_badge.name = "AbilityBadge"
 	_ability_badge.visible = false
-	_ability_badge.z_index = 998
+	_ability_badge.z_index = 30
 	_ability_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ability_badge.position = $AbilityIcon.position - Vector2(18, 18)
 	_ability_badge.size = Vector2(36, 36)
@@ -1207,7 +1137,7 @@ func _ready():
 	_noise_badge = Panel.new()
 	_noise_badge.name = "NoiseBadge"
 	_noise_badge.visible = false
-	_noise_badge.z_index = 998
+	_noise_badge.z_index = 30
 	_noise_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_noise_badge.position = $NoiseIcon.position - Vector2(16, 16)
 	_noise_badge.size = Vector2(32, 32)
@@ -1217,7 +1147,7 @@ func _ready():
 	_noise_count_label = Label.new()
 	_noise_count_label.name = "NoiseCountLabel"
 	_noise_count_label.visible = false
-	_noise_count_label.z_index = 1000
+	_noise_count_label.z_index = 32
 	_noise_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_noise_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_noise_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1574,7 +1504,12 @@ func toggle_tap_tooltip() -> void:
 	else:
 		pin_tap_tooltip()
 
+func _is_blocked_by_modal() -> bool:
+	return (placed_in_house or interactive_in_house) and UIStyle.is_any_modal_active()
+
 func _on_button_down() -> void:
+	if _is_blocked_by_modal():
+		return
 	_is_pointer_down = true
 	_long_press_triggered = false
 	_press_origin_global = get_viewport().get_mouse_position() if get_viewport() != null else Vector2.ZERO
@@ -1632,6 +1567,8 @@ func _exit_tree() -> void:
 		_pinned_tooltip_ref = null
 
 func _on_pressed() -> void:
+	if _is_blocked_by_modal():
+		return
 	if is_instance_valid(_long_press_timer):
 		_long_press_timer.stop()
 	if _long_press_triggered:
@@ -1688,6 +1625,8 @@ func get_cat_tooltip_text() -> String:
 	return _build_tooltip_text()
 
 func _on_mouse_entered():
+	if _is_blocked_by_modal():
+		return
 	_is_hovered = true
 	if _target_state == TargetState.VALID:
 		_animate_hover_scale(true)
@@ -1696,7 +1635,7 @@ func _on_mouse_entered():
 		_update_visual_highlight()
 	emit_signal("hover_changed", self, true)
 	dismiss_all_pinned_tooltips(self)
-	if not _tooltip_pinned and cat != null:
+	if not _tooltip_pinned and cat != null and _target_state == TargetState.NORMAL:
 		var cat_rect = _get_canvas_rect()
 		var anchor = Vector2(cat_rect.end.x + 8.0, cat_rect.position.y + 4.0)
 		var avoid_rect = Rect2(cat_rect.position.x - 26.0, cat_rect.position.y, cat_rect.size.x + 36.0, cat_rect.size.y)
