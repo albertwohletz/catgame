@@ -26,7 +26,7 @@ const SCENARIO_MAP: Dictionary = {
 	4: ["copy_cat", "tnr_cat", "pokemaster_cat", "trampoline_cat", "bongo_cat", "catjam", "super_saiyan_cat", "knife_cat", "amogus_cat", "fortune_cat", "king_cat", "astronaut_cat", "kirby_cat"],
 	9: ["tnr_cat", "trampoline_cat", "popcorn_cat", "stretch_cat", "clown_cat", "love_cat", "king_cat", "spock_cat", "pirate_cat", "quiet_cat", "pokemaster_cat", "alien_cat", "box_cat"],
 	10: ["pirate_cat", "princess_donut", "coder_cat", "thief_cat", "chef_cat", "clown_cat", "catjam", "tnr_cat", "copy_cat", "laser_pointer_cat", "headphone_cat", "meowth", "ghostbuster_cat"],
-	8: ["amogus_cat", "cookie_cat", "super_saiyan_cat", "bamboozle_cat", "bug_catcher", "rave_cat", "fisher_cat", "stretch_cat", "trampoline_cat", "photographer_cat", "king_cat", "cat_al_gaib", "kirby_cat"],
+	8: ["amogus_cat", "cookie_cat", "super_saiyan_cat", "bamboozle_cat", "bug_catcher", "rave_cat", "fisher_cat", "stretch_cat", "trampoline_cat", "spock_cat", "king_cat", "cat_al_gaib", "kirby_cat"],
 	11: ["tnr_cat", "copy_cat", "princess_donut", "pirate_cat", "coffee_cat", "photographer_cat", "witch_cat", "maracas_cat", "super_saiyan_cat", "bug_catcher", "fisher_cat", "stretch_cat", "cowboy_cat", "meowth"],
 }
 
