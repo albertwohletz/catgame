@@ -37,6 +37,7 @@ func get_tests() -> Array[String]:
 		"test_end_day_ignores_duplicate_calls_and_blocks_door",
 		"test_settings_audio_mute_controls",
 		"test_overflow_collapse_when_extra_exceeds_tower",
+		"test_extra_cat_blocks_next_button_and_overflows_on_chain_or_full_tower",
 		"test_next_cat_button_disabled_and_greyed_out_when_no_more_cats",
 		"test_love_cat_and_themed_link_effects",
 		"test_witch_photographer_and_coffee_custom_animations",
@@ -933,6 +934,60 @@ func test_overflow_collapse_when_extra_exceeds_tower() -> void:
 	await tree.create_timer(0.1).timeout
 	assert_true(house.get_node("CatTower/Pivot").rotation_degrees > 0.0, "CatTower pivot should rotate during collapse")
 	await free_node(house)
+
+func test_extra_cat_blocks_next_button_and_overflows_on_chain_or_full_tower() -> void:
+	# 1. NextCatButton is disabled and ignores clicks during Alien Cat's extra_cat delay (preventing double-draws or skipped overflow at N-1)
+	var c1 = load_cat_copy("chill_cat")
+	var alien = load_cat_copy("alien_cat")
+	var c2 = load_cat_copy("chill_cat")
+	var c3 = load_cat_copy("fat_cat")
+	var h1 = _spawn_house([c1, alien, c2, c3], 3)
+	h1.score_animation_delay = 0.08
+	await wait_frames(1)
+
+	var btn1: Button = h1.get_node("NextCatButton")
+	_admit_specific_cat(h1, c1) # 1/3
+	_admit_specific_cat(h1, alien) # 2/3 -> schedules extra_cat(1)
+	assert_false(h1.can_open_door(), "can_open_door must be false while extra_cat chain is active")
+	assert_true(btn1.disabled, "NextCatButton must disable while extra_cat chain is active")
+	h1._on_next_cat_button_pressed()
+	assert_eq(h1.cats_inside.size(), 2, "Clicking NextCatButton during extra_cat delay must not admit an extra manual cat")
+
+	await tree.create_timer(0.14).timeout
+	assert_eq(h1.cats_inside.size(), 3, "Alien Cat pulls the 3rd cat cleanly after its delay")
+	assert_false(h1.house_full, "Alien Cat at slot N-1 with 1 pull should fit without collapsing")
+	await free_node(h1)
+
+	# 2. Chained King Cat (at N-2) -> Alien Cat (at N-1) with 2 more cats outside must collapse the tower instead of silently fizzling
+	var king = load_cat_copy("king_cat") # EXTRA_2
+	var alien2 = load_cat_copy("alien_cat") # EXTRA
+	var f1 = load_cat_copy("chill_cat")
+	var f2 = load_cat_copy("fat_cat")
+	var h2 = _spawn_house([king, alien2, f1, f2], 3)
+	h2.score_animation_delay = 0.05
+	await wait_frames(1)
+
+	# Force King Cat to enter at 1/3 (fits 2 pulls), then force its first pull to be Alien Cat (2/3)
+	_admit_specific_cat(h2, king)
+	h2.next_cat = alien2
+	h2.cats_outside.erase(alien2)
+	await tree.create_timer(0.20).timeout
+	assert_true(h2.house_full, "Chained King Cat -> Alien Cat exceeding tower slots must collapse tower")
+	assert_true(h2.day_over, "Chained overflow must end the day as a loss")
+	await free_node(h2)
+
+	# 3. Alien Cat at slot N/N with 0 cats left outside must NOT collapse the tower
+	var k_fill = load_cat_copy("chill_cat")
+	var alien_last = load_cat_copy("alien_cat")
+	var h3 = _spawn_house([k_fill, alien_last], 2)
+	h3.score_animation_delay = 0.05
+	await wait_frames(1)
+	_admit_specific_cat(h3, k_fill) # 1/2
+	_admit_specific_cat(h3, alien_last) # 2/2 with 0 outside
+	await tree.create_timer(0.10).timeout
+	assert_false(h3.house_full, "Alien Cat on last slot with 0 cats outside must not collapse tower")
+	assert_false(h3.day_over)
+	await free_node(h3)
 
 func test_next_cat_button_disabled_and_greyed_out_when_no_more_cats() -> void:
 	# Case 1: Deck runs out even when tower still has empty slots (and peeked last cat stays enabled until admitted/kicked)

@@ -287,6 +287,14 @@ func _resolve_extra_cat(num_cat: int, day_state: Dictionary, rng: RandomNumberGe
 	for _i in range(to_draw):
 		if day_state["day_over"] or day_state["house_full"] or day_state["trouble"] >= GameConstants.MAX_NOISE:
 			break
+		var cur_avail = cats_outside.size() + (1 if day_state["next_cat"] != null else 0)
+		if cur_avail <= 0:
+			break
+		if cats_inside.size() >= day_state["tower_size"]:
+			day_state["house_full"] = true
+			day_state["day_over"] = true
+			day_state["lost_overflow"] = true
+			break
 		_admit_next_cat(day_state, rng, true)
 
 static func _comb_f(n: int, r: int) -> float:

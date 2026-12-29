@@ -139,34 +139,43 @@ func _get_effective_extra_delay() -> float:
 func _get_effective_link_travel() -> float:
 	return minf(_link_travel_duration, maxf(0.03, score_animation_delay))
 
+func _trigger_tower_overflow(source_cat: Cat = null) -> void:
+	house_full = true
+	if run_stats != null:
+		run_stats.record_tower_collapse(source_cat)
+		if source_cat != null:
+			run_stats.record_cat_bust(source_cat)
+	refresh_ui()
+
 func extra_cat(num_cat : int, source_cat_node: Node = null):
 	_active_extra_chains += 1
 	door_can_be_opened = false
 	timer_cancelled = true
+	_update_next_cat_button()
+	var source_cat: Cat = null
+	if is_instance_valid(source_cat_node) and "cat" in source_cat_node and source_cat_node.cat != null:
+		source_cat = source_cat_node.cat
 	var available_outside = len(cats_outside) + (1 if next_cat != null else 0)
 	num_cat = min(num_cat, available_outside)
 	if len(cats_inside) + num_cat > cat_tower_size:
-		house_full = true
-		var culprit: Cat = null
-		if is_instance_valid(source_cat_node) and "cat" in source_cat_node and source_cat_node.cat != null:
-			culprit = source_cat_node.cat
-		if run_stats != null:
-			run_stats.record_tower_collapse(culprit)
-			if culprit != null:
-				run_stats.record_cat_bust(culprit)
-		refresh_ui()
+		_trigger_tower_overflow(source_cat)
 	else:
 		for i in range(num_cat):
 			var wait_time = _get_effective_extra_delay()
 			await get_tree().create_timer(wait_time).timeout
-			if not is_inside_tree() or day_over or ending_day:
+			if not is_inside_tree() or day_over or ending_day or house_full or trouble >= GameConstants.MAX_NOISE:
+				break
+			if not has_cats_to_admit():
+				break
+			if len(cats_inside) >= cat_tower_size:
+				_trigger_tower_overflow(source_cat)
 				break
 			var curve_bias = 1.0 + float(i) * 0.42
-			var live_source: Node = source_cat_node if is_instance_valid(source_cat_node) else null
+			var live_source: Node = source_cat_node if is_instance_valid(source_cat_node) else _find_sprite_for_cat(source_cat)
 			score_next_cat(live_source, curve_bias)
 
 	_active_extra_chains = max(0, _active_extra_chains - 1)
-	if _active_extra_chains == 0:
+	if _active_extra_chains == 0 and not teleporting and not ending_day:
 		door_can_be_opened = true
 		timer_cancelled = false
 	refresh_ui()
@@ -2471,7 +2480,7 @@ func has_cats_to_admit() -> bool:
 	return next_cat != null or not cats_outside.is_empty()
 
 func can_open_door() -> bool:
-	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting:
+	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting or _active_extra_chains > 0:
 		return false
 	if not has_cats_to_admit():
 		return false
@@ -2515,7 +2524,7 @@ func is_ready_to_win() -> bool:
 	return stars >= GameConstants.STARS_TO_WIN
 
 func handle_open_door_hotkey() -> bool:
-	if is_modal_open() or not door_can_be_opened:
+	if is_modal_open() or not door_can_be_opened or _active_extra_chains > 0:
 		return false
 	if is_ready_to_win():
 		# Protect against accidentally Space-drawing past a 4-Star win!
@@ -2529,7 +2538,7 @@ func handle_open_door_hotkey() -> bool:
 	door_can_be_opened = false
 	var tempTimer = get_tree().create_timer(0.25)
 	tempTimer.timeout.connect(func():
-		if not timer_cancelled:
+		if not timer_cancelled and _active_extra_chains == 0 and not teleporting and not ending_day:
 			door_can_be_opened = true
 			timer_cancelled = false
 	)
@@ -2930,6 +2939,8 @@ func _on_end_day_button_pressed() -> void:
 	$EndDayButton.disabled = true
 
 func _on_next_cat_button_pressed() -> void:
+	if not can_open_door():
+		return
 	open_door()
 
 

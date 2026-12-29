@@ -28,6 +28,7 @@ func get_tests() -> Array[String]:
 		"test_simulator_witch_stacks_carry_for_photographer_and_avoids_tnr",
 		"test_simulator_barista_waits_while_safe_to_draw",
 		"test_simulator_teleport_ev_synergies_and_keeps_good_board",
+		"test_simulator_chained_extra_cats_overflow_tower",
 	]
 
 func test_strategy_alias_resolution_and_buy_plan_parsing() -> void:
@@ -781,3 +782,25 @@ func test_simulator_teleport_ev_synergies_and_keeps_good_board() -> void:
 	assert_true(sim._run_active_abilities(ds_boot_tp, st, rng, false), "Knife fires first at 2 Noise to permanently banish a Roomba")
 	assert_true(knife.ability_used)
 	assert_eq(ds_boot_tp["trouble"], 1, "One Roomba permanently booted before retry")
+
+func test_simulator_chained_extra_cats_overflow_tower() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 909
+	var king = sim.instantiate_cat("king_cat", rng) # EXTRA_2
+	var alien = sim.instantiate_cat("alien_cat", rng) # EXTRA
+	var c1 = sim.instantiate_cat("chill_cat", rng)
+	var c2 = sim.instantiate_cat("fat_cat", rng)
+	var ds: Dictionary = {
+		"day": 10, "tower_size": 3,
+		"cats_inside": [king] as Array[Cat],
+		"cats_outside": [c1, c2] as Array[Cat],
+		"next_cat": alien,
+		"trouble": 0, "house_full": false, "day_over": false,
+		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
+	}
+	# King (1/3) pulls Alien (2/3) first -> Alien pulls c1 (3/3) -> King's 2nd pull overflows with c2 still outside
+	sim._resolve_extra_cat(2, ds, rng)
+	assert_true(ds["house_full"], "Simulator chained King -> Alien overflow must set house_full")
+	assert_true(ds["lost_overflow"], "Simulator chained King -> Alien overflow must set lost_overflow")
+	assert_true(ds["day_over"], "Simulator chained King -> Alien overflow must end the day")
