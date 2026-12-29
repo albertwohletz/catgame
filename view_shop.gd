@@ -8,6 +8,7 @@ const CatInShopScene = preload("res://cat_in_shop.tscn")
 const MAX_EACH_NORMAL_CAT: int = 4
 
 var shop_cards: Array[Node] = []
+var _upgrade_preview_price_label: Label = null
 signal closed
 
 func _ready() -> void:
@@ -31,44 +32,156 @@ func _apply_theme() -> void:
 	$TowerCard/TowerTitle.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	$TowerCard/TowerTitle.add_theme_font_size_override("font_size", 28)
 
+	var font = UIStyle.get_font()
 	var upg_panel: Panel = $TowerCard/UpgradePreview
-	upg_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#3D4A3B"), UIStyle.CASH_COLOR, 14, 3, 4, 0, 0))
-	$TowerCard/UpgradePreview/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#243125"), UIStyle.CASH_COLOR, 10, 2, 0, 0, 0))
+	upg_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#1B3325"), UIStyle.CASH_COLOR, 14, 3, 4, 0, 0))
+
+	var portrait := Panel.new()
+	portrait.name = "PortraitFrame"
+	portrait.position = Vector2(6, 6)
+	portrait.size = Vector2(228, 174)
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#E6F9EE"), Color("#269956"), 10, 2, 0, 0, 0))
+	upg_panel.add_child(portrait)
+	upg_panel.move_child(portrait, 0)
+
+	$TowerCard/UpgradePreview/TowerPreview.offset_left = 108.0
+	$TowerCard/UpgradePreview/TowerPreview.offset_top = 24.0
+	$TowerCard/UpgradePreview/TowerPreview.offset_right = 224.0
+	$TowerCard/UpgradePreview/TowerPreview.offset_bottom = 140.0
+
+	$TowerCard/UpgradePreview/TreeLevelPill.offset_left = 14.0
+	$TowerCard/UpgradePreview/TreeLevelPill.offset_top = 22.0
+	$TowerCard/UpgradePreview/TreeLevelPill.offset_right = 108.0
+	$TowerCard/UpgradePreview/TreeLevelPill.offset_bottom = 60.0
+	$TowerCard/UpgradePreview/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#C6F1D6"), Color("#238E4E"), 10, 2, 0, 0, 0))
+
 	var lvl_lbl: Label = $TowerCard/UpgradePreview/TreeLevelLabel
-	lvl_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-	lvl_lbl.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-	lvl_lbl.add_theme_constant_override("outline_size", 4)
-	lvl_lbl.add_theme_font_size_override("font_size", 22)
+	lvl_lbl.offset_left = 14.0
+	lvl_lbl.offset_top = 22.0
+	lvl_lbl.offset_right = 108.0
+	lvl_lbl.offset_bottom = 60.0
+	lvl_lbl.add_theme_color_override("font_color", Color("#135E32"))
+	lvl_lbl.add_theme_constant_override("outline_size", 0)
+	lvl_lbl.add_theme_font_size_override("font_size", 20)
+	if font:
+		lvl_lbl.add_theme_font_override("font", font)
 
 	var slots_cap: Label = $TowerCard/UpgradePreview/SlotsCaption
-	slots_cap.add_theme_color_override("font_color", Color("#E8D3B9"))
-	slots_cap.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-	slots_cap.add_theme_constant_override("outline_size", 3)
-	slots_cap.add_theme_font_size_override("font_size", 16)
+	slots_cap.offset_left = 14.0
+	slots_cap.offset_top = 62.0
+	slots_cap.offset_right = 108.0
+	slots_cap.offset_bottom = 84.0
+	slots_cap.add_theme_color_override("font_color", Color("#3E634D"))
+	slots_cap.add_theme_constant_override("outline_size", 0)
+	slots_cap.add_theme_font_size_override("font_size", 14)
+	if font:
+		slots_cap.add_theme_font_override("font", font)
 
 	var upg_lbl: Label = $TowerCard/UpgradePreview/UpgradeNameLabel
-	upg_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-	upg_lbl.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-	upg_lbl.add_theme_constant_override("outline_size", 3)
-	upg_lbl.add_theme_font_size_override("font_size", 22)
+	upg_lbl.offset_left = 10.0
+	upg_lbl.offset_top = 144.0
+	upg_lbl.offset_right = 230.0
+	upg_lbl.offset_bottom = 176.0
+	upg_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	upg_lbl.add_theme_constant_override("outline_size", 0)
+	upg_lbl.add_theme_font_size_override("font_size", 20)
+	if font:
+		upg_lbl.add_theme_font_override("font", font)
+
+	var badge := PanelContainer.new()
+	badge.name = "StockBadge"
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.z_index = 25
+	badge.anchor_left = 1.0
+	badge.anchor_top = 0.0
+	badge.anchor_right = 1.0
+	badge.anchor_bottom = 0.0
+	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	badge.offset_top = 98.0
+	badge.offset_right = -12.0
+	badge.custom_minimum_size = Vector2(54, 0)
+	badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#146B37"), Color("#4CE68A"), 12, 3, 4, 10, 2))
+	upg_panel.add_child(badge)
+
+	var badge_lbl := Label.new()
+	badge_lbl.text = "+1"
+	badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_lbl.add_theme_color_override("font_color", Color("#E3FCEB"))
+	badge_lbl.add_theme_font_size_override("font_size", 26)
+	if font:
+		badge_lbl.add_theme_font_override("font", font)
+	badge.add_child(badge_lbl)
 
 	var upg_btn: Button = $TowerCard/UpgradePreview/UpgradeCostPill
-	UIStyle.style_button(upg_btn, "shop_cash_buy", 34, 14)
+	upg_btn.offset_left = 6.0
+	upg_btn.offset_top = 184.0
+	upg_btn.offset_right = 234.0
+	upg_btn.offset_bottom = 242.0
+	UIStyle.style_shop_action_button(upg_btn, "cash", 11)
 	var normal_sb = upg_btn.get_theme_stylebox("normal")
-	if normal_sb is StyleBoxFlat:
-		normal_sb.content_margin_right = 66
-		normal_sb.content_margin_left = 14
-		normal_sb.content_margin_top = 4
-		normal_sb.content_margin_bottom = 4
+	if normal_sb != null:
 		upg_btn.add_theme_stylebox_override("hover", normal_sb)
 		upg_btn.add_theme_stylebox_override("pressed", normal_sb)
 	upg_btn.focus_mode = Control.FOCUS_NONE
 	upg_btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	upg_btn.text = ""
+	$TowerCard/UpgradePreview/UpgradeCostPill/PlusOneLabel.visible = false
+	$TowerCard/UpgradePreview/UpgradeCostPill/SlotLabel.visible = false
 
-	$TowerCard/UpgradePreview/UpgradeCostPill/PlusOneLabel.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-	$TowerCard/UpgradePreview/UpgradeCostPill/PlusOneLabel.add_theme_font_size_override("font_size", 20)
-	$TowerCard/UpgradePreview/UpgradeCostPill/SlotLabel.add_theme_color_override("font_color", Color("#C7F2D6"))
-	$TowerCard/UpgradePreview/UpgradeCostPill/SlotLabel.add_theme_font_size_override("font_size", 13)
+	var row := MarginContainer.new()
+	row.name = "ActionRow"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.add_theme_constant_override("margin_left", 16)
+	row.add_theme_constant_override("margin_right", 8)
+	row.add_theme_constant_override("margin_top", 6)
+	row.add_theme_constant_override("margin_bottom", 10)
+	upg_btn.add_child(row)
+
+	var hbox := HBoxContainer.new()
+	hbox.name = "HBox"
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 6)
+	row.add_child(hbox)
+
+	var verb := Label.new()
+	verb.name = "ActionLabel"
+	verb.text = "Cost"
+	verb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	verb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	verb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	verb.add_theme_color_override("font_color", Color.WHITE)
+	verb.add_theme_color_override("font_shadow_color", Color(0.04, 0.22, 0.10, 0.72))
+	verb.add_theme_constant_override("shadow_offset_x", 0)
+	verb.add_theme_constant_override("shadow_offset_y", 2)
+	verb.add_theme_constant_override("outline_size", 0)
+	verb.add_theme_font_size_override("font_size", 21)
+	if font:
+		verb.add_theme_font_override("font", font)
+	hbox.add_child(verb)
+
+	var pill := PanelContainer.new()
+	pill.name = "PricePill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.custom_minimum_size = Vector2(62, 36)
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#0F4B26"), Color("#1D6E3B"), 8, 1, 0, 10, 2))
+	hbox.add_child(pill)
+
+	_upgrade_preview_price_label = Label.new()
+	_upgrade_preview_price_label.name = "PriceLabel"
+	_upgrade_preview_price_label.text = "$2"
+	_upgrade_preview_price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_preview_price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upgrade_preview_price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_upgrade_preview_price_label.add_theme_color_override("font_color", Color("#79F2A8"))
+	_upgrade_preview_price_label.add_theme_font_size_override("font_size", 23)
+	if font:
+		_upgrade_preview_price_label.add_theme_font_override("font", font)
+	pill.add_child(_upgrade_preview_price_label)
 
 	var help_lbl: RichTextLabel = $TowerCard/TowerHintLabel
 	help_lbl.add_theme_color_override("default_color", UIStyle.INK_DARK)
@@ -159,7 +272,9 @@ func open_shop_preview(
 
 	var upgrade_cost := get_tower_upgrade_cost(tower_size)
 	$TowerCard/UpgradePreview/TreeLevelLabel.text = "%d → %d" % [tower_size, tower_size + 1]
-	$TowerCard/UpgradePreview/UpgradeCostPill.text = "$%d" % upgrade_cost
+	$TowerCard/UpgradePreview/UpgradeCostPill.text = ""
+	if is_instance_valid(_upgrade_preview_price_label):
+		_upgrade_preview_price_label.text = "$%d" % upgrade_cost
 
 	var grid: GridContainer = $ShopCard/ShopScroll/ShopMargin/ShopGrid
 	$ShopCard/ShopScroll.scroll_vertical = 0

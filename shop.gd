@@ -29,6 +29,13 @@ var _restart_armed: bool = false
 var _exit_armed: bool = false
 var _undo_btn: Button = null
 var _upgrade_card_btn: Button = null
+var _upgrade_portrait_frame: Panel = null
+var _upgrade_stock_badge: PanelContainer = null
+var _upgrade_stock_label: Label = null
+var _upgrade_action_row: MarginContainer = null
+var _upgrade_price_label: Label = null
+var _upgrade_locked_row: CenterContainer = null
+var _upgrade_locked_price_label: Label = null
 var _upgrade_hovered: bool = false
 var _upgrade_pressed: bool = false
 var _buy_sound_player: AudioStreamPlayer = null
@@ -47,6 +54,10 @@ func get_cat_tower_upgrade_cost(cat_tower_size):
 	return min(cat_tower_size - 3, GameConstants.MAX_TOWER_UPGRADE_COST)
 
 func _apply_shop_theme() -> void:
+	# Chalkboard Shelf interior (matches the right-side chalkboard easel)
+	if has_node("ColorRect2"):
+		$ColorRect2.color = Color("#261D17")
+
 	# Awning header
 	var header: Label = $ColorRect3/ShopHeaderLabel
 	header.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
@@ -154,41 +165,190 @@ func _apply_shop_theme() -> void:
 	_buy_sound_player.volume_db = -4.0
 	add_child(_buy_sound_player)
 
-	# Cat tower upgrade card (matches CatInShop 3-row layout with emerald Cash buy button)
+	# Cat tower upgrade card (Chalkboard Shelf + Option B emerald button)
+	var font = UIStyle.get_font()
+	_upgrade_portrait_frame = Panel.new()
+	_upgrade_portrait_frame.name = "PortraitFrame"
+	_upgrade_portrait_frame.position = Vector2(6, 6)
+	_upgrade_portrait_frame.size = Vector2(228, 174)
+	_upgrade_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$UpgradeTree.add_child(_upgrade_portrait_frame)
+	$UpgradeTree.move_child(_upgrade_portrait_frame, 0)
+
+	$UpgradeTree/TowerPreview.offset_left = 108.0
+	$UpgradeTree/TowerPreview.offset_top = 24.0
+	$UpgradeTree/TowerPreview.offset_right = 224.0
+	$UpgradeTree/TowerPreview.offset_bottom = 140.0
+
+	$UpgradeTree/TreeLevelPill.offset_left = 14.0
+	$UpgradeTree/TreeLevelPill.offset_top = 22.0
+	$UpgradeTree/TreeLevelPill.offset_right = 108.0
+	$UpgradeTree/TreeLevelPill.offset_bottom = 60.0
+
 	var lvl_lbl: Label = $UpgradeTree/TreeLevelLabel
-	lvl_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-	lvl_lbl.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-	lvl_lbl.add_theme_constant_override("outline_size", 4)
-	lvl_lbl.add_theme_font_size_override("font_size", 22)
+	lvl_lbl.offset_left = 14.0
+	lvl_lbl.offset_top = 22.0
+	lvl_lbl.offset_right = 108.0
+	lvl_lbl.offset_bottom = 60.0
+	lvl_lbl.add_theme_color_override("font_color", Color("#135E32"))
+	lvl_lbl.add_theme_constant_override("outline_size", 0)
+	lvl_lbl.add_theme_font_size_override("font_size", 20)
+	if font:
+		lvl_lbl.add_theme_font_override("font", font)
 
 	var slots_cap: Label = $UpgradeTree/SlotsCaption
-	slots_cap.add_theme_color_override("font_color", Color("#E8D3B9"))
-	slots_cap.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-	slots_cap.add_theme_constant_override("outline_size", 3)
-	slots_cap.add_theme_font_size_override("font_size", 16)
+	slots_cap.offset_left = 14.0
+	slots_cap.offset_top = 62.0
+	slots_cap.offset_right = 108.0
+	slots_cap.offset_bottom = 84.0
+	slots_cap.add_theme_color_override("font_color", Color("#4A6655"))
+	slots_cap.add_theme_constant_override("outline_size", 0)
+	slots_cap.add_theme_font_size_override("font_size", 14)
+	if font:
+		slots_cap.add_theme_font_override("font", font)
 
 	var upg_lbl: Label = $UpgradeTree/TreeUpgradeCostLabel2
-	upg_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-	upg_lbl.add_theme_color_override("font_outline_color", UIStyle.WOOD_DARK)
-	upg_lbl.add_theme_constant_override("outline_size", 3)
-	upg_lbl.add_theme_font_size_override("font_size", 22)
+	upg_lbl.offset_left = 10.0
+	upg_lbl.offset_top = 144.0
+	upg_lbl.offset_right = 230.0
+	upg_lbl.offset_bottom = 176.0
+	upg_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	upg_lbl.add_theme_constant_override("outline_size", 0)
+	upg_lbl.add_theme_font_size_override("font_size", 20)
+	if font:
+		upg_lbl.add_theme_font_override("font", font)
+
+	_upgrade_stock_badge = PanelContainer.new()
+	_upgrade_stock_badge.name = "StockBadge"
+	_upgrade_stock_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_stock_badge.z_index = 25
+	_upgrade_stock_badge.anchor_left = 1.0
+	_upgrade_stock_badge.anchor_top = 0.0
+	_upgrade_stock_badge.anchor_right = 1.0
+	_upgrade_stock_badge.anchor_bottom = 0.0
+	_upgrade_stock_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_upgrade_stock_badge.offset_top = 98.0
+	_upgrade_stock_badge.offset_right = -12.0
+	_upgrade_stock_badge.custom_minimum_size = Vector2(54, 0)
+	$UpgradeTree.add_child(_upgrade_stock_badge)
+
+	_upgrade_stock_label = Label.new()
+	_upgrade_stock_label.name = "StockLabel"
+	_upgrade_stock_label.text = "+1"
+	_upgrade_stock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_stock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upgrade_stock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_upgrade_stock_label.add_theme_font_size_override("font_size", 26)
+	if font:
+		_upgrade_stock_label.add_theme_font_override("font", font)
+	_upgrade_stock_badge.add_child(_upgrade_stock_label)
 
 	var upg_btn: Button = $UpgradeTree/UpgradeTreeButton
-	UIStyle.style_button(upg_btn, "shop_cash_buy", 34, 14)
-	for state_name in ["normal", "hover", "pressed", "disabled"]:
-		var sb = upg_btn.get_theme_stylebox(state_name)
-		if sb is StyleBoxFlat:
-			sb.content_margin_right = 66
-			sb.content_margin_left = 14
-			sb.content_margin_top = 4
-			sb.content_margin_bottom = 4
+	upg_btn.offset_left = 6.0
+	upg_btn.offset_top = 184.0
+	upg_btn.offset_right = 234.0
+	upg_btn.offset_bottom = 242.0
+	UIStyle.style_shop_action_button(upg_btn, "cash", 11)
+	upg_btn.text = ""
 
-	var plus_lbl: Label = $UpgradeTree/UpgradeTreeButton/PlusOneLabel
-	plus_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-	plus_lbl.add_theme_font_size_override("font_size", 20)
-	var slot_lbl: Label = $UpgradeTree/UpgradeTreeButton/SlotLabel
-	slot_lbl.add_theme_color_override("font_color", Color("#C7F2D6"))
-	slot_lbl.add_theme_font_size_override("font_size", 13)
+	$UpgradeTree/UpgradeTreeButton/PlusOneLabel.visible = false
+	$UpgradeTree/UpgradeTreeButton/SlotLabel.visible = false
+
+	_upgrade_action_row = MarginContainer.new()
+	_upgrade_action_row.name = "ActionRow"
+	_upgrade_action_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_action_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_upgrade_action_row.add_theme_constant_override("margin_left", 14)
+	_upgrade_action_row.add_theme_constant_override("margin_right", 8)
+	_upgrade_action_row.add_theme_constant_override("margin_top", 6)
+	_upgrade_action_row.add_theme_constant_override("margin_bottom", 10)
+	upg_btn.add_child(_upgrade_action_row)
+
+	var upg_hbox := HBoxContainer.new()
+	upg_hbox.name = "HBox"
+	upg_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	upg_hbox.add_theme_constant_override("separation", 6)
+	_upgrade_action_row.add_child(upg_hbox)
+
+	var upg_verb := Label.new()
+	upg_verb.name = "ActionLabel"
+	upg_verb.text = "Upgrade"
+	upg_verb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	upg_verb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	upg_verb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	upg_verb.add_theme_color_override("font_color", Color.WHITE)
+	upg_verb.add_theme_color_override("font_shadow_color", Color(0.04, 0.22, 0.10, 0.72))
+	upg_verb.add_theme_constant_override("shadow_offset_x", 0)
+	upg_verb.add_theme_constant_override("shadow_offset_y", 2)
+	upg_verb.add_theme_constant_override("outline_size", 0)
+	upg_verb.add_theme_font_size_override("font_size", 20)
+	if font:
+		upg_verb.add_theme_font_override("font", font)
+	upg_hbox.add_child(upg_verb)
+
+	var upg_pill := PanelContainer.new()
+	upg_pill.name = "PricePill"
+	upg_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	upg_pill.custom_minimum_size = Vector2(62, 36)
+	upg_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	upg_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(
+		Color("#0F4B26"),
+		Color("#1D6E3B"),
+		8,
+		1,
+		0,
+		10,
+		2
+	))
+	upg_hbox.add_child(upg_pill)
+
+	_upgrade_price_label = Label.new()
+	_upgrade_price_label.name = "PriceLabel"
+	_upgrade_price_label.text = "$2"
+	_upgrade_price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upgrade_price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_upgrade_price_label.add_theme_color_override("font_color", Color("#79F2A8"))
+	_upgrade_price_label.add_theme_font_size_override("font_size", 23)
+	if font:
+		_upgrade_price_label.add_theme_font_override("font", font)
+	upg_pill.add_child(_upgrade_price_label)
+
+	_upgrade_locked_row = CenterContainer.new()
+	_upgrade_locked_row.name = "LockedRow"
+	_upgrade_locked_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_locked_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_upgrade_locked_row.visible = false
+	upg_btn.add_child(_upgrade_locked_row)
+
+	var lock_box := HBoxContainer.new()
+	lock_box.name = "LockBox"
+	lock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lock_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	lock_box.add_theme_constant_override("separation", 7)
+	_upgrade_locked_row.add_child(lock_box)
+
+	var lock_ic := TextureRect.new()
+	lock_ic.name = "PadlockIcon"
+	lock_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lock_ic.texture = UIStyle.create_padlock_icon(24)
+	lock_ic.custom_minimum_size = Vector2(18, 18)
+	lock_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lock_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lock_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	lock_ic.modulate = Color("#7AA18B")
+	lock_box.add_child(lock_ic)
+
+	_upgrade_locked_price_label = Label.new()
+	_upgrade_locked_price_label.name = "LockedPriceLabel"
+	_upgrade_locked_price_label.text = "$2"
+	_upgrade_locked_price_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_locked_price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_upgrade_locked_price_label.add_theme_color_override("font_color", Color("#7AA18B"))
+	_upgrade_locked_price_label.add_theme_font_size_override("font_size", 21)
+	if font:
+		_upgrade_locked_price_label.add_theme_font_override("font", font)
+	lock_box.add_child(_upgrade_locked_price_label)
 
 	var help_lbl: RichTextLabel = $UpgradeTree/UpgradeHelp
 	help_lbl.add_theme_stylebox_override("normal", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 14, 3, 6, 14, 12))
@@ -196,7 +356,7 @@ func _apply_shop_theme() -> void:
 	help_lbl.add_theme_font_size_override("normal_font_size", 22)
 	help_lbl.text = "[color=%s]Cash[/color] upgrades your cat tower.\nEach level lets one more cat safely sit on it." % UIStyle.CASH_HEX_ON_CREAM
 
-	# Make the entire UpgradeTree card clickable (not only the bottom emerald pill)
+	# Make the entire UpgradeTree card clickable (not only the bottom emerald button)
 	_upgrade_card_btn = Button.new()
 	_upgrade_card_btn.name = "UpgradeCardButton"
 	_upgrade_card_btn.position = Vector2.ZERO
@@ -230,41 +390,61 @@ func _refresh_upgrade_card_visuals() -> void:
 	upg_btn.disabled = not can_upgrade
 	if is_instance_valid(_upgrade_card_btn):
 		_upgrade_card_btn.disabled = not can_upgrade
-	var plus_lbl: Label = $UpgradeTree/UpgradeTreeButton/PlusOneLabel
-	var slot_lbl: Label = $UpgradeTree/UpgradeTreeButton/SlotLabel
+	if is_instance_valid(_upgrade_action_row):
+		_upgrade_action_row.visible = can_upgrade
+	if is_instance_valid(_upgrade_locked_row):
+		_upgrade_locked_row.visible = not can_upgrade
+
 	if can_upgrade:
-		var bg = Color("#313E30") if _upgrade_pressed else (Color("#485A46") if _upgrade_hovered else Color("#3D4A3B"))
+		var bg = Color("#162B1F") if _upgrade_pressed else (Color("#234330") if _upgrade_hovered else Color("#1B3325"))
 		var border = Color("#4CE68A") if (_upgrade_hovered and not _upgrade_pressed) else UIStyle.CASH_COLOR
-		var shadow = 2 if _upgrade_pressed else (7 if _upgrade_hovered else 4)
+		var shadow = 2 if _upgrade_pressed else (7 if _upgrade_hovered else 5)
 		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(bg, border, 14, 3, shadow, 0, 0))
-		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#243125"), border, 10, 2, 0, 0, 0))
+		if is_instance_valid(_upgrade_portrait_frame):
+			_upgrade_portrait_frame.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#E6F9EE"), Color("#269956"), 10, 2, 0, 0, 0))
+		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#C6F1D6"), Color("#238E4E"), 10, 2, 0, 0, 0))
+		$UpgradeTree/TreeLevelLabel.add_theme_color_override("font_color", Color("#135E32"))
+		$UpgradeTree/SlotsCaption.add_theme_color_override("font_color", Color("#3E634D"))
+		$UpgradeTree/TreeUpgradeCostLabel2.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+		$UpgradeTree/TowerPreview.modulate = Color.WHITE
+		if is_instance_valid(_upgrade_stock_badge):
+			_upgrade_stock_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#146B37"), Color("#4CE68A"), 12, 3, 4, 10, 2))
+			_upgrade_stock_label.add_theme_color_override("font_color", Color("#E3FCEB"))
+			_upgrade_stock_badge.reset_size()
 		$UpgradeTree.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		upg_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if is_instance_valid(_upgrade_card_btn):
 			_upgrade_card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		plus_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-		slot_lbl.add_theme_color_override("font_color", Color("#C7F2D6"))
-		plus_lbl.modulate = Color.WHITE
-		slot_lbl.modulate = Color.WHITE
 	else:
-		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#3B3532"), Color("#7D6B5E"), 14, 2, 2, 0, 0))
-		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#2B2623"), Color("#7D6B5E"), 10, 2, 0, 0, 0))
+		$UpgradeTree.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#1B2821"), Color("#3B5747"), 14, 2, 0, 0, 0))
+		if is_instance_valid(_upgrade_portrait_frame):
+			_upgrade_portrait_frame.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#D3E0D8"), Color("#779483"), 10, 2, 0, 0, 0))
+		$UpgradeTree/TreeLevelPill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#C2D1C8"), Color("#7E9988"), 10, 2, 0, 0, 0))
+		$UpgradeTree/TreeLevelLabel.add_theme_color_override("font_color", Color("#4B6354"))
+		$UpgradeTree/SlotsCaption.add_theme_color_override("font_color", Color("#5E7366"))
+		$UpgradeTree/TreeUpgradeCostLabel2.add_theme_color_override("font_color", Color("#5D6B62"))
+		$UpgradeTree/TowerPreview.modulate = Color(0.84, 0.86, 0.84, 0.72)
+		if is_instance_valid(_upgrade_stock_badge):
+			_upgrade_stock_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#395444"), Color("#779483"), 12, 3, 2, 10, 2))
+			_upgrade_stock_label.add_theme_color_override("font_color", Color("#C8D9CE"))
+			_upgrade_stock_badge.reset_size()
 		$UpgradeTree.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
 		upg_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
 		if is_instance_valid(_upgrade_card_btn):
 			_upgrade_card_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
-		plus_lbl.add_theme_color_override("font_color", Color("#3B2E26"))
-		slot_lbl.add_theme_color_override("font_color", Color("#4D3E34"))
-		plus_lbl.modulate = Color.WHITE
-		slot_lbl.modulate = Color.WHITE
 
 func update_labels():
 	$PopularityLabel.text = "%d / %d" % [popularity, GameConstants.MAX_POPULARITY]
 	$CashLabel.text = "%d / %d" % [cash, GameConstants.MAX_CASH]
 	var upgrade_cost = get_cat_tower_upgrade_cost(cat_tower_size)
+	var cost_txt := "$" + str(upgrade_cost)
 	$UpgradeTree/TreeLevelLabel.text = "%d → %d" % [cat_tower_size, cat_tower_size + 1]
 	var upg_btn: Button = $UpgradeTree/UpgradeTreeButton
-	upg_btn.text = "$" + str(upgrade_cost)
+	upg_btn.text = ""
+	if is_instance_valid(_upgrade_price_label):
+		_upgrade_price_label.text = cost_txt
+	if is_instance_valid(_upgrade_locked_price_label):
+		_upgrade_locked_price_label.text = cost_txt
 	$DayLabel.text = str(GameConstants.MAX_DAYS - day)
 	$ViewDeckBtn.text = "View Cats (%d)" % current_cats.size()
 

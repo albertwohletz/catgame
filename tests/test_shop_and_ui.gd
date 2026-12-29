@@ -79,6 +79,12 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 
 	var item = shop.cats_in_shop[0]
 	assert_eq(item.num_available, 1)
+	assert_eq(item.get_node("StockBadge/StockLabel").text, "×1")
+	assert_true(item.get_node("StockBadge").offset_top >= 90.0, "Normal cat ×N stock badge sits in bottom-right of portrait")
+	assert_true(item.get_node("BuyButton/ActionRow").visible, "Affordable cat shows Option B ActionRow")
+	assert_false(item.get_node("BuyButton/LockedRow").visible, "Affordable cat hides LockedRow")
+	assert_eq(item.get_node("BuyButton/ActionRow/HBox/ActionLabel").text, "Buy")
+	assert_eq(item.get_node("BuyButton/ActionRow/HBox/PricePill/PriceLabel").text, "5")
 	item._on_buy_button_pressed()
 	await wait_frames(2)
 
@@ -87,6 +93,10 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 	assert_ne(shop.current_cats[3], bongo, "Purchased cat should be duplicated, not shared template")
 	assert_eq(item.num_available, 0)
 	assert_true(item.get_node("SoldOut").visible, "SoldOut banner should appear at 0 remaining")
+	assert_false(item.get_node("StockBadge").visible, "StockBadge hides when sold out")
+	assert_false(item.get_node("BuyButton/ActionRow").visible, "ActionRow hides when sold out")
+	assert_false(item.get_node("BuyButton/LockedRow").visible, "LockedRow hides when sold out")
+	assert_eq(item.get_node("BuyButton").text, "SOLD OUT")
 	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when sold out")
 	await free_node(shop)
 
@@ -100,6 +110,13 @@ func test_shop_buy_star_cat_increments_owned_counter() -> void:
 	var item = shop.cats_in_shop[0]
 	assert_eq(item.num_owned, 1)
 	assert_eq(item.get_node("BuyButton/CatRemaining").text, "1")
+	assert_eq(item.get_node("StockBadge/StockLabel").text, "1 Owned")
+	assert_true(item.get_node("StockBadge").offset_top <= 20.0, "Star cat Owned pill sits in top-right of portrait")
+	assert_true(item.get_node("StockBadge").z_index > item.get_node("CatInHouse/StarIcon").z_index, "Owned pill renders in front of StarIcon")
+	assert_true(item.get_node("StockBadge").z_index < 2000, "Owned pill stays below CatTooltip z_index")
+	assert_eq(item.get_node("BuyButton/ActionRow/HBox/ActionLabel").text, "Buy ★")
+	assert_eq(item.get_node("BuyButton/ActionRow/HBox/PricePill/PriceLabel").text, "40")
+	assert_true(item.get_node("PortraitFrame/StarSparkles").visible, "Affordable Star Cat displays sparkles")
 
 	item._on_buy_button_pressed()
 	await wait_frames(2)
@@ -107,7 +124,12 @@ func test_shop_buy_star_cat_increments_owned_counter() -> void:
 	assert_eq(shop.popularity, 25, "Buying 40-cost Star Cat leaves 25 popularity")
 	assert_eq(item.num_owned, 2, "Star Cat num_owned should increment immediately on purchase")
 	assert_eq(item.get_node("BuyButton/CatRemaining").text, "2", "Owned label should update to 2")
+	assert_eq(item.get_node("StockBadge/StockLabel").text, "2 Owned")
 	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when remaining pop < 40")
+	assert_false(item.get_node("BuyButton/ActionRow").visible, "Locked Star Cat hides ActionRow")
+	assert_true(item.get_node("BuyButton/LockedRow").visible, "Locked Star Cat shows padlock LockedRow")
+	assert_eq(item.get_node("BuyButton/LockedRow/LockBox/LockedPriceLabel").text, "40")
+	assert_false(item.get_node("PortraitFrame/StarSparkles").visible, "Unaffordable Star Cat hides sparkles")
 	await free_node(shop)
 
 func test_shop_tower_upgrade_cost_and_purchase() -> void:
@@ -120,8 +142,12 @@ func test_shop_tower_upgrade_cost_and_purchase() -> void:
 	assert_eq(shop.get_cat_tower_upgrade_cost(10), 7)
 	assert_eq(shop.get_cat_tower_upgrade_cost(20), 12, "Upgrade cost caps at 12")
 
+	assert_eq(shop.get_node("ColorRect2").color, Color("#261D17"), "Shop interior uses Chalkboard Shelf backdrop")
+	assert_eq(shop.get_node("UpgradeTree/StockBadge/StockLabel").text, "+1")
 	assert_eq(shop.get_node("UpgradeTree/TreeLevelLabel").text, "5 → 6")
-	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton").text, "$2")
+	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton/ActionRow/HBox/PricePill/PriceLabel").text, "$2")
+	assert_true(shop.get_node("UpgradeTree/UpgradeTreeButton/ActionRow").visible)
+	assert_false(shop.get_node("UpgradeTree/UpgradeTreeButton/LockedRow").visible)
 	assert_false(shop.get_node("UpgradeTree/UpgradeTreeButton").disabled, "Upgrade button enabled when cash >= cost")
 	var card_btn: Button = shop.get_node("UpgradeTree/UpgradeCardButton")
 	assert_eq(card_btn.size, shop.get_node("UpgradeTree").size, "Whole UpgradeTree card should be clickable")
@@ -131,11 +157,14 @@ func test_shop_tower_upgrade_cost_and_purchase() -> void:
 	assert_eq(shop.cat_tower_size, 6, "Clicking anywhere on UpgradeTree card increments tower size")
 	assert_eq(shop.cash, 18, "Upgrade deducts $2 at level 5")
 	assert_eq(shop.get_node("UpgradeTree/TreeLevelLabel").text, "6 → 7")
-	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton").text, "$3")
+	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton/ActionRow/HBox/PricePill/PriceLabel").text, "$3")
 
 	shop.cash = 1
 	shop.update_labels()
 	assert_true(shop.get_node("UpgradeTree/UpgradeTreeButton").disabled, "Upgrade button disables when cash < cost")
+	assert_false(shop.get_node("UpgradeTree/UpgradeTreeButton/ActionRow").visible, "Locked Upgrade hides ActionRow")
+	assert_true(shop.get_node("UpgradeTree/UpgradeTreeButton/LockedRow").visible, "Locked Upgrade shows padlock LockedRow")
+	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton/LockedRow/LockBox/LockedPriceLabel").text, "$3")
 	assert_true(card_btn.disabled, "Full-card upgrade button disables when cash < cost")
 	await free_node(shop)
 
@@ -966,7 +995,7 @@ func test_house_view_shop_preview_modal_and_thresholds() -> void:
 
 	# Verify Cat Tower Upgrade preview (tower_size 7 -> 8, cost = 7 - 3 = $4)
 	assert_eq(view_shop.get_node("TowerCard/UpgradePreview/TreeLevelLabel").text, "7 → 8")
-	assert_eq(view_shop.get_node("TowerCard/UpgradePreview/UpgradeCostPill").text, "$4")
+	assert_eq(view_shop.get_node("TowerCard/UpgradePreview/UpgradeCostPill/ActionRow/HBox/PricePill/PriceLabel").text, "$4")
 
 	# Verify live header Pop & Cash summary (12 + 7 = 19, $4 + $6 = $10)
 	var budget_txt: String = view_shop.get_node("HeaderPanel/BudgetSummaryLabel").text

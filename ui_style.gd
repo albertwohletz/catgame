@@ -387,3 +387,126 @@ static func create_gold_star_icon(sz: int = 24) -> ImageTexture:
 			else:
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
 	return ImageTexture.create_from_image(img)
+
+static var _padlock_icon_cache: Dictionary = {}
+
+static func make_tactile_button_style(
+	bg: Color,
+	border: Color,
+	radius: int = 11,
+	border_side: int = 2,
+	border_bottom: int = 6,
+	shadow_size: int = 4,
+	shadow_col: Color = Color(0.15, 0.08, 0.03, 0.32)
+) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.border_width_left = border_side
+	s.border_width_top = border_side
+	s.border_width_right = border_side
+	s.border_width_bottom = border_bottom
+	s.set_corner_radius_all(radius)
+	s.shadow_color = shadow_col
+	s.shadow_size = shadow_size
+	s.shadow_offset = Vector2(0, 2)
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 4
+	s.content_margin_bottom = 6
+	return s
+
+static func style_shop_action_button(btn: Button, variant: String = "cat", radius: int = 11) -> void:
+	if btn == null:
+		return
+	var normal_sb: StyleBoxFlat
+	var hover_sb: StyleBoxFlat
+	var pressed_sb: StyleBoxFlat
+	var disabled_sb: StyleBoxFlat
+	var font_col := Color("#361A04")
+	var disabled_font_col := Color("#9C8778")
+
+	match variant:
+		"star":
+			normal_sb = make_tactile_button_style(Color("#FFE46B"), Color("#7A4700"), radius, 2, 6, 7, Color(0.96, 0.77, 0.26, 0.45))
+			hover_sb = make_tactile_button_style(Color("#FFF099"), Color("#7A4700"), radius, 2, 7, 10, Color(0.96, 0.77, 0.26, 0.62))
+			pressed_sb = make_tactile_button_style(Color("#E6B522"), Color("#7A4700"), radius, 2, 2, 2, Color(0.4, 0.22, 0.0, 0.3))
+			disabled_sb = make_tactile_button_style(Color("#241D14"), Color("#6E5528"), radius, 2, 2, 0, Color(0, 0, 0, 0))
+		"cash":
+			normal_sb = make_tactile_button_style(Color("#27B863"), Color("#10542B"), radius, 2, 6, 5, Color(0.18, 0.80, 0.44, 0.32))
+			hover_sb = make_tactile_button_style(Color("#3BE07F"), Color("#10542B"), radius, 2, 7, 8, Color(0.18, 0.80, 0.44, 0.48))
+			pressed_sb = make_tactile_button_style(Color("#1D944E"), Color("#10542B"), radius, 2, 2, 1, Color(0.06, 0.28, 0.14, 0.3))
+			disabled_sb = make_tactile_button_style(Color("#132119"), Color("#304D3C"), radius, 2, 2, 0, Color(0, 0, 0, 0))
+			font_col = Color.WHITE
+			disabled_font_col = Color("#7AA18B")
+		"sold_out":
+			normal_sb = make_tactile_button_style(Color("#1C1512"), Color("#544035"), radius, 2, 2, 0, Color(0, 0, 0, 0))
+			hover_sb = normal_sb
+			pressed_sb = normal_sb
+			disabled_sb = normal_sb
+			font_col = Color("#826B5E")
+			disabled_font_col = Color("#826B5E")
+		_:
+			normal_sb = make_tactile_button_style(Color("#F8BE32"), Color("#7C4704"), radius, 2, 6, 4, Color(0.96, 0.77, 0.26, 0.26))
+			hover_sb = make_tactile_button_style(Color("#FFD65C"), Color("#7C4704"), radius, 2, 7, 7, Color(0.96, 0.77, 0.26, 0.44))
+			pressed_sb = make_tactile_button_style(Color("#DF9714"), Color("#7C4704"), radius, 2, 2, 1, Color(0.35, 0.18, 0.02, 0.3))
+			disabled_sb = make_tactile_button_style(Color("#1E1713"), Color("#4A392F"), radius, 2, 2, 0, Color(0, 0, 0, 0))
+
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", hover_sb)
+	btn.add_theme_stylebox_override("pressed", pressed_sb)
+	btn.add_theme_stylebox_override("disabled", disabled_sb)
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	btn.add_theme_color_override("font_color", font_col)
+	btn.add_theme_color_override("font_hover_color", font_col)
+	btn.add_theme_color_override("font_pressed_color", font_col)
+	btn.add_theme_color_override("font_focus_color", font_col)
+	btn.add_theme_color_override("font_disabled_color", disabled_font_col)
+	btn.add_theme_constant_override("outline_size", 0)
+	btn.add_theme_font_size_override("font_size", 18)
+	var font = get_font()
+	if font:
+		btn.add_theme_font_override("font", font)
+
+static func create_padlock_icon(sz: int = 24) -> ImageTexture:
+	if _padlock_icon_cache.has(sz):
+		return _padlock_icon_cache[sz]
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var s := float(sz)
+	var samples := 3
+	var inv_s := 1.0 / float(samples)
+	var inv_tot := 1.0 / float(samples * samples)
+	for y in range(sz):
+		for x in range(sz):
+			var alpha_sum := 0.0
+			for sy in range(samples):
+				for sx in range(samples):
+					var u := (float(x) + (float(sx) + 0.5) * inv_s) / s
+					var v := (float(y) + (float(sy) + 0.5) * inv_s) / s
+					var hit := false
+					# Rounded body rectangle: u in [0.18, 0.82], v in [0.46, 0.90]
+					var bx := clampf(u, 0.25, 0.75)
+					var by := clampf(v, 0.53, 0.83)
+					if Vector2(u - bx, v - by).length() <= 0.075:
+						# Cut out tiny keyhole in center
+						var kh_circle := Vector2(u - 0.5, v - 0.65).length() <= 0.065
+						var kh_stem := absf(u - 0.5) <= 0.032 and v >= 0.65 and v <= 0.79
+						if not kh_circle and not kh_stem:
+							hit = true
+					# Shackle arch: top semicircle centered at (0.5, 0.36) + vertical legs down to 0.48
+					if not hit and v <= 0.49:
+						var d_arch := Vector2(u - 0.5, v - 0.35).length()
+						if v <= 0.35 and d_arch >= 0.145 and d_arch <= 0.245:
+							hit = true
+						elif v > 0.35 and v <= 0.49 and (absf(u - 0.305) <= 0.05 or absf(u - 0.695) <= 0.05):
+							hit = true
+					if hit:
+						alpha_sum += 1.0
+			var a := alpha_sum * inv_tot
+			if a > 0.01:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	var tex := ImageTexture.create_from_image(img)
+	_padlock_icon_cache[sz] = tex
+	return tex
