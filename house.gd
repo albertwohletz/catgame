@@ -1622,11 +1622,15 @@ func _exit_tree() -> void:
 	if has_node("/root/SaveManager") and SaveManager.wall_color_changed.is_connected(_on_saved_wall_color_changed):
 		SaveManager.wall_color_changed.disconnect(_on_saved_wall_color_changed)
 
-func _get_end_day_font_size(desktop_size: int = 26) -> int:
-	return 50 if UIStyle.is_mobile_web() else desktop_size
+func _get_end_day_font_size(desktop_size: int = 26, has_payout: bool = false, is_win: bool = false) -> int:
+	if not UIStyle.is_mobile_web():
+		return desktop_size
+	if is_win:
+		return 40
+	return 34 if has_payout else 38
 
 func _get_end_day_radius() -> int:
-	return 26 if UIStyle.is_mobile_web() else 18
+	return 24 if UIStyle.is_mobile_web() else 18
 
 func _make_keycap_badge(key_text: String, dark_ink: bool = false, badge_size: Vector2 = Vector2(70, 26)) -> Panel:
 	var cap := Panel.new()
@@ -1766,24 +1770,25 @@ func _style_house_controls() -> void:
 	# Position HUD card directly beneath top-right ScenarioBreadcrumb eyebrow bar
 	$UI.position = Vector2(1328, 36 if mobile else 48)
 	# Unified 568px Right Rail (x=1328..1896) aligned edge-to-edge with UI/CardBg:
-	# Primary repeated CTA (Next Cat) sits directly above End Day, followed by uniform 72px Utility Bar.
+	# End Day docks directly beneath the HUD card, separated by the centered PeekCard zone from
+	# Next Cat and the single-row Utility Bar at the bottom.
 	UIStyle.style_button($NextCatButton, "green", 48 if mobile else 32, 26 if mobile else 20)
 	$NextCatButton.scale = Vector2.ONE
 	if mobile:
-		$NextCatButton.position = Vector2(1320, 684)
-		$NextCatButton.size = Vector2(576, 122)
+		$NextCatButton.position = Vector2(1328, 802)
+		$NextCatButton.size = Vector2(568, 124)
 	else:
-		$NextCatButton.position = Vector2(1328, 774)
-		$NextCatButton.size = Vector2(568, 86)
+		$NextCatButton.position = Vector2(1328, 860)
+		$NextCatButton.size = Vector2(568, 88)
 	_next_cat_win_deemphasized = false
 
-	UIStyle.style_button($EndDayButton, "amber", _get_end_day_font_size(26), _get_end_day_radius())
+	UIStyle.style_button($EndDayButton, "amber", _get_end_day_font_size(26, false, false), _get_end_day_radius())
 	$EndDayButton.scale = Vector2.ONE
 	if mobile:
-		$EndDayButton.position = Vector2(1320, 818)
-		$EndDayButton.size = Vector2(576, 110)
+		$EndDayButton.position = Vector2(1328, 340)
+		$EndDayButton.size = Vector2(568, 96)
 	else:
-		$EndDayButton.position = Vector2(1328, 874)
+		$EndDayButton.position = Vector2(1328, 354)
 		$EndDayButton.size = Vector2(568, 72)
 	_end_day_win_styled = false
 
@@ -1792,7 +1797,7 @@ func _style_house_controls() -> void:
 			_next_cat_keycap = _make_keycap_badge("Space", false, Vector2(72, 26))
 			_next_cat_keycap.name = "KeycapBadge"
 			$NextCatButton.add_child(_next_cat_keycap)
-		_next_cat_keycap.position = Vector2(478, 28)
+		_next_cat_keycap.position = Vector2(478, 29)
 		_next_cat_keycap.size = Vector2(72, 26)
 		_next_cat_keycap.visible = true
 
@@ -1809,23 +1814,23 @@ func _style_house_controls() -> void:
 		if is_instance_valid(_end_day_keycap):
 			_end_day_keycap.visible = false
 
-	UIStyle.style_button($ViewDeckButton, "cream", 26 if mobile else 22, 22 if mobile else 16)
+	UIStyle.style_button($ViewDeckButton, "cream", 26 if mobile else 22, 20 if mobile else 16)
 	$ViewDeckButton.clip_text = true
 	$ViewDeckButton.scale = Vector2.ONE
 	if mobile:
-		$ViewDeckButton.position = Vector2(1312, 944)
-		$ViewDeckButton.size = Vector2(218, 102)
+		$ViewDeckButton.position = Vector2(1328, 944)
+		$ViewDeckButton.size = Vector2(214, 96)
 	else:
 		$ViewDeckButton.position = Vector2(1328, 964)
 		$ViewDeckButton.size = Vector2(194, 72)
 
 	if has_node("ViewShopButton"):
-		UIStyle.style_button($ViewShopButton, "cream", 26 if mobile else 22, 22 if mobile else 16)
+		UIStyle.style_button($ViewShopButton, "cream", 26 if mobile else 22, 20 if mobile else 16)
 		$ViewShopButton.clip_text = true
 		$ViewShopButton.scale = Vector2.ONE
 		if mobile:
-			$ViewShopButton.position = Vector2(1538, 944)
-			$ViewShopButton.size = Vector2(204, 102)
+			$ViewShopButton.position = Vector2(1550, 944)
+			$ViewShopButton.size = Vector2(178, 96)
 		else:
 			$ViewShopButton.position = Vector2(1534, 964)
 			$ViewShopButton.size = Vector2(194, 72)
@@ -1848,8 +1853,8 @@ func _style_house_controls() -> void:
 	$SettingsButton.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	$SettingsButton.add_theme_color_override("icon_pressed_color", UIStyle.WOOD_DARK)
 	if mobile:
-		$SettingsButton.position = Vector2(1826, 944)
-		$SettingsButton.size = Vector2(70, 102)
+		$SettingsButton.position = Vector2(1820, 944)
+		$SettingsButton.size = Vector2(76, 96)
 	else:
 		$SettingsButton.position = Vector2(1824, 964)
 		$SettingsButton.size = Vector2(72, 72)
@@ -1871,8 +1876,8 @@ func _style_speed_toggle_button(mode: String) -> void:
 	_speed_toggle_btn.custom_minimum_size = Vector2.ZERO
 	_speed_toggle_btn.scale = Vector2.ONE
 	if mobile:
-		_speed_toggle_btn.position = Vector2(1750, 944)
-		_speed_toggle_btn.size = Vector2(68, 102)
+		_speed_toggle_btn.position = Vector2(1736, 944)
+		_speed_toggle_btn.size = Vector2(76, 96)
 	else:
 		_speed_toggle_btn.position = Vector2(1740, 964)
 		_speed_toggle_btn.size = Vector2(72, 72)
@@ -2066,7 +2071,9 @@ func _setup_bust_banners() -> void:
 
 func _setup_peek_card() -> void:
 	var mobile := UIStyle.is_mobile_web()
-	var card_pos := Vector2(208, -37 if mobile else -17)
+	# Center PeekCard vertically in the gap between EndDayButton and NextCatButton ($Door is at y=375):
+	# Mobile gap y=436..802 (366px) -> y=450..788 (14px margins); Desktop gap y=426..860 (434px) -> y=474..812 (48px margins)
+	var card_pos := Vector2(208, 75 if mobile else 99)
 	var card_size := Vector2(568, 338)
 	var bold_font := UIStyle.get_font()
 	var body_font := UIStyle.get_body_font()
@@ -2301,22 +2308,24 @@ func _update_end_day_button(stars: int, earned_pop: int = 0, earned_cash: int = 
 	var can_win = stars >= GameConstants.STARS_TO_WIN and trouble < GameConstants.MAX_NOISE and not house_full and not day_over
 	if can_win:
 		$EndDayButton.text = "★ Win Game! ★"
-		if not _end_day_win_styled:
-			UIStyle.style_button($EndDayButton, "gold_win", _get_end_day_font_size(32), _get_end_day_radius())
+		var win_font := _get_end_day_font_size(32, false, true)
+		if not _end_day_win_styled or $EndDayButton.get_theme_font_size("font_size") != win_font:
+			UIStyle.style_button($EndDayButton, "gold_win", win_font, _get_end_day_radius())
 			_end_day_win_styled = true
 	else:
-		if UIStyle.is_mobile_web():
-			$EndDayButton.text = "End Day"
-		else:
-			var parts: Array[String] = []
-			if earned_pop != 0:
-				parts.append("%s%d P" % ["+" if earned_pop > 0 else "", earned_pop])
-			if earned_cash != 0:
-				parts.append("%s$%d" % ["+" if earned_cash > 0 else "-", abs(earned_cash)])
-			$EndDayButton.text = ("End Day (%s)" % ", ".join(parts)) if not parts.is_empty() else "End Day"
+		var parts: Array[String] = []
+		if earned_pop != 0:
+			parts.append("%s%d P" % ["+" if earned_pop > 0 else "", earned_pop])
+		if earned_cash != 0:
+			parts.append("%s$%d" % ["+" if earned_cash > 0 else "-", abs(earned_cash)])
+		var has_payout := not parts.is_empty()
+		$EndDayButton.text = ("End Day (%s)" % ", ".join(parts)) if has_payout else "End Day"
+		var target_font := _get_end_day_font_size(26, has_payout, false)
 		if _end_day_win_styled:
-			UIStyle.style_button($EndDayButton, "amber", _get_end_day_font_size(26), _get_end_day_radius())
+			UIStyle.style_button($EndDayButton, "amber", target_font, _get_end_day_radius())
 			_end_day_win_styled = false
+		elif $EndDayButton.get_theme_font_size("font_size") != target_font:
+			$EndDayButton.add_theme_font_size_override("font_size", target_font)
 	if is_instance_valid(_end_day_keycap):
 		_end_day_keycap.visible = not UIStyle.is_mobile_web() and not $EndDayButton.disabled
 

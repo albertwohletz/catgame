@@ -968,10 +968,18 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	var d_next_size = d_next.size
 	var d_view_size = d_view.size
 	var d_shop_size = d_shop.size
-	assert_eq(d_next.position, Vector2(1328, 774), "Desktop Next Cat aligns to 568px right rail above End Day")
-	assert_eq(d_next_size.x, 568.0, "Desktop Next Cat fills unified 568px right rail")
-	assert_eq(d_end.position, Vector2(1328, 874), "Desktop End Day aligns directly below Next Cat")
-	assert_eq(d_end_size.x, 568.0, "Desktop End Day fills unified 568px right rail")
+	assert_eq(d_end.position, Vector2(1328, 354), "Desktop End Day docks directly below HUD card in 568px right rail")
+	assert_eq(d_end_size, Vector2(568, 72), "Desktop End Day fills unified 568px right rail")
+	assert_eq(d_next.position, Vector2(1328, 860), "Desktop Next Cat sits directly above bottom utility bar")
+	assert_eq(d_next_size, Vector2(568, 88), "Desktop Next Cat fills unified 568px right rail")
+	assert_true(d_next.position.y - (d_end.position.y + d_end.size.y) >= 400.0, "Desktop keeps generous vertical separation between End Day and Next Cat")
+	assert_true(d_next.get_node("KeycapBadge").visible, "Desktop Next Cat shows Space keycap badge")
+	assert_true(d_end.get_node("KeycapBadge").visible, "Desktop End Day shows Enter keycap badge")
+	var d_peek_card: Control = desktop_house.get_node("Door/PeekCard")
+	var d_peek_rect = Rect2(desktop_house.get_node("Door").position + d_peek_card.position, d_peek_card.size)
+	assert_eq(d_peek_rect.position, Vector2(1328, 474), "Desktop PeekCard centers vertically between End Day and Next Cat")
+	assert_false(d_peek_rect.intersects(Rect2(d_end.position, d_end.size)), "Desktop PeekCard does not overlap End Day")
+	assert_false(d_peek_rect.intersects(Rect2(d_next.position, d_next.size)), "Desktop PeekCard does not overlap Next Cat")
 	desktop_house._update_end_day_button(0, 4, 7)
 	assert_eq(d_end.text, "End Day (+4 P, +$7)", "End Day button uses P instead of ★ for Popularity")
 	assert_false(d_end.text.contains("★"), "End Day non-win text reserves ★ for Star Cats")
@@ -992,6 +1000,7 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	assert_eq(d_bread.position.x, 1328.0, "ScenarioBreadcrumb aligns flush with 568px top-right HUD rail")
 	assert_eq(d_bread.size.x, 568.0, "ScenarioBreadcrumb spans 568px top-right HUD rail")
 	assert_true(d_bread_rect.end.y < d_ui_card_rect.position.y, "ScenarioBreadcrumb sits cleanly above UI HUD card with zero overlap")
+	assert_true(d_ui_card_rect.end.y < d_end.position.y, "Desktop End Day sits cleanly below UI HUD card")
 	var d_target_banner: Control = desktop_house.get_node("TargetingBanner")
 	assert_true(d_target_banner.position.x + d_target_banner.size.x < d_bread.position.x, "ScenarioBreadcrumb stays clear of TargetingBanner")
 	assert_false(Rect2(d_view.position, d_view.size).intersects(Rect2(d_shop.position, d_shop.size)), "Desktop View Cats and View Shop do not overlap")
@@ -1015,7 +1024,7 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	assert_false(Rect2(d_shop_view.position, d_shop_view.size).intersects(Rect2(d_shop_end.position, d_shop_end.size)), "Desktop Shop View Cats does not overlap Next Day")
 	await free_node(desktop_shop)
 
-	# 2. Mobile Web mode enlarges End Day, Next Cat, and View Cats without overlaps
+	# 2. Mobile Web mode enlarges touch targets vertically, aligns flush to 568px right rail, hides keycaps, and prevents overlaps
 	UIStyle.set_mobile_web_override(1)
 	assert_true(UIStyle.is_mobile_web())
 
@@ -1036,22 +1045,44 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	var m_next: Button = mobile_house.get_node("NextCatButton")
 	var m_view: Button = mobile_house.get_node("ViewDeckButton")
 	var m_shop: Button = mobile_house.get_node("ViewShopButton")
+	var m_speed: Button = mobile_house.get_node("SpeedToggleButton")
 	var m_settings: Button = mobile_house.get_node("SettingsButton")
 
-	assert_true(m_end.size.x > d_end_size.x and m_end.size.y > d_end_size.y, "Mobile web End Day button is larger")
-	assert_true(m_next.size.x > d_next_size.x and m_next.size.y > d_next_size.y, "Mobile web Next Cat button is larger")
+	assert_eq(m_end.position, Vector2(1328, 340), "Mobile End Day docks directly under HUD flush to 568px right rail")
+	assert_eq(m_end.size, Vector2(568, 96), "Mobile End Day uses 568x96 touch target")
+	assert_eq(m_next.position, Vector2(1328, 802), "Mobile Next Cat sits above single-row utility bar flush to 568px right rail")
+	assert_eq(m_next.size, Vector2(568, 124), "Mobile Next Cat uses 568x124 touch target")
+	assert_true(m_next.position.y - (m_end.position.y + m_end.size.y) >= 350.0, "Mobile keeps wide separation (~366px) between End Day and Next Cat")
+	assert_false(m_next.has_node("KeycapBadge") and m_next.get_node("KeycapBadge").visible, "Mobile Next Cat hides Space keycap badge")
+	assert_false(m_end.has_node("KeycapBadge") and m_end.get_node("KeycapBadge").visible, "Mobile End Day hides Enter keycap badge")
+	assert_eq(m_view.position, Vector2(1328, 944), "Mobile View Cats starts flush at x=1328 under Next Cat")
+	assert_eq(m_view.size, Vector2(214, 96), "Mobile View Cats uses 214x96 target")
+	assert_eq(m_shop.position, Vector2(1550, 944), "Mobile View Shop aligns cleanly beside View Cats")
+	assert_eq(m_shop.size, Vector2(178, 96), "Mobile View Shop uses 178x96 target")
+	for spd_mode in ["1x", "2x", "fast"]:
+		mobile_house._apply_speed_mode(spd_mode, false)
+		assert_eq(m_speed.position, Vector2(1736, 944), "Mobile Speed toggle stays aligned in %s mode" % spd_mode)
+		assert_eq(m_speed.size, Vector2(76, 96), "Mobile Speed toggle stays 76x96 in %s mode" % spd_mode)
+	assert_eq(m_settings.position, Vector2(1820, 944), "Mobile Settings aligns flush at right rail edge")
+	assert_eq(m_settings.size, Vector2(76, 96), "Mobile Settings uses 76x96 target")
+	assert_eq(m_settings.position.x + m_settings.size.x, 1896.0, "Mobile utility bar aligns flush to right rail edge x=1896")
+	assert_true(m_view.position.y + m_view.size.y <= 1040.0, "Mobile bottom utility row clears bottom-right VersionPill (y=1046)")
+
+	assert_true(m_end.size.x >= d_end_size.x and m_end.size.y > d_end_size.y, "Mobile web End Day button is taller than desktop")
+	assert_true(m_next.size.x >= d_next_size.x and m_next.size.y > d_next_size.y, "Mobile web Next Cat button is taller than desktop")
 	assert_true(m_view.size.x > d_view_size.x and m_view.size.y > d_view_size.y, "Mobile web View Cats button is larger")
-	assert_true(m_shop.size.x > d_shop_size.x and m_shop.size.y > d_shop_size.y, "Mobile web View Shop button is larger")
+	assert_true(m_shop.size.y > d_shop_size.y, "Mobile web View Shop button is taller")
 	assert_true(m_end.get_theme_font_size("font_size") > d_end_font, "Mobile web End Day uses larger font")
 	assert_true(m_next.get_theme_font_size("font_size") > d_next_font, "Mobile web Next Cat uses larger font")
 	assert_true(m_view.get_theme_font_size("font_size") > d_view_font, "Mobile web View Cats uses larger font")
 	assert_true(m_shop.get_theme_font_size("font_size") > d_shop_font, "Mobile web View Shop uses larger font")
 
-	# Non-overlap checks: UI card, Peek card, Next Cat, View Cats, View Shop, Settings button
+	# Non-overlap checks: UI card, End Day, Peek card, Next Cat, View Cats, View Shop, Speed, Settings
 	var end_rect = Rect2(m_end.position, m_end.size)
 	var next_rect = Rect2(m_next.position, m_next.size)
 	var view_rect = Rect2(m_view.position, m_view.size)
 	var shop_rect = Rect2(m_shop.position, m_shop.size)
+	var speed_rect = Rect2(m_speed.position, m_speed.size)
 	var settings_rect = Rect2(m_settings.position, m_settings.size)
 	var ui_rect = Rect2(mobile_house.get_node("UI").position + Vector2(0, 8), Vector2(568, 286))
 	var m_bread: Control = mobile_house.get_node("ScenarioBreadcrumb")
@@ -1059,6 +1090,7 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	var peek_card: Control = mobile_house.get_node("Door/PeekCard")
 	var peek_rect = Rect2(mobile_house.get_node("Door").position + peek_card.position, peek_card.size)
 
+	assert_eq(peek_rect.position, Vector2(1328, 450), "Mobile PeekCard centers vertically between End Day and Next Cat")
 	assert_false(bread_rect.intersects(ui_rect), "Mobile ScenarioBreadcrumb must not overlap UI HUD card")
 	assert_false(ui_rect.intersects(peek_rect), "Mobile UI HUD card must not overlap Peek card")
 	assert_false(end_rect.intersects(ui_rect), "Mobile End Day must not overlap UI HUD card")
@@ -1067,16 +1099,69 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	assert_false(next_rect.intersects(view_rect), "Mobile Next Cat must not overlap View Cats")
 	assert_false(next_rect.intersects(shop_rect), "Mobile Next Cat must not overlap View Shop")
 	assert_false(view_rect.intersects(shop_rect), "Mobile View Cats must not overlap View Shop")
-	assert_false(shop_rect.intersects(settings_rect), "Mobile View Shop must not overlap Settings button")
+	assert_false(shop_rect.intersects(speed_rect), "Mobile View Shop must not overlap Speed button")
+	assert_false(speed_rect.intersects(settings_rect), "Mobile Speed button must not overlap Settings button")
 
-	# Dynamic restyling (4★ Win state & Bust state) must preserve the larger mobile font size
+	# Touch StatTooltip overlays End Day while inspecting a stat, and tapping outside CardBg dismisses it without clicking through to End Day
+	var m_ui = mobile_house.get_node("UI")
+	var m_tip: RichTextLabel = m_ui.get_node("StatTooltip")
+	var cash_hover: Control = m_ui.get_node("CashHover")
+	var open_touch := InputEventScreenTouch.new()
+	open_touch.index = 0
+	open_touch.pressed = true
+	open_touch.position = Vector2(50, 20)
+	cash_hover.emit_signal("gui_input", open_touch)
+	assert_true(m_tip.visible, "Tapping HUD stat opens StatTooltip on touch")
+	assert_eq(m_tip.mouse_filter, Control.MOUSE_FILTER_STOP, "Touch-pinned StatTooltip blocks pass-through clicks")
+
+	# Tapping a different stat inside CardBg switches tooltip without dismissing
+	var switch_touch_global := InputEventScreenTouch.new()
+	switch_touch_global.index = 1
+	switch_touch_global.pressed = true
+	switch_touch_global.position = m_ui.position + Vector2(60, 248) # inside CardBg (NoiseHover)
+	m_ui._input(switch_touch_global)
+	assert_true(m_tip.visible, "Tap inside CardBg leaves touch-pinned StatTooltip open for stat switching")
+
+	# Tapping over EndDayButton (outside CardBg) dismisses StatTooltip and blocks emulated mouse click-through
+	var end_center: Vector2 = m_end.position + m_end.size * 0.5
+	var dismiss_touch := InputEventScreenTouch.new()
+	dismiss_touch.index = 2
+	dismiss_touch.pressed = true
+	dismiss_touch.position = end_center
+	m_ui.get_viewport().push_input(dismiss_touch)
+	var emu_click := InputEventMouseButton.new()
+	emu_click.button_index = MOUSE_BUTTON_LEFT
+	emu_click.pressed = true
+	emu_click.device = InputEvent.DEVICE_ID_EMULATION
+	emu_click.position = end_center
+	m_ui.get_viewport().push_input(emu_click)
+	var emu_release := InputEventMouseButton.new()
+	emu_release.button_index = MOUSE_BUTTON_LEFT
+	emu_release.pressed = false
+	emu_release.device = InputEvent.DEVICE_ID_EMULATION
+	emu_release.position = end_center
+	m_ui.get_viewport().push_input(emu_release)
+	await wait_frames(1)
+	assert_false(m_tip.visible, "Tapping over End Day while StatTooltip is open dismisses StatTooltip")
+	assert_eq(m_tip.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Dismissed StatTooltip resets mouse_filter to IGNORE")
+	assert_false(mobile_house.ending_day, "Dismissing StatTooltip must not click through and trigger End Day")
+
+	# Dynamic restyling (inline payout, 4★ Win state & Bust state) sizes mobile End Day text cleanly without expanding height
+	mobile_house._update_end_day_button(0, 12, 4)
+	assert_eq(m_end.text, "End Day (+12 P, +$4)", "Mobile End Day displays inline pending payout")
+	assert_eq(m_end.get_theme_font_size("font_size"), 34, "Mobile End Day uses 34px font when showing pending payout")
+	assert_eq(m_end.size, Vector2(568, 96), "Mobile End Day keeps fixed 568x96 height with pending payout")
 	mobile_house._update_end_day_button(4)
 	assert_eq(m_end.text, "★ Win Game! ★")
-	assert_eq(m_end.get_theme_font_size("font_size"), 50, "Win state preserves mobile web End Day font size")
+	assert_eq(m_end.position, Vector2(1328, 340), "Win Game stays in the exact same docked position as End Day")
+	assert_eq(m_end.get_theme_font_size("font_size"), 40, "Win state uses 40px mobile End Day font size")
+	assert_eq(m_end.size, Vector2(568, 96), "Mobile End Day keeps fixed 568x96 height in Win state")
 	mobile_house._update_end_day_button(0)
-	assert_eq(m_end.get_theme_font_size("font_size"), 50, "Returning to normal preserves mobile web End Day font size")
+	assert_eq(m_end.text, "End Day")
+	assert_eq(m_end.get_theme_font_size("font_size"), 38, "Plain End Day uses 38px mobile font size")
 	mobile_house.lose_day(true)
-	assert_eq(m_end.get_theme_font_size("font_size"), 50, "Bust Continue state preserves mobile web End Day font size")
+	assert_eq(m_end.get_theme_font_size("font_size"), 38, "Bust state uses 38px mobile End Day font size")
+	assert_eq(m_end.size, Vector2(568, 96), "Mobile End Day keeps fixed 568x96 height in Bust state")
 	await free_node(mobile_house)
 
 	var mobile_shop = _spawn_shop([load_cat_copy("bongo_cat")], d_cats.duplicate(), 20, 10)

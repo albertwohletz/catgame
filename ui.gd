@@ -36,6 +36,10 @@ var _cash_iou_label: Label = null
 var _stat_tooltip: RichTextLabel = null
 var _active_hover_key: String = ""
 var _stat_hover_zones: Dictionary = {}
+var _stat_tooltip_pinned_touch: bool = false
+var _swallowing_touch_index: int = -1
+var _swallowing_emulated_mouse: bool = false
+var _swallowing_emulated_mouse_until_ms: int = 0
 var _tower_used: int = 0
 var _tower_capacity: int = 5
 var _banked_cash: int = 0
@@ -303,6 +307,17 @@ func _setup_stat_tooltips() -> void:
 	_stat_tooltip.add_theme_stylebox_override("normal", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 16, 3, 10, 18, 13))
 	_stat_tooltip.add_theme_color_override("default_color", UIStyle.INK_DARK)
 	UIStyle.apply_rich_text_fonts(_stat_tooltip, UIStyle.TEXT_MD, UIStyle.TEXT_MD)
+	_stat_tooltip.gui_input.connect(func(event: InputEvent):
+		if not _stat_tooltip_pinned_touch or not _stat_tooltip.visible:
+			return
+		if event is InputEventScreenTouch and event.pressed:
+			_arm_touch_dismiss_swallow(event.index)
+			_hide_stat_tooltip()
+			_stat_tooltip.accept_event()
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_hide_stat_tooltip()
+			_stat_tooltip.accept_event()
+	)
 	add_child(_stat_tooltip)
 
 	var zones := [
@@ -364,7 +379,7 @@ func _setup_stat_tooltips() -> void:
 		ctrl.mouse_entered.connect(func():
 			if UIStyle.is_any_modal_active():
 				return
-			_show_stat_tooltip(key, _resolve_tooltip_text(key, tip_text), anchor_y)
+			_show_stat_tooltip(key, _resolve_tooltip_text(key, tip_text), anchor_y, false)
 		)
 		ctrl.mouse_exited.connect(func(): _hide_stat_tooltip(key))
 		ctrl.gui_input.connect(func(event: InputEvent):
@@ -374,7 +389,8 @@ func _setup_stat_tooltips() -> void:
 				if _active_hover_key == key and _stat_tooltip.visible:
 					_hide_stat_tooltip(key)
 				else:
-					_show_stat_tooltip(key, _resolve_tooltip_text(key, tip_text), anchor_y)
+					_show_stat_tooltip(key, _resolve_tooltip_text(key, tip_text), anchor_y, true)
+				ctrl.accept_event()
 		)
 		add_child(ctrl)
 		_stat_hover_zones[key] = ctrl
@@ -601,7 +617,7 @@ func _rebuild_cash_markers_for_tower(tower_size: int) -> void:
 			_hovered_marker_idx = marker_idx
 			_apply_single_cash_marker_style(marker_idx)
 			var tip_txt := format_cash_marker_tooltip(_cash_marker_nodes[marker_idx]["data"], _banked_cash, _pending_cash, _is_busted)
-			_show_stat_tooltip(hover_key, tip_txt, bar_top)
+			_show_stat_tooltip(hover_key, tip_txt, bar_top, false)
 		)
 		hit_ctrl.mouse_exited.connect(func():
 			if _hovered_marker_idx == marker_idx:
@@ -621,7 +637,8 @@ func _rebuild_cash_markers_for_tower(tower_size: int) -> void:
 					_hovered_marker_idx = marker_idx
 					_apply_single_cash_marker_style(marker_idx)
 					var tip_txt := format_cash_marker_tooltip(_cash_marker_nodes[marker_idx]["data"], _banked_cash, _pending_cash, _is_busted)
-					_show_stat_tooltip(hover_key, tip_txt, bar_top)
+					_show_stat_tooltip(hover_key, tip_txt, bar_top, true)
+				hit_ctrl.accept_event()
 		)
 		_cash_markers_root.add_child(hit_ctrl)
 
@@ -722,10 +739,12 @@ func set_busted(busted: bool) -> void:
 		_pending_cash = 0
 	_refresh_cash_markers()
 
-func _show_stat_tooltip(key: String, bbcode_text: String, _anchor_y: float) -> void:
+func _show_stat_tooltip(key: String, bbcode_text: String, _anchor_y: float, from_touch: bool = false) -> void:
 	if not is_instance_valid(_stat_tooltip):
 		return
 	_active_hover_key = key
+	_stat_tooltip_pinned_touch = from_touch
+	_stat_tooltip.mouse_filter = Control.MOUSE_FILTER_STOP if from_touch else Control.MOUSE_FILTER_IGNORE
 	_stat_tooltip.text = bbcode_text
 	# Dock cleanly directly below CardBg inside the right rail — zero overlap with Cat Tower Columns 3-4!
 	_stat_tooltip.size = Vector2(568.0, 0.0)
@@ -737,8 +756,65 @@ func _hide_stat_tooltip(key: String = "") -> void:
 		return
 	if not key.is_empty() and _active_hover_key != key:
 		return
+	var prev_marker := _hovered_marker_idx
 	_active_hover_key = ""
+	_stat_tooltip_pinned_touch = false
+	_stat_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stat_tooltip.visible = false
+	if prev_marker >= 0:
+		_hovered_marker_idx = -1
+		_apply_single_cash_marker_style(prev_marker)
+
+func _arm_touch_dismiss_swallow(touch_index: int = -1) -> void:
+	_swallowing_touch_index = touch_index
+	_swallowing_emulated_mouse = true
+	_swallowing_emulated_mouse_until_ms = Time.get_ticks_msec() + 250
+
+func _is_point_inside_hud_card(viewport_pos: Vector2) -> bool:
+	if not has_node("CardBg"):
+		return false
+	var local_pos: Vector2 = get_global_transform_with_canvas().affine_inverse() * viewport_pos
+	return Rect2($CardBg.position, $CardBg.size).has_point(local_pos)
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	# When StatTooltip is pinned open on touch (overlaying EndDayButton below the HUD card),
+	# tapping anywhere outside CardBg dismisses the tooltip and consumes the tap + its
+	# touch-emulated mouse event so EndDayButton cannot be accidentally triggered.
+	if event is InputEventScreenTouch:
+		if not event.pressed:
+			if _swallowing_touch_index != -1 and event.index == _swallowing_touch_index:
+				_swallowing_touch_index = -1
+				vp.set_input_as_handled()
+			return
+		if not (_stat_tooltip_pinned_touch and is_instance_valid(_stat_tooltip) and _stat_tooltip.visible):
+			_swallowing_emulated_mouse = false
+			_swallowing_touch_index = -1
+			return
+		if not _is_point_inside_hud_card(event.position):
+			_arm_touch_dismiss_swallow(event.index)
+			_hide_stat_tooltip()
+			vp.set_input_as_handled()
+		return
+
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if _swallowing_emulated_mouse:
+			var now_ms := Time.get_ticks_msec()
+			if event.device == InputEvent.DEVICE_ID_EMULATION and now_ms <= _swallowing_emulated_mouse_until_ms:
+				if not event.pressed:
+					_swallowing_emulated_mouse = false
+				vp.set_input_as_handled()
+				return
+			if now_ms > _swallowing_emulated_mouse_until_ms:
+				_swallowing_emulated_mouse = false
+		if event.pressed and _stat_tooltip_pinned_touch and is_instance_valid(_stat_tooltip) and _stat_tooltip.visible:
+			if not _is_point_inside_hud_card(event.position):
+				_hide_stat_tooltip()
+				vp.set_input_as_handled()
 
 func _on_visibility_changed() -> void:
 	if not visible:

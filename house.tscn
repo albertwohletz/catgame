@@ -1367,9 +1367,9 @@ text = "View Shop"
 
 [node name="EndDayButton" type="Button" parent="."]
 offset_left = 1328.0
-offset_top = 874.0
+offset_top = 354.0
 offset_right = 1896.0
-offset_bottom = 946.0
+offset_bottom = 426.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 26
 text = "End Day"
@@ -1386,9 +1386,9 @@ expand_icon = true
 
 [node name="NextCatButton" type="Button" parent="."]
 offset_left = 1328.0
-offset_top = 774.0
+offset_top = 860.0
 offset_right = 1896.0
-offset_bottom = 860.0
+offset_bottom = 948.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 32
 text = "Next Cat"
