@@ -2724,6 +2724,39 @@ func _run_shop_phase(run_state: Dictionary, effective_plan: Array[Dictionary], p
 		if not bought_any:
 			break
 
+func _pick_bust_salvage_cat(day_state: Dictionary) -> Cat:
+	var inside: Array[Cat] = day_state["cats_inside"]
+	if inside.is_empty():
+		return null
+	var t_size: int = int(day_state["tower_size"])
+	var cur_pop: int = int(day_state["total_pop"])
+	var cur_cash: int = int(day_state["total_cash"])
+	var upg_cost: int = get_tower_upgrade_cost(t_size)
+	var cash_weight: float = 2.4 if t_size < 11 else (1.5 if t_size < 15 else 0.7)
+
+	var best_cat: Cat = null
+	var best_val: float = -1e9
+	for c in inside:
+		if c == null:
+			continue
+		var p: int = c.get_popularity(inside, t_size)
+		var ca: int = c.get_cash(inside)
+		var proj_pop: int = mini(GameConstants.MAX_POPULARITY, cur_pop + p)
+		var proj_cash: int = mini(GameConstants.MAX_CASH, cur_cash + ca)
+		var eff_p: int = proj_pop - cur_pop
+		var eff_c: int = proj_cash - cur_cash
+		var val: float = float(eff_p) + float(eff_c) * cash_weight
+		if eff_c > 0 and cur_cash < upg_cost and proj_cash >= upg_cost and t_size < 16:
+			val += 2.5
+		if proj_cash < 0:
+			val -= float(GameConstants.get_cash_iou_penalty(proj_cash)) + 100.0
+		elif proj_pop < 0:
+			val -= float(GameConstants.IOU_PENALTY) * cash_weight + 100.0
+		if val > best_val:
+			best_val = val
+			best_cat = c
+	return best_cat
+
 func simulate_single_run(strategy: SimStrategyScript, pool_keys: Array[String], effective_plan: Array[Dictionary], seed_val: int) -> Dictionary:
 	var rng = RandomNumberGenerator.new()
 	rng.seed = seed_val
@@ -2800,15 +2833,25 @@ func simulate_single_run(strategy: SimStrategyScript, pool_keys: Array[String], 
 				c.clean_up()
 			break
 
+		var inside: Array[Cat] = day_state["cats_inside"]
+		var t_size: int = day_state["tower_size"]
 		if busted:
 			if day_state["lost_overflow"] or day_state["house_full"]:
 				run_state["overflow_busts"] += 1
 			else:
 				run_state["noise_busts"] += 1
+			# Pick-1-any bust salvage (both Noise Bust & Tower Crash, skipped on final day)
+			if day_num < max_days and not inside.is_empty():
+				var salvage_cat: Cat = _pick_bust_salvage_cat(day_state)
+				if salvage_cat != null:
+					var sp: int = salvage_cat.get_popularity(inside, t_size)
+					var sc: int = salvage_cat.get_cash(inside)
+					if sp != 0:
+						day_state["total_pop"] = mini(GameConstants.MAX_POPULARITY, day_state["total_pop"] + sp)
+					if sc != 0:
+						day_state["total_cash"] = mini(GameConstants.MAX_CASH, day_state["total_cash"] + sc)
 		else:
 			# End-of-day scoring (exact per-cat cap matching house.gd:1462 & 1476)
-			var inside: Array[Cat] = day_state["cats_inside"]
-			var t_size: int = day_state["tower_size"]
 			for c in inside:
 				var p = c.get_popularity(inside, t_size)
 				if p != 0:

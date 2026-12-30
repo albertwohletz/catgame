@@ -1348,49 +1348,49 @@ texture = ExtResource("29_roomfg")
 position = Vector2(80, 32)
 
 [node name="ViewDeckButton" type="Button" parent="."]
-offset_left = 1324.0
-offset_top = 980.0
-offset_right = 1550.0
-offset_bottom = 1052.0
+offset_left = 1328.0
+offset_top = 964.0
+offset_right = 1522.0
+offset_bottom = 1036.0
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 23
 text = "View Cats"
 
 [node name="ViewShopButton" type="Button" parent="."]
-offset_left = 1564.0
-offset_top = 980.0
-offset_right = 1800.0
-offset_bottom = 1052.0
+offset_left = 1534.0
+offset_top = 964.0
+offset_right = 1728.0
+offset_bottom = 1036.0
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 23
 text = "View Shop"
 
 [node name="EndDayButton" type="Button" parent="."]
-offset_left = 1350.0
-offset_top = 352.0
-offset_right = 1670.0
-offset_bottom = 428.0
+offset_left = 1328.0
+offset_top = 874.0
+offset_right = 1896.0
+offset_bottom = 946.0
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 26
 text = "End Day"
 
 [node name="SettingsButton" type="Button" parent="."]
-offset_left = 1812.0
-offset_top = 972.0
-offset_right = 1892.0
-offset_bottom = 1052.0
+offset_left = 1824.0
+offset_top = 964.0
+offset_right = 1896.0
+offset_bottom = 1036.0
 mouse_default_cursor_shape = 2
 icon = ExtResource("9_r2vnm")
 icon_alignment = 1
 expand_icon = true
 
 [node name="NextCatButton" type="Button" parent="."]
-offset_left = 1324.0
-offset_top = 892.0
-offset_right = 1696.0
-offset_bottom = 972.0
+offset_left = 1328.0
+offset_top = 774.0
+offset_right = 1896.0
+offset_bottom = 860.0
 mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 32
 text = "Next Cat"
 
 [node name="Door" type="Sprite2D" parent="."]
@@ -1398,12 +1398,12 @@ position = Vector2(1120, 375)
 
 [node name="DoorButton" type="Button" parent="Door"]
 visible = false
-offset_left = 312.0
-offset_top = 281.0
-offset_right = 448.0
-offset_bottom = 365.0
-theme_override_font_sizes/font_size = 50
-text = "Kick"
+offset_left = 558.0
+offset_top = 237.0
+offset_right = 756.0
+offset_bottom = 297.0
+theme_override_font_sizes/font_size = 24
+text = "× Kick"
 icon_alignment = 1
 
 [node name="DoorSound" type="AudioStreamPlayer" parent="Door"]
@@ -1468,7 +1468,7 @@ text = "It's a Catastrophe!
 Cat Stack Overflow!"
 
 [node name="UI" parent="." instance=ExtResource("7_2y50f")]
-position = Vector2(1328, 8)
+position = Vector2(1328, 48)
 metadata/_edit_group_ = true
 
 [node name="Sounds" type="Node" parent="."]

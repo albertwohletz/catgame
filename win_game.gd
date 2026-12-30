@@ -717,7 +717,7 @@ func _make_mvp_card(card_name: String, tag_text: String, cat_name: String, sub_t
 	hbox.add_theme_constant_override("separation", 10)
 	card.add_child(hbox)
 
-	hbox.add_child(_make_portrait_tile(cat, "★" if accent == "pop" else "$", 50.0 if compact else 56.0, pal))
+	hbox.add_child(_make_portrait_tile(cat, "P" if accent == "pop" else "$", 50.0 if compact else 56.0, pal))
 
 	var mid = VBoxContainer.new()
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE

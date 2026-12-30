@@ -21,6 +21,7 @@ func get_tests() -> Array[String]:
 		"test_view_deck_emits_single_pick_or_cancel_signal",
 		"test_ui_stats_formatting",
 		"test_ui_hud_stat_hover_tooltips",
+		"test_ui_cash_bar_tower_upgrade_markers",
 		"test_cat_in_house_dbz_cat_zero_and_positive_popularity",
 		"test_cat_in_house_frees_placeholder_sprite",
 		"test_cat_in_house_uses_cpu_particles_and_isolated_dissolve_shader",
@@ -80,6 +81,12 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 
 	var item = shop.cats_in_shop[0]
 	assert_eq(item.num_available, 1)
+	assert_null(item.get_node_or_null("TopStatBar"), "CatInShop uses native left-side stat pills instead of tiny corner TopStatBar")
+	assert_true(item.get_node("CatInHouse/PopPill").visible, "CatInShop displays big left-side PopPill")
+	assert_eq(item.get_node("CatInHouse/PopPill").size, Vector2(58, 32), "CatInShop PopPill uses full 58x32 native side-pill size")
+	assert_true(item.get_node("CatInHouse/NoiseBadge").visible, "CatInShop displays native NoiseBadge for Bongo Cat")
+	assert_eq(item.get_node("CatInHouse/NoiseCountLabel").text, "→2", "CatInShop NoiseBadge shows →2 for Bongo Cat")
+	assert_true(item.get_node("CatInHouse/AnimatedSprite").position.x > item.get_node("CatInHouse/PopPill").position.x + item.get_node("CatInHouse/PopPill").size.x + 20.0, "Cat sprite clears big left-side pills cleanly")
 	assert_eq(item.get_node("StockBadge/VBox/StockLabel").text, "1 left")
 	assert_true(item.get_node("StockBadge").offset_left > item.get_node("BuyButton").offset_right, "StockBadge sits cleanly to the right of BuyButton")
 	assert_true(item.get_node("BuyButton/ActionRow").visible, "Affordable cat shows Option E ActionRow")
@@ -129,8 +136,9 @@ func test_shop_buy_star_cat_increments_owned_counter() -> void:
 	assert_eq(item.get_node("BuyButton/CatRemaining").text, "2", "Owned label should update to 2")
 	assert_eq(item.get_node("StockBadge/VBox/StockLabel").text, "2")
 	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when remaining pop < 40")
-	assert_false(item.get_node("BuyButton/ActionRow").visible, "Locked Star Cat hides ActionRow")
-	assert_true(item.get_node("BuyButton/LockedRow").visible, "Locked Star Cat shows padlock LockedRow")
+	assert_false(item.get_node("BuyButton/ActionRow").visible, "Unaffordable Star Cat hides ActionRow")
+	assert_true(item.get_node("BuyButton/LockedRow").visible, "Unaffordable Star Cat shows muted LockedRow")
+	assert_null(item.get_node("BuyButton").find_child("PadlockIcon", true, false), "Unaffordable Shop cat renders no padlock icon")
 	assert_eq(item.get_node("BuyButton/LockedRow/LockBox/LockedPriceLabel").text, "40")
 	assert_eq(item.get_node("BuyButton/LockedRow/LockBox/LockedUnitLabel").text, "Pop")
 	assert_false(item.get_node("PortraitFrame/StarSparkles").visible, "Unaffordable Star Cat hides sparkles")
@@ -168,8 +176,9 @@ func test_shop_tower_upgrade_cost_and_purchase() -> void:
 	shop.cash = 1
 	shop.update_labels()
 	assert_true(shop.get_node("UpgradeTree/UpgradeTreeButton").disabled, "Upgrade button disables when cash < cost")
-	assert_false(shop.get_node("UpgradeTree/UpgradeTreeButton/ActionRow").visible, "Locked Upgrade hides ActionRow")
-	assert_true(shop.get_node("UpgradeTree/UpgradeTreeButton/LockedRow").visible, "Locked Upgrade shows padlock LockedRow")
+	assert_false(shop.get_node("UpgradeTree/UpgradeTreeButton/ActionRow").visible, "Unaffordable Upgrade hides ActionRow")
+	assert_true(shop.get_node("UpgradeTree/UpgradeTreeButton/LockedRow").visible, "Unaffordable Upgrade shows muted LockedRow")
+	assert_null(shop.get_node("UpgradeTree/UpgradeTreeButton").find_child("PadlockIcon", true, false), "Unaffordable Tower Upgrade renders no padlock icon")
 	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton/LockedRow/LockBox/LockedPriceLabel").text, "$3")
 	assert_eq(shop.get_node("UpgradeTree/UpgradeTreeButton/LockedRow/LockBox/LockedUnitLabel").text, "Cash")
 	assert_true(card_btn.disabled, "Full-card upgrade button disables when cash < cost")
@@ -243,41 +252,79 @@ func test_ui_stats_formatting() -> void:
 	await wait_frames(1)
 
 	ui.update_stats(12, 5, 4, -2, 7)
+	await wait_frames(1)
 	assert_contains(ui.get_node("Popularity").text, "12 / 65")
 	assert_contains(ui.get_node("Popularity").text, "+4")
-	assert_contains(ui.get_node("Cash").text, "5 / 30")
-	assert_contains(ui.get_node("Cash").text, "-2")
-	assert_eq(ui.get_node("Days").text, "Days: 7 / 25")
+	var pop_val: Label = ui.get_node("PopHeaderRow/PopValueLabel")
+	var pop_delta: Control = ui.get_node("PopHeaderRow/PopDeltaPill")
+	var cash_val: Label = ui.get_node("CashHeaderRow/CashValueLabel")
+	var cash_delta: Control = ui.get_node("CashHeaderRow/CashDeltaPill")
+	assert_eq(ui.get_node("PopHeaderRow/PopIconBadge/Label").text, "P", "Popularity header uses golden P badge instead of ★")
+	assert_eq(ui.get_node("PopHeaderRow/PopTitleLabel").text, "Popularity")
+	assert_false(ui.get_node("PopHeaderRow/PopTitleLabel").text.contains("★"), "Popularity header reserves ★ for Star Cats")
+	assert_eq(pop_val.text, "12 / 65")
+	assert_true(pop_delta.visible)
+	assert_eq(ui.get_node("PopHeaderRow/PopDeltaPill/Label").text, "+4")
+	assert_true(pop_delta.position.x + pop_delta.size.x < pop_val.position.x, "PopDeltaPill sits immediately to the left of PopValueLabel numerator")
+	assert_true(pop_val.position.x - (pop_delta.position.x + pop_delta.size.x) >= 6.0 and pop_val.position.x - (pop_delta.position.x + pop_delta.size.x) <= 9.0, "PopDeltaPill maintains clean 6-8px gap before PopValueLabel")
+	assert_contains(ui.get_node("Cash").text, "$5 / $30")
+	assert_contains(ui.get_node("Cash").text, "-$2")
+	assert_eq(ui.get_node("CashHeaderRow/CashTitleLabel").text, "$ Cash")
+	assert_eq(cash_val.text, "$5 / $30")
+	assert_true(cash_delta.visible)
+	assert_eq(ui.get_node("CashHeaderRow/CashDeltaPill/Label").text, "-$2")
+	assert_true(cash_delta.position.x + cash_delta.size.x < cash_val.position.x, "CashDeltaPill sits immediately to the left of CashValueLabel numerator")
+	assert_true(cash_val.position.x - (cash_delta.position.x + cash_delta.size.x) >= 6.0 and cash_val.position.x - (cash_delta.position.x + cash_delta.size.x) <= 9.0, "CashDeltaPill maintains clean 6-8px gap before CashValueLabel")
+	assert_eq(ui.get_node("Days").text, "Day 7 / 25")
 	assert_true(ui.get_node("PopBarBg/PopBarFill").size.x > 0.0, "Pop progress bar should fill proportionally")
 	assert_true(ui.get_node("PopBarBg/PopBarPending").visible, "Pending pop bar should show when earned_pop > 0")
+	assert_true(ui.get_node("CashBarBg/CashBarNeg").visible, "Negative pending cash segment should show when earned_cash < 0")
+	assert_false(ui.get_node("CashHeaderRow/CashIouBadge").visible, "Projected $3 Cash does not trigger IOU warning")
 
-	ui.set_house_indicators(2, 4)
+	# Right-aligned value labels stay rock-steady when delta pills toggle off
+	var pop_val_right: float = pop_val.position.x + pop_val.size.x
+	var cash_val_right: float = cash_val.position.x + cash_val.size.x
+	ui.update_stats(12, 5, 0, 0, 7)
+	await wait_frames(1)
+	assert_false(pop_delta.visible)
+	assert_false(cash_delta.visible)
+	assert_true(absf((pop_val.position.x + pop_val.size.x) - pop_val_right) < 0.5, "PopValueLabel stays anchored on right edge when delta pill hides")
+	assert_true(absf((cash_val.position.x + cash_val.size.x) - cash_val_right) < 0.5, "CashValueLabel stays anchored on right edge when delta pill hides")
+
+	ui.update_stats(12, 1, 4, -3, 7)
+	await wait_frames(1)
+	var cash_iou: Control = ui.get_node("CashHeaderRow/CashIouBadge")
+	assert_true(cash_iou.visible, "Projected negative Cash triggers IOU warning badge")
+	assert_true(cash_iou.position.x + cash_iou.size.x < cash_delta.position.x, "CashIouBadge stays to the left of CashDeltaPill")
+
+	ui.set_house_indicators(2, 4, 6, 8)
 	assert_eq(ui.get_node("StarsLabel").text, "★ 4 / 4")
+	assert_eq(ui.get_node("TowerLabel").text, "Tower 6 / 8")
 
 	ui.update_trouble_chance(3, 4)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.NOISE_HEX_BRIGHT)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "3 / 4")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "Risk: 3/4 (75%)")
 	ui.update_trouble_chance(1, 3)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.POP_HEX_BRIGHT)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "1 / 3")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "Risk: 1/3 (33%)")
 	ui.update_trouble_chance(1, 5)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.CASH_HEX_BRIGHT)
 	ui.update_trouble_chance(0, 0)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.CASH_HEX_BRIGHT)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "0 / 0")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "Risk: 0/0")
 	ui.update_trouble_chance(0.5, 4)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.CASH_HEX_BRIGHT)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "0.5 / 4")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "Risk: 0.5/4")
 	ui.update_trouble_chance(1.5, 4)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.POP_HEX_BRIGHT)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "1.5 / 4")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "Risk: 1.5/4")
 	ui.update_trouble_chance(2.5, 4)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.NOISE_HEX_BRIGHT)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "2.5 / 4")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "Risk: 2.5/4")
 	ui.update_trouble_chance(2.0, 5)
 	assert_contains(ui.get_node("TroubleChanceLabel").text, "[color=%s]" % UIStyle.POP_HEX_BRIGHT)
-	assert_contains(ui.get_node("TroubleChanceLabel").text, "2 / 5")
-	assert_false(ui.get_node("TroubleChanceLabel").text.contains("2.0 / 5"), "Whole float counts should format without .0")
+	assert_contains(ui.get_node("TroubleChanceLabel").text, "Risk: 2/5 (40%)")
+	assert_false(ui.get_node("TroubleChanceLabel").text.contains("2.0/5"), "Whole float counts should format without .0")
 	await free_node(ui)
 
 func test_ui_hud_stat_hover_tooltips() -> void:
@@ -290,6 +337,8 @@ func test_ui_hud_stat_hover_tooltips() -> void:
 	assert_false(tip.visible, "StatTooltip should start hidden")
 
 	var checks := [
+		["DaysHover", UIStyle.POP_HEX_ON_CREAM, "within"],
+		["TowerHover", UIStyle.NOISE_HEX, "Stack Overflow"],
 		["PopularityHover", UIStyle.POP_HEX_ON_CREAM, "buy new cats"],
 		["CashHover", UIStyle.CASH_HEX_ON_CREAM, "upgrade your cat tower"],
 		["NoiseHover", UIStyle.NOISE_HEX, "3 Noise"],
@@ -301,11 +350,93 @@ func test_ui_hud_stat_hover_tooltips() -> void:
 		assert_not_null(zone, "Missing hover zone %s" % entry[0])
 		zone.emit_signal("mouse_entered")
 		assert_true(tip.visible, "Hovering %s should show StatTooltip" % entry[0])
+		assert_true(tip.position.x >= 0.0 and tip.position.y >= 294.0, "StatTooltip docks cleanly below HUD CardBg instead of overlapping CatTower")
 		assert_contains(tip.text, entry[1], "%s tooltip should use semantic color %s" % [entry[0], entry[1]])
 		assert_contains(tip.text, entry[2], "%s tooltip should explain its mechanic" % entry[0])
 		assert_false(tip.text.contains("—"), "%s tooltip must not contain em dashes" % entry[0])
 		zone.emit_signal("mouse_exited")
 		assert_false(tip.visible, "Leaving %s should hide StatTooltip" % entry[0])
+
+	await free_node(ui)
+
+func test_ui_cash_bar_tower_upgrade_markers() -> void:
+	var UIScript = preload("res://ui.gd")
+	# 1. Ground-truth cumulative threshold math across early, showcase, right-edge $30, and cost-capped 15+
+	var t5 = UIScript.compute_tower_upgrade_thresholds(5)
+	assert_eq(t5.size(), 6, "Tower 5 shows 6 cumulative upgrade thresholds <= $30")
+	assert_eq(t5.map(func(d): return int(d["cumulative_cost"])), [2, 5, 9, 14, 20, 27])
+
+	var t6 = UIScript.compute_tower_upgrade_thresholds(6)
+	assert_eq(t6.size(), 5, "Tower 6 shows 5 cumulative upgrade thresholds <= $30")
+	assert_eq(t6.map(func(d): return int(d["cumulative_cost"])), [3, 7, 12, 18, 25])
+
+	var t7 = UIScript.compute_tower_upgrade_thresholds(7)
+	assert_eq(t7.map(func(d): return int(d["cumulative_cost"])), [4, 9, 15, 22, 30], "Tower 7 hits exact $30 cap on 5th upgrade")
+
+	var t15 = UIScript.compute_tower_upgrade_thresholds(15)
+	assert_eq(t15.map(func(d): return int(d["cumulative_cost"])), [12, 24], "Tower 15+ caps per-upgrade cost at $12 -> [$12, $24]")
+	var t20 = UIScript.compute_tower_upgrade_thresholds(20)
+	assert_eq(t20.map(func(d): return int(d["cumulative_cost"])), [12, 24], "Tower 20 stays cost-capped at [$12, $24]")
+
+	# 2. Live UI state transitions, $30 right-edge clamp, and marker hover updating StatTooltip
+	var ui = UIScene.instantiate()
+	tree.root.add_child(ui)
+	await wait_frames(1)
+
+	ui.set_tower_capacity(4, 6)
+	ui.update_stats(28, 14, 5, 5, 8)
+	var markers_root: Control = ui.get_node("CashUpgradeMarkers")
+	assert_not_null(markers_root, "UI builds CashUpgradeMarkers container")
+
+	var m0_hit: Control = markers_root.get_node("CashMarker_0")
+	var m3_hit: Control = markers_root.get_node("CashMarker_3") # $18 Pending-Unlocked
+	var m4_hit: Control = markers_root.get_node("CashMarker_4") # $25 Upcoming
+	var tip: RichTextLabel = ui.get_node("StatTooltip")
+
+	# Banked marker ($3)
+	m0_hit.emit_signal("mouse_entered")
+	assert_true(tip.visible, "Hovering Banked Cash marker opens StatTooltip")
+	assert_contains(tip.text, "Ready", "Banked marker tooltip shows Ready status")
+	assert_contains(tip.text, "6 → 7 slots", "Banked marker tooltip shows slot upgrade")
+	assert_false(tip.text.contains("—"), "Marker tooltip uses no em dashes")
+	m0_hit.emit_signal("mouse_exited")
+	assert_false(tip.visible)
+
+	# Pending-Unlocked marker ($18)
+	m3_hit.emit_signal("mouse_entered")
+	assert_true(tip.visible, "Hovering Pending-Unlocked marker opens StatTooltip")
+	assert_contains(tip.text, "Unlocked Today", "Pending marker tooltip shows Unlocked Today")
+	assert_false(tip.text.contains("★"), "Pending Cash marker tooltip reserves ★ for Star Cats")
+	assert_contains(tip.text, "$3 + $4 + $5 + $6 = [b]$18[/b]", "Multi-upgrade tooltip includes step cost breakdown")
+	assert_contains(tip.text, "6 → 10 slots")
+	m3_hit.emit_signal("mouse_exited")
+
+	# Upcoming marker ($25)
+	m4_hit.emit_signal("mouse_entered")
+	assert_contains(tip.text, "+$6 more Cash", "Upcoming marker shows exact shortfall ($19 -> $25 = +$6)")
+	m4_hit.emit_signal("mouse_exited")
+
+	# Negative pending (-$3 from $14 -> $11) puts $12 marker (#2) At Risk
+	ui.update_stats(28, 14, 5, -3, 8)
+	var m2_hit: Control = markers_root.get_node("CashMarker_2")
+	m2_hit.emit_signal("mouse_entered")
+	assert_contains(tip.text, "At Risk", "Negative pending dropping below banked threshold flags At Risk")
+	m2_hit.emit_signal("mouse_exited")
+
+	# Busted drops pending gains cleanly ($18 reverts from Unlocked Today to Upcoming)
+	ui.update_stats(28, 14, 5, 5, 8)
+	ui.set_busted(true)
+	m3_hit.emit_signal("mouse_entered")
+	assert_contains(tip.text, "+$4 more Cash", "Busted state forfeits pending cash so $18 needs +$4 from $14 banked")
+	m3_hit.emit_signal("mouse_exited")
+
+	# Right-edge $30 clamp on Tower Size 7 (chip stays flush <= CashBarBg right edge 548, y <= 226 above RiskPill 230)
+	ui.set_tower_capacity(5, 7)
+	await wait_frames(1)
+	var chip30: Panel = markers_root.get_node("MarkerChip_4")
+	var bar_right: float = ui.get_node("CashBarBg").position.x + ui.get_node("CashBarBg").size.x
+	assert_true(chip30.position.x + chip30.size.x <= bar_right + 0.5, "$30 milestone chip clamps flush inside CashBarBg right edge")
+	assert_true(chip30.position.y + chip30.size.y < ui.get_node("RiskPill").position.y, "Milestone chips stay cleanly above RiskPill")
 
 	await free_node(ui)
 
@@ -600,6 +731,9 @@ func test_view_deck_scrolls_sorts_and_groups_duplicates() -> void:
 
 	# CountBadge appears on the grouped Chill Cat slot (×2) as a compact non-occluding corner pill
 	var grouped_slot = vd.sprites[3].get_parent()
+	assert_null(grouped_slot.get_node_or_null("TopStatBar"), "ViewDeck uses native left-side stat pills instead of tiny corner TopStatBar")
+	assert_true(vd.sprites[3].get_node("PopPill").visible, "ViewDeck displays big left-side PopPill")
+	assert_eq(vd.sprites[3].get_node("PopPill").size, Vector2(58, 32), "ViewDeck PopPill uses full 58x32 native side-pill size")
 	var badge = grouped_slot.get_node_or_null("CountBadge")
 	assert_not_null(badge, "Duplicate cat stack should display ×N CountBadge")
 	assert_eq(badge.size, Vector2(46, 26), "ViewDeck CountBadge uses compact corner pill dimensions")
@@ -827,21 +961,41 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	var d_next: Button = desktop_house.get_node("NextCatButton")
 	var d_view: Button = desktop_house.get_node("ViewDeckButton")
 	var d_shop: Button = desktop_house.get_node("ViewShopButton")
+	var d_speed: Button = desktop_house.get_node("SpeedToggleButton")
 	var d_settings: Button = desktop_house.get_node("SettingsButton")
 	var d_end_size = d_end.size
 	var d_next_size = d_next.size
 	var d_view_size = d_view.size
 	var d_shop_size = d_shop.size
-	assert_eq(d_end.position, Vector2(1350, 352), "Desktop End Day keeps original position")
-	assert_eq(d_end_size.x, 320.0, "Desktop End Day button keeps original width")
-	assert_eq(d_next.position, Vector2(1324, 892), "Desktop Next Cat keeps original position")
-	assert_eq(d_next_size.x, 372.0, "Desktop Next Cat button keeps original width")
-	assert_eq(d_view.position, Vector2(1324, 980), "Desktop View Cats aligns with bottom-left of row")
-	assert_eq(d_view_size, Vector2(226, 72), "Desktop View Cats matches Shop 2-button width")
-	assert_eq(d_shop.position, Vector2(1564, 980), "Desktop View Shop sits right next to View Cats")
-	assert_eq(d_shop_size, Vector2(236, 72), "Desktop View Shop matches Shop 2-button width")
+	assert_eq(d_next.position, Vector2(1328, 774), "Desktop Next Cat aligns to 568px right rail above End Day")
+	assert_eq(d_next_size.x, 568.0, "Desktop Next Cat fills unified 568px right rail")
+	assert_eq(d_end.position, Vector2(1328, 874), "Desktop End Day aligns directly below Next Cat")
+	assert_eq(d_end_size.x, 568.0, "Desktop End Day fills unified 568px right rail")
+	desktop_house._update_end_day_button(0, 4, 7)
+	assert_eq(d_end.text, "End Day (+4 P, +$7)", "End Day button uses P instead of ★ for Popularity")
+	assert_false(d_end.text.contains("★"), "End Day non-win text reserves ★ for Star Cats")
+	assert_eq(d_view.position, Vector2(1328, 964), "Desktop View Cats aligns with bottom-left of unified rail")
+	assert_eq(d_view_size, Vector2(194, 72), "Desktop View Cats uses uniform 72px utility bar height")
+	assert_eq(d_shop.position, Vector2(1534, 964), "Desktop View Shop sits right next to View Cats")
+	assert_eq(d_shop_size, Vector2(194, 72), "Desktop View Shop uses uniform 72px utility bar height")
+	assert_eq(d_speed.size, Vector2(72, 72), "Desktop Speed toggle matches uniform 72px utility bar height")
+	for spd_mode in ["1x", "2x", "fast"]:
+		desktop_house._apply_speed_mode(spd_mode, false)
+		assert_eq(d_speed.size, Vector2(72, 72), "Desktop Speed toggle stays 72x72 in %s mode" % spd_mode)
+	assert_eq(d_settings.size, Vector2(72, 72), "Desktop Settings matches uniform 72px utility bar height")
+	assert_eq(d_view.text, "View Cats (2)", "Desktop View Cats shows live outside cat count")
+	var d_bread: Control = desktop_house.get_node_or_null("ScenarioBreadcrumb")
+	assert_not_null(d_bread, "House displays top-right ScenarioBreadcrumb eyebrow above HUD card")
+	var d_ui_card_rect = Rect2(desktop_house.get_node("UI").position + Vector2(0, 8), Vector2(568, 286))
+	var d_bread_rect = Rect2(d_bread.position, d_bread.size)
+	assert_eq(d_bread.position.x, 1328.0, "ScenarioBreadcrumb aligns flush with 568px top-right HUD rail")
+	assert_eq(d_bread.size.x, 568.0, "ScenarioBreadcrumb spans 568px top-right HUD rail")
+	assert_true(d_bread_rect.end.y < d_ui_card_rect.position.y, "ScenarioBreadcrumb sits cleanly above UI HUD card with zero overlap")
+	var d_target_banner: Control = desktop_house.get_node("TargetingBanner")
+	assert_true(d_target_banner.position.x + d_target_banner.size.x < d_bread.position.x, "ScenarioBreadcrumb stays clear of TargetingBanner")
 	assert_false(Rect2(d_view.position, d_view.size).intersects(Rect2(d_shop.position, d_shop.size)), "Desktop View Cats and View Shop do not overlap")
-	assert_false(Rect2(d_shop.position, d_shop.size).intersects(Rect2(d_settings.position, d_settings.size)), "Desktop View Shop and Settings do not overlap")
+	assert_false(Rect2(d_shop.position, d_shop.size).intersects(Rect2(d_speed.position, d_speed.size)), "Desktop View Shop and Speed toggle do not overlap")
+	assert_false(Rect2(d_speed.position, d_speed.size).intersects(Rect2(d_settings.position, d_settings.size)), "Desktop Speed toggle and Settings do not overlap")
 	var d_end_font = d_end.get_theme_font_size("font_size")
 	var d_next_font = d_next.get_theme_font_size("font_size")
 	var d_view_font = d_view.get_theme_font_size("font_size")
@@ -898,10 +1052,14 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	var view_rect = Rect2(m_view.position, m_view.size)
 	var shop_rect = Rect2(m_shop.position, m_shop.size)
 	var settings_rect = Rect2(m_settings.position, m_settings.size)
-	var ui_rect = Rect2(mobile_house.get_node("UI").position + Vector2(0, 8), Vector2(568, 300))
+	var ui_rect = Rect2(mobile_house.get_node("UI").position + Vector2(0, 8), Vector2(568, 286))
+	var m_bread: Control = mobile_house.get_node("ScenarioBreadcrumb")
+	var bread_rect = Rect2(m_bread.position, m_bread.size)
 	var peek_card: Control = mobile_house.get_node("Door/PeekCard")
 	var peek_rect = Rect2(mobile_house.get_node("Door").position + peek_card.position, peek_card.size)
 
+	assert_false(bread_rect.intersects(ui_rect), "Mobile ScenarioBreadcrumb must not overlap UI HUD card")
+	assert_false(ui_rect.intersects(peek_rect), "Mobile UI HUD card must not overlap Peek card")
 	assert_false(end_rect.intersects(ui_rect), "Mobile End Day must not overlap UI HUD card")
 	assert_false(end_rect.intersects(peek_rect), "Mobile End Day must not overlap Peek card")
 	assert_false(next_rect.intersects(peek_rect), "Mobile Next Cat must not overlap Peek card")
@@ -1005,6 +1163,7 @@ func test_house_view_shop_preview_modal_and_thresholds() -> void:
 	assert_true(view_shop.shop_cards[2].get_node("SoldOut").visible, "Sold-out cat displays SOLD OUT stamp")
 	assert_eq(view_shop.shop_cards[3].num_owned, 1, "Star cat shows 1 owned")
 	assert_false(view_shop.shop_cards[3].get_node("BuyButton").disabled, "Unaffordable Star Cat is NOT dimmed in preview")
+	assert_null(view_shop.shop_cards[3].get_node("BuyButton").find_child("PadlockIcon", true, false), "Unaffordable ViewShop cat renders no padlock icon")
 
 	# Clicking price button in preview mode must NOT emit buy_cat or reduce stock
 	var bought: Array = []
@@ -1017,6 +1176,7 @@ func test_house_view_shop_preview_modal_and_thresholds() -> void:
 	assert_eq(view_shop.get_node("TowerCard/UpgradePreview/TreeLevelLabel").text, "7 → 8")
 	assert_eq(view_shop.get_node("TowerCard/UpgradePreview/UpgradeCostPill/ActionRow/Center/HBox/PriceLabel").text, "$4")
 	assert_eq(view_shop.get_node("TowerCard/UpgradePreview/UpgradeCostPill/ActionRow/Center/HBox/UnitLabel").text, "Cash")
+	assert_null(view_shop.get_node("TowerCard/UpgradePreview/UpgradeCostPill").find_child("LockIcon", true, false), "ViewShop Tower Upgrade preview renders no padlock icon")
 
 	# Verify live header Pop & Cash summary (12 + 7 = 19, $4 + $6 = $10)
 	var budget_txt: String = view_shop.get_node("HeaderPanel/BudgetSummaryLabel").text
@@ -1033,12 +1193,12 @@ func test_house_view_shop_preview_modal_and_thresholds() -> void:
 	assert_eq(view_shop.shop_cards.size(), 0, "Closing ViewShop clears cards and timers")
 	assert_true(house.get_node("UI").visible, "House HUD restored when closing ViewShop on active day")
 
-	# Verify busted day state: shows +0 today and keeps HUD hidden after closing
+	# Verify busted day state: indicates pick-1 salvage and keeps HUD visible after closing
 	house.lose_day(true)
 	view_shop_btn.emit_signal("pressed")
 	await wait_frames(2)
 	var bust_budget: String = view_shop.get_node("HeaderPanel/BudgetSummaryLabel").text
-	assert_true(bust_budget.contains("Busted: +0 today"), "Busted header clearly indicates +0 earned today: " + bust_budget)
+	assert_true(bust_budget.contains("Busted: pick 1 cat"), "Busted header clearly indicates pick-1 salvage: " + bust_budget)
 	view_shop.get_node("Exit").emit_signal("pressed")
 	await wait_frames(2)
 	assert_false(view_shop.visible)

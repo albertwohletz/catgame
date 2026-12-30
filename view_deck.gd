@@ -7,8 +7,6 @@ const CatInShopScript = preload("res://cat_in_shop.gd")
 const FishIconTexture = preload("res://sprites/icons/fishing-pole.png")
 
 const DECK_SLOT_SIZE := Vector2(206.0, 212.0)
-const DECK_SPRITE_POS := Vector2(103.0, 82.0)
-const DECK_SPRITE_SCALE_MULT: float = 0.65
 const RISK_BAR_WIDTH: float = 388.0
 
 @export var cat_in_house: PackedScene
@@ -565,38 +563,13 @@ func _rebuild_grid() -> void:
 			cat_in_house_instance.click_action_enabled = true
 			cat_in_house_instance.connect("click_cat", _on_click_cat)
 		slot.add_child(cat_in_house_instance)
-		_prepare_hosted_deck_cat(cat_in_house_instance)
-
-		# Clean Top Stat Bar (8px clear of border — zero clipping on Star Cats!)
-		var top_bar := HBoxContainer.new()
-		top_bar.name = "TopStatBar"
-		top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		top_bar.position = Vector2(8, 7)
-		top_bar.size = Vector2(190, 26)
-		top_bar.add_theme_constant_override("separation", 4)
-		slot.add_child(top_bar)
-
-		var left_stats := HBoxContainer.new()
-		left_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		left_stats.add_theme_constant_override("separation", 4)
-		top_bar.add_child(left_stats)
-
-		var spacer := Control.new()
-		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top_bar.add_child(spacer)
-
-		var right_stats := HBoxContainer.new()
-		right_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		right_stats.add_theme_constant_override("separation", 4)
-		top_bar.add_child(right_stats)
-
-		CatInShopScript.build_stat_chips(display_cat, left_stats, right_stats, font, count <= 1)
+		_prepare_hosted_deck_cat(cat_in_house_instance, count > 1)
 
 		# Compact top-right corner CountBadge (46x26 — NEVER occludes the cat sprite!)
 		if count > 1:
 			var badge := Panel.new()
 			badge.name = "CountBadge"
+			badge.z_index = 35
 			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			badge.position = Vector2(152, 7)
 			badge.size = Vector2(46, 26)
@@ -615,18 +588,10 @@ func _rebuild_grid() -> void:
 				badge_lbl.add_theme_font_override("font", font)
 			badge.add_child(badge_lbl)
 
-			if orig_cat.star:
-				var star_sb := UIStyle.make_panel_style(UIStyle.BTN_STAR, Color("#9A6000"), 9, 2, 0, 5, 1)
-				var s_chip := CatInShopScript._make_mini_chip("★", star_sb, Color("#4A2800"), font, null)
-				s_chip.position = Vector2(124, 8)
-				slot.add_child(s_chip)
-				top_bar.size.x = 116.0
-			else:
-				top_bar.size.x = 140.0
-
 		# Auto-fit single-line Cat Name
 		var name_lbl := Label.new()
 		name_lbl.name = "DeckNameLabel"
+		name_lbl.z_index = 35
 		name_lbl.text = orig_cat.name
 		name_lbl.position = Vector2(8, 138)
 		name_lbl.size = Vector2(190, 24)
@@ -644,6 +609,7 @@ func _rebuild_grid() -> void:
 
 		# 1-Line semantic Role Micro-Tag
 		var role_center := CenterContainer.new()
+		role_center.z_index = 35
 		role_center.position = Vector2(8, 166)
 		role_center.size = Vector2(190, 28)
 		role_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -668,6 +634,7 @@ func _rebuild_grid() -> void:
 		if _is_pick_mode:
 			fetch_cta = PanelContainer.new()
 			fetch_cta.name = "FetchHoverCTA"
+			fetch_cta.z_index = 35
 			fetch_cta.visible = false
 			fetch_cta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			fetch_cta.position = Vector2(10, 166)
@@ -688,16 +655,17 @@ func _rebuild_grid() -> void:
 
 			var inspect_btn := Button.new()
 			inspect_btn.name = "InspectButton"
+			inspect_btn.z_index = 35
 			inspect_btn.text = "i"
 			inspect_btn.tooltip_text = ""
-			inspect_btn.position = Vector2(168, 102)
-			inspect_btn.custom_minimum_size = Vector2(28, 28)
-			inspect_btn.size = Vector2(28, 28)
+			inspect_btn.position = Vector2(172, 108)
+			inspect_btn.custom_minimum_size = Vector2(26, 26)
+			inspect_btn.size = Vector2(26, 26)
 			inspect_btn.focus_mode = Control.FOCUS_NONE
 			inspect_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			var ib_norm := UIStyle.make_panel_style(UIStyle.CREAM_BG, Color("#0891B2"), 14, 2, 2, 0, 0)
-			var ib_hov := UIStyle.make_panel_style(Color("#E0F7FA"), Color("#0E7490"), 14, 2, 2, 0, 0)
-			var ib_prs := UIStyle.make_panel_style(Color("#BAE6FD"), Color("#0E7490"), 14, 2, 0, 0, 0)
+			var ib_norm := UIStyle.make_panel_style(UIStyle.CREAM_BG, Color("#0891B2"), 13, 2, 2, 0, 0)
+			var ib_hov := UIStyle.make_panel_style(Color("#E0F7FA"), Color("#0E7490"), 13, 2, 2, 0, 0)
+			var ib_prs := UIStyle.make_panel_style(Color("#BAE6FD"), Color("#0E7490"), 13, 2, 0, 0, 0)
 			inspect_btn.add_theme_stylebox_override("normal", ib_norm)
 			inspect_btn.add_theme_stylebox_override("hover", ib_hov)
 			inspect_btn.add_theme_stylebox_override("pressed", ib_prs)
@@ -714,7 +682,7 @@ func _rebuild_grid() -> void:
 					cat_in_house_instance.toggle_tap_tooltip()
 			)
 			slot.add_child(inspect_btn)
-			inspect_btn.size = Vector2(28, 28)
+			inspect_btn.size = Vector2(26, 26)
 
 		cat_in_house_instance.mouse_entered.connect(func():
 			if is_instance_valid(slot):
@@ -732,44 +700,35 @@ func _rebuild_grid() -> void:
 		)
 
 		if orig_cat.is_quantum():
+			var has_stack := count > 1
 			var toggle_timer := Timer.new()
 			toggle_timer.wait_time = 1.0
 			toggle_timer.timeout.connect(func():
 				display_cat.shop_toggle_alive()
 				if is_instance_valid(cat_in_house_instance):
 					cat_in_house_instance.refresh_display()
-					_prepare_hosted_deck_cat(cat_in_house_instance)
-				if is_instance_valid(left_stats) and is_instance_valid(right_stats):
-					CatInShopScript.build_stat_chips(display_cat, left_stats, right_stats, font, count <= 1)
+					_prepare_hosted_deck_cat(cat_in_house_instance, has_stack)
 			)
 			add_child(toggle_timer)
 			toggle_timer.start()
 			_toggle_timers.append(toggle_timer)
 
-func _prepare_hosted_deck_cat(cih: Node) -> void:
+func _prepare_hosted_deck_cat(cih: Node, has_count_badge: bool = false) -> void:
 	if cih == null:
 		return
-	for child_name in ["PopPill", "CashPill", "PopularityLabel", "CashLabel", "AbilityBadge", "AbilityIcon", "NoiseBadge", "NoiseIcon", "NoiseIcon2", "NoiseCountLabel", "StarIcon", "CatLabel"]:
-		var n = cih.get_node_or_null(child_name)
-		if n != null:
-			n.visible = false
-	var sp = cih.get_node_or_null("AnimatedSprite")
-	if sp != null and sp is Node2D:
-		if not cih.has_meta("_deck_orig_scale"):
-			var orig_s: Vector2 = cih._base_sprite_scale if ("_base_sprite_scale" in cih) else sp.scale
-			cih.set_meta("_deck_orig_scale", orig_s)
-		var base_orig: Vector2 = cih.get_meta("_deck_orig_scale")
-		var scaled: Vector2 = base_orig * DECK_SPRITE_SCALE_MULT
-		if "_base_sprite_pos" in cih:
-			cih._base_sprite_pos = DECK_SPRITE_POS
-		if "_base_sprite_scale" in cih:
-			cih._base_sprite_scale = scaled
-		sp.position = DECK_SPRITE_POS
-		sp.scale = scaled
-		if "_dbz_aura_back" in cih and is_instance_valid(cih._dbz_aura_back):
-			cih._dbz_aura_back.position = DECK_SPRITE_POS
-		if "_dbz_aura_front" in cih and is_instance_valid(cih._dbz_aura_front):
-			cih._dbz_aura_front.position = DECK_SPRITE_POS
+	var cfg := {
+		"pill_left_x": 8.0,
+		"pop_y": 46.0,
+		"cash_y": 82.0,
+		"top_badge_cy": 24.0,
+		"star_pos": Vector2(130.0, 20.0) if has_count_badge else Vector2(180.0, 24.0),
+		"star_scale": 0.50 if has_count_badge else 0.60,
+		"sprite_pos_pills": Vector2(128.0, 78.0),
+		"sprite_pos_center": Vector2(103.0, 80.0),
+		"sprite_scale_pills": 0.68,
+		"sprite_scale_center": 0.72,
+	}
+	CatInShopScript.layout_hosted_cat_with_side_pills(cih, cfg)
 
 func _clear_entries() -> void:
 	for timer in _toggle_timers:

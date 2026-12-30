@@ -999,7 +999,7 @@ func _draw_chart() -> void:
 	_chart_canvas.draw_line(Vector2(plot.position.x, plot.position.y), Vector2(plot.position.x, plot.end.y), Color(UIStyle.POP_COLOR, 0.45), 2.0)
 	_chart_canvas.draw_line(Vector2(plot.end.x, plot.position.y), Vector2(plot.end.x, plot.end.y), Color(UIStyle.CASH_COLOR, 0.45), 2.0)
 
-	_chart_canvas.draw_string(font, Vector2(6.0, 22.0), "★ POP", HORIZONTAL_ALIGNMENT_RIGHT, PLOT_LEFT - 14.0, 14, UIStyle.POP_COLOR)
+	_chart_canvas.draw_string(font, Vector2(6.0, 22.0), "POP (P)", HORIZONTAL_ALIGNMENT_RIGHT, PLOT_LEFT - 14.0, 14, UIStyle.POP_COLOR)
 	_chart_canvas.draw_string(font, Vector2(plot.end.x + 10.0, 22.0), "$ CASH", HORIZONTAL_ALIGNMENT_LEFT, PLOT_RIGHT - 14.0, 14, UIStyle.CASH_COLOR)
 
 	# 3. Build data points for both series

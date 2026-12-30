@@ -103,7 +103,6 @@ theme_override_font_sizes/font_size = 23
 item_count = 11
 same_column_width = true
 fixed_column_width = 620
-icon_scale = 1.0
 item_0/text = "1. Classic Cat House"
 item_1/text = "2. Cat Heist"
 item_2/text = "3. Cat-Aclysm"
@@ -149,7 +148,6 @@ theme_override_colors/default_color = Color(0.172549, 0.101961, 0.0627451, 1)
 theme_override_font_sizes/normal_font_size = 24
 bbcode_enabled = true
 scroll_active = false
-text = ""
 
 [node name="StatsLabel" type="RichTextLabel" parent="YourStats"]
 layout_mode = 0
@@ -160,8 +158,8 @@ offset_bottom = 48.0
 theme_override_colors/default_color = Color(0.262745, 0.14902, 0.0862745, 1)
 theme_override_font_sizes/normal_font_size = 28
 bbcode_enabled = true
-scroll_active = false
 text = "Your Stats"
+scroll_active = false
 
 [node name="Leaderboard" type="Panel" parent="."]
 offset_left = 1284.0
@@ -178,8 +176,8 @@ offset_bottom = 48.0
 theme_override_colors/default_color = Color(0.262745, 0.14902, 0.0862745, 1)
 theme_override_font_sizes/normal_font_size = 28
 bbcode_enabled = true
-scroll_active = false
 text = "Leaderboard"
+scroll_active = false
 
 [node name="Tree" type="Tree" parent="Leaderboard"]
 layout_mode = 0

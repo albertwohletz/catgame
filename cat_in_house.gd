@@ -2,6 +2,8 @@ extends Button
 
 const OutlineShader = preload("res://cat_outline.gdshader")
 const PopularityBingSound = preload("res://sounds/popularity_bing.mp3")
+const CashScoreSound = preload("res://sounds/kaching.mp3")
+const SpeakerOffIcon = preload("res://sprites/icons/speaker-off.png")
 const UIStyle = preload("res://ui_style.gd")
 const CopyCatScript = preload("res://cats/copy_cat.gd")
 const DbzAuraNodeScript = preload("res://dbz_aura_node.gd")
@@ -16,6 +18,7 @@ enum IdleStyle { NONE = 0, BREATHE = 1, CALM = 2, PEPPY = 3, FLOAT = 4 }
 @export var interactive_in_house: bool = false
 @export var placed_in_house: bool = false
 @export var click_action_enabled: bool = false
+@export var hide_overlay_badges: bool = false
 
 signal click_cat(cat_resource, object)
 signal hover_changed(cat_object, is_hovered)
@@ -41,14 +44,23 @@ var _flash_tween: Tween
 var _star_bounce_tween: Tween
 var _star_base_pos: Vector2 = Vector2.ZERO
 var _ability_badge: Panel
+var _spent_ability_badge: Panel
+var _spent_ability_icon: TextureRect
+var _silenced_badge: Panel
 var _pop_pill: Panel
 var _cash_pill: Panel
 var _noise_badge: Panel
 var _noise_count_label: Label
 var _pop_pill_flash_tween: Tween
 var _cash_pill_flash_tween: Tween
+var _score_pop_tween: Tween
+var _score_cash_tween: Tween
+var _cash_audio_player: AudioStreamPlayer2D = null
 var _pop_pill_flashing: bool = false
 var _cash_pill_flashing: bool = false
+var _has_live_stats: bool = false
+var _live_pop: int = 0
+var _live_cash: int = 0
 static var _sb_pop_pos: StyleBoxFlat = null
 static var _sb_pop_neg: StyleBoxFlat = null
 static var _sb_pop_flash: StyleBoxFlat = null
@@ -57,8 +69,10 @@ static var _sb_cash_neg: StyleBoxFlat = null
 static var _sb_cash_flash: StyleBoxFlat = null
 static var _sb_neg_flash: StyleBoxFlat = null
 static var _sb_ability_orb: StyleBoxFlat = null
+static var _sb_spent_orb: StyleBoxFlat = null
 static var _sb_noise_red: StyleBoxFlat = null
 static var _sb_noise_green: StyleBoxFlat = null
+static var _sb_silenced_pill: StyleBoxFlat = null
 var _idle_style: int = IdleStyle.NONE
 var _idle_time: float = 0.0
 var _idle_blend: float = 1.0
@@ -816,8 +830,10 @@ static func _ensure_pill_styles() -> void:
 	_sb_cash_flash = UIStyle.make_resource_pill_style("cash_flash")
 	_sb_neg_flash = UIStyle.make_resource_pill_style("neg_flash")
 	_sb_ability_orb = UIStyle.make_resource_pill_style("ability_orb")
+	_sb_spent_orb = UIStyle.make_panel_style(Color(0.28, 0.23, 0.20, 0.90), Color("#B8ACA0"), 16, 2, 2, 0, 0)
 	_sb_noise_red = UIStyle.make_resource_pill_style("noise")
 	_sb_noise_green = UIStyle.make_resource_pill_style("quiet")
+	_sb_silenced_pill = UIStyle.make_panel_style(Color("#5C524B"), Color("#D4C3B0"), 16, 2, 2, 0, 0)
 
 static func _strip_cash_prefix(raw: String) -> String:
 	var s = raw.strip_edges()
@@ -835,6 +851,14 @@ static func _format_cash_display(raw_no_dollar: String) -> String:
 
 func _apply_split_pills_visuals() -> void:
 	_ensure_pill_styles()
+	if hide_overlay_badges:
+		$PopularityLabel.visible = false
+		$CashLabel.visible = false
+		if is_instance_valid(_pop_pill):
+			_pop_pill.visible = false
+		if is_instance_valid(_cash_pill):
+			_cash_pill.visible = false
+		return
 	var pop_txt: String = $PopularityLabel.text.strip_edges()
 	var pop_is_zero: bool = (pop_txt == "0" or pop_txt.is_empty())
 	var pop_is_neg: bool = pop_txt.begins_with("-")
@@ -863,11 +887,64 @@ func _apply_split_pills_visuals() -> void:
 		var cash_sz: int = 16 if cash_txt.length() >= 4 else (18 if cash_txt.length() == 3 else 20)
 		$CashLabel.add_theme_font_size_override("font_size", cash_sz)
 
+func set_live_stats(live_pop: int, live_cash: int) -> void:
+	_has_live_stats = true
+	_live_pop = live_pop
+	_live_cash = live_cash
+
+func _has_clickable_active_ability_type() -> bool:
+	if cat == null:
+		return false
+	return cat.ability_type in [
+		Cat.AbilityType.PEEK,
+		Cat.AbilityType.BOOT,
+		Cat.AbilityType.FETCH,
+		Cat.AbilityType.TELEPORT,
+		Cat.AbilityType.SILENCE_CATS,
+		Cat.AbilityType.STAR_SWAP,
+		Cat.AbilityType.SCORE_NEXT_CAT,
+		Cat.AbilityType.SCORE_AND_RETURN,
+		Cat.AbilityType.SCORE_CAT,
+		Cat.AbilityType.BUFF_CAT,
+		Cat.AbilityType.REFRESH_CATS,
+		Cat.AbilityType.COPY_CAT,
+		Cat.AbilityType.SUMMON_POKEMON,
+		Cat.AbilityType.REMOVE_CAT,
+	]
+
 func _layout_noise_pill(show_noisy: bool, show_quiet: bool, count_text: String) -> void:
 	_ensure_pill_styles()
-	# Unified top-left slot shared with AbilityBadge (offset right cleanly if a cat ever has both)
+	if hide_overlay_badges:
+		$NoiseIcon.visible = false
+		$NoiseIcon2.visible = false
+		if is_instance_valid(_noise_badge):
+			_noise_badge.visible = false
+		if is_instance_valid(_noise_count_label):
+			_noise_count_label.visible = false
+		if is_instance_valid(_spent_ability_badge):
+			_spent_ability_badge.visible = false
+		if is_instance_valid(_silenced_badge):
+			_silenced_badge.visible = false
+		return
+	var is_in_house: bool = placed_in_house or interactive_in_house
 	var ability_shown: bool = cat != null and cat.has_active_ability() and not cat.ability_used and not (cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced)
-	var anchor := Vector2(48.0, 25.0) if ability_shown else Vector2(10.0, 25.0)
+	var show_spent_ability: bool = is_in_house and cat != null and cat.ability_used and _has_clickable_active_ability_type() and not ability_shown
+	var show_silenced: bool = is_in_house and cat != null and cat.silenced and (cat.trouble > 0 or cat.ability_type == Cat.AbilityType.SHAKE_MARACAS)
+	var left_slot_taken: bool = ability_shown or show_spent_ability
+	var anchor := Vector2(48.0, 25.0) if left_slot_taken else Vector2(10.0, 25.0)
+
+	if is_instance_valid(_spent_ability_badge):
+		_spent_ability_badge.visible = show_spent_ability
+		if show_spent_ability:
+			_spent_ability_badge.position = Vector2(-5.0, 10.0)
+			if is_instance_valid(_spent_ability_icon):
+				_spent_ability_icon.texture = $AbilityIcon.texture
+
+	if is_instance_valid(_silenced_badge):
+		_silenced_badge.visible = show_silenced
+		if show_silenced:
+			_silenced_badge.position = anchor - Vector2(16.0, 16.0)
+
 	var show_any: bool = show_noisy or show_quiet
 	var has_count: bool = show_noisy and not count_text.is_empty()
 	$NoiseIcon.visible = show_noisy
@@ -879,7 +956,7 @@ func _layout_noise_pill(show_noisy: bool, show_quiet: bool, count_text: String) 
 			if has_count:
 				# Left-aligned with the Pop/Cash pills (-19) so multi-noise capsules stay inside every card & slot
 				var cap_w: float = 68.0 if count_text.length() >= 2 else 60.0
-				var left_x: float = (anchor.x - 16.0) if ability_shown else -19.0
+				var left_x: float = (anchor.x - 16.0) if left_slot_taken else -19.0
 				_noise_badge.position = Vector2(left_x, anchor.y - 16.0)
 				_noise_badge.size = Vector2(cap_w, 32.0)
 				$NoiseIcon.position = Vector2(left_x + 15.0, anchor.y)
@@ -1024,48 +1101,112 @@ func is_pop_pill_flashing() -> bool:
 func is_cash_pill_flashing() -> bool:
 	return _cash_pill_flashing
 
+func _layout_score_popups() -> void:
+	var pop_vis: bool = $ScorePopLabel.visible
+	var cash_vis: bool = $ScoreCashLabel.visible
+	if pop_vis and cash_vis:
+		$ScorePopLabel.position.x = -14.0
+		$ScorePopLabel.size = Vector2(98.0, 52.0)
+		$ScorePopLabel.pivot_offset = $ScorePopLabel.size * 0.5
+		$ScoreCashLabel.position.x = 84.0
+		$ScoreCashLabel.size = Vector2(102.0, 52.0)
+		$ScoreCashLabel.pivot_offset = $ScoreCashLabel.size * 0.5
+	elif pop_vis:
+		$ScorePopLabel.position.x = 10.0
+		$ScorePopLabel.size = Vector2(160.0, 52.0)
+		$ScorePopLabel.pivot_offset = $ScorePopLabel.size * 0.5
+	elif cash_vis:
+		$ScoreCashLabel.position.x = 10.0
+		$ScoreCashLabel.size = Vector2(160.0, 52.0)
+		$ScoreCashLabel.pivot_offset = $ScoreCashLabel.size * 0.5
+
+func _animate_score_popup(lbl: Label, is_cash: bool, duration: float) -> void:
+	var base_y: float = -22.0
+	lbl.position.y = base_y
+	lbl.scale = Vector2(0.84, 0.84)
+	lbl.pivot_offset = lbl.size * 0.5
+	if is_cash and _score_cash_tween and _score_cash_tween.is_valid():
+		_score_cash_tween.kill()
+	elif not is_cash and _score_pop_tween and _score_pop_tween.is_valid():
+		_score_pop_tween.kill()
+	var dur: float = maxf(0.08, duration)
+	var pop_in: float = minf(0.12, dur * 0.25)
+	var float_t: float = maxf(0.05, dur - pop_in)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lbl, "scale", Vector2(1.06, 1.06), pop_in).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "position:y", base_y - 6.0, pop_in).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.chain().set_parallel(true)
+	tw.tween_property(lbl, "scale", Vector2.ONE, minf(0.12, float_t)).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "position:y", base_y - 12.0, float_t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if is_cash:
+		_score_cash_tween = tw
+	else:
+		_score_pop_tween = tw
+
 func score_popularity_animation(popularity, animation_duration):
 	if popularity == 0:
 		return
-	
+
 	if popularity > 0:
 		$ScorePopLabel.text = "+" + str(popularity)
 		$ScorePopLabel.modulate = Color.WHITE
+		$ScorePopLabel.add_theme_color_override("font_color", UIStyle.POP_COLOR)
+		$ScorePopLabel.add_theme_color_override("font_outline_color", UIStyle.POP_OUTLINE)
 		flash_highlight(Color(1.0, 0.88, 0.2, 1.0), animation_duration)
 	elif popularity < 0:
 		$ScorePopLabel.text = str(popularity)
-		$ScorePopLabel.modulate = Color.RED
+		$ScorePopLabel.modulate = Color.WHITE
+		$ScorePopLabel.add_theme_color_override("font_color", UIStyle.NOISE_BRIGHT)
+		$ScorePopLabel.add_theme_color_override("font_outline_color", Color("#4A0E0E"))
 		flash_highlight(Color(1.0, 0.2, 0.2, 1.0), animation_duration)
 	_flash_stat_pill(false, int(popularity), float(animation_duration))
 	$AudioStreamPlayer2D.stream = PopularityBingSound
 	$AudioStreamPlayer2D.play()
-		
+
 	$ScorePopLabel.visible = true
+	_layout_score_popups()
+	_animate_score_popup($ScorePopLabel, false, float(animation_duration))
 	await get_tree().create_timer(animation_duration).timeout
 	if not is_inside_tree():
 		return
 	$ScorePopLabel.visible = false
+	$ScorePopLabel.position.y = -22.0
+	$ScorePopLabel.scale = Vector2.ONE
+	_layout_score_popups()
 
 func score_cash_animation(cash, animation_duration):
 	if cash == 0:
 		return
-		
+
 	$ScoreCashLabel.visible = true
-	
+
 	if cash > 0:
-		$ScoreCashLabel.text = "+" + str(cash)
+		$ScoreCashLabel.text = "+$%d" % int(cash)
 		$ScoreCashLabel.modulate = Color.WHITE
+		$ScoreCashLabel.add_theme_color_override("font_color", UIStyle.CASH_COLOR)
+		$ScoreCashLabel.add_theme_color_override("font_outline_color", UIStyle.CASH_OUTLINE)
 		flash_highlight(Color(0.15, 0.95, 0.35, 1.0), animation_duration)
+		if is_instance_valid(_cash_audio_player):
+			_cash_audio_player.stream = CashScoreSound
+			_cash_audio_player.play()
 	else:
-		$ScoreCashLabel.text = str(cash)
-		$ScoreCashLabel.modulate = Color.RED
+		$ScoreCashLabel.text = "-$%d" % abs(int(cash))
+		$ScoreCashLabel.modulate = Color.WHITE
+		$ScoreCashLabel.add_theme_color_override("font_color", UIStyle.NOISE_BRIGHT)
+		$ScoreCashLabel.add_theme_color_override("font_outline_color", Color("#4A0E0E"))
 		flash_highlight(Color(1.0, 0.2, 0.2, 1.0), animation_duration)
 	_flash_stat_pill(true, int(cash), float(animation_duration))
-		
+	_layout_score_popups()
+	_animate_score_popup($ScoreCashLabel, true, float(animation_duration))
+
 	await get_tree().create_timer(animation_duration).timeout
 	if not is_inside_tree():
 		return
 	$ScoreCashLabel.visible = false
+	$ScoreCashLabel.position.y = -22.0
+	$ScoreCashLabel.scale = Vector2.ONE
+	_layout_score_popups()
 	
 func _ready():
 	set_process(false)
@@ -1088,12 +1229,26 @@ func _ready():
 		$CashLabel.add_theme_font_override("font", badge_font)
 	$PopularityLabel.add_theme_constant_override("outline_size", 0)
 	$CashLabel.add_theme_constant_override("outline_size", 0)
-	UIStyle.style_pop_label($ScorePopLabel, 48, 6)
-	UIStyle.style_cash_label($ScoreCashLabel, 48, 6)
+	UIStyle.style_pop_label($ScorePopLabel, 38, 5)
+	UIStyle.style_cash_label($ScoreCashLabel, 38, 5)
+	$ScorePopLabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	$ScorePopLabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	$ScoreCashLabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	$ScoreCashLabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	$CatLabel.add_theme_color_override("font_color", UIStyle.INK_DARK)
 	$CatTooltip.tooltip_delay = 0.35 if interactive_in_house else 0.15
 	$ScoreCat.visible = false
 	$AbilityInUseRect.visible = false
+
+	_cash_audio_player = AudioStreamPlayer2D.new()
+	_cash_audio_player.name = "CashAudioPlayer"
+	_cash_audio_player.volume_db = -6.0
+	add_child(_cash_audio_player)
+
+	# Outlined high-contrast gold star icon so stars never fade on light walls
+	$StarIcon.texture = UIStyle.create_gold_star_icon(64)
+	$StarIcon.position = Vector2(156, 26)
+	$StarIcon.scale = Vector2(0.75, 0.75)
 
 	$PopularityLabel.z_index = 31
 	$CashLabel.z_index = 31
@@ -1101,8 +1256,8 @@ func _ready():
 	$NoiseIcon.z_index = 31
 	$NoiseIcon2.z_index = 31
 	$StarIcon.z_index = 31
-	$ScorePopLabel.z_index = 31
-	$ScoreCashLabel.z_index = 31
+	$ScorePopLabel.z_index = 33
+	$ScoreCashLabel.z_index = 33
 
 	_pop_pill = Panel.new()
 	_pop_pill.name = "PopPill"
@@ -1133,6 +1288,81 @@ func _ready():
 	_ability_badge.size = Vector2(36, 36)
 	_ability_badge.add_theme_stylebox_override("panel", _sb_ability_orb)
 	add_child(_ability_badge)
+
+	_spent_ability_badge = Panel.new()
+	_spent_ability_badge.name = "SpentAbilityBadge"
+	_spent_ability_badge.visible = false
+	_spent_ability_badge.z_index = 30
+	_spent_ability_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spent_ability_badge.position = Vector2(-5, 10)
+	_spent_ability_badge.size = Vector2(30, 30)
+	_spent_ability_badge.add_theme_stylebox_override("panel", _sb_spent_orb)
+	add_child(_spent_ability_badge)
+
+	_spent_ability_icon = TextureRect.new()
+	_spent_ability_icon.name = "SpentIcon"
+	_spent_ability_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_spent_ability_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_spent_ability_icon.custom_minimum_size = Vector2(18, 18)
+	_spent_ability_icon.position = Vector2(6, 6)
+	_spent_ability_icon.size = Vector2(18, 18)
+	_spent_ability_icon.modulate = Color(0.82, 0.78, 0.74, 0.55)
+	_spent_ability_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spent_ability_badge.add_child(_spent_ability_icon)
+
+	var spent_chk_bg := Panel.new()
+	spent_chk_bg.name = "SpentCheck"
+	spent_chk_bg.position = Vector2(18, 18)
+	spent_chk_bg.size = Vector2(15, 15)
+	spent_chk_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spent_chk_bg.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#5A4E44"), UIStyle.CREAM_BG, 8, 1, 0, 0, 0))
+	_spent_ability_badge.add_child(spent_chk_bg)
+
+	var spent_chk_lbl := Label.new()
+	spent_chk_lbl.text = "✓"
+	spent_chk_lbl.position = Vector2(0, -1)
+	spent_chk_lbl.size = Vector2(15, 16)
+	spent_chk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	spent_chk_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	spent_chk_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spent_chk_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+	spent_chk_lbl.add_theme_font_size_override("font_size", 10)
+	if badge_font:
+		spent_chk_lbl.add_theme_font_override("font", badge_font)
+	spent_chk_bg.add_child(spent_chk_lbl)
+
+	_silenced_badge = Panel.new()
+	_silenced_badge.name = "SilencedBadge"
+	_silenced_badge.visible = false
+	_silenced_badge.z_index = 30
+	_silenced_badge.clip_contents = true
+	_silenced_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_silenced_badge.position = Vector2(-6, 9)
+	_silenced_badge.size = Vector2(32, 32)
+	_silenced_badge.add_theme_stylebox_override("panel", _sb_silenced_pill)
+	add_child(_silenced_badge)
+
+	var sil_ic := TextureRect.new()
+	sil_ic.name = "SilencedIcon"
+	sil_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sil_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sil_ic.custom_minimum_size = Vector2(18, 18)
+	sil_ic.texture = SpeakerOffIcon
+	sil_ic.position = Vector2(7, 7)
+	sil_ic.size = Vector2(18, 18)
+	sil_ic.modulate = Color("#EFE5D8")
+	sil_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_silenced_badge.add_child(sil_ic)
+	sil_ic.size = Vector2(18, 18)
+
+	var sil_slash := ColorRect.new()
+	sil_slash.name = "SilencedSlash"
+	sil_slash.color = Color("#FF6B6B")
+	sil_slash.position = Vector2(7, 23)
+	sil_slash.size = Vector2(22, 3)
+	sil_slash.rotation_degrees = -45.0
+	sil_slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_silenced_badge.add_child(sil_slash)
 
 	_noise_badge = Panel.new()
 	_noise_badge.name = "NoiseBadge"
@@ -1412,6 +1642,12 @@ func animate_cat():
 		_refresh_idle_animation_state()
 
 func _sync_star_icon() -> void:
+	if hide_overlay_badges:
+		if _star_bounce_tween and _star_bounce_tween.is_valid():
+			_star_bounce_tween.kill()
+			_star_bounce_tween = null
+		$StarIcon.hide()
+		return
 	if cat != null and cat.star:
 		if not $StarIcon.visible:
 			$StarIcon.position = _star_base_pos
@@ -1436,7 +1672,7 @@ func refresh_display() -> void:
 	if cat.ability_used:
 		cat.targeting_ability = false
 	
-	$AbilityIcon.visible = cat.has_active_ability()
+	$AbilityIcon.visible = (not hide_overlay_badges) and cat.has_active_ability()
 	if is_instance_valid(_ability_badge):
 		_ability_badge.visible = $AbilityIcon.visible
 	
@@ -1586,20 +1822,23 @@ func _build_tooltip_text() -> String:
 	if cat.star:
 		header += "  [color=%s]★ Star[/color]" % UIStyle.POP_HEX_ON_CREAM
 
+	var is_in_house: bool = (placed_in_house or interactive_in_house) and _has_live_stats
 	var chips: Array[String] = []
-	var pop_val = cat.popularity
-	var cash_val = cat.cash
+	var base_pop: int = cat.popularity
+	var base_cash: int = cat.cash
+	var pop_val: int = _live_pop if is_in_house else base_pop
+	var cash_val: int = _live_cash if is_in_house else base_cash
 	if pop_val != 0 or cat.ability_type == Cat.AbilityType.SCORE_POP:
 		var pop_txt = ("+%d" % pop_val) if pop_val > 0 else str(pop_val)
 		if cat.ability_type == Cat.AbilityType.SCORE_POP:
 			pop_txt += "+"
-		chips.append("[color=%s]%s Pop[/color]" % [UIStyle.POP_HEX_ON_CREAM, pop_txt])
+		chips.append("[color=%s]%s Pop[/color]" % [UIStyle.POP_HEX_ON_CREAM if pop_val >= 0 else UIStyle.NOISE_HEX, pop_txt])
 	var can_gain_cash_plus = cat.ability_type == Cat.AbilityType.SCORE_CASH or (cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and not cat.ability_used and not cat.silenced)
 	if cash_val != 0 or can_gain_cash_plus:
 		var cash_txt = ("+$%d" % cash_val) if cash_val > 0 else ("-$%d" % abs(cash_val) if cash_val < 0 else "$0")
 		if can_gain_cash_plus:
 			cash_txt += "+"
-		chips.append("[color=%s]%s[/color]" % [UIStyle.CASH_HEX_ON_CREAM, cash_txt])
+		chips.append("[color=%s]%s[/color]" % [UIStyle.CASH_HEX_ON_CREAM if cash_val >= 0 else UIStyle.NOISE_HEX, cash_txt])
 	if cat.trouble > 0:
 		var noise_prefix = "♫ ×%d Noise" % cat.trouble if cat.trouble > 1 else "♫ Noise"
 		var noise_txt = "%s (Silenced)" % noise_prefix if cat.silenced else noise_prefix
@@ -1612,10 +1851,33 @@ func _build_tooltip_text() -> String:
 		chips.append("[color=%s]♫ +1 Noise at 2/3[/color]" % UIStyle.NOISE_HEX)
 	elif cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced:
 		chips.append("[color=%s]Silenced[/color]" % UIStyle.NOISE_HEX)
+	if is_in_house and cat.ability_used and _has_clickable_active_ability_type():
+		chips.append("[color=#654B3A]✓ Ability Used[/color]")
 
 	var lines: Array[String] = [header]
 	if not chips.is_empty():
 		lines.append("[font_size=19]%s[/font_size]" % "  ·  ".join(chips))
+
+	if is_in_house and cat.ability_type != Cat.AbilityType.QUANTUM_CAT:
+		var live_parts: Array[String] = []
+		var pop_diff: int = pop_val - base_pop
+		if pop_diff != 0:
+			var b_str := ("+%d" % base_pop) if base_pop > 0 else str(base_pop)
+			var d_str := ("+%d bonus" % pop_diff) if pop_diff > 0 else ("%d penalty" % pop_diff)
+			var p_str := ("+%d" % pop_val) if pop_val > 0 else str(pop_val)
+			live_parts.append("%s Pop (base %s, %s)" % [p_str, b_str, d_str])
+		var cash_diff: int = cash_val - base_cash
+		if cash_diff != 0:
+			var bc_str := ("+$%d" % base_cash) if base_cash > 0 else ("-$%d" % abs(base_cash) if base_cash < 0 else "$0")
+			var dc_str := ("+$%d bonus" % cash_diff) if cash_diff > 0 else ("-$%d penalty" % abs(cash_diff))
+			var c_str := ("+$%d" % cash_val) if cash_val > 0 else ("-$%d" % abs(cash_val) if cash_val < 0 else "$0")
+			live_parts.append("%s Cash (base %s, %s)" % [c_str, bc_str, dc_str])
+		if not live_parts.is_empty():
+			var net_pos := (pop_diff + cash_diff) >= 0
+			var live_col := UIStyle.CASH_HEX_ON_CREAM if net_pos else UIStyle.NOISE_HEX
+			var live_lbl := "Live Synergy" if net_pos else "Live Stats"
+			lines.append("[font_size=17][b][color=%s]%s:[/color][/b] %s[/font_size]" % [live_col, live_lbl, "  ·  ".join(live_parts)])
+
 	var desc = cat.ability_description.strip_edges()
 	if not desc.is_empty():
 		lines.append(desc)

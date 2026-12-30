@@ -8,146 +8,181 @@ script = ExtResource("1_fyqef")
 [node name="CardBg" type="Panel" parent="."]
 offset_top = 8.0
 offset_right = 568.0
-offset_bottom = 308.0
+offset_bottom = 294.0
 
 [node name="DaysPill" type="Panel" parent="."]
 offset_left = 18.0
 offset_top = 22.0
-offset_right = 266.0
+offset_right = 186.0
 offset_bottom = 64.0
 
 [node name="Days" type="Label" parent="."]
-offset_left = 28.0
+offset_left = 20.0
 offset_top = 24.0
-offset_right = 258.0
+offset_right = 184.0
 offset_bottom = 62.0
 theme_override_colors/font_color = Color(0.180392, 0.113725, 0.0705882, 1)
-theme_override_font_sizes/font_size = 26
-text = "Days: 1 / 25"
+theme_override_font_sizes/font_size = 21
+text = "Day 1 / 25"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TowerPill" type="Panel" parent="."]
+offset_left = 196.0
+offset_top = 22.0
+offset_right = 384.0
+offset_bottom = 64.0
+
+[node name="TowerLabel" type="Label" parent="."]
+offset_left = 200.0
+offset_top = 24.0
+offset_right = 380.0
+offset_bottom = 62.0
+theme_override_colors/font_color = Color(0.262745, 0.14902, 0.0862745, 1)
+theme_override_font_sizes/font_size = 21
+text = "Tower 0 / 5"
+horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="StarsPill" type="Panel" parent="."]
-offset_left = 358.0
+offset_left = 394.0
 offset_top = 22.0
-offset_right = 548.0
+offset_right = 550.0
 offset_bottom = 64.0
 
 [node name="StarsLabel" type="Label" parent="."]
-offset_left = 366.0
+offset_left = 398.0
 offset_top = 24.0
-offset_right = 540.0
+offset_right = 546.0
 offset_bottom = 62.0
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 22
 text = "★ 0 / 4"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Popularity" type="RichTextLabel" parent="."]
+visible = false
 offset_left = 20.0
 offset_top = 72.0
-offset_right = 550.0
-offset_bottom = 112.0
-theme_override_font_sizes/normal_font_size = 28
+offset_right = 548.0
+offset_bottom = 106.0
+theme_override_font_sizes/normal_font_size = 23
 bbcode_enabled = true
 text = "Popularity: 0 / 65"
 scroll_active = false
 
 [node name="PopBarBg" type="Panel" parent="."]
+clip_contents = true
 offset_left = 20.0
-offset_top = 114.0
+offset_top = 109.0
 offset_right = 548.0
-offset_bottom = 134.0
+offset_bottom = 127.0
 
-[node name="PopBarPending" type="ColorRect" parent="PopBarBg"]
+[node name="PopBarPending" type="Panel" parent="PopBarBg"]
 layout_mode = 0
 offset_left = 3.0
 offset_top = 3.0
 offset_right = 3.0
-offset_bottom = 17.0
-color = Color(0.960784, 0.772549, 0.258824, 0.45)
+offset_bottom = 15.0
 
-[node name="PopBarFill" type="ColorRect" parent="PopBarBg"]
+[node name="PopBarFill" type="Panel" parent="PopBarBg"]
 layout_mode = 0
 offset_left = 3.0
 offset_top = 3.0
 offset_right = 3.0
-offset_bottom = 17.0
-color = Color(0.960784, 0.772549, 0.258824, 1)
+offset_bottom = 15.0
+
+[node name="PopBarNeg" type="Panel" parent="PopBarBg"]
+visible = false
+layout_mode = 0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 3.0
+offset_bottom = 15.0
 
 [node name="Cash" type="RichTextLabel" parent="."]
+visible = false
 offset_left = 20.0
-offset_top = 146.0
-offset_right = 550.0
-offset_bottom = 186.0
-theme_override_font_sizes/normal_font_size = 28
+offset_top = 139.0
+offset_right = 548.0
+offset_bottom = 173.0
+theme_override_font_sizes/normal_font_size = 23
 bbcode_enabled = true
-text = "Cash: 0 / 30"
+text = "Cash: $0 / $30"
 scroll_active = false
 
 [node name="CashBarBg" type="Panel" parent="."]
+clip_contents = true
 offset_left = 20.0
-offset_top = 188.0
+offset_top = 176.0
 offset_right = 548.0
-offset_bottom = 208.0
+offset_bottom = 194.0
 
-[node name="CashBarPending" type="ColorRect" parent="CashBarBg"]
+[node name="CashBarPending" type="Panel" parent="CashBarBg"]
 layout_mode = 0
 offset_left = 3.0
 offset_top = 3.0
 offset_right = 3.0
-offset_bottom = 17.0
-color = Color(0.180392, 0.8, 0.443137, 0.45)
+offset_bottom = 15.0
 
-[node name="CashBarFill" type="ColorRect" parent="CashBarBg"]
+[node name="CashBarFill" type="Panel" parent="CashBarBg"]
 layout_mode = 0
 offset_left = 3.0
 offset_top = 3.0
 offset_right = 3.0
-offset_bottom = 17.0
-color = Color(0.180392, 0.8, 0.443137, 1)
+offset_bottom = 15.0
+
+[node name="CashBarNeg" type="Panel" parent="CashBarBg"]
+visible = false
+layout_mode = 0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 3.0
+offset_bottom = 15.0
 
 [node name="NoiseRowLabel" type="Label" parent="."]
 offset_left = 20.0
-offset_top = 234.0
-offset_right = 112.0
+offset_top = 232.0
+offset_right = 98.0
 offset_bottom = 276.0
-theme_override_colors/font_color = Color(0.180392, 0.113725, 0.0705882, 1)
-theme_override_font_sizes/font_size = 24
-text = "Noise:"
+theme_override_colors/font_color = Color(0.262745, 0.14902, 0.0862745, 1)
+theme_override_font_sizes/font_size = 21
+text = "Noise"
 vertical_alignment = 1
 
 [node name="NoisePips" type="HBoxContainer" parent="."]
-offset_left = 110.0
-offset_top = 238.0
-offset_right = 230.0
-offset_bottom = 274.0
+offset_left = 102.0
+offset_top = 239.0
+offset_right = 208.0
+offset_bottom = 269.0
 theme_override_constants/separation = 8
 
 [node name="Pip1" type="Panel" parent="NoisePips"]
-custom_minimum_size = Vector2(34, 34)
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 
 [node name="Pip2" type="Panel" parent="NoisePips"]
-custom_minimum_size = Vector2(34, 34)
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 
 [node name="Pip3" type="Panel" parent="NoisePips"]
-custom_minimum_size = Vector2(34, 34)
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 
 [node name="RiskPill" type="Panel" parent="."]
-offset_left = 244.0
-offset_top = 230.0
+offset_left = 224.0
+offset_top = 232.0
 offset_right = 548.0
-offset_bottom = 282.0
+offset_bottom = 276.0
 
 [node name="TroubleChanceLabel" type="RichTextLabel" parent="."]
-offset_left = 254.0
-offset_top = 238.0
+offset_left = 232.0
+offset_top = 232.0
 offset_right = 540.0
 offset_bottom = 276.0
-theme_override_font_sizes/normal_font_size = 23
+theme_override_font_sizes/normal_font_size = 20
 bbcode_enabled = true
-text = "[color=green]Noise Chance: 0 / 0[/color]"
+text = "[color=#3CD97E]Risk: 0/0[/color]"
 scroll_active = false
 horizontal_alignment = 1
+vertical_alignment = 1

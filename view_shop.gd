@@ -13,7 +13,6 @@ var shop_cards: Array[Node] = []
 var _upgrade_preview_price_label: Label = null
 var _upgrade_preview_unit_label: Label = null
 var _upgrade_preview_check_pill: PanelContainer = null
-var _upgrade_preview_lock_icon: TextureRect = null
 var _upgrade_preview_portrait: Panel = null
 var _upgrade_preview_stock_badge: PanelContainer = null
 var _upgrade_preview_stock_label: Label = null
@@ -489,18 +488,6 @@ func _setup_tower_preview_card() -> void:
 		chk_lbl.add_theme_font_override("font", font)
 	_upgrade_preview_check_pill.add_child(chk_lbl)
 
-	_upgrade_preview_lock_icon = TextureRect.new()
-	_upgrade_preview_lock_icon.name = "LockIcon"
-	_upgrade_preview_lock_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_upgrade_preview_lock_icon.texture = UIStyle.create_padlock_icon(24)
-	_upgrade_preview_lock_icon.custom_minimum_size = Vector2(15, 15)
-	_upgrade_preview_lock_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_upgrade_preview_lock_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_upgrade_preview_lock_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_upgrade_preview_lock_icon.modulate = Color("#8EB59E")
-	_upgrade_preview_lock_icon.visible = false
-	hbox.add_child(_upgrade_preview_lock_icon)
-
 	_upgrade_preview_price_label = Label.new()
 	_upgrade_preview_price_label.name = "PriceLabel"
 	_upgrade_preview_price_label.text = "$2"
@@ -552,7 +539,6 @@ func _refresh_tower_preview_visuals() -> void:
 		upg_btn.add_theme_stylebox_override("pressed", flat_ok)
 		upg_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		_upgrade_preview_check_pill.visible = true
-		_upgrade_preview_lock_icon.visible = false
 		_upgrade_preview_price_label.add_theme_color_override("font_color", Color("#E7FFF0"))
 		_upgrade_preview_unit_label.add_theme_color_override("font_color", Color("#B9EBC9"))
 		_tower_status_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CASH_PILL_BG, UIStyle.CASH_PILL_BORDER, 10, 2, 0, 8, 2))
@@ -575,7 +561,6 @@ func _refresh_tower_preview_visuals() -> void:
 		upg_btn.add_theme_stylebox_override("pressed", flat_lock)
 		upg_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		_upgrade_preview_check_pill.visible = false
-		_upgrade_preview_lock_icon.visible = true
 		_upgrade_preview_price_label.add_theme_color_override("font_color", Color("#8EB59E"))
 		_upgrade_preview_unit_label.add_theme_color_override("font_color", Color("#749984"))
 		_tower_status_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_NEG_BORDER, 10, 2, 0, 8, 2))
@@ -629,7 +614,7 @@ static func format_budget_bbcode(
 			UIStyle.CASH_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM, banked_cash
 		]
 
-	var suffix := "  [color=%s](Busted: +0 today)[/color]" % UIStyle.NOISE_HEX if busted else ""
+	var suffix := "  [color=%s](Busted: pick 1 cat)[/color]" % UIStyle.NOISE_HEX if busted else ""
 	return "[center]%s   ·   %s%s[/center]" % [pop_part, cash_part, suffix]
 
 func _sort_shop_cats(a: Cat, b: Cat) -> bool:

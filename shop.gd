@@ -339,17 +339,6 @@ func _apply_shop_theme() -> void:
 	lock_box.add_theme_constant_override("separation", 5)
 	_upgrade_locked_row.add_child(lock_box)
 
-	var lock_ic := TextureRect.new()
-	lock_ic.name = "PadlockIcon"
-	lock_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lock_ic.texture = UIStyle.create_padlock_icon(24)
-	lock_ic.custom_minimum_size = Vector2(16, 16)
-	lock_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	lock_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	lock_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	lock_ic.modulate = Color("#8EB59E")
-	lock_box.add_child(lock_ic)
-
 	_upgrade_locked_price_label = Label.new()
 	_upgrade_locked_price_label.name = "LockedPriceLabel"
 	_upgrade_locked_price_label.text = "$2"

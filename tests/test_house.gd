@@ -56,6 +56,7 @@ func get_tests() -> Array[String]:
 		"test_cat_in_house_4a_split_pills_and_zero_hiding",
 		"test_photographer_and_fetch_roomba_update_projected_hud_immediately",
 		"test_schrodinger_cat_counts_as_half_in_noise_chance",
+		"test_bust_salvage_pick_one_any_scoring_overflow_and_final_day",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -146,13 +147,18 @@ func test_trouble_bust_at_three_and_cancellation() -> void:
 	house.update_stats()
 	assert_eq(house.trouble, 3)
 	assert_true(house.day_over, "3 noise should trigger lose_day")
-	assert_true(house.get_node("TroublePanel").visible, "TroublePanel should be shown on noise bust")
-	var cont_btn: Button = house.get_node("TroublePanel/TroubleCard/ContinueButton")
-	assert_eq(cont_btn.text, "Continue", "Noise bust dialog has clickable Continue button")
+	assert_true(house.bust_salvage_active, "3 noise bust enters pick-1 salvage mode")
+	assert_true(house.get_node("TroublePanel").visible, "TroublePanel compact banner should be shown on noise bust")
+	assert_false(house.handle_end_day_hotkey(), "Enter hotkey is blocked until player picks 1 cat")
 	var ended := []
 	house.scene_ended.connect(func(lost): ended.append(lost))
-	cont_btn.emit_signal("pressed")
-	assert_eq(ended, [true], "Clicking Continue inside bust dialog ends the busted day")
+	# Clicking a Roomba Cat on the tower rescues +2 Pop and auto-advances to Shop
+	var roomba_sp = house.cat_sprites[0]
+	house._on_click_cat(roomba_sp.cat, roomba_sp)
+	await tree.create_timer(0.20).timeout
+	assert_eq(house.scored_pop, 2, "Picked Roomba Cat rescues +2 Pop on Noise Bust")
+	assert_eq(house.total_pop, 2, "Rescued Pop is added to total_pop")
+	assert_eq(ended, [true], "Picking 1 cat on bust scores it and auto-advances the busted day")
 	await free_node(house)
 
 func test_peek_and_kick_next_cat() -> void:
@@ -429,7 +435,7 @@ func test_bug_catcher_scores_and_returns_cat() -> void:
 	assert_true(house.get_node("Sounds/Fish").playing, "Bug Catcher plays net/catch sound")
 	assert_false(house.get_node("NextCatButton").disabled, "NextCatButton re-enables once a cat is sent outside")
 	assert_eq(house.get_node("NextCatButton").text, "Next Cat (1)")
-	assert_contains(house.get_node("UI/Cash").text, "+3", "Pending Cash preview from remaining Fortune Cat stays intact")
+	assert_contains(house.get_node("UI/Cash").text, "+$3", "Pending Cash preview from remaining Fortune Cat stays intact")
 
 	# Refresh Bug Catcher and bounce DBZ Cat: scores +1 Pop, sends DBZ outside, re-admitting DBZ powers it up to +2 Pop!
 	bug_catcher.ability_used = false
@@ -473,7 +479,7 @@ func test_photographer_cat_scores_target_and_plays_sound() -> void:
 	assert_eq(house.total_cash, 9, "Photographer Cat should score Chef Cat's -1 cash")
 	assert_contains(house.get_node("UI/Popularity").text, "+5", "Mid-day score_cat must preserve pending end-of-day Popularity preview")
 	assert_true(house.get_node("UI/PopBarBg/PopBarPending").visible, "Mid-day score_cat must preserve pending Popularity bar")
-	assert_contains(house.get_node("UI/Cash").text, "-2", "Mid-day score_cat must preserve pending end-of-day negative Cash preview")
+	assert_contains(house.get_node("UI/Cash").text, "-$2", "Mid-day score_cat must preserve pending end-of-day negative Cash preview")
 	await free_node(house)
 
 func test_star_swap_preserves_deck_and_handles_no_match() -> void:
@@ -1011,11 +1017,35 @@ func test_next_cat_button_disabled_and_greyed_out_when_no_more_cats() -> void:
 	assert_eq(house.cats_outside.size(), 0)
 	assert_eq(house.next_cat, last_cat)
 	assert_false(btn.disabled, "NextCatButton stays enabled when a peeked last cat is waiting at the door")
+	assert_false(btn.visible, "Duplicate NextCatButton hides while PeekCard is active")
 	assert_eq(btn.text, "Admit Cat", "NextCatButton reads Admit Cat while peeking")
 	assert_true(house.get_node("Door/PeekCard").visible, "PeekCard frames the peeked cat at the door")
+	assert_true(house.get_node("Door/PeekCard/AdmitButton").visible, "PeekCard shows unified Admit button")
+	assert_false(house.door_cat.get_node("PopPill").visible, "PeekCard hides floating side pills on door sprite")
+	await wait_frames(1)
+	var peek_card: Control = house.get_node("Door/PeekCard")
+	var peek_well: Control = house.get_node("Door/PeekCard/PeekWell")
+	var admit_btn: Button = house.get_node("Door/PeekCard/AdmitButton")
+	var kick_btn: Button = house.get_node("Door/DoorButton")
+	assert_true(kick_btn.visible, "PeekCard shows Kick button")
+	# Even mid-pop-in tween, Admit and Kick scale in lockstep around the same center
+	assert_true(absf(admit_btn.global_position.y - kick_btn.global_position.y) < 0.5, "Admit and Kick buttons stay Y-locked even during pop-in animation")
+	# Wait for 0.16s pop-in tween to settle to scale=1.0, then verify exact pixel-flush geometry
+	await tree.create_timer(0.22).timeout
+	await wait_frames(1)
+	assert_true(absf(admit_btn.global_position.y - kick_btn.global_position.y) < 0.5, "Admit and Kick buttons share identical Y baseline")
+	assert_true(absf(admit_btn.size.y - kick_btn.size.y) < 0.5, "Admit and Kick buttons have identical height")
+	assert_true(absf(admit_btn.global_position.x - peek_well.global_position.x) < 0.5, "Admit button aligns flush with PeekWell left edge")
+	assert_true(absf((kick_btn.global_position.x + kick_btn.size.x) - (peek_well.global_position.x + peek_well.size.x)) < 0.5, "Kick button aligns flush with PeekWell right edge")
+	assert_true(kick_btn.global_position.x - (admit_btn.global_position.x + admit_btn.size.x) >= 12.0, "Admit and Kick buttons keep clean horizontal gap")
+	assert_true((peek_card.global_position.y + peek_card.size.y) - (admit_btn.global_position.y + admit_btn.size.y) >= 14.0, "Admit button keeps >= 14px bottom padding inside PeekCard")
+	assert_true((peek_card.global_position.y + peek_card.size.y) - (kick_btn.global_position.y + kick_btn.size.y) >= 14.0, "Kick button keeps >= 14px bottom padding inside PeekCard")
+	assert_eq(admit_btn.alignment, HORIZONTAL_ALIGNMENT_CENTER, "Admit button centers its label")
+	assert_eq(kick_btn.alignment, HORIZONTAL_ALIGNMENT_CENTER, "Kick button centers its label")
 
 	# Admit the peeked last cat -> now no cats left to let in despite empty tower slots
 	house.open_door()
+	assert_true(btn.visible, "NextCatButton reappears after PeekCard closes")
 	assert_true(btn.disabled, "NextCatButton disables when no cats remain outside even if tower has space")
 	assert_eq(btn.text, "No Cats Left")
 	assert_false(house.get_node("Door/PeekCard").visible, "PeekCard hides after admitting peeked cat")
@@ -2513,6 +2543,10 @@ func test_cat_in_house_4a_split_pills_and_zero_hiding() -> void:
 	assert_false(lib_sp.get_node("PopPill").visible, "Librarian hides PopPill when Pop drops to 0")
 	assert_false(bongo_sp.get_node("NoiseBadge").visible, "Silenced Bongo hides NoiseBadge")
 	assert_false(cookie_sp.get_node("NoiseBadge").visible, "Silenced Cookie hides NoiseBadge")
+	assert_true(bongo_sp.get_node("SilencedBadge").visible, "Silenced Bongo displays SilencedBadge")
+	assert_eq(bongo_sp.get_node("SilencedBadge/SilencedIcon").size, Vector2(18, 18), "SilencedIcon stays clamped inside 32x32 SilencedBadge")
+	assert_true(cookie_sp.get_node("SilencedBadge").visible, "Silenced Cookie displays SilencedBadge")
+	assert_true(lib_sp.get_node("SpentAbilityBadge").visible, "Spent Librarian displays SpentAbilityBadge")
 
 	# 6. Scoring Pop & Cash flashes the corresponding left pills and restores cleanly
 	assert_false(cookie_sp.is_pop_pill_flashing())
@@ -2563,10 +2597,12 @@ func test_photographer_and_fetch_roomba_update_projected_hud_immediately() -> vo
 	# Board before photo: DJ (5 pop, $2), Photo (1 pop, -$1), Witch (-$1), Fat (+$1), Roomba1 (2 pop), Cowboy (0), Sus (2 pop)
 	# Projected Pop = 5 + 1 + 2 + 2 = +10; Projected Cash = 2 - 1 - 1 + 1 = +1
 	assert_eq(dj_sp.get_node("CashLabel").text, "$2+")
+	assert_contains(dj_sp.get_cat_tooltip_text(), "+$2+", "In-house DJ Cat tooltip displays live synergy Cash matching its pill")
+	assert_contains(dj_sp.get_cat_tooltip_text(), "Live Synergy", "In-house DJ Cat tooltip shows live synergy breakdown")
 	assert_contains(house.get_node("UI/Popularity").text, "40 / 65")
 	assert_contains(house.get_node("UI/Popularity").text, "+10")
-	assert_contains(house.get_node("UI/Cash").text, "20 / 30")
-	assert_contains(house.get_node("UI/Cash").text, "+1")
+	assert_contains(house.get_node("UI/Cash").text, "$20 / $30")
+	assert_contains(house.get_node("UI/Cash").text, "+$1")
 
 	# 1. Photographer snaps Witch-buffed DJ Cat -> BOTH Pop (+5) and Cash (+$2) must update HUD IMMEDIATELY
 	# (not lag 1.46s / 2.76s behind while the Polaroid & Pop/Cash animations play!)
@@ -2576,9 +2612,10 @@ func test_photographer_and_fetch_roomba_update_projected_hud_immediately() -> vo
 	assert_eq(house.total_cash, 22, "Photographer commits Cash immediately (no 1.3s split behind Pop)")
 	assert_contains(house.get_node("UI/Popularity").text, "45 / 65", "HUD banked Pop updates immediately on snap")
 	assert_contains(house.get_node("UI/Popularity").text, "+10", "HUD keeps projected Pop delta immediately on snap")
-	assert_contains(house.get_node("UI/Cash").text, "22 / 30", "HUD banked Cash updates immediately on snap")
-	assert_contains(house.get_node("UI/Cash").text, "+1", "HUD keeps projected Cash delta immediately on snap")
+	assert_contains(house.get_node("UI/Cash").text, "$22 / $30", "HUD banked Cash updates immediately on snap")
+	assert_contains(house.get_node("UI/Cash").text, "+$1", "HUD keeps projected Cash delta immediately on snap")
 	assert_true(house.get_node("UI/CashBarBg/CashBarPending").visible, "Cash pending bar remains visible")
+	assert_true(photo_sp.get_node("SpentAbilityBadge").visible, "Spent active cat shows SpentAbilityBadge in house")
 
 	# 2. Peek Chill Cat at the door, then Fetch Roomba #2 via Cowboy Cat ->
 	# Peeked Chill stays at the door, DJ jumps to $4+, and projected Cash jumps immediately from +1 to +3!
@@ -2588,8 +2625,8 @@ func test_photographer_and_fetch_roomba_update_projected_hud_immediately() -> vo
 	house._on_view_deck_picked_cat(roomba2)
 	assert_eq(house.next_cat, chill, "Fetching another cat must not overwrite or drop a peeked cat at the door")
 	assert_eq(dj_sp.get_node("CashLabel").text, "$4+", "DJ Cat badge updates immediately to $4+ after fetching Roomba")
-	assert_contains(house.get_node("UI/Cash").text, "22 / 30", "Banked Cash stays 22 after fetching Roomba")
-	assert_contains(house.get_node("UI/Cash").text, "+3", "Projected Cash updates immediately from +1 to +3 with DJ Cat's new value")
+	assert_contains(house.get_node("UI/Cash").text, "$22 / $30", "Banked Cash stays 22 after fetching Roomba")
+	assert_contains(house.get_node("UI/Cash").text, "+$3", "Projected Cash updates immediately from +1 to +3 with DJ Cat's new value")
 	assert_contains(house.get_node("UI/Popularity").text, "+12", "Projected Pop updates immediately (+2 from Roomba2)")
 
 	# 3. View Shop opened while Photographer animations are still running shows exact up-to-date totals
@@ -2603,8 +2640,8 @@ func test_photographer_and_fetch_roomba_update_projected_hud_immediately() -> vo
 	assert_eq(house.total_pop, 50)
 	assert_eq(house.total_cash, 26)
 	assert_contains(house.get_node("UI/Popularity").text, "50 / 65")
-	assert_contains(house.get_node("UI/Cash").text, "26 / 30")
-	assert_contains(house.get_node("UI/Cash").text, "+3")
+	assert_contains(house.get_node("UI/Cash").text, "$26 / $30")
+	assert_contains(house.get_node("UI/Cash").text, "+$3")
 	var live_budget_txt: String = house.get_node("ViewShop/HeaderPanel/BudgetSummaryLabel").text
 	assert_contains(live_budget_txt, "$26 + $3", "Open View Shop budget updates live when score_cat runs")
 
@@ -2627,25 +2664,148 @@ func test_schrodinger_cat_counts_as_half_in_noise_chance() -> void:
 	var house = _spawn_house([sch1, sch2, roomba, chill], 6)
 	await wait_frames(1)
 
-	# 2 Schrödinger's cats (0.5 + 0.5) + 1 Roomba (1.0) = 2.0 / 4 -> formatted as "2 / 4"
+	# 2 Schrödinger's cats (0.5 + 0.5) + 1 Roomba (1.0) = 2.0 / 4 -> formatted as "Risk: 2/4"
 	assert_eq(house.calculate_trouble_chance(), 2.0, "Two Schrödingers + Roomba equals 2.0 noise chance")
-	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Noise Chance: 2 / 4")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 2/4")
 	assert_false(house.get_node("UI/TroubleChanceLabel").text.contains("2.0"), "Whole noise chance renders without .0")
 
 	# Admit one Schrödinger -> 1 Schrödinger (0.5) + 1 Roomba (1.0) = 1.5 / 3
 	_admit_specific_cat(house, sch1)
 	assert_eq(house.calculate_trouble_chance(), 1.5, "One Schrödinger + Roomba equals 1.5 noise chance")
-	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Noise Chance: 1.5 / 3")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 1.5/3")
 
 	# Admit Roomba -> only 1 Schrödinger (whose trouble was 1!) + 1 Chill left -> 0.5 / 2
 	_admit_specific_cat(house, roomba)
 	assert_eq(house.calculate_trouble_chance(), 0.5, "Single outside Schrödinger equals 0.5 noise chance even if trouble was 1")
-	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Noise Chance: 0.5 / 2")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 0.5/2")
 
 	# If Schrödinger outside was silenced, it contributes 0.0 noise chance
 	sch2.silenced = true
 	house.update_stats()
 	assert_eq(house.calculate_trouble_chance(), 0.0, "Silenced outside Schrödinger equals 0.0 noise chance")
-	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Noise Chance: 0 / 2")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 0/2")
 
 	await free_node(house)
+
+func test_bust_salvage_pick_one_any_scoring_overflow_and_final_day() -> void:
+	# 1. Noise Bust: DJ Cat counts all 3 Noise (+$6), CatJam counts all 3 CatJams (+3 Pop),
+	#    hover previews live stats on banner & HUD, and busting cat itself is pickable.
+	var cj1 = load_cat_copy("catjam")
+	var cj2 = load_cat_copy("catjam")
+	var cj3 = load_cat_copy("catjam")
+	var dj = load_cat_copy("dj_cat")
+	var r1 = load_cat_copy("troublemaker_cat")
+	var r2 = load_cat_copy("troublemaker_cat")
+	var r3 = load_cat_copy("troublemaker_cat")
+	var h1 = _spawn_house([cj1, cj2, cj3, dj, r1, r2, r3], 8, 10, 4, 3)
+	await wait_frames(1)
+	for c in [cj1, cj2, cj3, dj, r1, r2, r3]:
+		_admit_specific_cat(h1, c)
+	assert_true(h1.day_over, "3 noise triggers bust")
+	assert_true(h1.bust_salvage_active, "Bust enters pick-1 salvage mode")
+	assert_eq(h1.cat_sprites.size(), 7)
+	for sp in h1.cat_sprites:
+		assert_true(sp.is_valid_target(), "Every cat on the tower (including busting Roomba) is pickable")
+
+	# Hover CatJam -> banner previews +4 Pop (base 1 + 3 CatJams on tower)
+	var cj_sp = h1.cat_sprites[0]
+	h1._on_cat_hover_changed(cj_sp, true)
+	assert_contains(h1.get_node("TroublePanel/TroubleCard/BustSubtitle").text, "+4 Pop", "Hovering CatJam previews synergy Pop counting all 3 CatJams")
+
+	# Hover DJ Cat -> banner previews +$6 Cash (counts all 3 Noise on tower!)
+	var dj_sp = h1.cat_sprites[3]
+	h1._on_cat_hover_changed(dj_sp, true)
+	assert_contains(h1.get_node("TroublePanel/TroubleCard/BustSubtitle").text, "+$6 Cash", "Hovering DJ Cat previews +$6 Cash at 3 Noise")
+	assert_contains(h1.get_node("UI/Cash").text, "+$6", "Hovering DJ Cat previews +$6 Cash in right-rail HUD")
+
+	var ended1 := []
+	h1.scene_ended.connect(func(lost): ended1.append(lost))
+	h1._on_click_cat(dj, dj_sp)
+	await tree.create_timer(0.22).timeout
+	assert_eq(h1.salvaged_cat, dj)
+	assert_eq(h1.scored_cash, 6, "Picking DJ Cat at 3 Noise scores +$6 Cash")
+	assert_eq(h1.total_cash, 10, "Rescued Cash added to banked total_cash")
+	assert_eq(h1.scored_pop, 0)
+	assert_eq(ended1, [true], "Noise bust auto-advances after score + scatter beat")
+	await free_node(h1)
+
+	# 2. Active / Enter abilities (Love Cat, King Cat, Alien Cat) do NOT fire on bust salvage
+	var love = load_cat_copy("love_cat")
+	var king = load_cat_copy("king_cat")
+	var alien = load_cat_copy("alien_cat")
+	var n1 = load_cat_copy("troublemaker_cat")
+	var n2 = load_cat_copy("troublemaker_cat")
+	var n3 = load_cat_copy("troublemaker_cat")
+	var extra1 = load_cat_copy("chill_cat")
+	var extra2 = load_cat_copy("fat_cat")
+	var h2 = _spawn_house([love, king, alien, n1, n2, n3, extra1, extra2], 8, 5, 2, 4)
+	await wait_frames(1)
+	# Place Love/King/Alien/Roombas without triggering extra_cat chains during setup
+	h2.cats_outside.erase(love)
+	h2.cats_inside.append(love)
+	h2.display_cat_new(love, 0)
+	h2.cats_outside.erase(king)
+	h2.cats_inside.append(king)
+	h2.display_cat_new(king, 1)
+	h2.cats_outside.erase(alien)
+	h2.cats_inside.append(alien)
+	h2.display_cat_new(alien, 2)
+	for n in [n1, n2, n3]:
+		_admit_specific_cat(h2, n)
+	assert_true(h2.bust_salvage_active)
+	var inside_before: int = h2.cats_inside.size()
+	var outside_before: int = h2.cats_outside.size()
+	var ended2 := []
+	h2.scene_ended.connect(func(lost): ended2.append(lost))
+	h2._on_click_cat(love, h2.cat_sprites[0])
+	await tree.create_timer(0.22).timeout
+	assert_eq(h2.scored_pop, 3, "Picking Love Cat scores only its base +3 Pop")
+	assert_eq(h2.scored_cash, 0)
+	assert_eq(h2.cats_inside.size(), inside_before, "Love Cat must NOT summon an extra cat on bust salvage")
+	assert_eq(h2.cats_outside.size(), outside_before, "cats_outside unchanged when picking Love Cat on bust")
+	assert_eq(ended2, [true])
+	await free_node(h2)
+
+	# 3. Tower Crash (Stack Overflow) also lets player pick 1 cat (CatJam counts all CatJams) before collapsing
+	var oc1 = load_cat_copy("catjam")
+	var oc2 = load_cat_copy("catjam")
+	var oc3 = load_cat_copy("chill_cat")
+	var oc4 = load_cat_copy("fat_cat")
+	var oc5 = load_cat_copy("cookie_cat")
+	var oc6 = load_cat_copy("chill_cat")
+	var h3 = _spawn_house([oc1, oc2, oc3, oc4, oc5, oc6], 5, 8, 1, 5)
+	await wait_frames(1)
+	for c in [oc1, oc2, oc3, oc4, oc5]:
+		_admit_specific_cat(h3, c)
+	h3._trigger_tower_overflow(oc5)
+	assert_true(h3.house_full, "Tower overflow sets house_full")
+	assert_true(h3.bust_salvage_active, "Tower overflow enters pick-1 salvage mode")
+	assert_true(h3.get_node("OverflowCard").visible, "Compact OverflowCard banner shown on tower crash")
+	assert_true(absf(h3.get_node("CatTower/Pivot").rotation_degrees) < 10.0, "Tower stays upright (wobbling) until player picks 1 cat")
+	var ended3 := []
+	h3.scene_ended.connect(func(lost): ended3.append(lost))
+	h3._on_click_cat(oc1, h3.cat_sprites[0])
+	await tree.create_timer(0.25).timeout
+	assert_eq(h3.scored_pop, 3, "Picked CatJam on Tower Crash counts both CatJams on tower (1 + 2 = +3 Pop)")
+	assert_eq(h3.total_pop, 11)
+	assert_true(h3.get_node("CatTower/Pivot").rotation_degrees > 10.0, "Tower collapses after rescued cat scores")
+	assert_eq(ended3, [true], "Tower Crash auto-advances after score + collapse beat")
+	await free_node(h3)
+
+	# 4. Final Day (Day 25) bust skips pick-1 salvage and auto-advances straight to Game Over
+	var f1 = load_cat_copy("troublemaker_cat")
+	var f2 = load_cat_copy("troublemaker_cat")
+	var f3 = load_cat_copy("troublemaker_cat")
+	var h4 = _spawn_house([f1, f2, f3], 5, 12, 3, GameConstants.MAX_DAYS)
+	await wait_frames(1)
+	var ended4 := []
+	h4.scene_ended.connect(func(lost): ended4.append(lost))
+	for c in [f1, f2, f3]:
+		_admit_specific_cat(h4, c)
+	assert_true(h4.day_over, "Day 25 3-noise bust ends the day")
+	assert_false(h4.bust_salvage_active, "Day 25 bust skips pick-1 salvage mode")
+	await tree.create_timer(0.22).timeout
+	assert_eq(h4.scored_pop, 0, "Day 25 bust scores 0 salvaged Pop")
+	assert_eq(h4.scored_cash, 0, "Day 25 bust scores 0 salvaged Cash")
+	assert_eq(ended4, [true], "Day 25 bust auto-advances directly to Game Over")
+	await free_node(h4)

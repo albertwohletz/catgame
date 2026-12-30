@@ -309,7 +309,7 @@ func _make_loss_mvp_card(card_name: String, tag_text: String, cat_name: String, 
 	else:
 		var bl := Label.new()
 		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bl.text = "★" if accent == "pop" else ("×" if accent == "coral" else "$")
+		bl.text = "P" if accent == "pop" else ("×" if accent == "coral" else "$")
 		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -61,10 +61,36 @@ var _hovered_target_sprite : Node = null
 var _last_input_was_touch : bool = false
 var _targeting_overlay : Node2D = null
 var _peek_card : Panel = null
+var _peek_tween : Tween = null
+var _peek_deck_label : Label = null
+var _peek_name_label : Label = null
+var _peek_chips_box : HFlowContainer = null
+var _peek_desc_label : RichTextLabel = null
+var _peek_admit_btn : Button = null
+var _peek_admit_keycap : Panel = null
+var _scenario_breadcrumb : PanelContainer = null
+var _scenario_name_label : Label = null
+var _scenario_diff_pill : PanelContainer = null
+var _scenario_diff_label : Label = null
+var _speed_toggle_btn : Button = null
+var _next_cat_keycap : Panel = null
+var _end_day_keycap : Panel = null
+var _next_cat_win_deemphasized : bool = false
+var _scoring_banner : PanelContainer = null
+var _scoring_banner_label : Label = null
 var _overflow_card : Panel = null
 var _overflow_scrim : ColorRect = null
 var _bust_summary_label : Label = null
 var _overflow_summary_label : Label = null
+var _bust_banner_badge : PanelContainer = null
+var _bust_banner_badge_label : Label = null
+var _overflow_banner_badge : PanelContainer = null
+var _overflow_banner_badge_label : Label = null
+var bust_salvage_active : bool = false
+var bust_salvage_resolving : bool = false
+var salvaged_cat : Cat = null
+var _bust_is_noise : bool = false
+var _hovered_salvage_sprite : Node = null
 var _crash_sound_player : AudioStreamPlayer = null
 var _end_day_win_styled : bool = false
 var _restart_armed : bool = false
@@ -376,15 +402,31 @@ func show_next_cat(source_node: Node = null):
 		next_cat = get_next_cat()
 		var cat_in_house_instance = cat_in_house.instantiate()
 		cat_in_house_instance.cat = next_cat
+		cat_in_house_instance.hide_overlay_badges = true
 		door_cat = cat_in_house_instance
 		$Door.get_node("DoorCat").add_child(door_cat)
+		_refresh_peek_card_details(next_cat)
+		var kick_btn: Control = $Door/DoorButton
+		var door_cat_ctrl: Control = $Door/DoorCat
+		if is_instance_valid(_peek_admit_btn):
+			_peek_admit_btn.visible = true
+		kick_btn.visible = true
 		if is_instance_valid(_peek_card):
+			if _peek_tween != null and _peek_tween.is_valid():
+				_peek_tween.kill()
+			var peek_center: Vector2 = _peek_card.position + _peek_card.size * 0.5
 			_peek_card.visible = true
 			_peek_card.pivot_offset = _peek_card.size * 0.5
+			kick_btn.pivot_offset = peek_center - kick_btn.position
+			door_cat_ctrl.pivot_offset = peek_center - door_cat_ctrl.position
 			_peek_card.scale = Vector2(0.84, 0.84)
-			var tw = create_tween()
-			tw.tween_property(_peek_card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		$Door.get_node("DoorButton").visible = true
+			kick_btn.scale = Vector2(0.84, 0.84)
+			door_cat_ctrl.scale = Vector2(0.84, 0.84)
+			_peek_tween = create_tween()
+			_peek_tween.set_parallel(true)
+			_peek_tween.tween_property(_peek_card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_peek_tween.tween_property(kick_btn, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_peek_tween.tween_property(door_cat_ctrl, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		if is_instance_valid(source_node):
 			_play_peek_animation(source_node)
 		refresh_ui()
@@ -877,6 +919,10 @@ func _play_synergy_accent_for(cat_node: Variant, is_cash_phase: bool) -> void:
 		add_child(fx)
 
 func _on_click_cat(cat: Cat, cat_object):
+	if bust_salvage_active and not bust_salvage_resolving:
+		if is_instance_valid(cat_object) and cat_object.is_valid_target() and cat != null:
+			_resolve_bust_salvage_pick(cat, cat_object)
+		return
 	if teleporting or ending_day or day_over:
 		return
 	# We are actively targeting an ability, use on clicked cat.
@@ -1208,23 +1254,229 @@ func update_stats():
 				stars += 1
 			
 	$UI.update_stats(total_pop, total_cash, earned_pop, earned_cash, day)
-	$UI.set_house_indicators(trouble, stars)
+	$UI.set_house_indicators(trouble, stars, cats_inside.size(), cat_tower_size)
 	$CatTower.set_trouble(trouble)
 	$UI.update_trouble_chance(calculate_trouble_chance(), len(cats_outside))
+	_refresh_scenario_breadcrumb()
 	if has_node("ViewShop") and $ViewShop.visible and $ViewShop.has_method("update_budget_summary"):
 		$ViewShop.update_budget_summary(total_pop, earned_pop, total_cash, earned_cash, false)
-	_update_end_day_button(stars)
+	_update_end_day_button(stars, earned_pop, earned_cash)
 	
 	if trouble >= GameConstants.MAX_NOISE:
 		lose_day(true)
 	elif house_full:
 		lose_day(false)
 
+func _format_cat_salvage_stats(cat: Cat) -> String:
+	if cat == null:
+		return "+0 Pop"
+	var p: int = cat.get_popularity(cats_inside, cat_tower_size)
+	var c: int = cat.get_cash(cats_inside)
+	var parts: Array[String] = []
+	if p != 0:
+		parts.append(("+%d Pop" % p) if p > 0 else ("%d Pop" % p))
+	if c != 0:
+		parts.append(("+$%d Cash" % c) if c > 0 else ("-$%d Cash" % abs(c)))
+	if parts.is_empty():
+		return "+0 Pop · $0 Cash"
+	return " · ".join(parts)
+
+func _style_bust_badge(badge: PanelContainer, lbl: Label, text: String, kind: String) -> void:
+	if not is_instance_valid(badge) or not is_instance_valid(lbl):
+		return
+	lbl.text = text
+	match kind:
+		"saved":
+			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CASH_PILL_BG, UIStyle.CASH_PILL_BORDER, 14, 2, 0, 12, 6))
+			lbl.add_theme_color_override("font_color", UIStyle.CASH_PILL_INK)
+		"gameover":
+			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.SURFACE_COCOA, UIStyle.NOISE_COLOR, 14, 2, 0, 12, 6))
+			lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+		_:
+			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_PILL_BG, UIStyle.NOISE_NEG_BORDER, 14, 2, 0, 12, 6))
+			lbl.add_theme_color_override("font_color", Color.WHITE)
+
+func _update_bust_banner_prompt() -> void:
+	var sub_lbl: Label = null
+	var badge: PanelContainer = null
+	var badge_lbl: Label = null
+	if _bust_is_noise:
+		sub_lbl = $TroublePanel.get_node_or_null("TroubleCard/BustSubtitle") as Label
+		badge = _bust_banner_badge
+		badge_lbl = _bust_banner_badge_label
+	else:
+		sub_lbl = _overflow_card.get_node_or_null("OverflowSubtitle") as Label if is_instance_valid(_overflow_card) else null
+		badge = _overflow_banner_badge
+		badge_lbl = _overflow_banner_badge_label
+
+	if bust_salvage_resolving and salvaged_cat != null:
+		if is_instance_valid(sub_lbl):
+			sub_lbl.text = "Saved %s (%s)!" % [salvaged_cat.name, _format_cat_salvage_stats(salvaged_cat)]
+		_style_bust_badge(badge, badge_lbl, "RESCUED!", "saved")
+		return
+
+	if bust_salvage_active and is_instance_valid(_hovered_salvage_sprite) and _hovered_salvage_sprite.cat != null:
+		var hc: Cat = _hovered_salvage_sprite.cat
+		var hp: int = hc.get_popularity(cats_inside, cat_tower_size)
+		var hc_cash: int = hc.get_cash(cats_inside)
+		if is_instance_valid(sub_lbl):
+			sub_lbl.text = "Click %s to still score: %s" % [hc.name, _format_cat_salvage_stats(hc)]
+		_style_bust_badge(badge, badge_lbl, "PICK 1 CAT", "pick")
+		$UI.update_stats(total_pop, total_cash, hp, hc_cash, day)
+		return
+
+	if bust_salvage_active:
+		if is_instance_valid(sub_lbl):
+			if _bust_is_noise and bamboozled_bust:
+				sub_lbl.text = "BamboozleCat struck at 2/3 Noise! Click any 1 cat on the tower to still score."
+			elif _bust_is_noise:
+				sub_lbl.text = "Too much Noise (3 / 3)! Click any 1 cat on the tower to still score."
+			else:
+				sub_lbl.text = "Tower capacity exceeded! Click any 1 cat on the tower to rescue before it topples."
+		_style_bust_badge(badge, badge_lbl, "PICK 1 CAT", "pick")
+		$UI.set_popularity(total_pop)
+		$UI.set_cash(total_cash)
+		$UI.set_busted(true)
+
+func _enter_bust_salvage_mode() -> void:
+	bust_salvage_active = true
+	bust_salvage_resolving = false
+	salvaged_cat = null
+	_hovered_salvage_sprite = null
+	for sp in cat_sprites:
+		if is_instance_valid(sp) and sp.cat != null:
+			var live_pop: int = sp.cat.get_popularity(cats_inside, cat_tower_size)
+			var live_cash: int = sp.cat.get_cash(cats_inside)
+			sp.get_node("PopularityLabel").text = str(live_pop)
+			sp.get_node("CashLabel").text = str(live_cash)
+			if sp.has_method("set_live_stats"):
+				sp.set_live_stats(live_pop, live_cash)
+			sp.interactive_in_house = false
+			sp.set_target_state(CatInHouseScript.TargetState.VALID)
+			sp.refresh_display()
+	$EndDayButton.text = "Pick 1 Cat"
+	UIStyle.style_button($EndDayButton, "coral", _get_end_day_font_size(26), _get_end_day_radius())
+	$EndDayButton.disabled = true
+	_update_bust_banner_prompt()
+
+func _play_noise_scatter_animation(rescued_sprite: Node, duration: float) -> void:
+	var dur := maxf(0.02, duration)
+	var center_x := 560.0
+	var scatter_idx := 0
+	for sp in cat_sprites:
+		if not is_instance_valid(sp):
+			continue
+		if sp == rescued_sprite:
+			var base_y: float = sp.position.y
+			var hop_tw := create_tween()
+			hop_tw.tween_property(sp, "position:y", base_y - 22.0, dur * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			hop_tw.tween_property(sp, "position:y", base_y, dur * 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			continue
+		var gx: float = sp.get_sprite_center_global().x if sp.has_method("get_sprite_center_global") else center_x
+		var dir: float = -1.0 if (gx < center_x or (is_equal_approx(gx, center_x) and scatter_idx % 2 == 0)) else 1.0
+		var dx: float = dir * (440.0 + float((scatter_idx * 73) % 200))
+		var hop_up: float = -80.0 - float((scatter_idx * 29) % 55)
+		var drop_y: float = 150.0 + float((scatter_idx * 41) % 90)
+		var start_pos: Vector2 = sp.position
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(sp, "position:x", start_pos.x + dx, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var y_tw := create_tween()
+		y_tw.tween_property(sp, "position:y", start_pos.y + hop_up, dur * 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		y_tw.tween_property(sp, "position:y", start_pos.y + drop_y, dur * 0.68).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(sp, "rotation_degrees", dir * (24.0 + float((scatter_idx * 17) % 22)), dur)
+		tw.tween_property(sp, "modulate:a", 0.0, dur * 0.85).set_delay(dur * 0.15)
+		scatter_idx += 1
+
+func _resolve_bust_salvage_pick(chosen_cat: Cat, chosen_sprite: Node) -> void:
+	if not bust_salvage_active or bust_salvage_resolving:
+		return
+	CatInHouseScript.dismiss_all_pinned_tooltips()
+	bust_salvage_active = false
+	bust_salvage_resolving = true
+	salvaged_cat = chosen_cat
+	_hovered_salvage_sprite = null
+
+	if has_node("ViewDeckButton"):
+		$ViewDeckButton.disabled = true
+	if has_node("ViewShopButton"):
+		$ViewShopButton.disabled = true
+	$EndDayButton.text = "Scoring..."
+	$EndDayButton.disabled = true
+
+	for sp in cat_sprites:
+		if is_instance_valid(sp):
+			sp.set_target_state(CatInHouseScript.TargetState.CASTING if sp == chosen_sprite else CatInHouseScript.TargetState.NORMAL)
+
+	_update_bust_banner_prompt()
+
+	if run_stats != null:
+		run_stats.record_cat_base_pop(chosen_cat)
+	var scored: Dictionary = _apply_cat_score_immediately(chosen_cat)
+	var spop: int = int(scored.get("pop", 0))
+	var scash: int = int(scored.get("cash", 0))
+	if spop != 0 or scash != 0:
+		_highlight_synergies_for(chosen_cat)
+	$UI.set_popularity(total_pop)
+	$UI.set_cash(total_cash)
+	$UI.set_busted(true)
+
+	var score_dur: float = minf(score_animation_delay, 0.85)
+	if spop != 0 or scash != 0:
+		await _play_score_cat_animations(chosen_sprite, chosen_cat, spop, scash, score_dur)
+		if not is_inside_tree():
+			return
+	else:
+		await get_tree().create_timer(minf(0.28, score_animation_delay)).timeout
+		if not is_inside_tree():
+			return
+
+	var aftermath_dur: float = maxf(0.02, minf(0.85, score_animation_delay * 0.72))
+	if _bust_is_noise:
+		_play_noise_scatter_animation(chosen_sprite, aftermath_dur)
+		await get_tree().create_timer(aftermath_dur).timeout
+	else:
+		if is_instance_valid(_crash_sound_player):
+			_crash_sound_player.play()
+		$Sounds/Kick.play()
+		$CatTower.trigger_collapse(aftermath_dur * 1.25)
+		await get_tree().create_timer(aftermath_dur * 1.15).timeout
+
+	if not is_inside_tree():
+		return
+	end_day()
+
+func _finish_final_day_bust(is_noise: bool, overflow_node: Node = null) -> void:
+	bust_salvage_active = false
+	bust_salvage_resolving = true
+	salvaged_cat = null
+	if has_node("ViewDeckButton"):
+		$ViewDeckButton.disabled = true
+	if has_node("ViewShopButton"):
+		$ViewShopButton.disabled = true
+	$EndDayButton.text = "Day Ended"
+	$EndDayButton.disabled = true
+
+	var aftermath_dur: float = maxf(0.02, minf(0.95, score_animation_delay * 0.8))
+	if is_noise:
+		_play_noise_scatter_animation(null, aftermath_dur)
+		await get_tree().create_timer(aftermath_dur).timeout
+	else:
+		if is_instance_valid(_crash_sound_player):
+			_crash_sound_player.play()
+		$Sounds/Kick.play()
+		$CatTower.collapse(overflow_node)
+		await get_tree().create_timer(aftermath_dur * 1.15).timeout
+
+	if not is_inside_tree():
+		return
+	end_day()
+
 func lose_day(trouble: bool):
 	if day_over:
 		return
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	day_over = true
+	_bust_is_noise = trouble
 	_update_next_cat_button()
 	if targeting_ability:
 		cancel_targeting()
@@ -1232,19 +1484,28 @@ func lose_day(trouble: bool):
 		if is_instance_valid(sp):
 			sp.interactive_in_house = false
 			sp.refresh_display()
-	# Keep HUD visible on Bust so players retain Day/Banked context while inspecting Shop/Cats,
-	# and clear pending gains to show true banked totals (+0 earned today).
+	# Keep HUD visible on Bust so players retain Day/Banked context while inspecting Shop/Cats or picking 1 cat.
 	$UI.visible = true
 	$UI.set_popularity(total_pop)
 	$UI.set_cash(total_cash)
+	$UI.set_busted(true)
+	$UI.set_tower_capacity(cats_inside.size(), cat_tower_size)
 	if has_node("ViewShop") and $ViewShop.visible and $ViewShop.has_method("update_budget_summary"):
 		$ViewShop.update_budget_summary(total_pop, 0, total_cash, 0, true)
-	# Disable EndDayButton so only the unified Bust card presents the single active Continue CTA
 	$EndDayButton.text = "Day Ended"
-	UIStyle.style_button($EndDayButton, "coral", _get_end_day_font_size(34), _get_end_day_radius())
+	UIStyle.style_button($EndDayButton, "coral", _get_end_day_font_size(26), _get_end_day_radius())
 	$EndDayButton.disabled = true
+	if is_instance_valid(_end_day_keycap):
+		_end_day_keycap.visible = false
 	_end_day_win_styled = false
-	var summary_text := "Banked: %d Pop  ·  $%d Cash  ·  Inspect View Shop or View Cats anytime" % [total_pop, total_cash]
+
+	var has_pickable_cat: bool = false
+	for sp in cat_sprites:
+		if is_instance_valid(sp) and sp.cat != null:
+			has_pickable_cat = true
+			break
+	var is_final_day_bust: bool = (day >= GameConstants.MAX_DAYS) or not has_pickable_cat
+
 	if trouble:
 		var t_title = $TroublePanel.get_node_or_null("TroubleCard/BustTitle")
 		var t_sub = $TroublePanel.get_node_or_null("TroubleCard/BustSubtitle")
@@ -1252,33 +1513,40 @@ func lose_day(trouble: bool):
 			if t_title is Label:
 				t_title.text = "BAMBOOZLED!"
 			if t_sub is Label:
-				t_sub.text = "BamboozleCat struck at 2/3 Noise! Today's pending Popularity and Cash were forfeited."
+				t_sub.text = "BamboozleCat struck on the final day!" if is_final_day_bust else "BamboozleCat struck at 2/3 Noise! Click any 1 cat on the tower to still score."
 		else:
 			if t_title is Label:
 				t_title.text = "You woke me up!!"
 			if t_sub is Label:
-				t_sub.text = "Too much Noise (3 / 3). Today's pending Popularity and Cash were forfeited."
-		if is_instance_valid(_bust_summary_label):
-			_bust_summary_label.text = summary_text
+				t_sub.text = "Too much Noise (3 / 3) on the final day!" if is_final_day_bust else "Too much Noise (3 / 3)! Click any 1 cat on the tower to still score."
 		$TroublePanel.show()
 		$TroublePanel.get_node("AnimatedSprite2D").play()
 		$TroublePanel.get_node("AudioStreamPlayer").play()
 		$CatTower.hide_cat()
+		if is_final_day_bust:
+			_style_bust_badge(_bust_banner_badge, _bust_banner_badge_label, "GAME OVER", "gameover")
+			_finish_final_day_bust(true)
+		else:
+			_enter_bust_salvage_mode()
 	else:
-		var cat = get_next_cat()
-		var cat_in_house_instance = cat_in_house.instantiate()
-		cat_in_house_instance.cat = cat
+		var overflow_node: Node = null
+		if has_cats_to_admit():
+			var overflow_cat = get_next_cat()
+			var inst = cat_in_house.instantiate()
+			inst.cat = overflow_cat
+			overflow_node = inst
 		$OverflowLabel.visible = true
-		if is_instance_valid(_overflow_summary_label):
-			_overflow_summary_label.text = "Tower: %d Slots  ·  Banked: %d Pop  ·  $%d Cash" % [cat_tower_size, total_pop, total_cash]
-		if is_instance_valid(_overflow_scrim):
-			_overflow_scrim.visible = true
 		if is_instance_valid(_overflow_card):
+			var o_sub = _overflow_card.get_node_or_null("OverflowSubtitle")
+			if o_sub is Label:
+				o_sub.text = "Tower capacity exceeded on the final day!" if is_final_day_bust else "Tower capacity exceeded! Click any 1 cat on the tower to rescue before it topples."
 			_overflow_card.visible = true
-		if is_instance_valid(_crash_sound_player):
-			_crash_sound_player.play()
-		$Sounds/Kick.play()
-		$CatTower.collapse(cat_in_house_instance)
+		if is_final_day_bust:
+			_style_bust_badge(_overflow_banner_badge, _overflow_banner_badge_label, "GAME OVER", "gameover")
+			_finish_final_day_bust(false, overflow_node)
+		else:
+			$CatTower.start_overflow_warning(overflow_node)
+			_enter_bust_salvage_mode()
 		
 func clear_next_cat():
 	if door_cat != null:
@@ -1287,9 +1555,16 @@ func clear_next_cat():
 	# Clear Door
 	next_cat = null
 	door_cat = null
+	if _peek_tween != null and _peek_tween.is_valid():
+		_peek_tween.kill()
+		_peek_tween = null
 	if is_instance_valid(_peek_card):
 		_peek_card.visible = false
-	$Door.get_node("DoorButton").visible = false
+		_peek_card.scale = Vector2.ONE
+	var door_btn: Control = $Door/DoorButton
+	door_btn.visible = false
+	door_btn.scale = Vector2.ONE
+	$Door/DoorCat.scale = Vector2.ONE
 	refresh_ui()
 	
 func _ready():
@@ -1317,6 +1592,8 @@ func _ready():
 	_maracas_sound_player.volume_db = -1.0
 	$Sounds.add_child(_maracas_sound_player)
 	_style_house_controls()
+	_setup_scenario_breadcrumb()
+	_setup_scoring_banner()
 	_setup_bust_banners()
 	_setup_peek_card()
 	_setup_targeting_overlay()
@@ -1334,73 +1611,274 @@ func _exit_tree() -> void:
 	if has_node("/root/SaveManager") and SaveManager.wall_color_changed.is_connected(_on_saved_wall_color_changed):
 		SaveManager.wall_color_changed.disconnect(_on_saved_wall_color_changed)
 
-func _get_end_day_font_size(desktop_size: int = 34) -> int:
+func _get_end_day_font_size(desktop_size: int = 26) -> int:
 	return 50 if UIStyle.is_mobile_web() else desktop_size
 
 func _get_end_day_radius() -> int:
-	return 28 if UIStyle.is_mobile_web() else 22
+	return 26 if UIStyle.is_mobile_web() else 18
+
+func _make_keycap_badge(key_text: String, dark_ink: bool = false, badge_size: Vector2 = Vector2(70, 26)) -> Panel:
+	var cap := Panel.new()
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap.size = badge_size
+	var bg := Color(0.20, 0.11, 0.02, 0.14) if dark_ink else Color(0.0, 0.0, 0.0, 0.22)
+	var bd := Color(0.20, 0.11, 0.02, 0.28) if dark_ink else Color(1.0, 1.0, 1.0, 0.30)
+	cap.add_theme_stylebox_override("panel", UIStyle.make_panel_style(bg, bd, 7, 1, 0, 0, 0))
+	var lbl := Label.new()
+	lbl.text = key_text
+	lbl.position = Vector2(0.0, -1.0)
+	lbl.size = Vector2(badge_size.x, badge_size.y + 1.0)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_color_override("font_color", UIStyle.BTN_AMBER_INK if dark_ink else Color(1.0, 1.0, 1.0, 0.94))
+	lbl.add_theme_font_size_override("font_size", 13)
+	var f := UIStyle.get_font()
+	if f != null:
+		lbl.add_theme_font_override("font", f)
+	cap.add_child(lbl)
+	return cap
+
+static func _difficulty_pill_palette(diff: String) -> Dictionary:
+	match diff:
+		"Easy":
+			return {"bg": Color("#D4F3DF"), "ink": Color("#0E4F28"), "border": Color("#1D7340")}
+		"Normal":
+			return {"bg": Color("#FDE8AE"), "ink": Color("#5E3A00"), "border": Color("#A86F14")}
+		"Hard":
+			return {"bg": Color("#FCD9B8"), "ink": Color("#7A3400"), "border": Color("#C25A12")}
+		"Expert":
+			return {"bg": Color("#FAD2D2"), "ink": Color("#7A1A1A"), "border": Color("#B82929")}
+		"Custom":
+			return {"bg": Color("#E8DDF7"), "ink": Color("#4E1D99"), "border": Color("#7C4DC9")}
+		_:
+			return {"bg": UIStyle.CREAM_BG_ALT, "ink": UIStyle.WOOD_DARK, "border": UIStyle.WOOD_BORDER}
+
+func _setup_scenario_breadcrumb() -> void:
+	var mobile := UIStyle.is_mobile_web()
+	var bold_font := UIStyle.get_font()
+	var bar_h: float = 32.0 if mobile else 36.0
+	var bar_y: float = 6.0 if mobile else 12.0
+	_scenario_breadcrumb = PanelContainer.new()
+	_scenario_breadcrumb.name = "ScenarioBreadcrumb"
+	_scenario_breadcrumb.z_index = 20
+	_scenario_breadcrumb.position = Vector2(1328.0, bar_y)
+	_scenario_breadcrumb.custom_minimum_size = Vector2(568.0, bar_h)
+	_scenario_breadcrumb.size = Vector2(568.0, bar_h)
+	_scenario_breadcrumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scenario_breadcrumb.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 12 if mobile else 14, 2, 4, 14 if mobile else 16, 2 if mobile else 4)
+	)
+	add_child(_scenario_breadcrumb)
+
+	var hbox := HBoxContainer.new()
+	hbox.alignment = BoxContainer.ALIGNMENT_BEGIN
+	hbox.add_theme_constant_override("separation", 10)
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scenario_breadcrumb.add_child(hbox)
+
+	_scenario_name_label = Label.new()
+	_scenario_name_label.name = "ScenarioNameLabel"
+	_scenario_name_label.text = "1. Classic Cat House"
+	_scenario_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scenario_name_label.clip_text = true
+	_scenario_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_scenario_name_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_scenario_name_label.add_theme_font_size_override("font_size", 16 if mobile else 17)
+	if bold_font != null:
+		_scenario_name_label.add_theme_font_override("font", bold_font)
+	hbox.add_child(_scenario_name_label)
+
+	_scenario_diff_pill = PanelContainer.new()
+	_scenario_diff_pill.name = "DifficultyPill"
+	_scenario_diff_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_scenario_diff_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(_scenario_diff_pill)
+
+	_scenario_diff_label = Label.new()
+	_scenario_diff_label.name = "DifficultyLabel"
+	_scenario_diff_label.text = "Easy"
+	_scenario_diff_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_scenario_diff_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_scenario_diff_label.add_theme_font_size_override("font_size", 12 if mobile else 13)
+	if bold_font != null:
+		_scenario_diff_label.add_theme_font_override("font", bold_font)
+	_scenario_diff_pill.add_child(_scenario_diff_label)
+	$UI.visibility_changed.connect(func():
+		if is_instance_valid(_scenario_breadcrumb):
+			_scenario_breadcrumb.visible = $UI.visible
+	)
+	_refresh_scenario_breadcrumb()
+
+func _refresh_scenario_breadcrumb() -> void:
+	if not is_instance_valid(_scenario_breadcrumb):
+		return
+	var scen_id: int = run_stats.scenario if run_stats != null else 0
+	var scen_name: String = str(GameConstants.SCENARIO_NAMES.get(scen_id, "1. Classic Cat House"))
+	var scen_diff: String = str(GameConstants.SCENARIO_DIFFICULTY.get(scen_id, "Easy"))
+	if is_instance_valid(_scenario_name_label):
+		_scenario_name_label.text = scen_name
+	if is_instance_valid(_scenario_diff_pill) and is_instance_valid(_scenario_diff_label):
+		var pal := _difficulty_pill_palette(scen_diff)
+		_scenario_diff_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 10, 2, 0, 9, 1))
+		_scenario_diff_label.text = scen_diff
+		_scenario_diff_label.add_theme_color_override("font_color", pal["ink"])
+		_scenario_diff_pill.visible = not scen_diff.is_empty()
+	_scenario_breadcrumb.visible = $UI.visible
+
+func _setup_scoring_banner() -> void:
+	_scoring_banner = PanelContainer.new()
+	_scoring_banner.name = "ScoringBanner"
+	_scoring_banner.visible = false
+	_scoring_banner.z_index = UIStyle.Z_OVERLAY
+	_scoring_banner.position = Vector2(300, 18)
+	_scoring_banner.size = Vector2(720, 56)
+	_scoring_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scoring_banner.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.SURFACE_COCOA, UIStyle.POP_COLOR, 28, 3, 10, 24, 8))
+	add_child(_scoring_banner)
+
+	_scoring_banner_label = Label.new()
+	_scoring_banner_label.name = "ScoringBannerLabel"
+	_scoring_banner_label.text = "Scoring Day..."
+	_scoring_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_scoring_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_scoring_banner_label.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+	_scoring_banner_label.add_theme_font_size_override("font_size", 24)
+	var f := UIStyle.get_font()
+	if f != null:
+		_scoring_banner_label.add_theme_font_override("font", f)
+	_scoring_banner.add_child(_scoring_banner_label)
 
 func _style_house_controls() -> void:
 	var mobile = UIStyle.is_mobile_web()
-	# Clean, non-overlapping cozy hierarchy centered around the painted door (door x=1370..1650, y=472..875)
-	UIStyle.style_button($EndDayButton, "amber", _get_end_day_font_size(34), _get_end_day_radius())
-	$EndDayButton.scale = Vector2.ONE
-	if mobile:
-		$EndDayButton.position = Vector2(1328, 340)
-		$EndDayButton.size = Vector2(568, 124)
-	else:
-		$EndDayButton.position = Vector2(1350, 352)
-		$EndDayButton.size = Vector2(320, 76)
-	_end_day_win_styled = false
-
-	UIStyle.style_button($NextCatButton, "green", 50 if mobile else 34, 28 if mobile else 22)
+	# Position HUD card directly beneath top-right ScenarioBreadcrumb eyebrow bar
+	$UI.position = Vector2(1328, 36 if mobile else 48)
+	# Unified 568px Right Rail (x=1328..1896) aligned edge-to-edge with UI/CardBg:
+	# Primary repeated CTA (Next Cat) sits directly above End Day, followed by uniform 72px Utility Bar.
+	UIStyle.style_button($NextCatButton, "green", 48 if mobile else 32, 26 if mobile else 20)
 	$NextCatButton.scale = Vector2.ONE
 	if mobile:
-		$NextCatButton.position = Vector2(1328, 814)
-		$NextCatButton.size = Vector2(568, 126)
+		$NextCatButton.position = Vector2(1320, 684)
+		$NextCatButton.size = Vector2(576, 122)
 	else:
-		$NextCatButton.position = Vector2(1324, 892)
-		$NextCatButton.size = Vector2(372, 80)
+		$NextCatButton.position = Vector2(1328, 774)
+		$NextCatButton.size = Vector2(568, 86)
+	_next_cat_win_deemphasized = false
 
-	UIStyle.style_button($ViewDeckButton, "cream", 36 if mobile else 28, 24 if mobile else 18)
+	UIStyle.style_button($EndDayButton, "amber", _get_end_day_font_size(26), _get_end_day_radius())
+	$EndDayButton.scale = Vector2.ONE
+	if mobile:
+		$EndDayButton.position = Vector2(1320, 818)
+		$EndDayButton.size = Vector2(576, 110)
+	else:
+		$EndDayButton.position = Vector2(1328, 874)
+		$EndDayButton.size = Vector2(568, 72)
+	_end_day_win_styled = false
+
+	if not mobile:
+		if not is_instance_valid(_next_cat_keycap):
+			_next_cat_keycap = _make_keycap_badge("Space", false, Vector2(72, 26))
+			_next_cat_keycap.name = "KeycapBadge"
+			$NextCatButton.add_child(_next_cat_keycap)
+		_next_cat_keycap.position = Vector2(478, 28)
+		_next_cat_keycap.size = Vector2(72, 26)
+		_next_cat_keycap.visible = true
+
+		if not is_instance_valid(_end_day_keycap):
+			_end_day_keycap = _make_keycap_badge("Enter", true, Vector2(68, 26))
+			_end_day_keycap.name = "KeycapBadge"
+			$EndDayButton.add_child(_end_day_keycap)
+		_end_day_keycap.position = Vector2(482, 21)
+		_end_day_keycap.size = Vector2(68, 26)
+		_end_day_keycap.visible = true
+	else:
+		if is_instance_valid(_next_cat_keycap):
+			_next_cat_keycap.visible = false
+		if is_instance_valid(_end_day_keycap):
+			_end_day_keycap.visible = false
+
+	UIStyle.style_button($ViewDeckButton, "cream", 26 if mobile else 22, 22 if mobile else 16)
+	$ViewDeckButton.clip_text = true
 	$ViewDeckButton.scale = Vector2.ONE
 	if mobile:
-		$ViewDeckButton.position = Vector2(1310, 956)
-		$ViewDeckButton.size = Vector2(238, 102)
+		$ViewDeckButton.position = Vector2(1312, 944)
+		$ViewDeckButton.size = Vector2(218, 102)
 	else:
-		$ViewDeckButton.position = Vector2(1324, 980)
-		$ViewDeckButton.size = Vector2(226, 72)
+		$ViewDeckButton.position = Vector2(1328, 964)
+		$ViewDeckButton.size = Vector2(194, 72)
 
 	if has_node("ViewShopButton"):
-		UIStyle.style_button($ViewShopButton, "cream", 36 if mobile else 28, 24 if mobile else 18)
+		UIStyle.style_button($ViewShopButton, "cream", 26 if mobile else 22, 22 if mobile else 16)
+		$ViewShopButton.clip_text = true
 		$ViewShopButton.scale = Vector2.ONE
 		if mobile:
-			$ViewShopButton.position = Vector2(1560, 956)
-			$ViewShopButton.size = Vector2(244, 102)
+			$ViewShopButton.position = Vector2(1538, 944)
+			$ViewShopButton.size = Vector2(204, 102)
 		else:
-			$ViewShopButton.position = Vector2(1564, 980)
-			$ViewShopButton.size = Vector2(236, 72)
+			$ViewShopButton.position = Vector2(1534, 964)
+			$ViewShopButton.size = Vector2(194, 72)
+
+	if not is_instance_valid(_speed_toggle_btn):
+		_speed_toggle_btn = Button.new()
+		_speed_toggle_btn.name = "SpeedToggleButton"
+		_speed_toggle_btn.text = "1×"
+		_speed_toggle_btn.tooltip_text = "Animation Speed (1× / 2× / Fast)"
+		_speed_toggle_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_speed_toggle_btn.pressed.connect(_on_speed_toggle_pressed)
+		add_child(_speed_toggle_btn)
+	_style_speed_toggle_button("1x")
 
 	$SettingsButton.modulate = Color.WHITE
 	$SettingsButton.scale = Vector2.ONE
 	$SettingsButton.expand_icon = true
-	UIStyle.style_button($SettingsButton, "icon_cream", 0, 42 if mobile else 40)
+	UIStyle.style_button($SettingsButton, "icon_cream", 0, 20 if mobile else 18)
 	$SettingsButton.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
 	$SettingsButton.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	$SettingsButton.add_theme_color_override("icon_pressed_color", UIStyle.WOOD_DARK)
 	if mobile:
-		$SettingsButton.position = Vector2(1812, 965)
-		$SettingsButton.size = Vector2(84, 84)
+		$SettingsButton.position = Vector2(1826, 944)
+		$SettingsButton.size = Vector2(70, 102)
 	else:
-		$SettingsButton.position = Vector2(1812, 972)
-		$SettingsButton.size = Vector2(80, 80)
+		$SettingsButton.position = Vector2(1824, 964)
+		$SettingsButton.size = Vector2(72, 72)
+
+func _style_speed_toggle_button(mode: String) -> void:
+	if not is_instance_valid(_speed_toggle_btn):
+		return
+	var mobile := UIStyle.is_mobile_web()
+	var is_fast := (mode == "fast")
+	var font_sz: int = (20 if is_fast else 24) if mobile else (18 if is_fast else 20)
+	_speed_toggle_btn.text = "Fast" if is_fast else ("2×" if mode == "2x" else "1×")
+	_speed_toggle_btn.clip_text = true
+	UIStyle.style_button(_speed_toggle_btn, "amber" if mode != "1x" else "cream", font_sz, 20 if mobile else 16)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb = _speed_toggle_btn.get_theme_stylebox(st)
+		if sb is StyleBoxFlat:
+			sb.content_margin_left = 6.0
+			sb.content_margin_right = 6.0
+	_speed_toggle_btn.custom_minimum_size = Vector2.ZERO
+	_speed_toggle_btn.scale = Vector2.ONE
+	if mobile:
+		_speed_toggle_btn.position = Vector2(1750, 944)
+		_speed_toggle_btn.size = Vector2(68, 102)
+	else:
+		_speed_toggle_btn.position = Vector2(1740, 964)
+		_speed_toggle_btn.size = Vector2(72, 72)
+
+func _on_speed_toggle_pressed() -> void:
+	var cur := _load_speed_mode()
+	var nxt := "2x" if cur == "1x" else ("fast" if cur == "2x" else "1x")
+	_apply_speed_mode(nxt, true)
 
 func _setup_bust_banners() -> void:
-	var bust_card_pos := Vector2(246, 316)
-	var bust_card_size := Vector2(820, 290)
-	var playfield_scrim_col := Color(0.094118, 0.054902, 0.031373, 0.44)
+	# Compact top bust banner matching TargetingBanner headroom so the entire Cat Tower stays unobscured and clickable!
+	var bust_card_pos := Vector2(180, 16)
+	var bust_card_size := Vector2(1060, 96)
+	var bold_f := UIStyle.get_font()
+	var body_f := UIStyle.get_body_font()
 
-	# 1. Unified Noise Bust modal (playfield scrim + centered card + framed unclipped waking cat)
+	# 1. Compact Noise Bust top banner (no blocking tower scrim!)
 	var trouble_panel = get_node_or_null("TroublePanel")
 	if trouble_panel != null:
 		trouble_panel.position = Vector2.ZERO
@@ -1414,10 +1892,11 @@ func _setup_bust_banners() -> void:
 
 		var t_scrim = ColorRect.new()
 		t_scrim.name = "BustScrim"
+		t_scrim.visible = false
 		t_scrim.position = Vector2.ZERO
 		t_scrim.size = Vector2(1312, 1080)
-		t_scrim.color = playfield_scrim_col
-		t_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+		t_scrim.color = Color(0, 0, 0, 0)
+		t_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		trouble_panel.add_child(t_scrim)
 		trouble_panel.move_child(t_scrim, 0)
 
@@ -1426,90 +1905,77 @@ func _setup_bust_banners() -> void:
 		t_card.position = bust_card_pos
 		t_card.size = bust_card_size
 		t_card.mouse_filter = Control.MOUSE_FILTER_STOP
-		t_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 16, 0, 0))
+		t_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 18, 3, 12, 0, 0))
 		trouble_panel.add_child(t_card)
 
 		var t_avatar_well = Panel.new()
 		t_avatar_well.name = "BustAvatarWell"
-		t_avatar_well.position = Vector2(28, 26)
-		t_avatar_well.size = Vector2(108, 108)
-		t_avatar_well.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_COLOR, 18, 3, 0, 0, 0))
+		t_avatar_well.position = Vector2(14, 13)
+		t_avatar_well.size = Vector2(70, 70)
+		t_avatar_well.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_COLOR, 14, 2, 0, 0, 0))
 		t_card.add_child(t_avatar_well)
 
-		# Frame waking AnimatedSprite2D cleanly inside the avatar well (zero viewport clipping!)
 		var waking_sp = trouble_panel.get_node_or_null("AnimatedSprite2D")
 		if waking_sp is AnimatedSprite2D:
-			waking_sp.position = bust_card_pos + Vector2(28 + 54, 26 + 54)
-			waking_sp.scale = Vector2(0.88, 0.88)
+			waking_sp.position = bust_card_pos + Vector2(14 + 35, 13 + 35)
+			waking_sp.scale = Vector2(0.56, 0.56)
 			trouble_panel.move_child(waking_sp, trouble_panel.get_child_count() - 1)
 
 		var t_title = Label.new()
 		t_title.name = "BustTitle"
 		t_title.text = "You woke me up!!"
-		t_title.position = Vector2(156, 26)
-		t_title.size = Vector2(636, 52)
+		t_title.position = Vector2(98, 10)
+		t_title.size = Vector2(752, 36)
 		t_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		t_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		t_title.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
 		t_title.add_theme_constant_override("outline_size", 0)
-		t_title.add_theme_font_size_override("font_size", 40)
+		t_title.add_theme_font_size_override("font_size", 28)
+		if bold_f != null:
+			t_title.add_theme_font_override("font", bold_f)
 		t_card.add_child(t_title)
 
 		var t_sub = Label.new()
 		t_sub.name = "BustSubtitle"
 		t_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		t_sub.position = Vector2(156, 82)
-		t_sub.size = Vector2(632, 56)
+		t_sub.position = Vector2(98, 48)
+		t_sub.size = Vector2(756, 40)
 		t_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		t_sub.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		t_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		t_sub.add_theme_color_override("font_color", UIStyle.INK_DARK)
-		t_sub.add_theme_font_size_override("font_size", 20)
-		var body_f := UIStyle.get_body_font()
+		t_sub.add_theme_font_size_override("font_size", 18)
 		if body_f != null:
 			t_sub.add_theme_font_override("font", body_f)
-		t_sub.text = "Too much Noise (3 / 3). Today's pending Popularity and Cash were forfeited."
+		t_sub.text = "Too much Noise (3 / 3)! Click any 1 cat on the tower to still score."
 		t_card.add_child(t_sub)
-		t_sub.size = Vector2(632, 56)
 
-		var t_summary_well = Panel.new()
-		t_summary_well.position = Vector2(28, 152)
-		t_summary_well.size = Vector2(764, 46)
-		t_summary_well.add_theme_stylebox_override("panel", UIStyle.make_well_style(12, 14, 6))
-		t_card.add_child(t_summary_well)
+		_bust_banner_badge = PanelContainer.new()
+		_bust_banner_badge.name = "BustPickPill"
+		_bust_banner_badge.position = Vector2(868, 25)
+		_bust_banner_badge.custom_minimum_size = Vector2(174, 46)
+		_bust_banner_badge.size = Vector2(174, 46)
+		_bust_banner_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t_card.add_child(_bust_banner_badge)
 
-		_bust_summary_label = Label.new()
-		_bust_summary_label.name = "BustSummaryLabel"
-		_bust_summary_label.text = "Banked: 0 Pop  ·  $0 Cash  ·  Inspect View Shop or View Cats anytime"
-		_bust_summary_label.position = Vector2(12, 4)
-		_bust_summary_label.size = Vector2(740, 38)
-		_bust_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_bust_summary_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_bust_summary_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-		_bust_summary_label.add_theme_font_size_override("font_size", 18)
-		t_summary_well.add_child(_bust_summary_label)
+		_bust_banner_badge_label = Label.new()
+		_bust_banner_badge_label.name = "BustPickPillLabel"
+		_bust_banner_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_bust_banner_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_bust_banner_badge_label.add_theme_font_size_override("font_size", 18)
+		if bold_f != null:
+			_bust_banner_badge_label.add_theme_font_override("font", bold_f)
+		_bust_banner_badge.add_child(_bust_banner_badge_label)
+		_style_bust_badge(_bust_banner_badge, _bust_banner_badge_label, "PICK 1 CAT", "pick")
 
-		var t_btn = Button.new()
-		t_btn.name = "ContinueButton"
-		t_btn.text = "Continue"
-		t_btn.position = Vector2(260, 214)
-		t_btn.size = Vector2(300, 56)
-		t_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		UIStyle.style_button(t_btn, "coral", 26, 14)
-		t_btn.pressed.connect(func():
-			t_btn.disabled = true
-			_on_end_day_button_pressed()
-		)
-		t_card.add_child(t_btn)
-
-	# 2. Unified Stack Overflow modal (matching Noise Bust geometry, typography & single CTA)
+	# 2. Compact Stack Overflow top banner (identical unobscuring geometry)
 	_overflow_scrim = ColorRect.new()
 	_overflow_scrim.name = "OverflowScrim"
 	_overflow_scrim.visible = false
 	_overflow_scrim.z_index = UIStyle.Z_OVERLAY
 	_overflow_scrim.position = Vector2.ZERO
 	_overflow_scrim.size = Vector2(1312, 1080)
-	_overflow_scrim.color = playfield_scrim_col
-	_overflow_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_overflow_scrim.color = Color(0, 0, 0, 0)
+	_overflow_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_overflow_scrim)
 
 	_overflow_card = Panel.new()
@@ -1519,125 +1985,329 @@ func _setup_bust_banners() -> void:
 	_overflow_card.position = bust_card_pos
 	_overflow_card.size = bust_card_size
 	_overflow_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	_overflow_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 22, 4, 16, 0, 0))
+	_overflow_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 18, 3, 12, 0, 0))
 	add_child(_overflow_card)
 
 	var o_avatar_well = Panel.new()
-	o_avatar_well.position = Vector2(28, 26)
-	o_avatar_well.size = Vector2(108, 108)
-	o_avatar_well.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_COLOR, 18, 3, 0, 0, 0))
+	o_avatar_well.position = Vector2(14, 13)
+	o_avatar_well.size = Vector2(70, 70)
+	o_avatar_well.clip_contents = true
+	o_avatar_well.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_COLOR, 14, 2, 0, 0, 0))
 	_overflow_card.add_child(o_avatar_well)
 
 	var o_avatar = TextureRect.new()
-	o_avatar.texture = load("res://sprites/trouble/meow_buting.png")
-	o_avatar.position = Vector2(10, 10)
-	o_avatar.size = Vector2(88, 88)
 	o_avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	o_avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	o_avatar.texture = load("res://sprites/trouble/meow_buting.png")
+	o_avatar.position = Vector2(7, 7)
+	o_avatar.custom_minimum_size = Vector2(56, 56)
+	o_avatar.size = Vector2(56, 56)
 	o_avatar_well.add_child(o_avatar)
 
 	var o_title = Label.new()
 	o_title.name = "OverflowTitle"
 	o_title.text = "Cat Stack Overflow!"
-	o_title.position = Vector2(156, 26)
-	o_title.size = Vector2(636, 52)
+	o_title.position = Vector2(98, 10)
+	o_title.size = Vector2(752, 36)
 	o_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	o_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	o_title.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
 	o_title.add_theme_constant_override("outline_size", 0)
-	o_title.add_theme_font_size_override("font_size", 40)
+	o_title.add_theme_font_size_override("font_size", 28)
+	if bold_f != null:
+		o_title.add_theme_font_override("font", bold_f)
 	_overflow_card.add_child(o_title)
 
 	var o_sub = Label.new()
 	o_sub.name = "OverflowSubtitle"
 	o_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	o_sub.position = Vector2(156, 82)
-	o_sub.size = Vector2(632, 56)
+	o_sub.position = Vector2(98, 48)
+	o_sub.size = Vector2(756, 40)
 	o_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	o_sub.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	o_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	o_sub.add_theme_color_override("font_color", UIStyle.INK_DARK)
-	o_sub.add_theme_font_size_override("font_size", 20)
-	var body_f2 := UIStyle.get_body_font()
-	if body_f2 != null:
-		o_sub.add_theme_font_override("font", body_f2)
-	o_sub.text = "It's a Catastrophe! Tower capacity was exceeded and today's Popularity and Cash were forfeited."
+	o_sub.add_theme_font_size_override("font_size", 18)
+	if body_f != null:
+		o_sub.add_theme_font_override("font", body_f)
+	o_sub.text = "Tower capacity exceeded! Click any 1 cat on the tower to rescue before it topples."
 	_overflow_card.add_child(o_sub)
-	o_sub.size = Vector2(632, 56)
 
-	var o_summary_well = Panel.new()
-	o_summary_well.position = Vector2(28, 152)
-	o_summary_well.size = Vector2(764, 46)
-	o_summary_well.add_theme_stylebox_override("panel", UIStyle.make_well_style(12, 14, 6))
-	_overflow_card.add_child(o_summary_well)
+	_overflow_banner_badge = PanelContainer.new()
+	_overflow_banner_badge.name = "OverflowPickPill"
+	_overflow_banner_badge.position = Vector2(868, 25)
+	_overflow_banner_badge.custom_minimum_size = Vector2(174, 46)
+	_overflow_banner_badge.size = Vector2(174, 46)
+	_overflow_banner_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overflow_card.add_child(_overflow_banner_badge)
 
-	_overflow_summary_label = Label.new()
-	_overflow_summary_label.name = "OverflowSummaryLabel"
-	_overflow_summary_label.text = "Tip: Upgrade your Cat Tower capacity in the Shop!"
-	_overflow_summary_label.position = Vector2(12, 4)
-	_overflow_summary_label.size = Vector2(740, 38)
-	_overflow_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_overflow_summary_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_overflow_summary_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-	_overflow_summary_label.add_theme_font_size_override("font_size", 18)
-	o_summary_well.add_child(_overflow_summary_label)
-
-	var o_btn = Button.new()
-	o_btn.name = "ContinueButton"
-	o_btn.text = "Continue"
-	o_btn.position = Vector2(260, 214)
-	o_btn.size = Vector2(300, 56)
-	o_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(o_btn, "coral", 26, 14)
-	o_btn.pressed.connect(func():
-		o_btn.disabled = true
-		_on_end_day_button_pressed()
-	)
-	_overflow_card.add_child(o_btn)
+	_overflow_banner_badge_label = Label.new()
+	_overflow_banner_badge_label.name = "OverflowPickPillLabel"
+	_overflow_banner_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_overflow_banner_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_overflow_banner_badge_label.add_theme_font_size_override("font_size", 18)
+	if bold_f != null:
+		_overflow_banner_badge_label.add_theme_font_override("font", bold_f)
+	_overflow_banner_badge.add_child(_overflow_banner_badge_label)
+	_style_bust_badge(_overflow_banner_badge, _overflow_banner_badge_label, "PICK 1 CAT", "pick")
 
 	if has_node("OverflowLabel"):
 		$OverflowLabel.modulate = Color(1, 1, 1, 0)
 
 func _setup_peek_card() -> void:
-	var peek_y_shift: float = -70.0 if UIStyle.is_mobile_web() else 0.0
+	var mobile := UIStyle.is_mobile_web()
+	var card_pos := Vector2(208, -37 if mobile else -17)
+	var card_size := Vector2(568, 338)
+	var bold_font := UIStyle.get_font()
+	var body_font := UIStyle.get_body_font()
+
 	_peek_card = Panel.new()
 	_peek_card.name = "PeekCard"
 	_peek_card.visible = false
-	_peek_card.position = Vector2(236, 200 + peek_y_shift)
-	_peek_card.size = Vector2(310, 286)
-	_peek_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 18, 4, 8, 0, 0))
+	_peek_card.position = card_pos
+	_peek_card.size = card_size
+	_peek_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 20, 4, 12, 0, 0))
 	$Door.add_child(_peek_card)
 	$Door.move_child(_peek_card, 0)
 
-	var title = Label.new()
+	var tag_pill := PanelContainer.new()
+	tag_pill.name = "PeekTag"
+	tag_pill.position = Vector2(20, 16)
+	tag_pill.custom_minimum_size = Vector2(0, 36)
+	tag_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.ABILITY_ORB_BG, UIStyle.ABILITY_ORB_BORDER, 18, 2, 0, 12, 4))
+	_peek_card.add_child(tag_pill)
+
+	var tag_hbox := HBoxContainer.new()
+	tag_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	tag_hbox.add_theme_constant_override("separation", 7)
+	tag_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag_pill.add_child(tag_hbox)
+
+	var peek_ic := TextureRect.new()
+	peek_ic.name = "PeekTagIcon"
+	peek_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	peek_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	peek_ic.custom_minimum_size = Vector2(20, 20)
+	peek_ic.size = Vector2(20, 20)
+	peek_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	peek_ic.texture = load("res://sprites/icons/peek.png")
+	peek_ic.modulate = UIStyle.ABILITY_BRIGHT
+	peek_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag_hbox.add_child(peek_ic)
+
+	var title := Label.new()
 	title.name = "PeekTitle"
 	title.text = "At the Door!"
-	title.position = Vector2(10, 10)
-	title.size = Vector2(290, 36)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-	title.add_theme_font_size_override("font_size", 26)
-	_peek_card.add_child(title)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", UIStyle.ABILITY_BRIGHT)
+	title.add_theme_font_size_override("font_size", 16)
+	if bold_font != null:
+		title.add_theme_font_override("font", bold_font)
+	tag_hbox.add_child(title)
 
-	$Door/DoorCat.position = Vector2(314, 252 + peek_y_shift)
+	_peek_deck_label = Label.new()
+	_peek_deck_label.name = "PeekDeckCount"
+	_peek_deck_label.text = "0 more cats outside"
+	_peek_deck_label.position = Vector2(208, 16)
+	_peek_deck_label.size = Vector2(340, 36)
+	_peek_deck_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_peek_deck_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_peek_deck_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_peek_deck_label.add_theme_font_size_override("font_size", 16)
+	if bold_font != null:
+		_peek_deck_label.add_theme_font_override("font", bold_font)
+	_peek_card.add_child(_peek_deck_label)
+
+	var body_well := Panel.new()
+	body_well.name = "PeekWell"
+	body_well.position = Vector2(20, 64)
+	body_well.size = Vector2(528, 178)
+	body_well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body_well.add_theme_stylebox_override("panel", UIStyle.make_well_style(14, 0, 0))
+	_peek_card.add_child(body_well)
+
+	# Center clean badge-free DoorCat sprite in the left portrait bay (sprite center is local (104, 71))
+	$Door/DoorCat.position = card_pos + Vector2(6, 82)
+
+	_peek_name_label = Label.new()
+	_peek_name_label.name = "PeekCatName"
+	_peek_name_label.text = ""
+	_peek_name_label.position = Vector2(198, 78)
+	_peek_name_label.size = Vector2(338, 34)
+	_peek_name_label.clip_text = true
+	_peek_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_peek_name_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_peek_name_label.add_theme_font_size_override("font_size", 26)
+	if bold_font != null:
+		_peek_name_label.add_theme_font_override("font", bold_font)
+	_peek_card.add_child(_peek_name_label)
+
+	_peek_chips_box = HFlowContainer.new()
+	_peek_chips_box.name = "PeekChips"
+	_peek_chips_box.position = Vector2(198, 118)
+	_peek_chips_box.size = Vector2(338, 66)
+	_peek_chips_box.add_theme_constant_override("h_separation", 8)
+	_peek_chips_box.add_theme_constant_override("v_separation", 6)
+	_peek_chips_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_peek_card.add_child(_peek_chips_box)
+
+	_peek_desc_label = RichTextLabel.new()
+	_peek_desc_label.name = "PeekDesc"
+	_peek_desc_label.position = Vector2(198, 158)
+	_peek_desc_label.size = Vector2(338, 76)
+	_peek_desc_label.bbcode_enabled = true
+	_peek_desc_label.scroll_active = false
+	_peek_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_peek_desc_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_peek_desc_label.add_theme_color_override("default_color", UIStyle.INK_DARK)
+	UIStyle.apply_rich_text_fonts(_peek_desc_label, 16, 16)
+	if body_font != null:
+		_peek_desc_label.add_theme_font_override("normal_font", body_font)
+	_peek_card.add_child(_peek_desc_label)
+
+	# Unified bottom action bar inside PeekCard: [✓ Admit [Space]] + [× Kick]
+	# Flush with PeekWell edges (x=20..548, total 528px): 316px + 14px gap + 198px, both 60px tall at y=258
+	const PEEK_BTN_Y := 258.0
+	const PEEK_BTN_H := 60.0
+	const PEEK_ADMIT_W := 316.0
+	const PEEK_BTN_GAP := 14.0
+	const PEEK_KICK_W := 198.0
+
+	_peek_admit_btn = Button.new()
+	_peek_admit_btn.name = "AdmitButton"
+	_peek_admit_btn.text = "✓ Admit"
+	_peek_admit_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_peek_admit_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_peek_admit_btn, "green", 24, 14)
+	_peek_admit_btn.custom_minimum_size = Vector2.ZERO
+	_peek_admit_btn.pressed.connect(_on_next_cat_button_pressed)
+	_peek_card.add_child(_peek_admit_btn)
+	_peek_admit_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_peek_admit_btn.position = Vector2(20.0, PEEK_BTN_Y)
+	_peek_admit_btn.size = Vector2(PEEK_ADMIT_W, PEEK_BTN_H)
+
+	if not mobile:
+		_peek_admit_keycap = _make_keycap_badge("Space", false, Vector2(68, 26))
+		_peek_admit_keycap.name = "KeycapBadge"
+		_peek_admit_btn.add_child(_peek_admit_keycap)
+		_peek_admit_keycap.position = Vector2(PEEK_ADMIT_W - 68.0 - 14.0, 16.0)
+		_peek_admit_keycap.size = Vector2(68.0, 26.0)
+
 	var kick_btn: Button = $Door/DoorButton
-	kick_btn.position = Vector2(304, 416 + peek_y_shift)
-	kick_btn.size = Vector2(174, 54)
-	kick_btn.text = "Kick"
+	kick_btn.text = "× Kick"
+	kick_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(kick_btn, "coral", 28, 14)
+	UIStyle.style_button(kick_btn, "coral", 24, 14)
+	kick_btn.custom_minimum_size = Vector2.ZERO
+	kick_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	kick_btn.position = card_pos + Vector2(20.0 + PEEK_ADMIT_W + PEEK_BTN_GAP, PEEK_BTN_Y)
+	kick_btn.size = Vector2(PEEK_KICK_W, PEEK_BTN_H)
 
-func _update_end_day_button(stars: int) -> void:
+func _make_peek_chip(txt: String, bg: Color, border: Color, ink: Color) -> PanelContainer:
+	var pill := PanelContainer.new()
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(bg, border, 13, 2, 0, 10, 2))
+	var lbl := Label.new()
+	lbl.text = txt
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_color_override("font_color", ink)
+	lbl.add_theme_font_size_override("font_size", 15)
+	var f := UIStyle.get_font()
+	if f != null:
+		lbl.add_theme_font_override("font", f)
+	pill.add_child(lbl)
+	return pill
+
+func _format_peek_outside_text() -> String:
+	var rem := cats_outside.size()
+	if rem <= 0:
+		return "Last cat outside"
+	if rem == 1:
+		return "1 more cat outside"
+	return "%d more cats outside" % rem
+
+func _refresh_peek_card_details(peeked: Cat) -> void:
+	if peeked == null:
+		return
+	if is_instance_valid(_peek_name_label):
+		_peek_name_label.text = peeked.name
+	if is_instance_valid(_peek_deck_label):
+		_peek_deck_label.text = _format_peek_outside_text()
+	var chip_count := 0
+	if is_instance_valid(_peek_chips_box):
+		for ch in _peek_chips_box.get_children():
+			_peek_chips_box.remove_child(ch)
+			ch.queue_free()
+		if peeked.star:
+			_peek_chips_box.add_child(_make_peek_chip("★ Star", Color("#FFE17D"), Color("#C98200"), Color("#7A4A00")))
+			chip_count += 1
+		if peeked.popularity != 0 or peeked.ability_type == Cat.AbilityType.SCORE_POP:
+			var pt := ("+%d" % peeked.popularity) if peeked.popularity > 0 else str(peeked.popularity)
+			if peeked.ability_type == Cat.AbilityType.SCORE_POP:
+				pt += "+"
+			var neg_p := peeked.popularity < 0
+			_peek_chips_box.add_child(_make_peek_chip("%s P" % pt, UIStyle.NOISE_NEG_BG if neg_p else UIStyle.POP_PILL_BG, UIStyle.NOISE_NEG_BORDER if neg_p else UIStyle.POP_PILL_BORDER, UIStyle.NOISE_NEG_INK if neg_p else UIStyle.POP_PILL_INK))
+			chip_count += 1
+		var cash_plus := peeked.ability_type == Cat.AbilityType.SCORE_CASH or peeked.ability_type == Cat.AbilityType.SHAKE_MARACAS
+		if peeked.cash != 0 or cash_plus:
+			var ct := ("+$%d Cash" % peeked.cash) if peeked.cash > 0 else ("-$%d Cash" % abs(peeked.cash) if peeked.cash < 0 else "$0+ Cash")
+			if cash_plus and not ct.contains("+"):
+				ct = ct.replace(" Cash", "+ Cash")
+			var neg_c := peeked.cash < 0
+			_peek_chips_box.add_child(_make_peek_chip(ct, UIStyle.NOISE_NEG_BG if neg_c else UIStyle.CASH_PILL_BG, UIStyle.NOISE_NEG_BORDER if neg_c else UIStyle.CASH_PILL_BORDER, UIStyle.NOISE_NEG_INK if neg_c else UIStyle.CASH_PILL_INK))
+			chip_count += 1
+		if peeked.trouble > 0:
+			var busts: bool = (int(trouble) + peeked.trouble) >= GameConstants.MAX_NOISE
+			var nt := "! +%d Noise (Busts at 3/3!)" % peeked.trouble if busts else "! +%d Noise" % peeked.trouble
+			_peek_chips_box.add_child(_make_peek_chip(nt, UIStyle.NOISE_PILL_BG, Color("#781717"), Color.WHITE))
+			chip_count += 1
+		elif peeked.trouble < 0:
+			_peek_chips_box.add_child(_make_peek_chip("Quiet (-1 Noise)", UIStyle.BTN_GREEN, UIStyle.BTN_GREEN_BORDER, Color.WHITE))
+			chip_count += 1
+		elif peeked.ability_type == Cat.AbilityType.SET_NOISE_TWO:
+			_peek_chips_box.add_child(_make_peek_chip("! Sets Noise to 2", UIStyle.NOISE_PILL_BG, Color("#781717"), Color.WHITE))
+			chip_count += 1
+		elif peeked.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE:
+			var b_busts: bool = int(trouble) >= 2
+			var bt := "! Busts at 2/3!" if b_busts else "! +1 Noise at 2/3"
+			_peek_chips_box.add_child(_make_peek_chip(bt, UIStyle.NOISE_PILL_BG, Color("#781717"), Color.WHITE))
+			chip_count += 1
+	if is_instance_valid(_peek_desc_label):
+		var raw_desc := peeked.ability_description.strip_edges()
+		var desc_y := 190.0 if chip_count >= 3 else 158.0
+		_peek_desc_label.position.y = desc_y
+		_peek_desc_label.size.y = maxf(42.0, 236.0 - desc_y)
+		if raw_desc.is_empty():
+			_peek_desc_label.text = ""
+		else:
+			_peek_desc_label.text = UIStyle.remap_bbcode_for_cream(raw_desc)
+
+func _update_end_day_button(stars: int, earned_pop: int = 0, earned_cash: int = 0) -> void:
+	if day_over:
+		return
 	var can_win = stars >= GameConstants.STARS_TO_WIN and trouble < GameConstants.MAX_NOISE and not house_full and not day_over
 	if can_win:
 		$EndDayButton.text = "★ Win Game! ★"
 		if not _end_day_win_styled:
-			UIStyle.style_button($EndDayButton, "gold_win", _get_end_day_font_size(34), _get_end_day_radius())
+			UIStyle.style_button($EndDayButton, "gold_win", _get_end_day_font_size(32), _get_end_day_radius())
 			_end_day_win_styled = true
 	else:
-		$EndDayButton.text = "End Day"
+		if UIStyle.is_mobile_web():
+			$EndDayButton.text = "End Day"
+		else:
+			var parts: Array[String] = []
+			if earned_pop != 0:
+				parts.append("%s%d P" % ["+" if earned_pop > 0 else "", earned_pop])
+			if earned_cash != 0:
+				parts.append("%s$%d" % ["+" if earned_cash > 0 else "-", abs(earned_cash)])
+			$EndDayButton.text = ("End Day (%s)" % ", ".join(parts)) if not parts.is_empty() else "End Day"
 		if _end_day_win_styled:
-			UIStyle.style_button($EndDayButton, "amber", _get_end_day_font_size(36), _get_end_day_radius())
+			UIStyle.style_button($EndDayButton, "amber", _get_end_day_font_size(26), _get_end_day_radius())
 			_end_day_win_styled = false
+	if is_instance_valid(_end_day_keycap):
+		_end_day_keycap.visible = not UIStyle.is_mobile_web() and not $EndDayButton.disabled
 
 func set_audio_muted(muted: bool) -> void:
 	SaveManager.set_audio_muted(muted)
@@ -1702,6 +2372,7 @@ func _apply_speed_mode(mode: String, persist: bool = true) -> void:
 			continue
 		var active := (str(k) == norm)
 		UIStyle.style_button(btn, "amber" if active else "cream", 20, 12)
+	_style_speed_toggle_button(norm)
 	if persist:
 		var cfg := ConfigFile.new()
 		cfg.set_value("gameplay", "speed_mode", norm)
@@ -2323,6 +2994,7 @@ func _show_targeting_banner(cat: Cat, source_sprite: Node) -> void:
 		_targeting_banner.visible = true
 	if cancel_targeting_button:
 		cancel_targeting_button.visible = true
+	_refresh_scenario_breadcrumb()
 
 func _setup_cancel_targeting_button() -> void:
 	$ToolTip.tooltip_delay = 0.0
@@ -2432,6 +3104,14 @@ func _clear_target_highlights() -> void:
 			sprite.set_target_state(0)
 
 func _on_cat_hover_changed(cat_object: Node, is_hovered: bool) -> void:
+	if bust_salvage_active and not bust_salvage_resolving:
+		if is_hovered and is_instance_valid(cat_object) and cat_object.is_valid_target():
+			_hovered_salvage_sprite = cat_object
+			_update_bust_banner_prompt()
+		elif _hovered_salvage_sprite == cat_object:
+			_hovered_salvage_sprite = null
+			_update_bust_banner_prompt()
+		return
 	if is_hovered:
 		if targeting_ability and is_instance_valid(cat_object) and cat_object.is_valid_target():
 			_hovered_target_sprite = cat_object
@@ -2458,6 +3138,7 @@ func cancel_targeting() -> void:
 		cancel_targeting_button.visible = false
 	$ToolTip.hide_tooltip()
 	refresh_ui()
+	_refresh_scenario_breadcrumb()
 	_redraw_targeting_overlay()
 
 func _input(event: InputEvent) -> void:
@@ -2490,21 +3171,58 @@ func can_open_door() -> bool:
 
 func _update_next_cat_button() -> void:
 	var is_disabled = not can_open_door()
+	var mobile := UIStyle.is_mobile_web()
+	var peeking_visible := (next_cat != null) and is_instance_valid(_peek_card) and _peek_card.visible
+	# Hide separate bottom NextCatButton while PeekCard is active so there is zero duplicate Admit CTA!
+	$NextCatButton.visible = not peeking_visible
 	$NextCatButton.disabled = is_disabled
 	$NextCatButton.mouse_default_cursor_shape = Control.CURSOR_ARROW if is_disabled else Control.CURSOR_POINTING_HAND
 	if next_cat != null:
 		$NextCatButton.text = "Admit Cat"
+	elif teleporting:
+		$NextCatButton.text = "Teleporting..."
+	elif _active_extra_chains > 0:
+		$NextCatButton.text = "Admitting..."
+	elif not day_over and len(cats_inside) >= cat_tower_size:
+		$NextCatButton.text = "Tower Full (%d / %d)" % [cats_inside.size(), cat_tower_size]
 	elif not cats_outside.is_empty():
 		$NextCatButton.text = "Next Cat (%d)" % cats_outside.size()
 	else:
 		$NextCatButton.text = "No Cats Left"
 
+	if has_node("ViewDeckButton"):
+		$ViewDeckButton.text = "View Cats (%d)" % cats_outside.size()
+
+	# De-emphasize Next Cat to calm cream when 4/4 Stars Win is ready so Win Game! is unmistakable hero
+	var should_deemphasize := is_ready_to_win() and not is_disabled
+	if should_deemphasize != _next_cat_win_deemphasized:
+		_next_cat_win_deemphasized = should_deemphasize
+		UIStyle.style_button(
+			$NextCatButton,
+			"cream" if should_deemphasize else "green",
+			48 if mobile else (26 if should_deemphasize else 32),
+			26 if mobile else 20
+		)
+	if is_instance_valid(_next_cat_keycap):
+		_next_cat_keycap.visible = (not mobile) and (not is_disabled) and (not should_deemphasize)
+	if is_instance_valid(_peek_admit_btn):
+		_peek_admit_btn.disabled = is_disabled
+	if is_instance_valid(_peek_admit_keycap):
+		_peek_admit_keycap.visible = (not mobile) and (not is_disabled)
+	if is_instance_valid(_peek_deck_label) and next_cat != null:
+		_peek_deck_label.text = _format_peek_outside_text()
+		_refresh_peek_card_details(next_cat)
+
 func refresh_ui() -> void:
 	for cat_sprite in cat_sprites:
 		if not is_instance_valid(cat_sprite):
 			continue
-		cat_sprite.get_node("PopularityLabel").text = str(cat_sprite.cat.get_popularity(cats_inside, cat_tower_size))
-		cat_sprite.get_node("CashLabel").text = str(cat_sprite.cat.get_cash(cats_inside))
+		var live_pop: int = cat_sprite.cat.get_popularity(cats_inside, cat_tower_size)
+		var live_cash: int = cat_sprite.cat.get_cash(cats_inside)
+		cat_sprite.get_node("PopularityLabel").text = str(live_pop)
+		cat_sprite.get_node("CashLabel").text = str(live_cash)
+		if cat_sprite.has_method("set_live_stats"):
+			cat_sprite.set_live_stats(live_pop, live_cash)
 		cat_sprite.refresh_display()
 	update_stats()
 	_update_next_cat_button()
@@ -2560,7 +3278,7 @@ func handle_cancel_hotkey() -> bool:
 	return false
 
 func handle_end_day_hotkey() -> bool:
-	if is_modal_open():
+	if is_modal_open() or bust_salvage_active or bust_salvage_resolving:
 		return false
 	end_day()
 	return true
@@ -2634,6 +3352,15 @@ func _highlight_synergies_for(source_cat: Cat) -> void:
 			sprite.flash_highlight(color, score_animation_delay)
 
 func score_cats():
+	var board_totals: Dictionary = get_current_board_score()
+	var total_day_pop: int = int(board_totals.get("pop", 0))
+	var total_day_cash: int = int(board_totals.get("cash", 0))
+	if is_instance_valid(_scoring_banner) and is_instance_valid(_scoring_banner_label):
+		var p_sign := "+" if total_day_pop >= 0 else ""
+		_scoring_banner_label.text = "Scoring Day %d  ·  Popularity (%s%d)" % [day, p_sign, total_day_pop]
+		_scoring_banner.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.SURFACE_COCOA, UIStyle.POP_COLOR, 28, 3, 10, 24, 8))
+		_scoring_banner.visible = true
+		_refresh_scenario_breadcrumb()
 	for cat_in_house in cat_sprites.duplicate():
 		if not is_instance_valid(cat_in_house) or cat_in_house.cat == null:
 			continue
@@ -2652,7 +3379,11 @@ func score_cats():
 	if not is_inside_tree():
 		return
 	$UI.set_popularity(total_pop)
-	
+
+	if is_instance_valid(_scoring_banner) and is_instance_valid(_scoring_banner_label):
+		var c_str := ("+$%d" % total_day_cash) if total_day_cash >= 0 else ("-$%d" % abs(total_day_cash))
+		_scoring_banner_label.text = "Scoring Day %d  ·  Cash (%s)" % [day, c_str]
+		_scoring_banner.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.SURFACE_COCOA, UIStyle.CASH_COLOR, 28, 3, 10, 24, 8))
 	for cat_in_house in cat_sprites.duplicate():
 		if not is_instance_valid(cat_in_house) or cat_in_house.cat == null:
 			continue
@@ -2754,6 +3485,9 @@ func end_day() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if targeting_ability:
 		cancel_targeting()
+	bust_salvage_active = false
+	bust_salvage_resolving = false
+	_hovered_salvage_sprite = null
 	ending_day = true
 	$EndDayButton.disabled = true
 	door_can_be_opened = false
@@ -2814,6 +3548,7 @@ func end_day() -> void:
 		"stars": star_count,
 		"noise": trouble,
 		"cats_inside": inside_names,
+		"salvaged_cat": salvaged_cat.name if salvaged_cat != null else "",
 	})
 	_clean_up_all_day_cats()
 		
@@ -2934,6 +3669,8 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 		refresh_ui()
 
 func _on_end_day_button_pressed() -> void:
+	if bust_salvage_active or bust_salvage_resolving:
+		return
 	print("_on_end_day_button_pressed")
 	end_day()
 	$EndDayButton.disabled = true

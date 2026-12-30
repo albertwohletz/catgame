@@ -1,10 +1,10 @@
-[gd_scene load_steps=38 format=3 uid="uid://cjunag0b5v0kb"]
+[gd_scene load_steps=37 format=3 uid="uid://cjunag0b5v0kb"]
 
 [ext_resource type="Script" uid="uid://bjgyoi24li1es" path="res://win_game.gd" id="1_kf1ky"]
 [ext_resource type="PackedScene" uid="uid://3vxk7ocbdxwv" path="res://cats/party_cat.tscn" id="3_ejjhu"]
 [ext_resource type="Texture2D" uid="uid://ckbwkf8h4bjnx" path="res://sprites/cats/meow_glare.png" id="5_bmn5l"]
 [ext_resource type="AudioStream" uid="uid://oda14iuande2" path="res://sounds/meow_victory.mp3" id="7_ticir"]
-[ext_resource type="Texture2D" path="res://sprites/house_bg/room_foreground.png" id="8_roomfg"]
+[ext_resource type="Texture2D" uid="uid://b3o5od3saxynf" path="res://sprites/house_bg/room_foreground.png" id="8_roomfg"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_hmiuj"]
 atlas = ExtResource("5_bmn5l")
@@ -295,8 +295,8 @@ text = "Scenarios"
 
 [node name="NamePopup" type="Panel" parent="."]
 visible = false
-clip_contents = true
 z_index = 2000
+clip_contents = true
 offset_left = 680.0
 offset_top = 280.0
 offset_right = 1240.0
@@ -344,7 +344,6 @@ offset_bottom = 198.0
 
 [node name="Label" type="Label" parent="NamePopup/HumanName"]
 layout_mode = 0
-offset_left = 0.0
 offset_top = 4.0
 offset_right = 186.0
 offset_bottom = 48.0
@@ -371,7 +370,6 @@ offset_bottom = 268.0
 
 [node name="Label" type="Label" parent="NamePopup/CatName"]
 layout_mode = 0
-offset_left = 0.0
 offset_top = 4.0
 offset_right = 186.0
 offset_bottom = 48.0
@@ -454,7 +452,6 @@ vertical_alignment = 1
 [node name="Label" type="Label" parent="CodeLabel"]
 layout_mode = 0
 offset_left = 132.0
-offset_top = 0.0
 offset_right = 336.0
 offset_bottom = 48.0
 theme_override_colors/font_color = Color(0.262745, 0.14902, 0.0862745, 1)

@@ -34,7 +34,6 @@ available_cat_types = Array[ExtResource("3_lquwl")]([ExtResource("8_82xsv"), Ext
 
 [node name="GameOver" parent="." instance=ExtResource("8_5vw27")]
 visible = false
-z_index = 1000
 
 [node name="StartGame" parent="." instance=ExtResource("22_ryguw")]
 position = Vector2(0, -1)

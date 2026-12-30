@@ -1,5 +1,7 @@
 extends Node2D
 
+const UIStyle = preload("res://ui_style.gd")
+
 @export var tower_segment: Texture2D
 @export var segment_count: int = 5
 @export var x_pos: int = 100
@@ -8,9 +10,24 @@ extends Node2D
 @export var max_height: int = 6 # How big before second level
 
 var sprites : Array[Sprite2D]
+var _overflow_wobble_tween: Tween = null
+var _overflow_bounce_tween: Tween = null
+var _collapse_tween: Tween = null
+var _overflow_cat_node: Node = null
 
 func _ready():
-	pass
+	var exclaim = get_node_or_null("Pivot/Exclamation")
+	if exclaim is Label:
+		exclaim.text = "! 2/3 NOISE !"
+		exclaim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		exclaim.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		exclaim.add_theme_stylebox_override("normal", UIStyle.make_panel_style(UIStyle.NOISE_PILL_BG, UIStyle.CREAM_BG, 10, 2, 4, 10, 4))
+		exclaim.add_theme_color_override("font_color", Color.WHITE)
+		exclaim.add_theme_constant_override("outline_size", 0)
+		exclaim.add_theme_font_size_override("font_size", 18)
+		var f := UIStyle.get_font()
+		if f != null:
+			exclaim.add_theme_font_override("font", f)
 	
 func get_tower_node(cat_num: int) -> Sprite2D:
 	var tower_sprite = sprites[cat_num]
@@ -20,12 +37,20 @@ func show_trouble_exclamation():
 	$AnimationPlayer.play("exclamation_flash")
 
 func set_trouble(trouble):
+	var exclaim = $Pivot.get_node_or_null("Exclamation")
 	if trouble <= 1:
 		$Pivot.get_node("NoTroubleCat").show()
 		$Pivot.get_node("TroubleCat").hide()
+		if exclaim != null:
+			exclaim.hide()
 	elif trouble == 2:
 		$Pivot.get_node("NoTroubleCat").hide()
 		$Pivot.get_node("TroubleCat").show()
+		if exclaim != null:
+			exclaim.show()
+	else:
+		if exclaim != null:
+			exclaim.hide()
 	
 func get_segment_position(top_node, segment):
 	var x = top_node.position.x+top_node.texture.get_size().x/2 - 10 + (segment / max_height) * (top_node.texture.get_size().x + 65)
@@ -33,10 +58,17 @@ func get_segment_position(top_node, segment):
 	return Vector2(x,y)
 
 func hide_cat():
+	if has_node("AnimationPlayer"):
+		$AnimationPlayer.stop()
 	$Pivot.get_node("NoTroubleCat").hide()
 	$Pivot.get_node("TroubleCat").hide()
+	var exclaim = $Pivot.get_node_or_null("Exclamation")
+	if exclaim != null:
+		exclaim.hide()
 
-func collapse(cat_in_house):
+func start_overflow_warning(cat_in_house: Node = null) -> void:
+	if has_node("AnimationPlayer"):
+		$AnimationPlayer.stop()
 	var angry_cat = $Pivot.get_node_or_null("AngryCat")
 	if angry_cat:
 		angry_cat.visible = true
@@ -44,18 +76,45 @@ func collapse(cat_in_house):
 			angry_cat.play()
 	$Pivot.get_node("NoTroubleCat").hide()
 	$Pivot.get_node("TroubleCat").hide()
-	
-	$Pivot.get_node("Top").add_child(cat_in_house)
-	var tween = create_tween().set_loops()
-	tween.tween_property($Pivot, "rotation_degrees", 75, 5.0).set_ease(Tween.EASE_IN_OUT)
-	var original_position = $Pivot.get_node("Top").position
-	var bounce_duration = 2.0
-	var bounce_height = 50
-	cat_in_house.position.x = -90.0
-	
-	var tween2 = create_tween().set_loops() # Loop the animation
-	tween2.tween_property(cat_in_house, "position:y", -300 - bounce_height, 0.2).set_ease(Tween.EASE_IN_OUT)
-	tween2.tween_property(cat_in_house, "position:y", -300, 0.2).set_ease(Tween.EASE_IN_OUT)
+	var exclaim = $Pivot.get_node_or_null("Exclamation")
+	if exclaim != null:
+		exclaim.hide()
+
+	if _overflow_bounce_tween != null and _overflow_bounce_tween.is_valid():
+		_overflow_bounce_tween.kill()
+		_overflow_bounce_tween = null
+	if is_instance_valid(_overflow_cat_node):
+		_overflow_cat_node.queue_free()
+		_overflow_cat_node = null
+
+	if cat_in_house != null:
+		_overflow_cat_node = cat_in_house
+		$Pivot.get_node("Top").add_child(cat_in_house)
+		cat_in_house.position = Vector2(-90.0, -300.0)
+		var bounce_height := 50.0
+		_overflow_bounce_tween = create_tween().set_loops()
+		_overflow_bounce_tween.tween_property(cat_in_house, "position:y", -300.0 - bounce_height, 0.2).set_ease(Tween.EASE_IN_OUT)
+		_overflow_bounce_tween.tween_property(cat_in_house, "position:y", -300.0, 0.2).set_ease(Tween.EASE_IN_OUT)
+
+	if _overflow_wobble_tween != null and _overflow_wobble_tween.is_valid():
+		_overflow_wobble_tween.kill()
+	_overflow_wobble_tween = create_tween().set_loops()
+	_overflow_wobble_tween.tween_property($Pivot, "rotation_degrees", 1.35, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_overflow_wobble_tween.tween_property($Pivot, "rotation_degrees", -1.35, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func trigger_collapse(duration: float = 1.2) -> void:
+	if _overflow_wobble_tween != null and _overflow_wobble_tween.is_valid():
+		_overflow_wobble_tween.kill()
+		_overflow_wobble_tween = null
+	if _collapse_tween != null and _collapse_tween.is_valid():
+		_collapse_tween.kill()
+	var dur := maxf(0.05, duration)
+	_collapse_tween = create_tween()
+	_collapse_tween.tween_property($Pivot, "rotation_degrees", 75.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+func collapse(cat_in_house):
+	start_overflow_warning(cat_in_house)
+	trigger_collapse(1.25)
 	
 func create_tower(segment_count):
 	print('create_tower with ' + str(segment_count))

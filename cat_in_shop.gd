@@ -1,8 +1,6 @@
 extends Panel
 
 const UIStyle = preload("res://ui_style.gd")
-const SpeakerIconTexture = preload("res://sprites/icons/speaker.png")
-const SpeakerOffIconTexture = preload("res://sprites/icons/speaker-off.png")
 const PeekIconTexture = preload("res://sprites/icons/peek.png")
 const KickIconTexture = preload("res://sprites/icons/kick.png")
 const FishIconTexture = preload("res://sprites/icons/fishing-pole.png")
@@ -17,16 +15,31 @@ const ExtraCatIconTexture = preload("res://sprites/icons/cat.png")
 const ExtraTwoIconTexture = preload("res://sprites/icons/meow_couple.png")
 
 const MAX_NORMAL_STOCK: int = 4
-const HOSTED_SPRITE_POS := Vector2(114.0, 74.0)
-const HOSTED_SPRITE_SCALE_MULT: float = 0.67
+const SHOP_HOSTED_LAYOUT := {
+	"pill_left_x": 8.0,
+	"pop_y": 44.0,
+	"cash_y": 80.0,
+	"top_badge_cy": 24.0,
+	"star_pos": Vector2(202.0, 24.0),
+	"star_scale": 0.62,
+	"sprite_pos_pills": Vector2(142.0, 65.0),
+	"sprite_pos_center": Vector2(114.0, 65.0),
+	"sprite_scale_pills": 0.78,
+	"sprite_scale_center": 0.80,
+}
 
 @export var cat: Cat:
 	set(value):
 		cat = value
-		_hosted_scale_applied = false
 		var cat_node = get_node_or_null("CatInHouse")
 		if cat_node != null:
+			if cat_node.has_meta("_hosted_orig_scale"):
+				cat_node.remove_meta("_hosted_orig_scale")
 			cat_node.cat = cat
+			cat_node.show_name = false
+			if cat_node.is_node_ready():
+				cat_node.update_ability_icon()
+				cat_node.refresh_display()
 		if is_node_ready():
 			_apply_card_style()
 			refresh_display()
@@ -60,13 +73,8 @@ signal buy_cat(cat_resource)
 var _toggle_timer: Timer
 var _can_afford: bool = true
 var _card_hovered: bool = false
-var _hosted_scale_applied: bool = false
-var _hosted_orig_scale: Vector2 = Vector2.ONE
 
 var _portrait_frame: Panel = null
-var _top_stat_bar: HBoxContainer = null
-var _left_stats: HBoxContainer = null
-var _right_stats: HBoxContainer = null
 var _role_center: CenterContainer = null
 var _role_pill: PanelContainer = null
 var _role_icon: TextureRect = null
@@ -82,7 +90,6 @@ var _star_prefix_label: Label = null
 var _price_label: Label = null
 var _unit_label: Label = null
 var _locked_row: CenterContainer = null
-var _padlock_icon: TextureRect = null
 var _locked_price_label: Label = null
 var _locked_unit_label: Label = null
 var _sold_out_border: Panel = null
@@ -200,93 +207,134 @@ static func apply_role_pill_style(pill: PanelContainer, lbl: Label, icon_rect: T
 	if is_instance_valid(icon_rect):
 		icon_rect.modulate = ink
 
-static func build_stat_chips(c: Cat, left_box: HBoxContainer, right_box: HBoxContainer, font: Font, include_star_chip: bool = true) -> void:
-	for ch in left_box.get_children():
-		ch.queue_free()
-	for ch in right_box.get_children():
-		ch.queue_free()
-	if c == null:
+static func layout_hosted_cat_with_side_pills(cih: Node, cfg: Dictionary) -> void:
+	if cih == null:
 		return
+	cih.show_name = false
+	var cat_lbl = cih.get_node_or_null("CatLabel")
+	if cat_lbl != null:
+		cat_lbl.visible = false
 
-	var pop_val: int = c.get_popularity([], 0) if c.is_quantum() else c.popularity
-	var cash_val: int = c.get_cash([]) if c.is_quantum() else c.cash
-	var show_pop_plus: bool = (c.ability_type == Cat.AbilityType.SCORE_POP)
-	var show_cash_plus: bool = (c.ability_type == Cat.AbilityType.SCORE_CASH) or (c.ability_type == Cat.AbilityType.SHAKE_MARACAS and not c.ability_used and not c.silenced)
+	var left_x: float = float(cfg.get("pill_left_x", 8.0))
+	var pop_y: float = float(cfg.get("pop_y", 44.0))
+	var cash_y: float = float(cfg.get("cash_y", 80.0))
+	var top_cy: float = float(cfg.get("top_badge_cy", 24.0))
+	var pill_w: float = 58.0
+	var pill_cx: float = left_x + pill_w * 0.5
 
-	if pop_val != 0 or show_pop_plus:
-		var pop_txt: String = ("+%d" % pop_val) if pop_val > 0 else str(pop_val)
-		if show_pop_plus:
-			pop_txt += "+"
-		var p_style := UIStyle.make_resource_pill_style("pop_neg" if pop_val < 0 else "pop")
-		var p_ink := UIStyle.NOISE_NEG_INK if pop_val < 0 else UIStyle.POP_PILL_INK
-		left_box.add_child(_make_mini_chip(pop_txt, p_style, p_ink, font, null))
+	var pop_pill = cih.get_node_or_null("PopPill")
+	var pop_lbl = cih.get_node_or_null("PopularityLabel")
+	var cash_pill = cih.get_node_or_null("CashPill")
+	var cash_lbl = cih.get_node_or_null("CashLabel")
+	var ability_badge = cih.get_node_or_null("AbilityBadge")
+	var ability_icon = cih.get_node_or_null("AbilityIcon")
+	var noise_badge = cih.get_node_or_null("NoiseBadge")
+	var noise_icon = cih.get_node_or_null("NoiseIcon")
+	var noise_icon2 = cih.get_node_or_null("NoiseIcon2")
+	var noise_cnt = cih.get_node_or_null("NoiseCountLabel")
+	var star_icon = cih.get_node_or_null("StarIcon")
 
-	if cash_val != 0 or show_cash_plus:
-		var cash_txt: String = ("+$%d" % cash_val) if cash_val > 0 else (("-$%d" % abs(cash_val)) if cash_val < 0 else "$0")
-		if show_cash_plus:
-			cash_txt += "+"
-		var c_style := UIStyle.make_resource_pill_style("cash_neg" if cash_val < 0 else "cash")
-		var c_ink := UIStyle.NOISE_NEG_INK if cash_val < 0 else UIStyle.CASH_PILL_INK
-		left_box.add_child(_make_mini_chip(cash_txt, c_style, c_ink, font, null))
+	if pop_pill != null:
+		pop_pill.position = Vector2(left_x, pop_y)
+		pop_pill.size = Vector2(pill_w, 32.0)
+	if pop_lbl != null:
+		pop_lbl.position = Vector2(left_x, pop_y)
+		pop_lbl.size = Vector2(pill_w, 32.0)
+	if cash_pill != null:
+		cash_pill.position = Vector2(left_x, cash_y)
+		cash_pill.size = Vector2(pill_w, 32.0)
+	if cash_lbl != null:
+		cash_lbl.position = Vector2(left_x, cash_y)
+		cash_lbl.size = Vector2(pill_w, 32.0)
 
-	# Noise / Quiet pill on top-right
-	if c.trouble > 0 and not c.silenced:
-		var n_txt := ("×%d" % c.trouble) if c.trouble > 1 else ""
-		right_box.add_child(_make_mini_chip(n_txt, UIStyle.make_resource_pill_style("noise"), Color.WHITE, font, SpeakerIconTexture))
-	elif c.trouble < 0:
-		right_box.add_child(_make_mini_chip("-1", UIStyle.make_resource_pill_style("quiet"), Color.WHITE, font, SpeakerOffIconTexture))
-	elif c.ability_type == Cat.AbilityType.SET_NOISE_TWO and not c.silenced:
-		right_box.add_child(_make_mini_chip("→2", UIStyle.make_resource_pill_style("noise"), Color.WHITE, font, SpeakerIconTexture))
-	elif c.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and not c.silenced:
-		right_box.add_child(_make_mini_chip("@2", UIStyle.make_resource_pill_style("noise"), Color.WHITE, font, SpeakerIconTexture))
+	var ab_vis: bool = (ability_badge != null and ability_badge.visible) or (ability_icon != null and ability_icon.visible)
+	var ns_vis: bool = noise_badge != null and noise_badge.visible
+	var has_ns_cnt: bool = ns_vis and noise_cnt != null and noise_cnt.visible and not str(noise_cnt.text).is_empty()
 
-	if include_star_chip and c.star:
-		var star_sb := UIStyle.make_panel_style(UIStyle.BTN_STAR, Color("#9A6000"), 9, 2, 0, 5, 1)
-		right_box.add_child(_make_mini_chip("★", star_sb, Color("#4A2800"), font, null))
+	if ab_vis and ns_vis:
+		if ability_badge != null:
+			ability_badge.position = Vector2(left_x - 2.0, top_cy - 18.0)
+			ability_badge.size = Vector2(36.0, 36.0)
+		if ability_icon != null:
+			ability_icon.position = Vector2(left_x + 16.0, top_cy)
+		var ns_left: float = left_x + 36.0
+		if has_ns_cnt:
+			var cap_w: float = 68.0 if str(noise_cnt.text).length() >= 2 else 60.0
+			noise_badge.position = Vector2(ns_left, top_cy - 16.0)
+			noise_badge.size = Vector2(cap_w, 32.0)
+			if noise_icon != null:
+				noise_icon.position = Vector2(ns_left + 15.0, top_cy)
+			noise_cnt.position = Vector2(ns_left + 25.0, top_cy - 14.0)
+			noise_cnt.size = Vector2(cap_w - 29.0, 28.0)
+		else:
+			noise_badge.position = Vector2(ns_left, top_cy - 16.0)
+			noise_badge.size = Vector2(32.0, 32.0)
+			if noise_icon != null:
+				noise_icon.position = Vector2(ns_left + 16.0, top_cy)
+			if noise_icon2 != null:
+				noise_icon2.position = Vector2(ns_left + 16.0, top_cy)
+	elif ab_vis:
+		if ability_badge != null:
+			ability_badge.position = Vector2(pill_cx - 18.0, top_cy - 18.0)
+			ability_badge.size = Vector2(36.0, 36.0)
+		if ability_icon != null:
+			ability_icon.position = Vector2(pill_cx, top_cy)
+	elif ns_vis:
+		if has_ns_cnt:
+			var cap_w: float = 68.0 if str(noise_cnt.text).length() >= 2 else 60.0
+			noise_badge.position = Vector2(left_x, top_cy - 16.0)
+			noise_badge.size = Vector2(cap_w, 32.0)
+			if noise_icon != null:
+				noise_icon.position = Vector2(left_x + 15.0, top_cy)
+			noise_cnt.position = Vector2(left_x + 25.0, top_cy - 14.0)
+			noise_cnt.size = Vector2(cap_w - 29.0, 28.0)
+		else:
+			noise_badge.position = Vector2(pill_cx - 16.0, top_cy - 16.0)
+			noise_badge.size = Vector2(32.0, 32.0)
+			if noise_icon != null:
+				noise_icon.position = Vector2(pill_cx, top_cy)
+			if noise_icon2 != null:
+				noise_icon2.position = Vector2(pill_cx, top_cy)
 
-static func _make_mini_chip(text: String, style: StyleBoxFlat, ink: Color, font: Font, icon_tex: Texture2D) -> PanelContainer:
-	var pc := PanelContainer.new()
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pc.custom_minimum_size = Vector2(24, 22)
-	var sb: StyleBoxFlat = style.duplicate()
-	sb.content_margin_left = 5
-	sb.content_margin_right = 5
-	sb.content_margin_top = 1
-	sb.content_margin_bottom = 1
-	sb.set_corner_radius_all(8)
-	sb.shadow_size = 1
-	sb.shadow_offset = Vector2(0, 1)
-	pc.add_theme_stylebox_override("panel", sb)
+	if star_icon != null:
+		var star_pos: Vector2 = cfg.get("star_pos", Vector2(202.0, 24.0))
+		var star_sc: float = float(cfg.get("star_scale", 0.62))
+		star_icon.scale = Vector2(star_sc, star_sc)
+		var base_changed: bool = ("_star_base_pos" in cih) and (cih._star_base_pos != star_pos)
+		if "_star_base_pos" in cih:
+			cih._star_base_pos = star_pos
+		if base_changed:
+			if "_star_bounce_tween" in cih and cih._star_bounce_tween != null and cih._star_bounce_tween.is_valid():
+				cih._star_bounce_tween.kill()
+				cih._star_bounce_tween = null
+			star_icon.position = star_pos
+			if cih.has_method("_sync_star_icon"):
+				cih._sync_star_icon()
 
-	var hb := HBoxContainer.new()
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 3)
-	pc.add_child(hb)
+	var has_left: bool = ab_vis or ns_vis or (pop_pill != null and pop_pill.visible) or (cash_pill != null and cash_pill.visible)
+	if not has_left and "cat" in cih and cih.cat != null and cih.cat.is_quantum():
+		has_left = true
 
-	if icon_tex != null:
-		var tr := TextureRect.new()
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tr.texture = icon_tex
-		tr.custom_minimum_size = Vector2(13, 13)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tr.modulate = ink
-		hb.add_child(tr)
+	var target_pos: Vector2 = cfg.get("sprite_pos_pills", Vector2(142.0, 65.0)) if has_left else cfg.get("sprite_pos_center", Vector2(114.0, 65.0))
+	var target_mult: float = float(cfg.get("sprite_scale_pills", 0.78)) if has_left else float(cfg.get("sprite_scale_center", 0.80))
 
-	if not text.is_empty():
-		var l := Label.new()
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.text = text
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.add_theme_color_override("font_color", ink)
-		l.add_theme_constant_override("outline_size", 0)
-		l.add_theme_font_size_override("font_size", 13)
-		if font:
-			l.add_theme_font_override("font", font)
-		hb.add_child(l)
-	return pc
+	var sp = cih.get_node_or_null("AnimatedSprite")
+	if sp != null and sp is Node2D:
+		if not cih.has_meta("_hosted_orig_scale"):
+			var orig_s: Vector2 = cih._base_sprite_scale if ("_base_sprite_scale" in cih) else sp.scale
+			cih.set_meta("_hosted_orig_scale", orig_s)
+		var base_orig: Vector2 = cih.get_meta("_hosted_orig_scale")
+		var scaled: Vector2 = base_orig * target_mult
+		if "_base_sprite_pos" in cih:
+			cih._base_sprite_pos = target_pos
+		if "_base_sprite_scale" in cih:
+			cih._base_sprite_scale = scaled
+		sp.position = target_pos
+		sp.scale = scaled
+		if "_dbz_aura_back" in cih and is_instance_valid(cih._dbz_aura_back):
+			cih._dbz_aura_back.position = target_pos
+		if "_dbz_aura_front" in cih and is_instance_valid(cih._dbz_aura_front):
+			cih._dbz_aura_front.position = target_pos
 
 func cat_toggle():
 	if cat != null and cat.has_method("shop_toggle_alive"):
@@ -294,7 +342,6 @@ func cat_toggle():
 		if $CatInHouse != null:
 			$CatInHouse.refresh_display()
 		_sync_hosted_cat_visuals()
-		_refresh_top_stat_bar()
 
 func _ensure_chalkboard_chrome() -> void:
 	if is_instance_valid(_portrait_frame):
@@ -313,6 +360,7 @@ func _ensure_chalkboard_chrome() -> void:
 
 	# Full-portrait hit area eliminates the 36px name dead zone!
 	if has_node("CatInHouse"):
+		$CatInHouse.show_name = false
 		$CatInHouse.offset_left = 6.0
 		$CatInHouse.offset_top = 6.0
 		$CatInHouse.offset_right = 234.0
@@ -322,33 +370,8 @@ func _ensure_chalkboard_chrome() -> void:
 		if not $CatInHouse.mouse_exited.is_connected(_on_card_hover_exit):
 			$CatInHouse.mouse_exited.connect(_on_card_hover_exit)
 
-	# Dedicated Top Stat Rail (0px collision with centered sprite!)
-	_top_stat_bar = HBoxContainer.new()
-	_top_stat_bar.name = "TopStatBar"
-	_top_stat_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_top_stat_bar.position = Vector2(11, 10)
-	_top_stat_bar.size = Vector2(218, 24)
-	_top_stat_bar.add_theme_constant_override("separation", 4)
-	add_child(_top_stat_bar)
-
-	_left_stats = HBoxContainer.new()
-	_left_stats.name = "LeftStats"
-	_left_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_left_stats.add_theme_constant_override("separation", 4)
-	_top_stat_bar.add_child(_left_stats)
-
-	var spacer := Control.new()
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_top_stat_bar.add_child(spacer)
-
-	_right_stats = HBoxContainer.new()
-	_right_stats.name = "RightStats"
-	_right_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_right_stats.add_theme_constant_override("separation", 4)
-	_top_stat_bar.add_child(_right_stats)
-
 	# Single-line auto-fitted NameLabel (never overflows onto BuyButton!)
+	$NameLabel.z_index = 35
 	$NameLabel.offset_left = 10.0
 	$NameLabel.offset_top = 126.0
 	$NameLabel.offset_right = 230.0
@@ -537,7 +560,7 @@ func _ensure_chalkboard_chrome() -> void:
 		_unit_label.add_theme_font_override("font", font)
 	hbox.add_child(_unit_label)
 
-	# Quiet recessed locked row (padlock + dimmed "9 Pop") when unaffordable
+	# Quiet recessed unaffordable row (dimmed "9 Pop") when unaffordable
 	_locked_row = CenterContainer.new()
 	_locked_row.name = "LockedRow"
 	_locked_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -551,17 +574,6 @@ func _ensure_chalkboard_chrome() -> void:
 	lock_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	lock_box.add_theme_constant_override("separation", 5)
 	_locked_row.add_child(lock_box)
-
-	_padlock_icon = TextureRect.new()
-	_padlock_icon.name = "PadlockIcon"
-	_padlock_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_padlock_icon.texture = UIStyle.create_padlock_icon(24)
-	_padlock_icon.custom_minimum_size = Vector2(16, 16)
-	_padlock_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_padlock_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_padlock_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_padlock_icon.modulate = UIStyle.BTN_DISABLED_DARK_INK
-	lock_box.add_child(_padlock_icon)
 
 	_locked_price_label = Label.new()
 	_locked_price_label.name = "LockedPriceLabel"
@@ -612,8 +624,8 @@ func _ensure_chalkboard_chrome() -> void:
 	$SoldOut/Label.add_theme_constant_override("outline_size", 4)
 	$SoldOut/Label.add_theme_font_size_override("font_size", 21)
 
-	# Ensure NameLabel & TopStatBar & RoleBadge render cleanly above CatInHouse
-	move_child(_top_stat_bar, get_child_count() - 1)
+	# Ensure NameLabel & RoleBadge render cleanly above CatInHouse and below SoldOut
+	_role_center.z_index = 35
 	move_child($NameLabel, get_child_count() - 1)
 	move_child(_role_center, get_child_count() - 1)
 	move_child($SoldOut, get_child_count() - 1)
@@ -630,35 +642,7 @@ func _sync_hosted_cat_visuals() -> void:
 	var cih = get_node_or_null("CatInHouse")
 	if cih == null:
 		return
-
-	# Hide CatInHouse's legacy left-side pills/orbs/noise/star (rendered cleanly in TopStatBar instead!)
-	for child_name in ["PopPill", "CashPill", "PopularityLabel", "CashLabel", "AbilityBadge", "AbilityIcon", "NoiseBadge", "NoiseIcon", "NoiseIcon2", "NoiseCountLabel", "StarIcon", "CatLabel"]:
-		var n = cih.get_node_or_null(child_name)
-		if n != null:
-			n.visible = false
-
-	# Center & cleanly fit AnimatedSprite inside PortraitFrame (cx=120 in 240px card)
-	var sp = cih.get_node_or_null("AnimatedSprite")
-	if sp != null and sp is Node2D:
-		if not _hosted_scale_applied:
-			_hosted_orig_scale = cih._base_sprite_scale if ("_base_sprite_scale" in cih) else sp.scale
-			_hosted_scale_applied = true
-		var scaled: Vector2 = _hosted_orig_scale * HOSTED_SPRITE_SCALE_MULT
-		if "_base_sprite_pos" in cih:
-			cih._base_sprite_pos = HOSTED_SPRITE_POS
-		if "_base_sprite_scale" in cih:
-			cih._base_sprite_scale = scaled
-		sp.position = HOSTED_SPRITE_POS
-		sp.scale = scaled
-		if "_dbz_aura_back" in cih and is_instance_valid(cih._dbz_aura_back):
-			cih._dbz_aura_back.position = HOSTED_SPRITE_POS
-		if "_dbz_aura_front" in cih and is_instance_valid(cih._dbz_aura_front):
-			cih._dbz_aura_front.position = HOSTED_SPRITE_POS
-
-func _refresh_top_stat_bar() -> void:
-	if not is_instance_valid(_left_stats) or not is_instance_valid(_right_stats):
-		return
-	build_stat_chips(cat, _left_stats, _right_stats, UIStyle.get_font(), true)
+	layout_hosted_cat_with_side_pills(cih, SHOP_HOSTED_LAYOUT)
 
 func _apply_card_style() -> void:
 	_ensure_chalkboard_chrome()
@@ -855,6 +839,7 @@ func _ready():
 	_apply_card_style()
 	if $CatInHouse != null:
 		$CatInHouse.cat = cat
+		$CatInHouse.show_name = false
 		$CatInHouse.refresh_display()
 	refresh_display()
 
@@ -870,7 +855,6 @@ func refresh_display() -> void:
 		return
 	_apply_card_style()
 	_sync_hosted_cat_visuals()
-	_refresh_top_stat_bar()
 	# Keep hidden legacy stock labels updated for compatibility
 	if cat.star:
 		$BuyButton/CatRemaining.text = str(num_owned)

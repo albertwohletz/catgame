@@ -2161,11 +2161,11 @@ func _setup_how_to_play_modal() -> void:
 	var c2 := _make_htp_rule_card(
 		grid, "3 ♫ Noise", UIStyle.NOISE_PILL_BG, UIStyle.NOISE_NEG_BORDER, Color.WHITE,
 		"Don't Bust!",
-		"Hitting [b][color=%s]3 ♫ Noise[/color][/b] wakes the top cat, and overflowing your tower slots collapses it. Either way you earn [b][color=%s]0 Pop & $0[/color][/b] for the day! Green [b][color=%s]Quiet[/color][/b] cats cancel 1 ♫ Noise." % [UIStyle.NOISE_HEX, UIStyle.NOISE_HEX, UIStyle.CASH_HEX_ON_CREAM]
+		"Hitting [b][color=%s]3 ♫ Noise[/color][/b] wakes the top cat, and overflowing your tower slots collapses it. On a bust, pick [b][color=%s]any 1 cat[/color][/b] on the tower to still score (passive synergies count!). Green [b][color=%s]Quiet[/color][/b] cats cancel 1 ♫ Noise." % [UIStyle.NOISE_HEX, UIStyle.POP_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM]
 	)
 	for _pip in range(3):
 		c2.add_child(_make_rule_chip("♫", UIStyle.NOISE_PILL_BG, UIStyle.NOISE_NEG_BORDER, Color.WHITE))
-	c2.add_child(_make_rule_chip("= Bust (0 Pop, $0)", UIStyle.NOISE_NEG_BG, UIStyle.NOISE_NEG_BORDER, UIStyle.NOISE_NEG_INK))
+	c2.add_child(_make_rule_chip("= Bust (Score 1 Cat)", UIStyle.NOISE_NEG_BG, UIStyle.NOISE_NEG_BORDER, UIStyle.NOISE_NEG_INK))
 	c2.add_child(_make_rule_chip("-1 ♫ Quiet", UIStyle.CASH_PILL_BG, UIStyle.CASH_PILL_BORDER, UIStyle.CASH_PILL_INK))
 
 	var c3 := _make_htp_rule_card(

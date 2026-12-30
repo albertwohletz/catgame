@@ -29,6 +29,7 @@ func get_tests() -> Array[String]:
 		"test_simulator_barista_waits_while_safe_to_draw",
 		"test_simulator_teleport_ev_synergies_and_keeps_good_board",
 		"test_simulator_chained_extra_cats_overflow_tower",
+		"test_simulator_bust_salvage_pick_one_any",
 	]
 
 func test_strategy_alias_resolution_and_buy_plan_parsing() -> void:
@@ -804,3 +805,37 @@ func test_simulator_chained_extra_cats_overflow_tower() -> void:
 	assert_true(ds["house_full"], "Simulator chained King -> Alien overflow must set house_full")
 	assert_true(ds["lost_overflow"], "Simulator chained King -> Alien overflow must set lost_overflow")
 	assert_true(ds["day_over"], "Simulator chained King -> Alien overflow must end the day")
+
+func test_simulator_bust_salvage_pick_one_any() -> void:
+	var sim = GameSimulatorScript.new()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 404
+
+	# 1. At 3 Noise with DJ Cat (+$6), CatJam×3 (+3 Pop), and Princess Donut (+9 Pop, -$3 Cash IOU!),
+	#    salvage picker avoids the Cash IOU on Donut and picks DJ Cat (+$6 Cash) when tower is small!
+	var dj = sim.instantiate_cat("dj_cat", rng)
+	var cj1 = sim.instantiate_cat("catjam", rng)
+	var cj2 = sim.instantiate_cat("catjam", rng)
+	var cj3 = sim.instantiate_cat("catjam", rng)
+	var donut = sim.instantiate_cat("princess_donut", rng)
+	var r1 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r2 = sim.instantiate_cat("troublemaker_cat", rng)
+	var r3 = sim.instantiate_cat("troublemaker_cat", rng)
+	var ds: Dictionary = {
+		"tower_size": 8,
+		"cats_inside": [cj1, cj2, cj3, dj, donut, r1, r2, r3] as Array[Cat],
+		"total_pop": 4,
+		"total_cash": 0,
+	}
+	var pick1 = sim._pick_bust_salvage_cat(ds)
+	assert_eq(pick1, dj, "Simulator bust salvage picks DJ Cat (+$6 at 3 Noise) over IOU-causing Donut and +3P CatJam")
+
+	# 2. On late tall tower with enough cash for Donut (+9P, -$3), Donut is valued cleanly vs CatJam
+	var ds2: Dictionary = {
+		"tower_size": 16,
+		"cats_inside": [cj1, cj2, cj3, donut, r1, r2, r3] as Array[Cat],
+		"total_pop": 20,
+		"total_cash": 10,
+	}
+	var pick2 = sim._pick_bust_salvage_cat(ds2)
+	assert_eq(pick2, donut, "With sufficient cash and tall tower, salvage picker takes Princess Donut (+9P, -$3)")

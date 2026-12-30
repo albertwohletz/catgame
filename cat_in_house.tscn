@@ -322,29 +322,31 @@ tooltip_delay = 0.35
 
 [node name="ScorePopLabel" type="Label" parent="."]
 visible = false
-z_index = 999
+z_index = 33
 layout_mode = 0
-offset_left = 112.0
-offset_top = -17.0
-offset_right = 169.0
-offset_bottom = 52.0
+offset_left = 10.0
+offset_top = -34.0
+offset_right = 170.0
+offset_bottom = 22.0
 theme_override_colors/font_color = Color(0.717647, 0.639216, 0.176471, 1)
-theme_override_font_sizes/font_size = 50
+theme_override_font_sizes/font_size = 42
 text = "+2"
-horizontal_alignment = 2
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="ScoreCashLabel" type="Label" parent="."]
 visible = false
-z_index = 999
+z_index = 33
 layout_mode = 0
-offset_left = 112.0
-offset_top = -17.0
-offset_right = 169.0
-offset_bottom = 52.0
+offset_left = 10.0
+offset_top = -34.0
+offset_right = 170.0
+offset_bottom = 22.0
 theme_override_colors/font_color = Color(0.0235294, 0.490196, 0.12549, 1)
-theme_override_font_sizes/font_size = 50
-text = "+2"
-horizontal_alignment = 2
+theme_override_font_sizes/font_size = 42
+text = "+$2"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="CPUParticles2D" type="CPUParticles2D" parent="."]
 position = Vector2(104, 71)
@@ -380,9 +382,9 @@ scale = Vector2(0.038, 0.038)
 texture = ExtResource("7_5y870")
 
 [node name="StarIcon" type="Sprite2D" parent="."]
-z_index = 999
-position = Vector2(158, 28)
-scale = Vector2(0.105, 0.105)
+z_index = 31
+position = Vector2(156, 26)
+scale = Vector2(0.75, 0.75)
 texture = ExtResource("8_u1vw3")
 
 [node name="NoiseIcon2" type="Sprite2D" parent="."]
