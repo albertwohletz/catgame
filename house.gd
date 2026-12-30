@@ -1361,7 +1361,6 @@ func _enter_bust_salvage_mode() -> void:
 
 func _play_noise_scatter_animation(rescued_sprite: Node, duration: float) -> void:
 	var dur := maxf(0.02, duration)
-	var center_x := 560.0
 	var scatter_idx := 0
 	for sp in cat_sprites:
 		if not is_instance_valid(sp):
@@ -1369,22 +1368,27 @@ func _play_noise_scatter_animation(rescued_sprite: Node, duration: float) -> voi
 		if sp == rescued_sprite:
 			var base_y: float = sp.position.y
 			var hop_tw := create_tween()
-			hop_tw.tween_property(sp, "position:y", base_y - 22.0, dur * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			hop_tw.tween_property(sp, "position:y", base_y, dur * 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			hop_tw.tween_property(sp, "position:y", base_y - 22.0, dur * 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			hop_tw.tween_property(sp, "position:y", base_y, dur * 0.40).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 			continue
-		var gx: float = sp.get_sprite_center_global().x if sp.has_method("get_sprite_center_global") else center_x
-		var dir: float = -1.0 if (gx < center_x or (is_equal_approx(gx, center_x) and scatter_idx % 2 == 0)) else 1.0
-		var dx: float = dir * (440.0 + float((scatter_idx * 73) % 200))
-		var hop_up: float = -80.0 - float((scatter_idx * 29) % 55)
-		var drop_y: float = 150.0 + float((scatter_idx * 41) % 90)
+		# Send cats in the left columns leaping across the room toward the door so the flee is super visible
+		var gx: float = sp.get_sprite_center_global().x if sp.has_method("get_sprite_center_global") else 220.0
+		var dir: float = 1.0 if (gx < 520.0 or scatter_idx % 3 != 0) else -1.0
+		var stagger: float = minf(dur * 0.24, float(scatter_idx) * minf(0.04, dur * 0.06))
+		var move_dur: float = maxf(0.02, dur - stagger)
+		var dx: float = dir * (480.0 + float((scatter_idx * 97) % 260))
+		var hop_up: float = -90.0 - float((scatter_idx * 31) % 60)
+		var drop_y: float = 140.0 + float((scatter_idx * 43) % 100)
 		var start_pos: Vector2 = sp.position
 		var tw := create_tween().set_parallel(true)
-		tw.tween_property(sp, "position:x", start_pos.x + dx, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(sp, "position:x", start_pos.x + dx, move_dur).set_delay(stagger).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		var y_tw := create_tween()
-		y_tw.tween_property(sp, "position:y", start_pos.y + hop_up, dur * 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		y_tw.tween_property(sp, "position:y", start_pos.y + drop_y, dur * 0.68).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(sp, "rotation_degrees", dir * (24.0 + float((scatter_idx * 17) % 22)), dur)
-		tw.tween_property(sp, "modulate:a", 0.0, dur * 0.85).set_delay(dur * 0.15)
+		if stagger > 0.0:
+			y_tw.tween_interval(stagger)
+		y_tw.tween_property(sp, "position:y", start_pos.y + hop_up, move_dur * 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		y_tw.tween_property(sp, "position:y", start_pos.y + drop_y, move_dur * 0.68).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(sp, "rotation_degrees", dir * (26.0 + float((scatter_idx * 17) % 24)), move_dur).set_delay(stagger)
+		tw.tween_property(sp, "modulate:a", 0.0, move_dur * 0.72).set_delay(stagger + move_dur * 0.28)
 		scatter_idx += 1
 
 func _resolve_bust_salvage_pick(chosen_cat: Cat, chosen_sprite: Node) -> void:
@@ -1421,6 +1425,12 @@ func _resolve_bust_salvage_pick(chosen_cat: Cat, chosen_sprite: Node) -> void:
 	$UI.set_busted(true)
 
 	var score_dur: float = minf(score_animation_delay, 0.85)
+	var aftermath_dur: float = maxf(0.02, minf(0.95, score_animation_delay * 0.78))
+	var scatter_start_ms: int = Time.get_ticks_msec()
+	# On a Noise Bust, flee the other cats off the tower right as the rescued cat scores!
+	if _bust_is_noise:
+		_play_noise_scatter_animation(chosen_sprite, aftermath_dur)
+
 	if spop != 0 or scash != 0:
 		await _play_score_cat_animations(chosen_sprite, chosen_cat, spop, scash, score_dur)
 		if not is_inside_tree():
@@ -1430,10 +1440,11 @@ func _resolve_bust_salvage_pick(chosen_cat: Cat, chosen_sprite: Node) -> void:
 		if not is_inside_tree():
 			return
 
-	var aftermath_dur: float = maxf(0.02, minf(0.85, score_animation_delay * 0.72))
 	if _bust_is_noise:
-		_play_noise_scatter_animation(chosen_sprite, aftermath_dur)
-		await get_tree().create_timer(aftermath_dur).timeout
+		var elapsed_s: float = float(Time.get_ticks_msec() - scatter_start_ms) / 1000.0
+		var rem_s: float = aftermath_dur - elapsed_s
+		if rem_s > 0.01:
+			await get_tree().create_timer(rem_s).timeout
 	else:
 		if is_instance_valid(_crash_sound_player):
 			_crash_sound_player.play()

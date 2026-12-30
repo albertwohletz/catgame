@@ -22,6 +22,7 @@ var _active_sort: String = "default"
 var _search_query: String = ""
 var _filter_buttons: Dictionary = {}
 var _sort_buttons: Dictionary = {}
+var _sort_label: Label = null
 var _search_edit: LineEdit = null
 var _close_btn: Button = null
 var _fetch_icon_badge: PanelContainer = null
@@ -71,14 +72,31 @@ func _apply_theme() -> void:
 	f_ic.modulate = Color.WHITE
 	_fetch_icon_badge.add_child(f_ic)
 
-	# Sort pills in HeaderPanel right side
+	# Sort label + pills in HeaderPanel right side
+	$HeaderPanel/SubtitleLabel.offset_right = 1404.0
 	var sort_box := HBoxContainer.new()
 	sort_box.name = "SortBar"
-	sort_box.position = Vector2(1438, 19)
-	sort_box.size = Vector2(338, 40)
+	sort_box.position = Vector2(1412, 19)
+	sort_box.size = Vector2(364, 40)
 	sort_box.alignment = BoxContainer.ALIGNMENT_END
 	sort_box.add_theme_constant_override("separation", 6)
 	$HeaderPanel.add_child(sort_box)
+
+	_sort_label = Label.new()
+	_sort_label.name = "SortLabel"
+	_sort_label.text = "Sort:"
+	_sort_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_sort_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_sort_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_sort_label.add_theme_font_size_override("font_size", 16)
+	if font:
+		_sort_label.add_theme_font_override("font", font)
+	sort_box.add_child(_sort_label)
+
+	var sort_label_gap := Control.new()
+	sort_label_gap.custom_minimum_size = Vector2(2, 0)
+	sort_label_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sort_box.add_child(sort_label_gap)
 
 	var sort_specs := [
 		{"key": "default", "label": "Default"},
@@ -449,6 +467,8 @@ func _apply_mode_chrome(total_count: int) -> void:
 		$HeaderPanel/TitleLabel.add_theme_color_override("font_color", Color("#0E5A6D"))
 		$HeaderPanel/SubtitleLabel.text = "Click any card to invite it in · Click i to inspect safely"
 		$HeaderPanel/SubtitleLabel.add_theme_color_override("font_color", Color("#155E75"))
+		if is_instance_valid(_sort_label):
+			_sort_label.add_theme_color_override("font_color", Color("#155E75"))
 		$Exit.text = "Cancel Fetch"
 		UIStyle.style_button($Exit, "coral", 34, 20)
 	else:
@@ -458,10 +478,16 @@ func _apply_mode_chrome(total_count: int) -> void:
 		$HeaderPanel/TitleLabel.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 		$HeaderPanel/SubtitleLabel.text = "Click outside or Esc to close · Hover or tap any cat for abilities"
 		$HeaderPanel/SubtitleLabel.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+		if is_instance_valid(_sort_label):
+			_sort_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 		$Exit.text = "← Back"
 		UIStyle.style_button($Exit, "cream", 36, 20)
 
 func draw_cats(cats: Array[Cat], pick_cat: bool, title_override: String = "") -> void:
+	# Raise ViewDeck to the end of its parent's child list so earlier Shop/House Controls never intercept clicks
+	var p := get_parent()
+	if p != null:
+		p.move_child(self, p.get_child_count() - 1)
 	_is_pick_mode = pick_cat
 	_last_cats = cats.duplicate()
 	_last_title_override = title_override
@@ -740,6 +766,7 @@ func _clear_entries() -> void:
 	var grid = get_node_or_null("DeckCard/DeckScroll/DeckMargin/DeckGrid")
 	if grid != null:
 		for child in grid.get_children():
+			grid.remove_child(child)
 			child.queue_free()
 	for sprite in sprites:
 		if is_instance_valid(sprite):

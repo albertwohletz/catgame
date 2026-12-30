@@ -742,6 +742,10 @@ func open_shop_preview(
 	earned_cash: int,
 	busted: bool = false
 ) -> void:
+	# Raise ViewShop to the end of its parent's child list so background House Controls never intercept clicks
+	var p := get_parent()
+	if p != null:
+		p.move_child(self, p.get_child_count() - 1)
 	_clear_entries()
 	_active_filter = "all"
 	_search_query = ""
@@ -808,6 +812,7 @@ func _clear_entries() -> void:
 	var grid = get_node_or_null("ShopCard/ShopScroll/ShopMargin/ShopGrid")
 	if grid != null:
 		for child in grid.get_children():
+			grid.remove_child(child)
 			child.queue_free()
 
 func clean_up() -> void:

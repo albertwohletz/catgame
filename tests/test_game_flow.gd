@@ -1993,10 +1993,10 @@ func test_versioning_system_and_top_right_overlay() -> void:
 	assert_eq(file_ver, proj_ver, "VERSION file must match application/config/version in project.godot")
 
 	var pill: PanelContainer = vo.version_pill
-	assert_not_null(pill, "VersionOverlay creates translucent bottom-left VersionPill")
+	assert_not_null(pill, "VersionOverlay creates translucent bottom-right VersionPill")
 	assert_eq(pill.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Version pill must never block clicks")
-	assert_eq(pill.anchor_left, 0.0, "Version pill anchors bottom-left")
-	assert_eq(pill.anchor_right, 0.0)
+	assert_eq(pill.anchor_left, 1.0, "Version pill anchors bottom-right")
+	assert_eq(pill.anchor_right, 1.0)
 	assert_eq(pill.anchor_top, 1.0)
 	assert_eq(pill.anchor_bottom, 1.0)
 	var lbl: Label = vo.version_label

@@ -337,15 +337,12 @@ pitch_scale = 3.0
 [node name="UpgradeSound2" type="AudioStreamPlayer2D" parent="."]
 stream = ExtResource("21_k3iel")
 
-[node name="ViewDeck" parent="." instance=ExtResource("20_il0eq")]
-visible = false
-z_index = 1000
-
 [node name="ColorRect3" type="ColorRect" parent="."]
 offset_left = 264.0
 offset_top = 32.0
 offset_right = 1024.0
 offset_bottom = 144.0
+mouse_filter = 2
 color = Color(0.584314, 0.803922, 1, 0)
 
 [node name="ShopHeaderLabel" type="Label" parent="ColorRect3"]
@@ -366,6 +363,7 @@ offset_left = 1500.0
 offset_top = 48.0
 offset_right = 1892.0
 offset_bottom = 178.0
+mouse_filter = 2
 
 [node name="TailFill" type="Polygon2D" parent="ColorRect4"]
 color = Color(1, 0.968627, 0.909804, 1)
@@ -383,6 +381,7 @@ offset_left = 14.0
 offset_top = 12.0
 offset_right = 378.0
 offset_bottom = 118.0
+mouse_filter = 2
 theme_override_font_sizes/normal_font_size = 30
 bbcode_enabled = true
 text = "[center][color=#2E1D12]Buy more cats with
@@ -390,6 +389,10 @@ text = "[center][color=#2E1D12]Buy more cats with
 horizontal_alignment = 1
 vertical_alignment = 1
 metadata/_edit_lock_ = true
+
+[node name="ViewDeck" parent="." instance=ExtResource("20_il0eq")]
+visible = false
+z_index = 1000
 
 [connection signal="pressed" from="EndDay" to="." method="_on_end_day_pressed"]
 [connection signal="pressed" from="ViewDeckBtn" to="." method="_on_view_deck_btn_pressed"]

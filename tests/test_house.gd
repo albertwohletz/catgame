@@ -2718,6 +2718,8 @@ func test_bust_salvage_pick_one_any_scoring_overflow_and_final_day() -> void:
 	assert_contains(h1.get_node("TroublePanel/TroubleCard/BustSubtitle").text, "+$6 Cash", "Hovering DJ Cat previews +$6 Cash at 3 Noise")
 	assert_contains(h1.get_node("UI/Cash").text, "+$6", "Hovering DJ Cat previews +$6 Cash in right-rail HUD")
 
+	var cj_start_x: float = cj_sp.position.x
+	var dj_start_x: float = dj_sp.position.x
 	var ended1 := []
 	h1.scene_ended.connect(func(lost): ended1.append(lost))
 	h1._on_click_cat(dj, dj_sp)
@@ -2726,7 +2728,9 @@ func test_bust_salvage_pick_one_any_scoring_overflow_and_final_day() -> void:
 	assert_eq(h1.scored_cash, 6, "Picking DJ Cat at 3 Noise scores +$6 Cash")
 	assert_eq(h1.total_cash, 10, "Rescued Cash added to banked total_cash")
 	assert_eq(h1.scored_pop, 0)
-	assert_eq(ended1, [true], "Noise bust auto-advances after score + scatter beat")
+	assert_true(absf(cj_sp.position.x - cj_start_x) > 100.0, "Other cats flee off the tower while rescued cat scores")
+	assert_true(absf(dj_sp.position.x - dj_start_x) < 1.0, "Rescued cat stays on its perch while others flee")
+	assert_eq(ended1, [true], "Noise bust auto-advances after concurrent score + flee animation")
 	await free_node(h1)
 
 	# 2. Active / Enter abilities (Love Cat, King Cat, Alien Cat) do NOT fire on bust salvage

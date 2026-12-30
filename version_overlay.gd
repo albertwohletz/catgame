@@ -2,7 +2,7 @@ extends CanvasLayer
 
 const UIStyle = preload("res://ui_style.gd")
 
-const DEFAULT_VERSION := "0.8.13.0"
+const DEFAULT_VERSION := "0.8.15.0"
 
 var version_pill: PanelContainer = null
 var version_label: Label = null
@@ -29,15 +29,15 @@ func _ready() -> void:
 	version_pill = PanelContainer.new()
 	version_pill.name = "VersionPill"
 	version_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	version_pill.anchor_left = 0.0
+	version_pill.anchor_left = 1.0
 	version_pill.anchor_top = 1.0
-	version_pill.anchor_right = 0.0
+	version_pill.anchor_right = 1.0
 	version_pill.anchor_bottom = 1.0
-	version_pill.grow_horizontal = Control.GROW_DIRECTION_END
+	version_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	version_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	version_pill.offset_left = 12.0
+	version_pill.offset_left = -112.0
 	version_pill.offset_top = -34.0
-	version_pill.offset_right = 112.0
+	version_pill.offset_right = -12.0
 	version_pill.offset_bottom = -8.0
 
 	# Translucent warm cocoa pill: #FFFDF9 on rgba(44, 26, 16, 0.84) >= 9.07:1 AAA on any background

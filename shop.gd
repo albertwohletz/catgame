@@ -386,6 +386,12 @@ func _apply_shop_theme() -> void:
 	upg_btn.button_down.connect(_on_upgrade_card_button_down)
 	upg_btn.button_up.connect(_on_upgrade_card_button_up)
 
+	# Keep ViewDeck (and Settings) after all Shop controls in scene-tree order so GUI hit-testing never leaks behind overlays
+	if has_node("ViewDeck"):
+		move_child($ViewDeck, get_child_count() - 1)
+	if is_instance_valid(_settings_panel):
+		move_child(_settings_panel, get_child_count() - 1)
+
 func _on_upgrade_card_button_down() -> void:
 	_upgrade_pressed = true
 	_refresh_upgrade_card_visuals()
@@ -775,6 +781,8 @@ func _on_settings_button_pressed() -> void:
 	_sync_audio_controls()
 	if is_instance_valid(_settings_panel):
 		_settings_panel.visible = not _settings_panel.visible
+		if _settings_panel.visible:
+			move_child(_settings_panel, get_child_count() - 1)
 
 func _on_exit_settings_pressed() -> void:
 	_reset_run_control_confirmations()
@@ -835,6 +843,7 @@ func _on_upgrade_tree_button_pressed() -> void:
 func _on_view_deck_btn_pressed() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	_on_exit_settings_pressed()
+	move_child($ViewDeck, get_child_count() - 1)
 	$ViewDeck.visible = true
 	$ViewDeck.draw_cats(current_cats, false, "Your Deck (%d)" % current_cats.size())
 

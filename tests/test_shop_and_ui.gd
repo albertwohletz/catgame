@@ -36,6 +36,7 @@ func get_tests() -> Array[String]:
 		"test_mobile_web_only_larger_house_and_shop_buttons",
 		"test_house_view_shop_preview_modal_and_thresholds",
 		"test_p0_ui_audit_regressions",
+		"test_shop_view_deck_sort_filter_search_and_hit_testing",
 	]
 
 func _spawn_shop(available: Array[Cat], owned: Array[Cat], pop: int, cash: int, tower_size: int = 5, day: int = 1) -> Node2D:
@@ -1278,3 +1279,137 @@ func test_p0_ui_audit_regressions() -> void:
 	assert_true(live_sch.alive and live_sch.trouble == 0, "ViewDeck Schrödinger preview toggle must not mutate live deck cat")
 	vd.clean_up()
 	await free_node(vd)
+
+func _find_topmost_gui_control_at(node: Node, pt: Vector2) -> Control:
+	if node is CanvasItem and not node.visible:
+		return null
+	for i in range(node.get_child_count() - 1, -1, -1):
+		var hit := _find_topmost_gui_control_at(node.get_child(i), pt)
+		if hit != null:
+			return hit
+	if node is Control and node.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		if node.get_global_rect().has_point(pt):
+			return node
+	return null
+
+func _get_deck_grid_cat_names(vd: Node) -> Array[String]:
+	var names: Array[String] = []
+	var grid: GridContainer = vd.get_node("DeckCard/DeckScroll/DeckMargin/DeckGrid")
+	for slot in grid.get_children():
+		var name_lbl: Label = slot.get_node_or_null("DeckNameLabel")
+		if name_lbl != null:
+			names.append(name_lbl.text)
+	return names
+
+func test_shop_view_deck_sort_filter_search_and_hit_testing() -> void:
+	var avail: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("party_cat")]
+	var owned: Array[Cat] = [
+		load_cat_copy("party_cat"),       # Star, 0 Pop, $0
+		load_cat_copy("fisher_cat"),      # Active, 0 Pop, $0
+		load_cat_copy("chef_cat"),        # +4 Pop, -$1 Cash
+		load_cat_copy("fortune_cat"),     # 0 Pop, +$3 Cash
+		load_cat_copy("troublemaker_cat"),# +2 Pop, $0 Cash
+		load_cat_copy("chill_cat"),       # +1 Pop, $0 Cash
+	]
+	var shop = _spawn_shop(avail, owned, 20, 10, 5, 2)
+	await wait_frames(2)
+
+	# Open ViewDeck exactly the way a player does from Shop
+	shop.get_node("ViewDeckBtn").emit_signal("pressed")
+	await wait_frames(2)
+
+	var vd = shop.get_node("ViewDeck")
+	assert_true(vd.visible, "ViewDeck opens from Shop ViewDeckBtn")
+
+	# Verify no visible Control in Shop sits after ViewDeck to steal GUI clicks
+	var vd_idx: int = vd.get_index()
+	for i in range(vd_idx + 1, shop.get_child_count()):
+		var sib = shop.get_child(i)
+		if sib is Control and sib.visible:
+			assert_eq(sib.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Visible sibling '%s' after Shop/ViewDeck must not intercept mouse clicks" % sib.name)
+
+	# Exact Godot scene-tree GUI hit-test check on Sort pills, Close X, Filter chips, SearchInput, and Back button
+	var sort_default: Button = vd.get_node("HeaderPanel/SortBar/Sort_default")
+	var sort_pop: Button = vd.get_node("HeaderPanel/SortBar/Sort_pop")
+	var sort_cash: Button = vd.get_node("HeaderPanel/SortBar/Sort_cash")
+	var close_btn: Button = vd._close_btn
+	var filter_all: Button = vd.get_node("DeckCard/FilterBar/Filter_all")
+	var filter_star: Button = vd.get_node("DeckCard/FilterBar/Filter_star")
+	var search_edit: LineEdit = vd.get_node("DeckCard/SearchInput")
+	var exit_btn: Button = vd.get_node("Exit")
+
+	assert_eq(vd.get_node("HeaderPanel/SortBar/SortLabel").text, "Sort:", "ViewDeck header displays Sort: label")
+	assert_eq(_find_topmost_gui_control_at(shop, sort_default.get_global_rect().get_center()), sort_default, "Sort_default must be topmost hit-test target in Shop ViewDeck")
+	assert_eq(_find_topmost_gui_control_at(shop, sort_pop.get_global_rect().get_center()), sort_pop, "Sort_pop must be topmost hit-test target in Shop ViewDeck")
+	assert_eq(_find_topmost_gui_control_at(shop, sort_cash.get_global_rect().get_center()), sort_cash, "Sort_cash must be topmost hit-test target in Shop ViewDeck")
+	assert_eq(_find_topmost_gui_control_at(shop, close_btn.get_global_rect().get_center()), close_btn, "Close X button must be topmost hit-test target in Shop ViewDeck")
+	assert_eq(_find_topmost_gui_control_at(shop, filter_star.get_global_rect().get_center()), filter_star, "Filter_star must be topmost hit-test target in Shop ViewDeck")
+	assert_eq(_find_topmost_gui_control_at(shop, search_edit.get_global_rect().get_center()), search_edit, "SearchInput must be topmost hit-test target in Shop ViewDeck")
+	assert_eq(_find_topmost_gui_control_at(shop, exit_btn.get_global_rect().get_center()), exit_btn, "Back button center must not be occluded by Shop controls")
+	var exit_right_pt := Vector2(exit_btn.get_global_rect().end.x - 24.0, exit_btn.get_global_rect().get_center().y)
+	assert_eq(_find_topmost_gui_control_at(shop, exit_right_pt), exit_btn, "Back button right edge must not be occluded by Shop SettingsButton")
+
+	# Verify Default -> Pop -> Cash -> Default sorting actually reorders rendered DeckGrid cards
+	var default_order := _get_deck_grid_cat_names(vd)
+	assert_eq(default_order.size(), 6, "All 6 distinct deck cats render in Shop ViewDeck")
+	assert_eq(default_order[0], "Party Cat", "Default sort places Star Cat first")
+	assert_eq(default_order[1], "Fisher Cat", "Default sort places Active Cat second")
+
+	sort_pop.emit_signal("pressed")
+	await wait_frames(1)
+	var pop_order := _get_deck_grid_cat_names(vd)
+	assert_eq(pop_order.size(), 6)
+	assert_eq(pop_order[0], "Chef Cat", "Pop sort places +4 Pop Chef Cat first")
+	assert_eq(pop_order[1], "Roomba Cat", "Pop sort places +2 Pop Roomba Cat second")
+	assert_eq(pop_order[2], "Chill Cat", "Pop sort places +1 Pop Chill Cat third")
+
+	sort_cash.emit_signal("pressed")
+	await wait_frames(1)
+	var cash_order := _get_deck_grid_cat_names(vd)
+	assert_eq(cash_order.size(), 6)
+	assert_eq(cash_order[0], "Fortune Cat", "Cash sort places +$3 Fortune Cat first")
+	assert_eq(cash_order[5], "Chef Cat", "Cash sort places -$1 Chef Cat last")
+
+	sort_default.emit_signal("pressed")
+	await wait_frames(1)
+	assert_eq(_get_deck_grid_cat_names(vd), default_order, "Clicking Default restores original Default sort order")
+
+	# Verify Filter chips and Search work from Shop ViewDeck
+	filter_star.emit_signal("pressed")
+	await wait_frames(1)
+	assert_eq(_get_deck_grid_cat_names(vd), ["Party Cat"], "Star filter narrows grid to Star cats")
+	filter_all.emit_signal("pressed")
+	await wait_frames(1)
+	assert_eq(_get_deck_grid_cat_names(vd).size(), 6, "All filter restores full grid")
+
+	search_edit.text = "fortune"
+	search_edit.emit_signal("text_changed", "fortune")
+	await wait_frames(1)
+	assert_eq(_get_deck_grid_cat_names(vd), ["Fortune Cat"], "Search filters rendered deck grid")
+
+	await free_node(shop)
+
+	# Bonus check: ViewDeck and ViewShop opened from House must not be occluded by House bottom-right controls (e.g. SpeedToggleButton)
+	var HouseScene = preload("res://house.tscn")
+	var house = HouseScene.instantiate()
+	house.cat_resources = owned.duplicate()
+	house.available_shop_cats = avail.duplicate()
+	house.cat_tower_size = 5
+	tree.root.add_child(house)
+	await wait_frames(2)
+
+	house.get_node("ViewDeckButton").emit_signal("pressed")
+	await wait_frames(2)
+	var h_vd = house.get_node("ViewDeck")
+	var h_exit: Button = h_vd.get_node("Exit")
+	var h_exit_speed_pt := Vector2(1776.0, 996.0)
+	assert_eq(_find_topmost_gui_control_at(house, h_exit_speed_pt), h_exit, "House ViewDeck Back button must not be occluded by SpeedToggleButton")
+	h_vd._on_exit_pressed()
+	await wait_frames(1)
+
+	house.get_node("ViewShopButton").emit_signal("pressed")
+	await wait_frames(2)
+	var h_vs = house.get_node("ViewShop")
+	var h_vs_exit: Button = h_vs.get_node("Exit")
+	assert_eq(_find_topmost_gui_control_at(house, h_exit_speed_pt), h_vs_exit, "House ViewShop Back button must not be occluded by SpeedToggleButton")
+	await free_node(house)
