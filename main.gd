@@ -109,16 +109,31 @@ func restart_current_run() -> void:
 		bc.begin_run(_current_scenario, _current_scenario_code, _available_shop_cat_names, false)
 	load_house()
 
-func return_to_scenarios() -> void:
+func _finalize_exit_to_scenarios() -> void:
+	if _active_run_finished:
+		return
 	var bc = _get_backend()
-	if not _active_run_finished:
+	var scen_id: int = run_stats.scenario if run_stats != null else _current_scenario
+	var counts_as_loss: bool = day >= GameConstants.MIN_LOSS_ON_EXIT_DAY
+	if counts_as_loss:
+		SaveManager.update_after_game(scen_id, false, 0)
+		if _current_is_random and SaveManager.has_method("update_random_after_game"):
+			SaveManager.update_random_after_game(false, 0)
+		if bc != null:
+			bc.log_action(day, "run", "run_control", {"control": "exit_to_scenarios"})
+			bc.finish_run("lost", _build_finish_summary(0))
+	else:
 		if _current_is_random and SaveManager.has_method("update_random_after_game"):
 			SaveManager.update_random_after_game(false, 0, true)
 		if bc != null:
 			bc.log_action(day, "run", "run_control", {"control": "exit_to_scenarios"})
 			bc.finish_run("abandoned", _build_finish_summary(0))
-		_active_run_finished = true
-	get_tree().reload_current_scene()
+	_active_run_finished = true
+
+func return_to_scenarios() -> void:
+	_finalize_exit_to_scenarios()
+	if get_tree() != null and get_tree().current_scene != null:
+		get_tree().reload_current_scene()
 
  
 func load_house():
@@ -231,6 +246,7 @@ func win_game():
 	SaveManager.record_won_cats(cats)
 	SaveManager.record_earned_badges(earned_badges)
 
+	_active_run_finished = true
 	var bc = _get_backend()
 	if bc != null:
 		bc.record_day_house(day, {
@@ -250,7 +266,6 @@ func win_game():
 			"iou_penalty": 0,
 			"duration_ms": max(0, Time.get_ticks_msec() - _day_start_ms),
 		})
-		_active_run_finished = true
 		bc.finish_run("won", _build_finish_summary(win_stars, earned_badges, true))
 
 	$WinGame.set_stats(run_stats)
@@ -346,9 +361,9 @@ func _on_house_switch_scene(lost: bool):
 		run_stats.cats = cats
 		run_stats.cat_tower_size = tree_size
 		run_stats.time_seconds = int(Time.get_unix_time_from_system() - start_time)
+		_active_run_finished = true
 		var loss_badges: Array[String] = run_stats.get_all_earned_badge_ids(false)
 		if bc != null:
-			_active_run_finished = true
 			bc.finish_run("lost", _build_finish_summary(0, loss_badges))
 		$GameOver.set_stats(run_stats)
 		SaveManager.update_after_game(run_stats.scenario, false, 0)

@@ -617,6 +617,11 @@ func _reset_run_control_confirmations() -> void:
 		_restart_btn.text = "Restart Run"
 	if is_instance_valid(_exit_scenarios_btn):
 		_exit_scenarios_btn.text = "Back to Scenarios"
+		_exit_scenarios_btn.tooltip_text = (
+			"Return to Scenario List (counts as a loss on Day %d+)" % GameConstants.MIN_LOSS_ON_EXIT_DAY
+			if day >= GameConstants.MIN_LOSS_ON_EXIT_DAY
+			else "Return to Scenario List (no loss on Day 1)"
+		)
 
 func _setup_settings_controls() -> void:
 	_settings_panel = Panel.new()
@@ -753,7 +758,7 @@ func _setup_settings_controls() -> void:
 		if not _exit_armed:
 			_exit_armed = true
 			_restart_armed = false
-			_exit_scenarios_btn.text = "Confirm Exit?"
+			_exit_scenarios_btn.text = "Confirm (Loss)?" if day >= GameConstants.MIN_LOSS_ON_EXIT_DAY else "Confirm Exit?"
 			if is_instance_valid(_restart_btn):
 				_restart_btn.text = "Restart Run"
 		else:
@@ -762,6 +767,7 @@ func _setup_settings_controls() -> void:
 			emit_signal("return_to_scenarios")
 	)
 	_settings_panel.add_child(_exit_scenarios_btn)
+	_reset_run_control_confirmations()
 
 	var exit_btn = Button.new()
 	exit_btn.name = "ExitSettings"

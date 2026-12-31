@@ -336,6 +336,8 @@ func fetch_player_stats(replace_empty_names: bool = false) -> Dictionary:
 	if player_token.is_empty():
 		return {"ok": false, "data": {}, "error": "Not registered"}
 
+	while _starting_run:
+		await run_started
 	while _finishing_run:
 		await run_finished
 
@@ -484,19 +486,23 @@ func _start_run_async(scenario_id: int, scenario_code: String, shop_cats: Array[
 	)
 	_starting_run = false
 	if not res["ok"]:
+		_pending_finish.clear()
 		emit_signal("run_started", false)
 		return
 
 	active_run_id = str(res["data"].get("run_id", ""))
 	active_share_id = str(res["data"].get("share_id", ""))
 	_update_web_beacon_payload()
-	emit_signal("run_started", true)
 
 	if not _pending_finish.is_empty():
 		var fin = _pending_finish.duplicate(true)
 		_pending_finish.clear()
 		_finish_run_async(str(fin.get("status", "abandoned")), fin.get("summary", {}))
-	elif not _pending_events.is_empty() or not _pending_days.is_empty():
+		emit_signal("run_started", true)
+		return
+
+	emit_signal("run_started", true)
+	if not _pending_events.is_empty() or not _pending_days.is_empty():
 		flush_now()
 
 
@@ -862,6 +868,8 @@ func _normalize_leaderboard_streaks(data: Dictionary) -> Array:
 func fetch_preset_leaderboard_data(scenario_id: int, limit: int = 50) -> Dictionary:
 	if not is_configured():
 		return {"scores": [], "streaks": []}
+	while _starting_run:
+		await run_started
 	while _finishing_run:
 		await run_finished
 	while _syncing_profile:
@@ -889,6 +897,8 @@ func fetch_custom_leaderboard_data(scenario_code: String, limit: int = 50) -> Di
 	var trimmed = scenario_code.strip_edges()
 	if not is_configured() or trimmed.is_empty():
 		return {"scores": [], "streaks": []}
+	while _starting_run:
+		await run_started
 	while _finishing_run:
 		await run_finished
 	while _syncing_profile:

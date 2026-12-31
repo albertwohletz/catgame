@@ -2406,6 +2406,11 @@ func _reset_run_control_confirmations() -> void:
 		UIStyle.style_button(_restart_btn, "amber", 24, 14)
 	if is_instance_valid(_exit_scenarios_btn):
 		_exit_scenarios_btn.text = "Back to Scenarios"
+		_exit_scenarios_btn.tooltip_text = (
+			"Return to Scenario List (counts as a loss on Day %d+)" % GameConstants.MIN_LOSS_ON_EXIT_DAY
+			if day >= GameConstants.MIN_LOSS_ON_EXIT_DAY
+			else "Return to Scenario List (no loss on Day 1)"
+		)
 		UIStyle.style_button(_exit_scenarios_btn, "coral", 24, 14)
 
 func _setup_house_background() -> void:
@@ -2918,6 +2923,7 @@ func _setup_settings_controls() -> void:
 			UIStyle.style_button(_restart_btn, "coral", 23, 14)
 			if is_instance_valid(_exit_scenarios_btn):
 				_exit_scenarios_btn.text = "Back to Scenarios"
+				UIStyle.style_button(_exit_scenarios_btn, "coral", 24, 14)
 		else:
 			_reset_run_control_confirmations()
 			_on_exit_settings_pressed()
@@ -2936,7 +2942,8 @@ func _setup_settings_controls() -> void:
 		if not _exit_armed:
 			_exit_armed = true
 			_restart_armed = false
-			_exit_scenarios_btn.text = "! Confirm Exit?"
+			_exit_scenarios_btn.text = "! Confirm (Loss)?" if day >= GameConstants.MIN_LOSS_ON_EXIT_DAY else "! Confirm Exit?"
+			UIStyle.style_button(_exit_scenarios_btn, "coral", 23, 14)
 			if is_instance_valid(_restart_btn):
 				_restart_btn.text = "Restart Run"
 				UIStyle.style_button(_restart_btn, "amber", 24, 14)
@@ -2946,6 +2953,7 @@ func _setup_settings_controls() -> void:
 			emit_signal("return_to_scenarios")
 	)
 	settings_panel.add_child(_exit_scenarios_btn)
+	_reset_run_control_confirmations()
 
 	var exit_btn: Button = settings_panel.get_node_or_null("ExitSettings")
 	if exit_btn:

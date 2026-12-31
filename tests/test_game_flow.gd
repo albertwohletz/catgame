@@ -35,6 +35,7 @@ func get_tests() -> Array[String]:
 		"test_versioning_system_and_top_right_overlay",
 		"test_victory_first_mastery_gold_star_and_winstreak",
 		"test_victory_share_button_and_summary_serialization",
+		"test_back_to_scenarios_counts_as_loss_from_day_2_onward",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -2248,3 +2249,189 @@ func test_victory_share_button_and_summary_serialization() -> void:
 	bc.reset()
 	await free_node(main)
 	tree.root.size = prev_root_size
+
+
+func test_back_to_scenarios_counts_as_loss_from_day_2_onward() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+
+	# Seed a 2-win fast streak on Scenario 0 so we verify both loss count and streak preservation/reset
+	sm.update_after_game(0, true, 18)
+	sm.update_after_game(0, true, 17)
+	assert_eq(sm.get_stats_for_scenario(0)["wins"], 2)
+	assert_eq(sm.get_stats_for_scenario(0)["losses"], 0)
+	assert_eq(sm.get_stats_for_scenario(0)["current_streak"], 2)
+	assert_eq(sm.get_stats_for_scenario(0)["fast_streak"], 2)
+
+	# 1. Day 1 House -> Back to Scenarios does NOT count as a loss (streak preserved, backend status "abandoned")
+	var main1 = MainScene.instantiate()
+	tree.root.add_child(main1)
+	await wait_frames(2)
+	main1.get_node("StartGame").selected_scenario = 0
+	var avail1: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("fortune_cat")]
+	main1._on_start_game_start_game(avail1)
+	await wait_frames(2)
+	assert_eq(main1.day, 1)
+	assert_eq(main1.current_scene.name, "House")
+	main1.current_scene.get_node("SettingsButton").emit_signal("pressed")
+	var h1_exit_btn: Button = main1.current_scene.get_node("Settings/BackToScenariosButton")
+	assert_contains(h1_exit_btn.tooltip_text, "no loss on Day 1", "Day 1 House tooltip indicates no loss")
+	h1_exit_btn.emit_signal("pressed")
+	assert_eq(h1_exit_btn.text, "! Confirm Exit?", "Day 1 House first click arms standard exit confirm")
+	h1_exit_btn.emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(sm.get_stats_for_scenario(0)["losses"], 0, "Day 1 House exit must NOT record a loss")
+	assert_eq(sm.get_stats_for_scenario(0)["current_streak"], 2, "Day 1 House exit preserves win streak")
+	assert_eq(sm.get_stats_for_scenario(0)["fast_streak"], 2, "Day 1 House exit preserves fast streak")
+	assert_eq(bc.finished_runs.size(), 1)
+	assert_eq(bc.finished_runs[0]["status"], "abandoned", "Day 1 House exit finishes backend run as abandoned")
+	await free_node(main1)
+
+	# 2. Day 1 Shop -> Back to Scenarios still does NOT count as a loss
+	var main2 = MainScene.instantiate()
+	tree.root.add_child(main2)
+	await wait_frames(2)
+	main2.get_node("StartGame").selected_scenario = 0
+	var avail2: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("fortune_cat")]
+	main2._on_start_game_start_game(avail2)
+	await wait_frames(2)
+	main2._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_eq(main2.day, 1)
+	assert_eq(main2.current_scene.name, "Shop")
+	main2.current_scene.get_node("SettingsButton").emit_signal("pressed")
+	var s1_exit_btn: Button = main2.current_scene.get_node("Settings/BackToScenariosButton")
+	assert_contains(s1_exit_btn.tooltip_text, "no loss on Day 1", "Day 1 Shop tooltip indicates no loss")
+	s1_exit_btn.emit_signal("pressed")
+	assert_eq(s1_exit_btn.text, "Confirm Exit?", "Day 1 Shop first click arms standard exit confirm")
+	s1_exit_btn.emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(sm.get_stats_for_scenario(0)["losses"], 0, "Day 1 Shop exit must NOT record a loss")
+	assert_eq(sm.get_stats_for_scenario(0)["current_streak"], 2, "Day 1 Shop exit preserves win streak")
+	assert_eq(bc.finished_runs.size(), 2)
+	assert_eq(bc.finished_runs[1]["status"], "abandoned", "Day 1 Shop exit finishes backend run as abandoned")
+	await free_node(main2)
+
+	# 3. Day 2 House -> Back to Scenarios COUNTS AS A LOSS locally and on backend
+	var main3 = MainScene.instantiate()
+	tree.root.add_child(main3)
+	await wait_frames(2)
+	main3.get_node("StartGame").selected_scenario = 0
+	var avail3: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("fortune_cat")]
+	main3._on_start_game_start_game(avail3)
+	await wait_frames(2)
+	main3._on_house_switch_scene(false)
+	await wait_frames(2)
+	main3._on_shop_switch_scene()
+	await wait_frames(2)
+	assert_eq(main3.day, 2)
+	assert_eq(main3.current_scene.name, "House")
+	main3.current_scene.get_node("SettingsButton").emit_signal("pressed")
+	var h2_exit_btn: Button = main3.current_scene.get_node("Settings/BackToScenariosButton")
+	assert_contains(h2_exit_btn.tooltip_text, "counts as a loss", "Day 2 House tooltip warns exit counts as a loss")
+	h2_exit_btn.emit_signal("pressed")
+	assert_eq(h2_exit_btn.text, "! Confirm (Loss)?", "Day 2 House first click warns exit counts as a loss")
+	h2_exit_btn.emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(sm.get_stats_for_scenario(0)["losses"], 1, "Day 2 House exit must record a loss")
+	assert_eq(sm.get_stats_for_scenario(0)["current_streak"], 0, "Day 2 House exit resets win streak")
+	assert_eq(sm.get_stats_for_scenario(0)["fast_streak"], 0, "Day 2 House exit resets fast streak")
+	assert_eq(bc.finished_runs.size(), 3)
+	assert_eq(bc.finished_runs[2]["status"], "lost", "Day 2 House exit finishes backend run as lost")
+	assert_eq(int(bc.finished_runs[2]["summary"].get("days_played", 0)), 2)
+
+	# Repeated return_to_scenarios call must be idempotent and never double-count
+	main3.return_to_scenarios()
+	assert_eq(sm.get_stats_for_scenario(0)["losses"], 1, "Repeated return_to_scenarios must not double-count loss")
+	assert_eq(bc.finished_runs.size(), 3)
+	await free_node(main3)
+
+	# 4. Day 3 Shop -> Back to Scenarios also COUNTS AS A LOSS
+	sm.update_after_game(3, true, 19)
+	var main4 = MainScene.instantiate()
+	tree.root.add_child(main4)
+	await wait_frames(2)
+	main4.get_node("StartGame").selected_scenario = 3
+	var avail4: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("fortune_cat")]
+	main4._on_start_game_start_game(avail4)
+	await wait_frames(2)
+	main4.day = 3
+	main4._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_eq(main4.day, 3)
+	assert_eq(main4.current_scene.name, "Shop")
+	main4.current_scene.get_node("SettingsButton").emit_signal("pressed")
+	var s3_exit_btn: Button = main4.current_scene.get_node("Settings/BackToScenariosButton")
+	assert_contains(s3_exit_btn.tooltip_text, "counts as a loss", "Day 3 Shop tooltip warns exit counts as a loss")
+	s3_exit_btn.emit_signal("pressed")
+	assert_eq(s3_exit_btn.text, "Confirm (Loss)?", "Day 3 Shop first click warns exit counts as a loss")
+	s3_exit_btn.emit_signal("pressed")
+	await wait_frames(2)
+	assert_eq(sm.get_stats_for_scenario(3)["losses"], 1, "Day 3 Shop exit must record a loss")
+	assert_eq(sm.get_stats_for_scenario(3)["current_streak"], 0, "Day 3 Shop exit resets win streak")
+	assert_eq(bc.finished_runs.size(), 4)
+	assert_eq(bc.finished_runs[3]["status"], "lost", "Day 3 Shop exit finishes backend run as lost")
+	assert_eq(int(bc.finished_runs[3]["summary"].get("days_played", 0)), 3)
+	await free_node(main4)
+
+	# 5. Random Scenario: Day 1 breaks random streak only (no loss), Day 2 records scenario + random loss
+	sm.update_random_after_game(true, 18)
+	assert_eq(sm.get_random_current_streak(), 1)
+	assert_eq(int(sm.get_random_stats().get("losses", 0)), 0)
+	var main5 = MainScene.instantiate()
+	tree.root.add_child(main5)
+	await wait_frames(2)
+	main5.get_node("StartGame").selected_scenario = GameConstants.CUSTOM_SCENARIO_ID
+	main5.get_node("StartGame").selected_scenario_code = "6CFU-GB4HT"
+	main5.get_node("StartGame").selected_is_random = true
+	var avail5: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("fortune_cat")]
+	main5._on_start_game_start_game(avail5)
+	await wait_frames(2)
+	main5.return_to_scenarios()
+	assert_eq(sm.get_stats_for_scenario(GameConstants.CUSTOM_SCENARIO_ID)["losses"], 0, "Random Day 1 exit does not record scenario loss")
+	assert_eq(int(sm.get_random_stats().get("losses", 0)), 0, "Random Day 1 exit does not record random loss")
+	assert_eq(sm.get_random_current_streak(), 0, "Random Day 1 exit still resets random streak to prevent rerolling")
+	assert_eq(bc.finished_runs[4]["status"], "abandoned")
+	await free_node(main5)
+
+	sm.update_random_after_game(true, 18)
+	var main6 = MainScene.instantiate()
+	tree.root.add_child(main6)
+	await wait_frames(2)
+	main6.get_node("StartGame").selected_scenario = GameConstants.CUSTOM_SCENARIO_ID
+	main6.get_node("StartGame").selected_scenario_code = "6CFU-GB4HT"
+	main6.get_node("StartGame").selected_is_random = true
+	var avail6: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("fortune_cat")]
+	main6._on_start_game_start_game(avail6)
+	await wait_frames(2)
+	main6.day = 2
+	main6.return_to_scenarios()
+	assert_eq(sm.get_stats_for_scenario(GameConstants.CUSTOM_SCENARIO_ID)["losses"], 1, "Random Day 2 exit records custom scenario loss")
+	assert_eq(int(sm.get_random_stats().get("losses", 0)), 1, "Random Day 2 exit records random loss")
+	assert_eq(sm.get_random_current_streak(), 0, "Random Day 2 exit resets random streak")
+	assert_eq(bc.finished_runs[5]["status"], "lost")
+	await free_node(main6)
+
+	# 6. Normal Day 25 Game Over -> clicking Back to Scenarios must NOT double-count loss
+	var main7 = MainScene.instantiate()
+	tree.root.add_child(main7)
+	await wait_frames(2)
+	main7.get_node("StartGame").selected_scenario = 1
+	var avail7: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("fortune_cat")]
+	main7._on_start_game_start_game(avail7)
+	await wait_frames(2)
+	main7.day = GameConstants.MAX_DAYS
+	main7._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_eq(sm.get_stats_for_scenario(1)["losses"], 1, "Day 25 Game Over records 1 loss")
+	assert_eq(bc.finished_runs.size(), 7)
+	main7._on_game_over_new_game()
+	assert_eq(sm.get_stats_for_scenario(1)["losses"], 1, "Back to Scenarios from Game Over must NOT double-count loss")
+	assert_eq(bc.finished_runs.size(), 7)
+	await free_node(main7)
+
+	sm.reset()
+	bc.reset()
+
