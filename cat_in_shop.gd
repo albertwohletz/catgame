@@ -82,6 +82,8 @@ var _role_label: Label = null
 var _stock_badge: PanelContainer = null
 var _stock_label: Label = null
 var _stock_sub_label: Label = null
+var _owned_badge: Panel = null
+var _owned_badge_label: Label = null
 var _star_sparkles: Control = null
 var _action_row: MarginContainer = null
 var _preview_check_pill: PanelContainer = null
@@ -624,10 +626,35 @@ func _ensure_chalkboard_chrome() -> void:
 	$SoldOut/Label.add_theme_constant_override("outline_size", 4)
 	$SoldOut/Label.add_theme_font_size_override("font_size", 21)
 
-	# Ensure NameLabel & RoleBadge render cleanly above CatInHouse and below SoldOut
+	# Compact top-right corner owned count badge ("×1", "×2", ...) matching ViewDeck
+	_owned_badge = Panel.new()
+	_owned_badge.name = "OwnedCountBadge"
+	_owned_badge.z_index = 36
+	_owned_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_owned_badge.position = Vector2(182, 12)
+	_owned_badge.size = Vector2(46, 26)
+	_owned_badge.visible = false
+	_owned_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.WOOD_DARK, UIStyle.CREAM_BG, 13, 2, 2, 0, 0))
+	add_child(_owned_badge)
+
+	_owned_badge_label = Label.new()
+	_owned_badge_label.name = "OwnedCountLabel"
+	_owned_badge_label.text = "×1"
+	_owned_badge_label.size = Vector2(46, 26)
+	_owned_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_owned_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_owned_badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_owned_badge_label.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+	_owned_badge_label.add_theme_font_size_override("font_size", 15)
+	if font:
+		_owned_badge_label.add_theme_font_override("font", font)
+	_owned_badge.add_child(_owned_badge_label)
+
+	# Ensure NameLabel, RoleBadge & OwnedCountBadge render cleanly above CatInHouse and below SoldOut
 	_role_center.z_index = 35
 	move_child($NameLabel, get_child_count() - 1)
 	move_child(_role_center, get_child_count() - 1)
+	move_child(_owned_badge, get_child_count() - 1)
 	move_child($SoldOut, get_child_count() - 1)
 
 func _on_card_hover_enter() -> void:
@@ -642,7 +669,11 @@ func _sync_hosted_cat_visuals() -> void:
 	var cih = get_node_or_null("CatInHouse")
 	if cih == null:
 		return
-	layout_hosted_cat_with_side_pills(cih, SHOP_HOSTED_LAYOUT)
+	var cfg := SHOP_HOSTED_LAYOUT.duplicate()
+	if cat != null and cat.star and num_owned > 0:
+		cfg["star_pos"] = Vector2(156.0, 20.0)
+		cfg["star_scale"] = 0.50
+	layout_hosted_cat_with_side_pills(cih, cfg)
 
 func _apply_card_style() -> void:
 	_ensure_chalkboard_chrome()
@@ -721,7 +752,13 @@ func _update_visual_state() -> void:
 
 	_star_sparkles.visible = is_star and portrait_bright
 
-	# 2. Side StockBadge ("3 left" + "1 owned" when owned > 0; Star Cats: "2 / Owned")
+	# Top-right owned count pill ("×1", "×2", ...) matching ViewDeck's CountBadge
+	if is_instance_valid(_owned_badge) and is_instance_valid(_owned_badge_label):
+		_owned_badge.visible = num_owned > 0
+		if num_owned > 0:
+			_owned_badge_label.text = "×%d" % num_owned
+
+	# 2. Side StockBadge ("3 left" / Star Cats: "2 / Owned")
 	if is_sold_out:
 		_stock_badge.visible = false
 		$BuyButton.offset_right = 234.0
@@ -742,27 +779,22 @@ func _update_visual_state() -> void:
 			_stock_sub_label.add_theme_color_override("font_color", sb_sub)
 		else:
 			_stock_label.text = "%d left" % num_available
-			_stock_label.add_theme_font_size_override("font_size", 14 if num_owned > 0 else 15)
-			_stock_sub_label.text = "%d owned" % num_owned
-			_stock_sub_label.visible = num_owned > 0
+			_stock_label.add_theme_font_size_override("font_size", 15)
+			_stock_sub_label.visible = false
 			var is_last := num_available == 1
 			var sb_bg: Color
 			var sb_bd: Color
 			var sb_txt: Color
-			var sb_sub: Color
 			if is_last:
 				sb_bg = Color("#4F1B17") if is_active else Color("#361816")
 				sb_bd = Color("#E06B5E") if is_active else Color("#7D3C35")
 				sb_txt = Color("#FFD9C0") if is_active else Color("#C79990")
-				sb_sub = Color("#F5B8AA") if is_active else Color("#A8847D")
 			else:
 				sb_bg = Color("#241A14") if is_active else Color("#1D1612")
 				sb_bd = Color("#6E4B35") if is_active else Color("#46362C")
 				sb_txt = UIStyle.CREAM_BG if is_active else Color("#A69282")
-				sb_sub = Color("#D4C3B0") if is_active else Color("#8C7A6C")
 			_stock_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(sb_bg, sb_bd, 10, 2, 0, 3, 2))
 			_stock_label.add_theme_color_override("font_color", sb_txt)
-			_stock_sub_label.add_theme_color_override("font_color", sb_sub)
 
 	# 3. Footer BuyButton / Preview Price Tag / Sold Out (retaining original price!)
 	$BuyButton.tooltip_text = ""

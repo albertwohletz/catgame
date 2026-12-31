@@ -65,7 +65,12 @@ func test_shop_sorts_cats_and_initializes_stock() -> void:
 	assert_eq(shop.cats_in_shop[1].cat.name, "Chef Cat")
 	assert_eq(shop.cats_in_shop[2].cat.name, "Party Cat", "Most expensive cat should be last")
 	assert_eq(shop.cats_in_shop[1].num_available, 3, "Owning 1 Chef Cat leaves 3 available")
+	assert_false(shop.cats_in_shop[0].get_node("OwnedCountBadge").visible, "Unowned cat hides OwnedCountBadge")
+	assert_true(shop.cats_in_shop[1].get_node("OwnedCountBadge").visible, "Owned normal cat shows OwnedCountBadge")
+	assert_eq(shop.cats_in_shop[1].get_node("OwnedCountBadge/OwnedCountLabel").text, "×1")
 	assert_eq(shop.cats_in_shop[2].num_owned, 1, "Star cat shows 1 owned")
+	assert_true(shop.cats_in_shop[2].get_node("OwnedCountBadge").visible, "Owned star cat shows OwnedCountBadge")
+	assert_eq(shop.cats_in_shop[2].get_node("OwnedCountBadge/OwnedCountLabel").text, "×1")
 	assert_eq(shop.cats_in_shop[2].num_available, 999, "Star cat has unlimited stock")
 	await free_node(shop)
 
@@ -82,6 +87,8 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 
 	var item = shop.cats_in_shop[0]
 	assert_eq(item.num_available, 1)
+	assert_true(item.get_node("OwnedCountBadge").visible, "OwnedCountBadge visible when owning 3 copies")
+	assert_eq(item.get_node("OwnedCountBadge/OwnedCountLabel").text, "×3")
 	assert_null(item.get_node_or_null("TopStatBar"), "CatInShop uses native left-side stat pills instead of tiny corner TopStatBar")
 	assert_true(item.get_node("CatInHouse/PopPill").visible, "CatInShop displays big left-side PopPill")
 	assert_eq(item.get_node("CatInHouse/PopPill").size, Vector2(58, 32), "CatInShop PopPill uses full 58x32 native side-pill size")
@@ -101,6 +108,8 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 	assert_eq(shop.current_cats.size(), 4, "Purchased cat added to deck")
 	assert_ne(shop.current_cats[3], bongo, "Purchased cat should be duplicated, not shared template")
 	assert_eq(item.num_available, 0)
+	assert_true(item.get_node("OwnedCountBadge").visible, "OwnedCountBadge stays visible at ×4 when sold out")
+	assert_eq(item.get_node("OwnedCountBadge/OwnedCountLabel").text, "×4")
 	assert_true(item.get_node("SoldOut").visible, "SoldOut banner should appear at 0 remaining")
 	assert_false(item.get_node("StockBadge").visible, "StockBadge hides when sold out")
 	assert_eq(item.get_node("BuyButton").offset_right, 234.0, "Sold-out BuyButton expands across full card bottom")
@@ -134,6 +143,7 @@ func test_shop_buy_star_cat_increments_owned_counter() -> void:
 
 	assert_eq(shop.popularity, 25, "Buying 40-cost Star Cat leaves 25 popularity")
 	assert_eq(item.num_owned, 2, "Star Cat num_owned should increment immediately on purchase")
+	assert_eq(item.get_node("OwnedCountBadge/OwnedCountLabel").text, "×2", "Star Cat OwnedCountBadge updates to ×2")
 	assert_eq(item.get_node("BuyButton/CatRemaining").text, "2", "Owned label should update to 2")
 	assert_eq(item.get_node("StockBadge/VBox/StockLabel").text, "2")
 	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when remaining pop < 40")
@@ -1243,9 +1253,12 @@ func test_house_view_shop_preview_modal_and_thresholds() -> void:
 
 	# Verify remaining stock, SOLD OUT, Star Owned, and non-dimmed full-brightness read-only pills
 	assert_eq(view_shop.shop_cards[0].num_available, 4, "Unowned cat shows 4 left")
+	assert_false(view_shop.shop_cards[0].get_node("OwnedCountBadge").visible, "Unowned preview card hides OwnedCountBadge")
 	assert_false(view_shop.shop_cards[0].get_node("BuyButton").disabled, "Preview card stays full brightness")
 	assert_eq(view_shop.shop_cards[1].num_available, 3, "Transformed CopyCat still counts as 1 owned -> 3 left")
-	assert_eq(view_shop.shop_cards[2].num_available, 0, "4 owned Fortune Cats show 0 left")
+	assert_eq(view_shop.shop_cards[1].get_node("OwnedCountBadge/OwnedCountLabel").text, "×1", "Preview card shows ×1 owned badge")
+	assert_eq(view_shop.shop_cards[2].num_available, 0, "4+ owned Fortune Cats show 0 left")
+	assert_eq(view_shop.shop_cards[2].get_node("OwnedCountBadge/OwnedCountLabel").text, "×5", "Sold-out preview card shows total owned count badge (4 outside + 1 inside)")
 	assert_true(view_shop.shop_cards[2].get_node("SoldOut").visible, "Sold-out cat displays SOLD OUT stamp")
 	assert_eq(view_shop.shop_cards[3].num_owned, 1, "Star cat shows 1 owned")
 	assert_false(view_shop.shop_cards[3].get_node("BuyButton").disabled, "Unaffordable Star Cat is NOT dimmed in preview")
