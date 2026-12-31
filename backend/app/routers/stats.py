@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html as html_lib
 import json
+import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -22,6 +23,7 @@ from app.schemas import (
     sanitize_wall_color,
     wall_color_label,
 )
+from app.services.cat_stats import compute_player_cat_stats
 
 router = APIRouter(tags=["stats"])
 
@@ -115,7 +117,14 @@ def _scenario_catalog() -> List[Dict[str, Any]]:
 
 def _compute_player_progress_snapshot(
     db: Session,
-) -> Tuple[datetime, List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any], Dict[int, Dict[str, Any]]]:
+) -> Tuple[
+    datetime,
+    List[Dict[str, Any]],
+    List[Dict[str, Any]],
+    Dict[str, Any],
+    Dict[int, Dict[str, Any]],
+    Dict[int, uuid.UUID],
+]:
     """Compute ranked public progress rows + per-rank rich profile details."""
     now = utcnow()
     active_cutoff = now - timedelta(minutes=ACTIVE_RUN_WINDOW_MINUTES)
@@ -133,7 +142,7 @@ def _compute_player_progress_snapshot(
 
     catalog = _scenario_catalog()
 
-    entries: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
+    entries: List[Tuple[Dict[str, Any], Dict[str, Any], uuid.UUID]] = []
     total_runs_all = 0
     total_wins_all = 0
     total_mastered_all = 0
@@ -473,26 +482,28 @@ def _compute_player_progress_snapshot(
             "fastest_overall_win": fastest_overall_win,
             "recent_runs": recent_runs_list,
         }
-        entries.append((row, extra_details))
+        entries.append((row, extra_details, player.id))
 
     entries.sort(
-        key=lambda pair: (
-            pair[0]["scenarios_mastered"],
-            pair[0]["scenarios_cleared"],
-            pair[0]["wins"],
-            pair[0]["total_runs"],
-            pair[0]["_sort_ts"],
+        key=lambda trio: (
+            trio[0]["scenarios_mastered"],
+            trio[0]["scenarios_cleared"],
+            trio[0]["wins"],
+            trio[0]["total_runs"],
+            trio[0]["_sort_ts"],
         ),
         reverse=True,
     )
 
     player_rows: List[Dict[str, Any]] = []
     details_by_rank: Dict[int, Dict[str, Any]] = {}
-    for rank_idx, (row, extra) in enumerate(entries, start=1):
+    player_ids_by_rank: Dict[int, uuid.UUID] = {}
+    for rank_idx, (row, extra, pid) in enumerate(entries, start=1):
         row["rank"] = rank_idx
         row.pop("_sort_ts", None)
         player_rows.append(row)
         details_by_rank[rank_idx] = extra
+        player_ids_by_rank[rank_idx] = pid
 
     summary = {
         "total_players": len(player_rows),
@@ -503,7 +514,7 @@ def _compute_player_progress_snapshot(
         "fully_cleared_players": fully_cleared_players,
         "fully_mastered_players": fully_mastered_players,
     }
-    return now, catalog, player_rows, summary, details_by_rank
+    return now, catalog, player_rows, summary, details_by_rank, player_ids_by_rank
 
 
 def _find_player_by_name(
@@ -535,7 +546,7 @@ def public_stats_page_trailing_slash() -> RedirectResponse:
 @router.get("/stats/{player_name}", response_class=HTMLResponse)
 def public_player_detail_page(player_name: str, db: Session = Depends(get_db)) -> HTMLResponse:
     clean_name = player_name.strip()
-    _, _, player_rows, _, _ = _compute_player_progress_snapshot(db)
+    _, _, player_rows, _, _, _ = _compute_player_progress_snapshot(db)
     matched = _find_player_by_name(player_rows, clean_name)
 
     display_title = matched["display_name"] if matched else (clean_name or "Player")
@@ -556,7 +567,7 @@ def public_player_detail_page(player_name: str, db: Session = Depends(get_db)) -
     dependencies=[Depends(rate_limit("public_player_stats", max_requests=120, window_seconds=60))],
 )
 def public_player_progress(db: Session = Depends(get_db)) -> Dict[str, Any]:
-    now, catalog, player_rows, summary, _ = _compute_player_progress_snapshot(db)
+    now, catalog, player_rows, summary, _, _ = _compute_player_progress_snapshot(db)
     return {
         "generated_at": now.isoformat(),
         "star_mastery_max_days": STAR_MASTERY_MAX_DAYS,
@@ -571,7 +582,7 @@ def public_player_progress(db: Session = Depends(get_db)) -> Dict[str, Any]:
     dependencies=[Depends(rate_limit("public_player_detail", max_requests=120, window_seconds=60))],
 )
 def public_single_player_stats(player_name: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    now, catalog, player_rows, summary, details_by_rank = _compute_player_progress_snapshot(db)
+    now, catalog, player_rows, summary, details_by_rank, player_ids_by_rank = _compute_player_progress_snapshot(db)
     matched = _find_player_by_name(player_rows, player_name)
     if matched is None:
         raise HTTPException(
@@ -580,6 +591,8 @@ def public_single_player_stats(player_name: str, db: Session = Depends(get_db)) 
         )
 
     extra = details_by_rank.get(matched["rank"], {})
+    pid = player_ids_by_rank.get(matched["rank"])
+    cat_stats = compute_player_cat_stats(db, pid) if pid is not None else None
     total_challenges_catalog = sum(1 for b in BADGE_CATALOG if b.get("tier") == "challenge")
     total_badges_only_catalog = len(BADGE_CATALOG) - total_challenges_catalog
     return {
@@ -591,6 +604,7 @@ def public_single_player_stats(player_name: str, db: Session = Depends(get_db)) 
         "total_badges_only_catalog": total_badges_only_catalog,
         "badge_catalog": BADGE_CATALOG,
         "scenarios": catalog,
+        "cat_stats": cat_stats,
         "player": {
             **matched,
             **extra,

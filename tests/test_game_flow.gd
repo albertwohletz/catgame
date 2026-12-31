@@ -36,6 +36,7 @@ func get_tests() -> Array[String]:
 		"test_victory_first_mastery_gold_star_and_winstreak",
 		"test_victory_share_button_and_summary_serialization",
 		"test_back_to_scenarios_counts_as_loss_from_day_2_onward",
+		"test_cat_stats_summary_serialization_sync_and_profile_tab",
 	]
 
 func test_display_and_web_export_mobile_config() -> void:
@@ -2434,4 +2435,359 @@ func test_back_to_scenarios_counts_as_loss_from_day_2_onward() -> void:
 
 	sm.reset()
 	bc.reset()
+
+
+func test_cat_stats_summary_serialization_sync_and_profile_tab() -> void:
+	var sm = tree.root.get_node("SaveManager")
+	var bc = tree.root.get_node("BackendClient")
+	sm.reset()
+	bc.reset()
+
+	# 1. Verify RunStats.to_backend_summary_dict serializes full canonicalized per-cat maps
+	var rs := RunStats.new()
+	var chef: Cat = load_cat_copy("chef_cat")
+	var pirate: Cat = load_cat_copy("pirate_cat")
+	var copy_c: Cat = load_cat_copy("copy_cat")
+	copy_c.name = "CopyCat (Chef Cat)"
+	var roomba: Cat = load_cat_copy("troublemaker_cat")
+	var sshhh: Cat = load_cat_copy("quiet_cat")
+	var police: Cat = load_cat_copy("police_cat")
+
+	rs.record_cat_score(chef, 36, -9)
+	rs.record_cat_score(pirate, -12, 25)
+	rs.record_cat_score(copy_c, 14, 4)
+	rs.record_ability_use(police)
+	rs.record_ability_use(police)
+	rs.record_cat_booted(roomba)
+	rs.record_cat_bust(roomba)
+	rs.record_noise_cancelled(sshhh, 3)
+
+	var sd: Dictionary = rs.to_backend_summary_dict(true)
+	assert_true(sd.has("cat_pop_totals"), "summary_data includes cat_pop_totals")
+	assert_true(sd.has("cat_cash_totals"), "summary_data includes cat_cash_totals")
+	assert_true(sd.has("cat_ability_uses"), "summary_data includes cat_ability_uses")
+	assert_true(sd.has("cat_boot_counts"), "summary_data includes cat_boot_counts")
+	assert_true(sd.has("cat_bust_counts"), "summary_data includes cat_bust_counts")
+	assert_true(sd.has("cat_noise_cancelled"), "summary_data includes cat_noise_cancelled")
+	assert_eq(int(sd["cat_pop_totals"].get("Chef Cat", 0)), 36)
+	assert_eq(int(sd["cat_cash_totals"].get("Chef Cat", 0)), -9, "Negative per-cat cash totals preserved")
+	assert_eq(int(sd["cat_pop_totals"].get("Pirate Cat", 0)), -12, "Negative per-cat pop totals preserved")
+	assert_eq(int(sd["cat_cash_totals"].get("Pirate Cat", 0)), 25)
+	assert_eq(int(sd["cat_pop_totals"].get("CopyCat", 0)), 14, "CopyCat transformed name canonicalizes to CopyCat")
+	assert_eq(int(sd["cat_ability_uses"].get("Police Cat", 0)), 2)
+	assert_eq(int(sd["cat_boot_counts"].get("Roomba Cat", 0)), 1)
+	assert_eq(int(sd["cat_bust_counts"].get("Roomba Cat", 0)), 1)
+	assert_eq(int(sd["cat_noise_cancelled"].get("Sshhh Cat", 0)), 3)
+
+	# Verify Main populates run_stats.shop_cats for fallback share uploads
+	var main = MainScene.instantiate()
+	tree.root.add_child(main)
+	await wait_frames(1)
+	var avail: Array[Cat] = [load_cat_copy("chef_cat"), load_cat_copy("fortune_cat")]
+	main._on_start_game_start_game(avail)
+	await wait_frames(1)
+	assert_eq(main.run_stats.shop_cats, ["Chef Cat", "Fortune Cat"], "Main stores available shop_cats on run_stats")
+	await free_node(main)
+
+	# 2. Verify SaveManager cat_stats_synced signal and clear_cat_stats
+	var synced_hits: Array[int] = [0]
+	var on_sync := func(): synced_hits[0] += 1
+	sm.cat_stats_synced.connect(on_sync)
+	sm.apply_remote_cat_stats({"completed_runs": 0})
+	assert_eq(synced_hits[0], 1, "apply_remote_cat_stats emits cat_stats_synced")
+	assert_eq(int(sm.get_cat_stats().get("completed_runs", -1)), 0)
+	sm.clear_cat_stats()
+	assert_eq(synced_hits[0], 2, "clear_cat_stats emits cat_stats_synced")
+	assert_true(sm.get_cat_stats().is_empty())
+	sm.cat_stats_synced.disconnect(on_sync)
+
+	# 3. Verify ProfileModal Cat Stats tab offline, empty, and populated rendering + scenario filter + sorting
+	var gs = GameSelectScene.instantiate()
+	tree.root.add_child(gs)
+	await wait_frames(2)
+	var pm = gs.profile_modal
+
+	# Offline empty cache -> shows status box & retry button
+	gs.open_profile()
+	await wait_frames(2)
+	assert_true(bc.cat_stats_fetch_count >= 1, "Opening ProfileModal triggers fetch_player_cat_stats")
+	pm.get_node("ProfilePanel/TabCatStatsButton").emit_signal("pressed")
+	await wait_frames(1)
+	var cs_pane: Control = pm.get_node("ProfilePanel/CollectionFrame/CatStatsPane")
+	assert_true(cs_pane.visible, "TabCatStatsButton reveals CatStatsPane")
+	assert_false(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
+	assert_false(pm.get_node("ProfilePanel/FilterAllButton").visible)
+	assert_true(cs_pane.get_node("CatStatsStatusBox").visible, "Offline empty state shows CatStatsStatusBox")
+	assert_false(cs_pane.get_node("CatStatsContent").visible)
+
+	# Populated payload matching shared backend contract
+	var sample_cat_stats: Dictionary = {
+		"max_days": 25,
+		"completed_runs": 8,
+		"runs_with_exact_impact": 5,
+		"runs_with_estimated_impact": 3,
+		"min_offered_threshold": 3,
+		"scenarios": [
+			{"key": "all", "label": "All Scenarios", "scenario_id": null, "runs": 8, "wins": 5},
+			{"key": "preset:0", "label": "1. Classic Cat House", "scenario_id": 0, "runs": 5, "wins": 4},
+			{"key": "preset:3", "label": "2. Cat Heist", "scenario_id": 3, "runs": 3, "wins": 1},
+		],
+		"playstyle": {
+			"completed_runs": 8,
+			"avg_final_deck_size": 16.5,
+			"avg_cats_bought": 6.8,
+			"avg_tower_size": 11.4,
+			"unique_shop_cats_drafted": 12,
+			"total_shop_cats": 51,
+		},
+		"spotlights": {
+			"favorites": [
+				{"name": "Chef Cat", "key": "chef_cat", "icon": "chef_cat.png", "category": "shop", "pick_rate": 0.875, "avg_final_deck_copies": 2.125, "runs_offered": 8, "runs_picked": 7, "win_rate_with": 0.7143},
+			],
+			"most_avoided": [
+				{"name": "Thief Cat", "key": "thief_cat", "icon": "thief_cat.png", "category": "shop", "pick_rate": 0.125, "avg_final_deck_copies": 0.125, "runs_offered": 8, "runs_picked": 1, "win_rate_with": 0.0},
+			],
+			"top_pop_impact": [
+				{"name": "Chef Cat", "key": "chef_cat", "icon": "chef_cat.png", "category": "shop", "avg_pop_per_copy": 44.2, "avg_cash_per_copy": -8.5, "impact_source": "exact", "impact_runs": 5},
+			],
+			"top_cash_impact": [
+				{"name": "Fortune Cat", "key": "fortune_cat", "icon": "fortune_cat.png", "category": "shop", "avg_pop_per_copy": 0.0, "avg_cash_per_copy": 31.4, "impact_source": "mixed", "impact_runs": 5},
+			],
+			"biggest_carry": {"name": "Fortune Cat", "icon": "fortune_cat.png", "win_rate_with": 0.8, "win_rate_without": 0.3333, "win_rate_delta": 0.4667, "runs_picked": 5, "runs_offered": 8},
+			"trap_cat": null,
+			"signature_opener": {"name": "Chef Cat", "icon": "chef_cat.png", "opener_picks": 6, "avg_first_buy_day": 2.3, "runs_picked": 7},
+			"favorite_star": {"name": "Party Cat", "icon": "party_cat.png", "pick_rate": 0.625, "avg_final_deck_copies": 2.5, "runs_offered": 8, "runs_picked": 5, "win_rate_with": 0.8},
+			"most_activated": {"name": "Police Cat", "icon": "police_cat.png", "ability_uses": 22, "runs_picked": 4},
+			"biggest_bust_culprit": {"name": "Roomba Cat", "icon": "troublemaker_cat.png", "bust_triggers": 9},
+			"most_kicked": {"name": "Roomba Cat", "icon": "troublemaker_cat.png", "kicks_or_boots": 14},
+			"buyers_remorse": {"name": "Thief Cat", "icon": "thief_cat.png", "undo_count": 2, "buy_count": 3, "undo_rate": 0.6667},
+		},
+		"synergy_pairs": [
+			{"cat_a": "Chef Cat", "cat_b": "Fortune Cat", "icon_a": "chef_cat.png", "icon_b": "fortune_cat.png", "runs": 4, "wins": 4, "win_rate": 1.0},
+		],
+		"cats": [
+			{
+				"name": "Chef Cat", "key": "chef_cat", "icon": "chef_cat.png", "category": "shop", "cost": 5, "base_pop": 4, "base_cash": -1, "trouble": 0, "star": false,
+				"runs_offered": 8, "runs_picked": 7, "runs_bought": 7, "total_final_copies": 17, "avg_final_deck_copies": 2.125, "avg_copies_when_picked": 2.4286, "pick_rate": 0.875,
+				"wins_with": 5, "win_rate_with": 0.7143, "runs_without": 1, "wins_without": 0, "win_rate_without": 0.0, "win_rate_delta": 0.7143, "avg_win_days": 17.4,
+				"avg_pop_per_copy": 44.2, "avg_cash_per_copy": -8.5, "avg_pop_per_copy_per_day": 2.4, "avg_cash_per_copy_per_day": -0.5, "impact_runs": 5, "exact_impact_runs": 5, "estimated_impact_runs": 0, "impact_source": "exact",
+				"avg_first_buy_day": 2.3, "opener_picks": 6, "pop_mvp_count": 4, "cash_mvp_count": 0,
+				"ability_uses": 0, "bust_triggers": 0, "kicks_or_boots": 1, "buy_count": 17, "undo_count": 1,
+				"by_scenario": {
+					"preset:0": {
+						"scenario_key": "preset:0", "scenario_name": "1. Classic Cat House", "runs_offered": 5, "runs_picked": 5, "total_final_copies": 12,
+						"avg_final_deck_copies": 2.4, "avg_copies_when_picked": 2.4, "pick_rate": 1.0, "wins_with": 4, "win_rate_with": 0.8,
+						"runs_without": 0, "wins_without": 0, "win_rate_without": null, "win_rate_delta": null, "avg_win_days": 16.5,
+						"avg_pop_per_copy": 48.0, "avg_cash_per_copy": -9.0, "impact_runs": 3, "impact_source": "exact", "avg_first_buy_day": 2.0,
+					},
+					"preset:3": {
+						"scenario_key": "preset:3", "scenario_name": "2. Cat Heist", "runs_offered": 3, "runs_picked": 2, "total_final_copies": 5,
+						"avg_final_deck_copies": 1.6667, "avg_copies_when_picked": 2.5, "pick_rate": 0.6667, "wins_with": 1, "win_rate_with": 0.5,
+						"runs_without": 1, "wins_without": 0, "win_rate_without": 0.0, "win_rate_delta": 0.5, "avg_win_days": 19.0,
+						"avg_pop_per_copy": 38.5, "avg_cash_per_copy": -7.5, "avg_pop_per_copy_per_day": 3.2, "avg_cash_per_copy_per_day": -0.6, "impact_runs": 2, "impact_source": "exact", "avg_first_buy_day": 2.8,
+					},
+				},
+			},
+			{
+				"name": "Fortune Cat", "key": "fortune_cat", "icon": "fortune_cat.png", "category": "shop", "cost": 9, "base_pop": 0, "base_cash": 3, "trouble": 0, "star": false,
+				"runs_offered": 5, "runs_picked": 4, "runs_bought": 4, "total_final_copies": 7, "avg_final_deck_copies": 1.4, "avg_copies_when_picked": 1.75, "pick_rate": 0.8,
+				"wins_with": 4, "win_rate_with": 1.0, "runs_without": 1, "wins_without": 0, "win_rate_without": 0.0, "win_rate_delta": 1.0, "avg_win_days": 16.0,
+				"avg_pop_per_copy": 0.0, "avg_cash_per_copy": 31.4, "avg_pop_per_copy_per_day": 0.0, "avg_cash_per_copy_per_day": 2.1, "impact_runs": 4, "exact_impact_runs": 2, "estimated_impact_runs": 2, "impact_source": "mixed",
+				"avg_first_buy_day": 5.5, "opener_picks": 0, "pop_mvp_count": 0, "cash_mvp_count": 3,
+				"ability_uses": 0, "bust_triggers": 0, "kicks_or_boots": 0, "buy_count": 7, "undo_count": 0,
+				"by_scenario": {
+					"preset:0": {
+						"scenario_key": "preset:0", "scenario_name": "1. Classic Cat House", "runs_offered": 5, "runs_picked": 4, "total_final_copies": 7,
+						"avg_final_deck_copies": 1.4, "avg_copies_when_picked": 1.75, "pick_rate": 0.8, "wins_with": 4, "win_rate_with": 1.0,
+						"runs_without": 1, "wins_without": 0, "win_rate_without": 0.0, "win_rate_delta": 1.0, "avg_win_days": 16.0,
+						"avg_pop_per_copy": 0.0, "avg_cash_per_copy": 31.4, "impact_runs": 4, "impact_source": "mixed", "avg_first_buy_day": 5.5,
+					},
+				},
+			},
+			{
+				"name": "Thief Cat", "key": "thief_cat", "icon": "thief_cat.png", "category": "shop", "cost": 4, "base_pop": -1, "base_cash": 2, "trouble": 0, "star": false,
+				"runs_offered": 8, "runs_picked": 1, "runs_bought": 1, "total_final_copies": 1, "avg_final_deck_copies": 0.125, "avg_copies_when_picked": 1.0, "pick_rate": 0.125,
+				"wins_with": 0, "win_rate_with": 0.0, "runs_without": 7, "wins_without": 5, "win_rate_without": 0.7143, "win_rate_delta": -0.7143, "avg_win_days": null,
+				"avg_pop_per_copy": -6.0, "avg_cash_per_copy": 12.0, "avg_pop_per_copy_per_day": -0.3, "avg_cash_per_copy_per_day": 0.6, "impact_runs": 1, "exact_impact_runs": 0, "estimated_impact_runs": 1, "impact_source": "estimated",
+				"avg_first_buy_day": 4.0, "opener_picks": 0, "pop_mvp_count": 0, "cash_mvp_count": 0,
+				"ability_uses": 0, "bust_triggers": 0, "kicks_or_boots": 0, "buy_count": 3, "undo_count": 2,
+				"by_scenario": {
+					"preset:0": {
+						"scenario_key": "preset:0", "scenario_name": "1. Classic Cat House", "runs_offered": 5, "runs_picked": 0, "total_final_copies": 0,
+						"avg_final_deck_copies": 0.0, "avg_copies_when_picked": null, "pick_rate": 0.0, "wins_with": 0, "win_rate_with": null,
+						"runs_without": 5, "wins_without": 4, "win_rate_without": 0.8, "win_rate_delta": null, "avg_win_days": null,
+						"avg_pop_per_copy": null, "avg_cash_per_copy": null, "impact_runs": 0, "impact_source": "none", "avg_first_buy_day": null,
+					},
+					"preset:3": {
+						"scenario_key": "preset:3", "scenario_name": "2. Cat Heist", "runs_offered": 3, "runs_picked": 1, "total_final_copies": 1,
+						"avg_final_deck_copies": 0.3333, "avg_copies_when_picked": 1.0, "pick_rate": 0.3333, "wins_with": 0, "win_rate_with": 0.0,
+						"runs_without": 2, "wins_without": 1, "win_rate_without": 0.5, "win_rate_delta": -0.5, "avg_win_days": null,
+						"avg_pop_per_copy": -6.0, "avg_cash_per_copy": 12.0, "impact_runs": 1, "impact_source": "estimated", "avg_first_buy_day": 4.0,
+					},
+				},
+			},
+			{
+				"name": "Party Cat", "key": "party_cat", "icon": "party_cat.png", "category": "star", "cost": 40, "base_pop": 0, "base_cash": 0, "trouble": 0, "star": true,
+				"runs_offered": 8, "runs_picked": 5, "runs_bought": 5, "total_final_copies": 20, "avg_final_deck_copies": 2.5, "avg_copies_when_picked": 4.0, "pick_rate": 0.625,
+				"wins_with": 4, "win_rate_with": 0.8, "runs_without": 3, "wins_without": 1, "win_rate_without": 0.3333, "win_rate_delta": 0.4667, "avg_win_days": 17.5,
+				"avg_pop_per_copy": 0.0, "avg_cash_per_copy": 0.0, "avg_pop_per_copy_per_day": 0.0, "avg_cash_per_copy_per_day": 0.0, "impact_runs": 5, "exact_impact_runs": 5, "estimated_impact_runs": 0, "impact_source": "exact",
+				"avg_first_buy_day": 14.0, "opener_picks": 0, "pop_mvp_count": 0, "cash_mvp_count": 0,
+				"ability_uses": 0, "bust_triggers": 0, "kicks_or_boots": 0, "buy_count": 20, "undo_count": 0,
+				"by_scenario": {
+					"preset:0": {
+						"scenario_key": "preset:0", "scenario_name": "1. Classic Cat House", "runs_offered": 5, "runs_picked": 4, "total_final_copies": 16,
+						"avg_final_deck_copies": 3.2, "avg_copies_when_picked": 4.0, "pick_rate": 0.8, "wins_with": 4, "win_rate_with": 1.0,
+						"runs_without": 1, "wins_without": 0, "win_rate_without": 0.0, "win_rate_delta": 1.0, "avg_win_days": 17.5,
+						"avg_pop_per_copy": 0.0, "avg_cash_per_copy": 0.0, "impact_runs": 4, "impact_source": "exact", "avg_first_buy_day": 13.5,
+					},
+				},
+			},
+			{
+				"name": "Chill Cat", "key": "chill_cat", "icon": "chill_cat.png", "category": "starter", "cost": 0, "base_pop": 1, "base_cash": 0, "trouble": 0, "star": false,
+				"runs_offered": 8, "runs_picked": 8, "runs_bought": 0, "total_final_copies": 32, "avg_final_deck_copies": 4.0, "avg_copies_when_picked": 4.0, "pick_rate": 1.0,
+				"wins_with": 5, "win_rate_with": 0.625, "runs_without": 0, "wins_without": 0, "win_rate_without": null, "win_rate_delta": null, "avg_win_days": 17.4,
+				"avg_pop_per_copy": 11.2, "avg_cash_per_copy": 0.0, "avg_pop_per_copy_per_day": 0.6, "avg_cash_per_copy_per_day": 0.0, "impact_runs": 8, "exact_impact_runs": 5, "estimated_impact_runs": 3, "impact_source": "mixed",
+				"avg_first_buy_day": null, "opener_picks": 0, "pop_mvp_count": 0, "cash_mvp_count": 0,
+				"ability_uses": 0, "bust_triggers": 0, "kicks_or_boots": 0, "buy_count": 0, "undo_count": 0,
+				"by_scenario": {
+					"preset:0": {
+						"scenario_key": "preset:0", "scenario_name": "1. Classic Cat House", "runs_offered": 5, "runs_picked": 5, "total_final_copies": 20,
+						"avg_final_deck_copies": 4.0, "avg_copies_when_picked": 4.0, "pick_rate": 1.0, "wins_with": 4, "win_rate_with": 0.8,
+						"runs_without": 0, "wins_without": 0, "win_rate_without": null, "win_rate_delta": null, "avg_win_days": 16.5,
+						"avg_pop_per_copy": 11.5, "avg_cash_per_copy": 0.0, "impact_runs": 5, "impact_source": "mixed", "avg_first_buy_day": null,
+					},
+				},
+			},
+			{
+				"name": "Pikachu Cat", "key": "pikachu_cat", "icon": "pikachu_cat.png", "category": "summon", "cost": 0, "base_pop": 0, "base_cash": 3, "trouble": 0, "star": false,
+				"runs_offered": 0, "runs_picked": 0, "runs_bought": 0, "total_final_copies": 0, "avg_final_deck_copies": 0.0, "avg_copies_when_picked": null, "pick_rate": null,
+				"wins_with": 0, "win_rate_with": null, "runs_without": 0, "wins_without": 0, "win_rate_without": null, "win_rate_delta": null, "avg_win_days": null,
+				"avg_pop_per_copy": 0.0, "avg_cash_per_copy": 18.0, "avg_pop_per_copy_per_day": 0.0, "avg_cash_per_copy_per_day": 1.2, "impact_runs": 2, "exact_impact_runs": 2, "estimated_impact_runs": 0, "impact_source": "exact",
+				"avg_first_buy_day": null, "opener_picks": 0, "pop_mvp_count": 0, "cash_mvp_count": 0,
+				"ability_uses": 0, "bust_triggers": 0, "kicks_or_boots": 0, "buy_count": 0, "undo_count": 0,
+				"by_scenario": {
+					"preset:3": {
+						"scenario_key": "preset:3", "scenario_name": "2. Cat Heist", "runs_offered": 0, "runs_picked": 0, "total_final_copies": 0,
+						"avg_final_deck_copies": 0.0, "avg_copies_when_picked": null, "pick_rate": null, "wins_with": 0, "win_rate_with": null,
+						"runs_without": 0, "wins_without": 0, "win_rate_without": null, "win_rate_delta": null, "avg_win_days": null,
+						"avg_pop_per_copy": 0.0, "avg_cash_per_copy": 18.0, "avg_pop_per_copy_per_day": 0.0, "avg_cash_per_copy_per_day": 1.2, "impact_runs": 2, "impact_source": "exact", "avg_first_buy_day": null,
+					},
+				},
+			},
+		],
+	}
+
+	bc.remote_cat_stats_response = sample_cat_stats
+	cs_pane.get_node("CatStatsStatusBox/CatStatsRetryButton").emit_signal("pressed")
+	await wait_frames(2)
+
+	var sync_tab_btn: Button = pm.get_node("ProfilePanel/TabSyncButton")
+	var cat_hdr: Label = pm.get_node("ProfilePanel/CatalogueHeader")
+	assert_true(sync_tab_btn.size.x >= 194.0, "TabSyncButton has comfortable width slack for Account & Sync")
+	assert_true(sync_tab_btn.position.x + sync_tab_btn.size.x < cat_hdr.position.x, "TabSyncButton clears CatalogueHeader cleanly")
+
+	assert_true(cs_pane.get_node("CatStatsContent").visible, "Synced cat_stats reveals CatStatsContent")
+	assert_false(cs_pane.get_node("CatStatsStatusBox").visible)
+	assert_contains(cat_hdr.text, "8 Completed Runs")
+	assert_contains(cat_hdr.text, "25-Day Impact")
+
+	var sp_row: HBoxContainer = cs_pane.get_node("CatStatsContent/SpotlightRow")
+	assert_eq(sp_row.get_node("SpotlightFavoriteCard").find_child("SpotlightCatName", true, false).text, "Chef Cat")
+	assert_eq(sp_row.get_node("SpotlightAvoidedCard").find_child("SpotlightCatName", true, false).text, "Thief Cat")
+	assert_eq(sp_row.get_node("SpotlightPopCard").find_child("SpotlightValue", true, false).text, "+44.2", "Exact impact has no ~ prefix")
+	assert_eq(sp_row.get_node("SpotlightCashCard").find_child("SpotlightValue", true, false).text, "~+$31.4", "Mixed impact displays ~ prefix")
+
+	var rows_box: VBoxContainer = cs_pane.get_node("CatStatsContent/CatStatsScroll/CatStatsRows")
+	assert_eq(rows_box.get_child_count(), 6, "All 6 mock cats (including scored summon) render in Cat Stats table")
+	assert_eq(str(rows_box.get_child(0).get_meta("cat_name")), "Chef Cat", "Favorite sort puts top drafted shop cat ahead of starters/summons")
+	assert_eq(rows_box.get_node("CatStatRow_pikachu_cat/ScenariosLabel").text, "1 scen. · Info", "Scored summon counts scenario appearances via impact_runs")
+	assert_contains(str(rows_box.get_node("CatStatRow_pikachu_cat").get_meta("tooltip_text")), "2 scored runs", "Summon tooltip renders scored scenario line")
+	assert_contains(str(rows_box.get_child(0).get_meta("tooltip_text")), "By Scenario (Avg Final Deck):", "Row tooltip includes per-scenario breakdown")
+	assert_contains(str(rows_box.get_child(0).get_meta("tooltip_text")), "1. Classic Cat House: [b]2.40[/b]")
+
+	# Avoided sort puts Thief Cat first
+	pm.set_cat_stats_sort(pm.CatStatsSort.AVOIDED)
+	await wait_frames(1)
+	assert_eq(str(rows_box.get_child(0).get_meta("cat_name")), "Thief Cat", "Avoided sort puts lowest pick-rate shop cat first")
+
+	# Cash/Copy sort puts Fortune Cat (+$31.4) first, scored summon Pikachu Cat (+$18.0) second ahead of Thief Cat (+$12.0)
+	pm.set_cat_stats_sort(pm.CatStatsSort.CASH_COPY)
+	await wait_frames(1)
+	assert_eq(str(rows_box.get_child(0).get_meta("cat_name")), "Fortune Cat", "Cash/Copy sort puts top cash cat first")
+	assert_eq(str(rows_box.get_child(1).get_meta("cat_name")), "Pikachu Cat", "Scored summon sorts by cash impact ahead of lower-impact shop cats")
+	assert_eq(rows_box.get_node("CatStatRow_chef_cat/CashCopyLabel").text, "-$8.5", "Negative exact cash renders with minus sign")
+
+	# Category filter -> Star shows only Party Cat
+	pm.set_cat_stats_category(pm.CatStatsCategory.STAR)
+	await wait_frames(1)
+	assert_eq(rows_box.get_child_count(), 1)
+	assert_eq(str(rows_box.get_child(0).get_meta("cat_name")), "Party Cat")
+
+	# Reset category to All, switch scenario filter to preset:3 (Chef Cat, Thief Cat, and scored summon Pikachu Cat!)
+	pm.set_cat_stats_category(pm.CatStatsCategory.ALL)
+	pm.set_cat_stats_sort(pm.CatStatsSort.FAVORITE)
+	pm.set_cat_stats_scenario("preset:3")
+	await wait_frames(1)
+	assert_eq(rows_box.get_child_count(), 3, "Scenario filter keeps offered cats and scored summons in 2. Cat Heist")
+	assert_eq(rows_box.get_node("CatStatRow_chef_cat/AvgDeckLabel").text, "1.67", "Scenario filter shows per-scenario avg_final_deck_copies")
+	assert_contains(str(rows_box.get_node("CatStatRow_chef_cat").get_meta("tooltip_text")), "+3.2 Pop/d", "Scenario tooltip uses scenario-specific per-day Pop rate")
+	assert_false(str(rows_box.get_node("CatStatRow_chef_cat").get_meta("tooltip_text")).contains("+2.4 Pop/d"), "Scenario tooltip does not leak career per-day Pop rate")
+	assert_eq(sp_row.get_node("SpotlightCashCard").find_child("SpotlightCatName", true, false).text, "Thief Cat", "Spotlights dynamically recompute for selected scenario (excluding summons)")
+	assert_eq(sp_row.get_node("SpotlightCashCard").find_child("SpotlightValue", true, false).text, "~+$12.0")
+
+	# On preset:0, Chef Cat omits per-day rates -> tooltip must NOT leak career +2.4 Pop/d
+	pm.set_cat_stats_scenario("preset:0")
+	await wait_frames(1)
+	assert_false(str(rows_box.get_node("CatStatRow_chef_cat").get_meta("tooltip_text")).contains("Per Copy / Day:"), "Missing scenario per-day fields do not leak career per-day rates")
+
+	# Scenario-filtered spotlight exclusions: 0%-pick never favorite, 100%-pick never avoided, <=0 never Top Pop/Cash
+	var edge_sp: Dictionary = pm._compute_active_spotlights({
+		"cats": [
+			{
+				"name": "Chef Cat", "key": "chef_cat", "category": "shop",
+				"by_scenario": {
+					"preset:1": {
+						"runs_offered": 3, "runs_picked": 3, "pick_rate": 1.0, "avg_final_deck_copies": 2.0,
+						"avg_pop_per_copy": 0.0, "avg_cash_per_copy": -5.0, "impact_runs": 3, "impact_source": "exact",
+					},
+				},
+			},
+			{
+				"name": "Thief Cat", "key": "thief_cat", "category": "shop",
+				"by_scenario": {
+					"preset:1": {
+						"runs_offered": 3, "runs_picked": 0, "pick_rate": 0.0, "avg_final_deck_copies": 0.0,
+						"avg_pop_per_copy": -4.0, "avg_cash_per_copy": 0.0, "impact_runs": 3, "impact_source": "exact",
+					},
+				},
+			},
+		],
+	}, "preset:1")
+	assert_eq(edge_sp["favorites"].size(), 1, "Only picked cat qualifies for scenario favorites")
+	assert_eq(str(edge_sp["favorites"][0]["name"]), "Chef Cat", "0%-picked cat is excluded from favorites")
+	assert_eq(edge_sp["most_avoided"].size(), 1, "100%-picked cat is excluded from most_avoided")
+	assert_eq(str(edge_sp["most_avoided"][0]["name"]), "Thief Cat")
+	assert_eq(edge_sp["top_pop_impact"].size(), 0, "Zero/negative Pop cats are excluded from top_pop_impact")
+	assert_eq(edge_sp["top_cash_impact"].size(), 0, "Zero/negative Cash cats are excluded from top_cash_impact")
+
+	# Scenario where NO cat was picked (all 0%) -> favorites empty; all 100% -> avoided empty
+	var zero_pick_sp: Dictionary = pm._compute_active_spotlights({
+		"cats": [
+			{"name": "Thief Cat", "key": "thief_cat", "category": "shop", "by_scenario": {"preset:2": {"runs_offered": 2, "runs_picked": 0, "pick_rate": 0.0, "avg_final_deck_copies": 0.0, "impact_runs": 0, "impact_source": "none"}}},
+		],
+	}, "preset:2")
+	assert_eq(zero_pick_sp["favorites"].size(), 0, "0%-pick-only scenario leaves favorites empty")
+	var all_pick_sp: Dictionary = pm._compute_active_spotlights({
+		"cats": [
+			{"name": "Chef Cat", "key": "chef_cat", "category": "shop", "by_scenario": {"preset:2": {"runs_offered": 2, "runs_picked": 2, "pick_rate": 1.0, "avg_final_deck_copies": 1.5, "impact_runs": 2, "impact_source": "exact", "avg_pop_per_copy": 20.0, "avg_cash_per_copy": -3.0}}},
+		],
+	}, "preset:2")
+	assert_eq(all_pick_sp["most_avoided"].size(), 0, "100%-pick-only scenario leaves most_avoided empty")
+
+	pm.close_profile()
+	sm.reset()
+	bc.reset()
+	await free_node(gs)
+
+
 

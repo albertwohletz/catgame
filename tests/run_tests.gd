@@ -4,6 +4,7 @@ const GameConstants = preload("res://game_constants.gd")
 
 class MockBackendClient extends Node:
 	signal identity_ready(recovery_code: String)
+	signal cat_stats_loaded(data: Dictionary)
 
 	var recovery_code: String = "CAT-TEST-2345-ABCD"
 	var started_runs: Array = []
@@ -23,6 +24,8 @@ class MockBackendClient extends Node:
 	var recover_responses: Dictionary = {}
 	var remote_stats_response: Dictionary = {}
 	var stats_fetch_count: int = 0
+	var remote_cat_stats_response: Dictionary = {}
+	var cat_stats_fetch_count: int = 0
 	var ready_share_url: String = ""
 	var share_response: Dictionary = {}
 	var shared_urls: Array = []
@@ -47,6 +50,8 @@ class MockBackendClient extends Node:
 		recover_responses.clear()
 		remote_stats_response.clear()
 		stats_fetch_count = 0
+		remote_cat_stats_response.clear()
+		cat_stats_fetch_count = 0
 		ready_share_url = ""
 		share_response.clear()
 		shared_urls.clear()
@@ -63,6 +68,17 @@ class MockBackendClient extends Node:
 			if sm != null and sm.has_method("apply_remote_stats"):
 				sm.apply_remote_stats(remote_stats_response, replace_empty_names)
 			return {"ok": true, "data": remote_stats_response, "error": ""}
+		return {"ok": false, "data": {}, "error": "Offline mock"}
+
+	func fetch_player_cat_stats() -> Dictionary:
+		cat_stats_fetch_count += 1
+		await get_tree().process_frame
+		if not remote_cat_stats_response.is_empty():
+			var sm = get_tree().root.get_node_or_null("SaveManager")
+			if sm != null and sm.has_method("apply_remote_cat_stats"):
+				sm.apply_remote_cat_stats(remote_cat_stats_response)
+			emit_signal("cat_stats_loaded", remote_cat_stats_response)
+			return {"ok": true, "data": remote_cat_stats_response, "error": ""}
 		return {"ok": false, "data": {}, "error": "Offline mock"}
 
 	func sync_profile(display_name: String, cat_name: String) -> void:
@@ -155,6 +171,7 @@ class MockBackendClient extends Node:
 
 class TestSaveManager extends Node:
 	signal stats_synced
+	signal cat_stats_synced
 	signal wall_color_changed(hex: String)
 
 	var username: String = ""
@@ -165,6 +182,7 @@ class TestSaveManager extends Node:
 	var random_stats: Dictionary = {}
 	var won_cats: Dictionary = {}
 	var earned_badges: Dictionary = {}
+	var cat_stats: Dictionary = {}
 	var settings_data: Dictionary = {
 		"meow_freq": 3.0,
 		"master_volume": 1.0,
@@ -179,6 +197,7 @@ class TestSaveManager extends Node:
 		uploaded_scores.clear()
 		won_cats.clear()
 		earned_badges.clear()
+		cat_stats.clear()
 		random_stats = {
 			"current_streak": 0,
 			"best_streak": 0,
@@ -485,6 +504,19 @@ class TestSaveManager extends Node:
 			scenario.losses += 1
 		if scenario.current_streak > scenario.best_streak:
 			scenario.best_streak = scenario.current_streak
+
+	func get_cat_stats() -> Dictionary:
+		return cat_stats
+
+	func apply_remote_cat_stats(data: Dictionary) -> void:
+		if not (data is Dictionary) or data.is_empty():
+			return
+		cat_stats = data.duplicate(true)
+		emit_signal("cat_stats_synced")
+
+	func clear_cat_stats() -> void:
+		cat_stats = {}
+		emit_signal("cat_stats_synced")
 
 	func sync_profile_to_backend() -> void:
 		var bc = get_tree().root.get_node_or_null("BackendClient")

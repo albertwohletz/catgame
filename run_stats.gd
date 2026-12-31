@@ -13,6 +13,7 @@ extends Resource
 @export var scenario: int = 0
 @export var scenario_code: String = ""
 @export var is_random_scenario: bool = false
+@export var shop_cats: Array[String] = []
 @export var random_win_streak: int = 0
 @export var random_best_streak: int = 0
 @export var scenario_win_streak: int = 0
@@ -72,15 +73,18 @@ var cat_templates: Dictionary = {}
 @export var max_barista_refresh: int = 0
 @export var barista_actor_name: String = ""
 
-static func get_canonical_cat_name(cat: Cat) -> String:
-	if cat == null:
-		return ""
-	var raw: String = str(cat.name).strip_edges()
+static func canonicalize_cat_name(raw_name: String) -> String:
+	var raw: String = raw_name.strip_edges()
 	if raw.begins_with("CopyCat ("):
 		return "CopyCat"
 	if raw.begins_with("Kirby ("):
 		return "Kirby Cat"
 	return raw
+
+static func get_canonical_cat_name(cat: Cat) -> String:
+	if cat == null:
+		return ""
+	return canonicalize_cat_name(str(cat.name))
 
 func _remember_cat_template(cat: Cat, canonical_name: String) -> void:
 	if cat == null or canonical_name.is_empty():
@@ -1448,6 +1452,26 @@ func get_day_entry(day_num: int) -> Dictionary:
 		return {}
 	return daily_history[idx]
 
+static func _serialize_cat_int_map(totals: Dictionary, positive_only: bool = false) -> Dictionary:
+	var out: Dictionary = {}
+	var keys = totals.keys()
+	keys.sort()
+	for k in keys:
+		var cname: String = canonicalize_cat_name(str(k))
+		if cname.is_empty():
+			continue
+		var val: int = int(totals[k])
+		if positive_only and val <= 0:
+			continue
+		out[cname] = int(out.get(cname, 0)) + val
+	if positive_only:
+		var cleaned: Dictionary = {}
+		for ck in out.keys():
+			if int(out[ck]) > 0:
+				cleaned[ck] = int(out[ck])
+		return cleaned
+	return out
+
 func to_backend_summary_dict(won: bool = true) -> Dictionary:
 	var pop_mvp_raw: Dictionary = get_pop_mvp()
 	var cash_mvp_raw: Dictionary = get_cash_mvp()
@@ -1504,6 +1528,12 @@ func to_backend_summary_dict(won: bool = true) -> Dictionary:
 		"total_abilities_used": int(total_abilities_used),
 		"total_cats_booted": int(total_cats_booted),
 		"total_noise_cancelled": int(total_noise_cancelled),
+		"cat_pop_totals": _serialize_cat_int_map(cat_pop_totals, false),
+		"cat_cash_totals": _serialize_cat_int_map(cat_cash_totals, false),
+		"cat_ability_uses": _serialize_cat_int_map(cat_ability_uses, true),
+		"cat_boot_counts": _serialize_cat_int_map(cat_boot_counts, true),
+		"cat_bust_counts": _serialize_cat_int_map(cat_bust_counts, true),
+		"cat_noise_cancelled": _serialize_cat_int_map(cat_noise_cancelled, true),
 	}
 
 func to_backend_days_array() -> Array[Dictionary]:

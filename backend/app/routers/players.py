@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, update
@@ -28,6 +29,7 @@ from app.schemas import (
     RegisterResponse,
     ScenarioStatsOut,
 )
+from app.services.cat_stats import compute_player_cat_stats
 
 router = APIRouter(prefix="/v1/players", tags=["players"])
 STAR_MASTERY_MAX_DAYS = 20
@@ -203,6 +205,19 @@ def get_my_stats(player: Player = Depends(get_current_player), db: Session = Dep
         won_cats={k: int(v) for k, v in sorted(won_cats.items())},
         earned_badges={k: int(v) for k, v in sorted(earned_badges.items())},
     )
+
+
+@router.get(
+    "/me/cat-stats",
+    dependencies=[Depends(rate_limit("player_cat_stats", max_requests=120, window_seconds=60))],
+)
+def get_my_cat_stats(
+    player: Player = Depends(get_current_player),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    cat_stats = compute_player_cat_stats(db, player.id)
+    db.commit()
+    return cat_stats
 
 
 @router.patch(

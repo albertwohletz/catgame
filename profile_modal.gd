@@ -5,14 +5,18 @@ const UIStyle = preload("res://ui_style.gd")
 const CatInHouseScene = preload("res://cat_in_house.tscn")
 const CatInHouseScript = preload("res://cat_in_house.gd")
 const RunStatsGraphScript = preload("res://run_stats_graph.gd")
+const CatTooltipScene = preload("res://cat_tooltip.tscn")
 
 signal profile_saved
 
 enum FilterMode { ALL = 0, WON = 1, UNWON = 2, STAR = 3 }
 enum BadgeFilter { ALL = 0, UNLOCKED = 1, LOCKED = 2, CHALLENGE = 3 }
-enum ProfileTab { CATALOGUE = 0, BADGES = 1, SYNC = 2 }
+enum ProfileTab { CATALOGUE = 0, CAT_STATS = 1, BADGES = 2, SYNC = 3 }
+enum CatStatsCategory { ALL = 0, SHOP = 1, STAR = 2, STARTER = 3 }
+enum CatStatsSort { FAVORITE = 0, AVOIDED = 1, AVG_DECK = 2, POP_COPY = 3, CASH_COPY = 4, WIN_RATE = 5 }
 
 var _catalogue_cats: Array[Cat] = []
+var _cat_by_name: Dictionary = {}
 var _grid_built: bool = false
 var _filter_mode: int = FilterMode.ALL
 var _badge_filter: int = BadgeFilter.ALL
@@ -43,6 +47,7 @@ var _link_device_btn: Button = null
 var _link_status_lbl: Label = null
 
 var _tab_catalogue_btn: Button = null
+var _tab_cat_stats_btn: Button = null
 var _tab_badges_btn: Button = null
 var _tab_sync_btn: Button = null
 var _catalogue_header: Label = null
@@ -60,9 +65,35 @@ var _catalogue_scroll: ScrollContainer = null
 var _badges_scroll: ScrollContainer = null
 var _badges_grid: GridContainer = null
 var _sync_pane: Control = null
+var _cat_stats_pane: Control = null
 var _empty_filter_lbl: Label = null
 var _empty_badges_lbl: Label = null
 var _cat_cards: Array[Dictionary] = []
+
+# Cat Stats tab state & widgets
+var _cs_scenario_opt: OptionButton = null
+var _cs_scenario_keys: Array[String] = []
+var _cs_selected_scenario_key: String = "all"
+var _cs_syncing_scenarios: bool = false
+var _cs_category: int = CatStatsCategory.ALL
+var _cs_sort: int = CatStatsSort.FAVORITE
+var _cs_search_query: String = ""
+var _cs_cat_filter_btns: Dictionary = {}
+var _cs_sort_btns: Dictionary = {}
+var _cs_search_edit: LineEdit = null
+var _cs_spotlight_box: HBoxContainer = null
+var _cs_insights_row: HBoxContainer = null
+var _cs_table_scroll: ScrollContainer = null
+var _cs_table_vbox: VBoxContainer = null
+var _cs_status_box: Control = null
+var _cs_status_lbl: Label = null
+var _cs_retry_btn: Button = null
+var _cs_empty_table_lbl: Label = null
+var _cs_tooltip: PanelContainer = null
+var _cs_pinned_node: Control = null
+var _cs_loading: bool = false
+var _cs_fetch_error: String = ""
+var _cs_fetch_seq: int = 0
 
 func _ready() -> void:
 	visible = false
@@ -73,6 +104,21 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	UIStyle.set_modal_active(self, false)
 
+func _input(event: InputEvent) -> void:
+	if not visible or _cs_pinned_node == null:
+		return
+	var is_press: bool = false
+	var ev_pos: Vector2 = Vector2.ZERO
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		is_press = true
+		ev_pos = event.position
+	elif event is InputEventScreenTouch and event.pressed:
+		is_press = true
+		ev_pos = event.position
+	if is_press:
+		if not is_instance_valid(_cs_pinned_node) or not _cs_pinned_node.get_global_rect().has_point(ev_pos):
+			_hide_cs_tooltip()
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Escape only (never right-click!) so LineEdit right-click Paste context menu works cleanly
 	if visible and event.is_action_pressed("ui_cancel"):
@@ -81,6 +127,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func setup(cats: Array[Cat]) -> void:
 	_catalogue_cats = cats.duplicate()
+	_cat_by_name.clear()
+	for c in _catalogue_cats:
+		if c != null:
+			var cname: String = RunStats.get_canonical_cat_name(c)
+			if not cname.is_empty():
+				_cat_by_name[cname] = c
 	_catalogue_cats.sort_custom(func(a: Cat, b: Cat) -> bool:
 		if a.star != b.star:
 			return a.star
@@ -242,47 +294,59 @@ func _build_ui() -> void:
 		bc.identity_ready.connect(_on_identity_ready)
 	if SaveManager.has_signal("stats_synced") and not SaveManager.stats_synced.is_connected(_on_stats_synced):
 		SaveManager.stats_synced.connect(_on_stats_synced)
+	if SaveManager.has_signal("cat_stats_synced") and not SaveManager.cat_stats_synced.is_connected(_on_cat_stats_synced):
+		SaveManager.cat_stats_synced.connect(_on_cat_stats_synced)
 
-	# 3-Tab Segmented Bar + Context Filters (Reclaims +118px for CollectionFrame!)
+	# 4-Tab Segmented Bar + Context Filters (Reclaims +118px for CollectionFrame!)
 	_tab_catalogue_btn = Button.new()
 	_tab_catalogue_btn.name = "TabCatalogueButton"
 	_tab_catalogue_btn.text = "Cat-alogue"
 	_tab_catalogue_btn.position = Vector2(36, 250)
-	_tab_catalogue_btn.size = Vector2(184, 46)
+	_tab_catalogue_btn.size = Vector2(150, 46)
 	_tab_catalogue_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_tab_catalogue_btn, "amber", 20, 14)
+	UIStyle.style_button(_tab_catalogue_btn, "amber", 19, 14)
 	_tab_catalogue_btn.pressed.connect(func(): set_active_tab(ProfileTab.CATALOGUE))
 	panel.add_child(_tab_catalogue_btn)
+
+	_tab_cat_stats_btn = Button.new()
+	_tab_cat_stats_btn.name = "TabCatStatsButton"
+	_tab_cat_stats_btn.text = "Cat Stats"
+	_tab_cat_stats_btn.position = Vector2(194, 250)
+	_tab_cat_stats_btn.size = Vector2(142, 46)
+	_tab_cat_stats_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_tab_cat_stats_btn, "cream", 19, 14)
+	_tab_cat_stats_btn.pressed.connect(func(): set_active_tab(ProfileTab.CAT_STATS))
+	panel.add_child(_tab_cat_stats_btn)
 
 	_tab_badges_btn = Button.new()
 	_tab_badges_btn.name = "TabBadgesButton"
 	_tab_badges_btn.text = "★ Badges"
-	_tab_badges_btn.position = Vector2(228, 250)
-	_tab_badges_btn.size = Vector2(198, 46)
+	_tab_badges_btn.position = Vector2(344, 250)
+	_tab_badges_btn.size = Vector2(186, 46)
 	_tab_badges_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_tab_badges_btn, "cream", 20, 14)
+	UIStyle.style_button(_tab_badges_btn, "cream", 19, 14)
 	_tab_badges_btn.pressed.connect(func(): set_active_tab(ProfileTab.BADGES))
 	panel.add_child(_tab_badges_btn)
 
 	_tab_sync_btn = Button.new()
 	_tab_sync_btn.name = "TabSyncButton"
 	_tab_sync_btn.text = "Account & Sync"
-	_tab_sync_btn.position = Vector2(434, 250)
-	_tab_sync_btn.size = Vector2(210, 46)
+	_tab_sync_btn.position = Vector2(538, 250)
+	_tab_sync_btn.size = Vector2(196, 46)
 	_tab_sync_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_tab_sync_btn, "cream", 20, 14)
+	UIStyle.style_button(_tab_sync_btn, "cream", 19, 14)
 	_tab_sync_btn.pressed.connect(func(): set_active_tab(ProfileTab.SYNC))
 	panel.add_child(_tab_sync_btn)
 
 	_catalogue_header = Label.new()
 	_catalogue_header.name = "CatalogueHeader"
 	_catalogue_header.text = "Cat-alogue: Won with 0 / 0 Cats"
-	_catalogue_header.position = Vector2(660, 250)
-	_catalogue_header.size = Vector2(360, 46)
+	_catalogue_header.position = Vector2(746, 250)
+	_catalogue_header.size = Vector2(258, 46)
 	_catalogue_header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_catalogue_header.clip_text = true
 	_catalogue_header.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
-	_catalogue_header.add_theme_font_size_override("font_size", 21)
+	_catalogue_header.add_theme_font_size_override("font_size", 19)
 	panel.add_child(_catalogue_header)
 
 	# Cat-alogue Search & 4 Filter Buttons (All / Won ✓ / Unwon / ★ Star)
@@ -374,7 +438,10 @@ func _build_ui() -> void:
 	_badges_grid.add_theme_constant_override("v_separation", 14)
 	b_margin.add_child(_badges_grid)
 
-	# Tab 3: Dedicated Account & Sync Pane (Masked Recovery Code + Spacious Link Device!)
+	# Tab 2: Cat Stats Analytics Pane
+	_build_cat_stats_pane(cat_frame)
+
+	# Tab 4: Dedicated Account & Sync Pane (Masked Recovery Code + Spacious Link Device!)
 	_build_sync_pane(cat_frame)
 
 	_empty_filter_lbl = Label.new()
@@ -399,6 +466,12 @@ func _build_ui() -> void:
 	_empty_badges_lbl.add_theme_font_size_override("font_size", 26)
 	_empty_badges_lbl.text = "No badges match this filter yet! Finish runs to unlock rare and challenge badges."
 	cat_frame.add_child(_empty_badges_lbl)
+
+	_cs_tooltip = CatTooltipScene.instantiate()
+	_cs_tooltip.name = "CatStatsTooltip"
+	_cs_tooltip.tooltip_delay = 0.0
+	_cs_tooltip.custom_minimum_size = Vector2(430, 0)
+	add_child(_cs_tooltip)
 
 func _build_sync_pane(parent_frame: Control) -> void:
 	_sync_pane = Control.new()
@@ -739,13 +812,16 @@ func _ensure_catalogue_grid_built() -> void:
 
 func set_active_tab(tab: int) -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	_hide_cs_tooltip()
 	_active_tab = tab
 	var on_cat: bool = (_active_tab == ProfileTab.CATALOGUE)
+	var on_cat_stats: bool = (_active_tab == ProfileTab.CAT_STATS)
 	var on_badges: bool = (_active_tab == ProfileTab.BADGES)
 	var on_sync: bool = (_active_tab == ProfileTab.SYNC)
-	UIStyle.style_button(_tab_catalogue_btn, "amber" if on_cat else "cream", 20, 14)
-	UIStyle.style_button(_tab_badges_btn, "amber" if on_badges else "cream", 20, 14)
-	UIStyle.style_button(_tab_sync_btn, "amber" if on_sync else "cream", 20, 14)
+	UIStyle.style_button(_tab_catalogue_btn, "amber" if on_cat else "cream", 19, 14)
+	UIStyle.style_button(_tab_cat_stats_btn, "amber" if on_cat_stats else "cream", 19, 14)
+	UIStyle.style_button(_tab_badges_btn, "amber" if on_badges else "cream", 19, 14)
+	UIStyle.style_button(_tab_sync_btn, "amber" if on_sync else "cream", 19, 14)
 
 	_cat_search_edit.visible = on_cat
 	_filter_all_btn.visible = on_cat
@@ -759,18 +835,26 @@ func set_active_tab(tab: int) -> void:
 	_bfilter_challenge_btn.visible = on_badges
 
 	_catalogue_scroll.visible = on_cat
+	if is_instance_valid(_cat_stats_pane):
+		_cat_stats_pane.visible = on_cat_stats
 	_badges_scroll.visible = on_badges
 	_sync_pane.visible = on_sync
 	_empty_filter_lbl.visible = false
 	_empty_badges_lbl.visible = false
 
 	if on_cat:
+		_catalogue_header.size.x = 258.0
 		_update_cat_filter_styles()
 		_refresh_catalogue_cards()
+	elif on_cat_stats:
+		_catalogue_header.size.x = 898.0
+		_refresh_cat_stats_tab()
 	elif on_badges:
+		_catalogue_header.size.x = 350.0
 		_update_badge_filter_styles()
 		_refresh_badges_tab()
 	else:
+		_catalogue_header.size.x = 898.0
 		_catalogue_header.text = "Account Recovery & Device Sync"
 		_refresh_recovery_code()
 
@@ -1192,6 +1276,36 @@ func _on_stats_synced() -> void:
 		_refresh_badges_tab()
 	elif _active_tab == ProfileTab.CATALOGUE:
 		_refresh_catalogue_cards()
+	elif _active_tab == ProfileTab.CAT_STATS:
+		_refresh_cat_stats_tab()
+
+func _on_cat_stats_synced() -> void:
+	if not is_instance_valid(self) or not visible:
+		return
+	_cs_fetch_error = ""
+	if _active_tab == ProfileTab.CAT_STATS:
+		_refresh_cat_stats_tab()
+
+func _request_cat_stats_refresh() -> void:
+	var bc = get_node_or_null("/root/BackendClient")
+	if bc == null or not bc.has_method("fetch_player_cat_stats"):
+		return
+	_cs_fetch_seq += 1
+	var req_seq: int = _cs_fetch_seq
+	_cs_loading = true
+	_cs_fetch_error = ""
+	if visible and _active_tab == ProfileTab.CAT_STATS:
+		_refresh_cat_stats_tab()
+	var res: Dictionary = await bc.fetch_player_cat_stats()
+	if not is_instance_valid(self) or req_seq != _cs_fetch_seq:
+		return
+	_cs_loading = false
+	if not bool(res.get("ok", false)):
+		_cs_fetch_error = str(res.get("error", "Could not load cat stats."))
+	else:
+		_cs_fetch_error = ""
+	if visible and _active_tab == ProfileTab.CAT_STATS:
+		_refresh_cat_stats_tab()
 
 static func _mask_recovery_code(code: String) -> String:
 	var trimmed := code.strip_edges()
@@ -1225,6 +1339,7 @@ func _refresh_recovery_code() -> void:
 
 func open_profile() -> void:
 	_ensure_catalogue_grid_built()
+	_hide_cs_tooltip()
 	_saved_username = SaveManager.get_username().strip_edges()
 	_saved_catname = SaveManager.get_catname().strip_edges()
 	_player_name_edit.text = _saved_username
@@ -1243,9 +1358,11 @@ func open_profile() -> void:
 	move_to_front()
 	visible = true
 	UIStyle.set_modal_active(self, true)
+	_request_cat_stats_refresh()
 
 func close_profile() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	_hide_cs_tooltip()
 	var bc = get_node_or_null("/root/BackendClient")
 	if bc != null and bc.has_method("clear_pending_paste"):
 		bc.clear_pending_paste()
@@ -1345,13 +1462,1480 @@ func _on_link_device_pressed() -> void:
 		_refresh_career_stats()
 		_update_badge_tab_button_count()
 		_refresh_recovery_code()
+		_cs_selected_scenario_key = "all"
 		if _active_tab == ProfileTab.BADGES:
 			_refresh_badges_tab()
 		elif _active_tab == ProfileTab.CATALOGUE:
 			_refresh_catalogue_cards()
+		elif _active_tab == ProfileTab.CAT_STATS:
+			_refresh_cat_stats_tab()
+		_request_cat_stats_refresh()
 		_link_status_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM)
 		_link_status_lbl.text = "Device Linked ✓"
 		emit_signal("profile_saved")
 	else:
 		_link_status_lbl.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
 		_link_status_lbl.text = str(result.get("error", "Invalid code"))
+
+# ==============================================================================
+# Cat Stats Analytics Tab
+# ==============================================================================
+
+static func _is_num(v: Variant) -> bool:
+	return (v is int) or (v is float)
+
+static func _fmt_pct(v: Variant) -> String:
+	if not _is_num(v):
+		return "-"
+	return "%d%%" % int(round(float(v) * 100.0))
+
+static func _fmt_delta_pct(v: Variant) -> String:
+	if not _is_num(v):
+		return "-"
+	var pct: int = int(round(float(v) * 100.0))
+	if pct > 0:
+		return "+%d%%" % pct
+	return "%d%%" % pct
+
+static func _fmt_avg(v: Variant, decimals: int = 2) -> String:
+	if not _is_num(v):
+		return "-"
+	return ("%." + str(decimals) + "f") % float(v)
+
+static func _fmt_impact(v: Variant, is_cash: bool, source: String) -> String:
+	if not _is_num(v) or source == "none":
+		return "-"
+	var prefix: String = "~" if (source == "estimated" or source == "mixed") else ""
+	var f: float = float(v)
+	if is_cash:
+		if f >= 0.05:
+			return "%s+$%.1f" % [prefix, f]
+		if f <= -0.05:
+			return "%s-$%.1f" % [prefix, absf(f)]
+		return "%s$0.0" % prefix
+	if f >= 0.05:
+		return "%s+%.1f" % [prefix, f]
+	if f <= -0.05:
+		return "%s-%.1f" % [prefix, absf(f)]
+	return "%s0.0" % prefix
+
+func _lookup_cat_resource(cat_name: String, cat_key: String = "") -> Cat:
+	var canonical: String = RunStats.canonicalize_cat_name(cat_name)
+	if _cat_by_name.has(canonical):
+		return _cat_by_name[canonical]
+	var clean_key: String = cat_key.strip_edges()
+	if not clean_key.is_empty():
+		var path: String = "res://cats/" + clean_key + ".tres"
+		if ResourceLoader.exists(path):
+			var loaded = load(path)
+			if loaded is Cat:
+				if not canonical.is_empty():
+					_cat_by_name[canonical] = loaded
+				return loaded
+	return null
+
+func _lookup_cat_texture(cat_name: String, cat_key: String = "") -> Texture2D:
+	var c: Cat = _lookup_cat_resource(cat_name, cat_key)
+	if c != null:
+		return RunStatsGraphScript.get_cat_icon_texture(c)
+	return null
+
+func _hide_cs_tooltip() -> void:
+	_cs_pinned_node = null
+	if is_instance_valid(_cs_tooltip):
+		_cs_tooltip.hide_tooltip()
+
+func _show_cs_tooltip(anchor_ctrl: Control, tip_text: String, preferred_side: String = "bottom") -> void:
+	if not visible or tip_text.is_empty() or not is_instance_valid(_cs_tooltip):
+		return
+	_cs_tooltip.show_tooltip_for_control(tip_text, anchor_ctrl, true, preferred_side)
+
+func _attach_cs_tooltip(ctrl: Control, tip_text: String, preferred_side: String = "bottom", pass_scroll: bool = false) -> void:
+	if tip_text.is_empty():
+		return
+	ctrl.mouse_filter = Control.MOUSE_FILTER_PASS if pass_scroll else Control.MOUSE_FILTER_STOP
+	ctrl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	ctrl.set_meta("tooltip_text", tip_text)
+	ctrl.mouse_entered.connect(func():
+		if _cs_pinned_node == null:
+			_show_cs_tooltip(ctrl, tip_text, preferred_side)
+	)
+	ctrl.mouse_exited.connect(func():
+		if _cs_pinned_node != ctrl and is_instance_valid(_cs_tooltip):
+			_cs_tooltip.hide_tooltip()
+	)
+	ctrl.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+			if _cs_pinned_node == ctrl and is_instance_valid(_cs_tooltip) and _cs_tooltip.visible:
+				_hide_cs_tooltip()
+			else:
+				_cs_pinned_node = ctrl
+				_show_cs_tooltip(ctrl, tip_text, preferred_side)
+	)
+
+func _clear_container_children(box: Node) -> void:
+	if not is_instance_valid(box):
+		return
+	for ch in box.get_children():
+		box.remove_child(ch)
+		ch.queue_free()
+
+func _style_cs_pill_group(btn_map: Dictionary, active_key: int, font_sz: int = 15) -> void:
+	var font = UIStyle.get_font()
+	for key in btn_map.keys():
+		var btn: Button = btn_map[key]
+		if not is_instance_valid(btn):
+			continue
+		var active: bool = (int(key) == active_key)
+		var bg: Color = UIStyle.WOOD_DARK if active else UIStyle.CREAM_BG
+		var hv: Color = Color("#5A3520") if active else Color("#FFE7BC")
+		var bd: Color = UIStyle.WOOD_DARK if active else UIStyle.WOOD_SUBTLE
+		var ink: Color = UIStyle.CREAM_BG if active else UIStyle.WOOD_DARK
+		btn.add_theme_stylebox_override("normal", UIStyle.make_panel_style(bg, bd, 14, 2, 0, 10, 4))
+		btn.add_theme_stylebox_override("hover", UIStyle.make_panel_style(hv, UIStyle.WOOD_BORDER, 14, 2, 0, 10, 4))
+		btn.add_theme_stylebox_override("pressed", UIStyle.make_panel_style(bg, bd, 14, 2, 0, 10, 4))
+		btn.add_theme_stylebox_override("focus", UIStyle.make_focus_ring_style(14, false))
+		btn.add_theme_color_override("font_color", ink)
+		btn.add_theme_color_override("font_hover_color", ink)
+		btn.add_theme_color_override("font_pressed_color", ink)
+		btn.add_theme_color_override("font_focus_color", ink)
+		btn.add_theme_font_size_override("font_size", font_sz)
+		if font:
+			btn.add_theme_font_override("font", font)
+
+func _build_cat_stats_pane(parent_frame: Control) -> void:
+	var font = UIStyle.get_font()
+	_cat_stats_pane = Control.new()
+	_cat_stats_pane.name = "CatStatsPane"
+	_cat_stats_pane.visible = false
+	_cat_stats_pane.position = Vector2(14, 12)
+	_cat_stats_pane.size = Vector2(1580, 614)
+	parent_frame.add_child(_cat_stats_pane)
+
+	var content_root := Control.new()
+	content_root.name = "CatStatsContent"
+	content_root.position = Vector2.ZERO
+	content_root.size = Vector2(1580, 614)
+	_cat_stats_pane.add_child(content_root)
+
+	# 1. Top Spotlight Strip (4 equal cards: Favorite, Most Avoided, Top Pop/Copy, Top Cash/Copy)
+	_cs_spotlight_box = HBoxContainer.new()
+	_cs_spotlight_box.name = "SpotlightRow"
+	_cs_spotlight_box.position = Vector2(0, 0)
+	_cs_spotlight_box.size = Vector2(1580, 118)
+	_cs_spotlight_box.add_theme_constant_override("separation", 14)
+	content_root.add_child(_cs_spotlight_box)
+
+	# 2. Secondary Insights & Honors Strip
+	var insights_well := PanelContainer.new()
+	insights_well.name = "InsightsStrip"
+	insights_well.position = Vector2(0, 124)
+	insights_well.size = Vector2(1580, 42)
+	insights_well.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_SUBTLE, 12, 2, 0, 10, 4))
+	content_root.add_child(insights_well)
+
+	_cs_insights_row = HBoxContainer.new()
+	_cs_insights_row.name = "InsightsRow"
+	_cs_insights_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cs_insights_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_cs_insights_row.add_theme_constant_override("separation", 8)
+	insights_well.add_child(_cs_insights_row)
+
+	# 3. Controls Row: Scenario Selector + Category Filter Pills + Search + Sort Pills
+	var controls_row := Control.new()
+	controls_row.name = "ControlsRow"
+	controls_row.position = Vector2(0, 174)
+	controls_row.size = Vector2(1580, 42)
+	content_root.add_child(controls_row)
+
+	_cs_scenario_opt = OptionButton.new()
+	_cs_scenario_opt.name = "ScenarioOption"
+	_cs_scenario_opt.position = Vector2(0, 1)
+	_cs_scenario_opt.size = Vector2(252, 40)
+	_cs_scenario_opt.clip_text = true
+	_cs_scenario_opt.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_cs_scenario_opt, "cream", 16, 10)
+	var opt_popup: PopupMenu = _cs_scenario_opt.get_popup()
+	if opt_popup != null:
+		opt_popup.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 10, 2, 6, 8, 6))
+		opt_popup.add_theme_color_override("font_color", UIStyle.INK_DARK)
+		opt_popup.add_theme_color_override("font_hover_color", UIStyle.WOOD_DARK)
+		opt_popup.add_theme_font_size_override("font_size", 16)
+		if font:
+			opt_popup.add_theme_font_override("font", font)
+	_cs_scenario_opt.item_selected.connect(_on_cs_scenario_selected)
+	controls_row.add_child(_cs_scenario_opt)
+
+	var cat_filter_bar := HBoxContainer.new()
+	cat_filter_bar.name = "CategoryFilterBar"
+	cat_filter_bar.position = Vector2(262, 3)
+	cat_filter_bar.size = Vector2(314, 36)
+	cat_filter_bar.add_theme_constant_override("separation", 6)
+	controls_row.add_child(cat_filter_bar)
+
+	var cat_specs: Array = [
+		{"key": CatStatsCategory.ALL, "name": "CatFilterAll", "label": "All"},
+		{"key": CatStatsCategory.SHOP, "name": "CatFilterShop", "label": "Shop"},
+		{"key": CatStatsCategory.STAR, "name": "CatFilterStar", "label": "★ Star"},
+		{"key": CatStatsCategory.STARTER, "name": "CatFilterStarter", "label": "Starters"},
+	]
+	_cs_cat_filter_btns.clear()
+	for sp in cat_specs:
+		var btn := Button.new()
+		btn.name = str(sp["name"])
+		btn.text = str(sp["label"])
+		btn.custom_minimum_size = Vector2(0, 34)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var cat_k: int = int(sp["key"])
+		btn.pressed.connect(func(): set_cat_stats_category(cat_k))
+		cat_filter_bar.add_child(btn)
+		_cs_cat_filter_btns[cat_k] = btn
+
+	_cs_search_edit = LineEdit.new()
+	_cs_search_edit.name = "CatStatsSearchEdit"
+	_cs_search_edit.placeholder_text = "Search cat..."
+	_cs_search_edit.max_length = 28
+	_cs_search_edit.position = Vector2(586, 1)
+	_cs_search_edit.size = Vector2(184, 40)
+	_style_line_edit(_cs_search_edit)
+	_cs_search_edit.add_theme_font_size_override("font_size", 16)
+	_cs_search_edit.text_changed.connect(func(txt: String):
+		_cs_search_query = txt.strip_edges().to_lower()
+		_refresh_cat_stats_table()
+	)
+	controls_row.add_child(_cs_search_edit)
+
+	var sort_bar := HBoxContainer.new()
+	sort_bar.name = "SortBar"
+	sort_bar.position = Vector2(780, 3)
+	sort_bar.size = Vector2(800, 36)
+	sort_bar.alignment = BoxContainer.ALIGNMENT_END
+	sort_bar.add_theme_constant_override("separation", 5)
+	controls_row.add_child(sort_bar)
+
+	var sort_lbl := Label.new()
+	sort_lbl.text = "Sort:"
+	sort_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sort_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	sort_lbl.add_theme_font_size_override("font_size", 15)
+	if font:
+		sort_lbl.add_theme_font_override("font", font)
+	sort_bar.add_child(sort_lbl)
+
+	var sort_specs: Array = [
+		{"key": CatStatsSort.FAVORITE, "name": "SortFavorite", "label": "Favorite"},
+		{"key": CatStatsSort.AVOIDED, "name": "SortAvoided", "label": "Avoided"},
+		{"key": CatStatsSort.AVG_DECK, "name": "SortAvgDeck", "label": "Avg Deck"},
+		{"key": CatStatsSort.POP_COPY, "name": "SortPopCopy", "label": "Pop/Copy"},
+		{"key": CatStatsSort.CASH_COPY, "name": "SortCashCopy", "label": "Cash/Copy"},
+		{"key": CatStatsSort.WIN_RATE, "name": "SortWinRate", "label": "Win %"},
+	]
+	_cs_sort_btns.clear()
+	for sp in sort_specs:
+		var btn := Button.new()
+		btn.name = str(sp["name"])
+		btn.text = str(sp["label"])
+		btn.custom_minimum_size = Vector2(0, 34)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var sort_k: int = int(sp["key"])
+		btn.pressed.connect(func(): set_cat_stats_sort(sort_k))
+		sort_bar.add_child(btn)
+		_cs_sort_btns[sort_k] = btn
+
+	_style_cs_pill_group(_cs_cat_filter_btns, _cs_category, 15)
+	_style_cs_pill_group(_cs_sort_btns, _cs_sort, 15)
+
+	# 4. Table Header Bar
+	var hdr_bar := Panel.new()
+	hdr_bar.name = "TableHeader"
+	hdr_bar.position = Vector2(0, 224)
+	hdr_bar.size = Vector2(1580, 32)
+	hdr_bar.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.WOOD_BORDER, UIStyle.WOOD_DARK, 10, 1, 0, 0, 0))
+	content_root.add_child(hdr_bar)
+
+	var col_specs: Array = [
+		{"text": "Cat", "x": 14, "w": 294, "align": HORIZONTAL_ALIGNMENT_LEFT, "sort": -1},
+		{"text": "Offered", "x": 312, "w": 88, "align": HORIZONTAL_ALIGNMENT_CENTER, "sort": -1},
+		{"text": "Pick %", "x": 404, "w": 96, "align": HORIZONTAL_ALIGNMENT_CENTER, "sort": CatStatsSort.FAVORITE},
+		{"text": "Avg Deck", "x": 504, "w": 112, "align": HORIZONTAL_ALIGNMENT_CENTER, "sort": CatStatsSort.AVG_DECK},
+		{"text": "Win %", "x": 620, "w": 96, "align": HORIZONTAL_ALIGNMENT_CENTER, "sort": CatStatsSort.WIN_RATE},
+		{"text": "WR ±", "x": 720, "w": 96, "align": HORIZONTAL_ALIGNMENT_CENTER, "sort": -1},
+		{"text": "Pop / Copy", "x": 820, "w": 156, "align": HORIZONTAL_ALIGNMENT_RIGHT, "sort": CatStatsSort.POP_COPY},
+		{"text": "Cash / Copy", "x": 980, "w": 160, "align": HORIZONTAL_ALIGNMENT_RIGHT, "sort": CatStatsSort.CASH_COPY},
+		{"text": "Buy Day", "x": 1148, "w": 108, "align": HORIZONTAL_ALIGNMENT_CENTER, "sort": -1},
+		{"text": "MVPs", "x": 1260, "w": 118, "align": HORIZONTAL_ALIGNMENT_CENTER, "sort": -1},
+		{"text": "Scenarios", "x": 1384, "w": 172, "align": HORIZONTAL_ALIGNMENT_RIGHT, "sort": -1},
+	]
+	for col in col_specs:
+		var clbl := Label.new()
+		clbl.text = str(col["text"])
+		clbl.position = Vector2(float(col["x"]), 0)
+		clbl.size = Vector2(float(col["w"]), 32)
+		var col_align: HorizontalAlignment = col["align"]
+		clbl.horizontal_alignment = col_align
+		clbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		clbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+		clbl.add_theme_font_size_override("font_size", 15)
+		if font:
+			clbl.add_theme_font_override("font", font)
+		var sort_key: int = int(col["sort"])
+		if sort_key >= 0:
+			clbl.mouse_filter = Control.MOUSE_FILTER_STOP
+			clbl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			clbl.gui_input.connect(func(ev: InputEvent):
+				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+					set_cat_stats_sort(sort_key)
+			)
+		hdr_bar.add_child(clbl)
+
+	# 5. Scrollable Cat Stats Rows
+	_cs_table_scroll = ScrollContainer.new()
+	_cs_table_scroll.name = "CatStatsScroll"
+	_cs_table_scroll.position = Vector2(0, 260)
+	_cs_table_scroll.size = Vector2(1580, 352)
+	_cs_table_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_cs_table_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	var cs_sb: VScrollBar = _cs_table_scroll.get_v_scroll_bar()
+	if cs_sb != null:
+		cs_sb.custom_minimum_size = Vector2(12, 0)
+		cs_sb.value_changed.connect(func(_v: float): _hide_cs_tooltip())
+	content_root.add_child(_cs_table_scroll)
+
+	_cs_table_vbox = VBoxContainer.new()
+	_cs_table_vbox.name = "CatStatsRows"
+	_cs_table_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cs_table_vbox.add_theme_constant_override("separation", 5)
+	_cs_table_scroll.add_child(_cs_table_vbox)
+
+	_cs_empty_table_lbl = Label.new()
+	_cs_empty_table_lbl.name = "CatStatsEmptyFilterLabel"
+	_cs_empty_table_lbl.visible = false
+	_cs_empty_table_lbl.position = Vector2(40, 380)
+	_cs_empty_table_lbl.size = Vector2(1500, 64)
+	_cs_empty_table_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cs_empty_table_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cs_empty_table_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_cs_empty_table_lbl.add_theme_font_size_override("font_size", 22)
+	_cs_empty_table_lbl.text = "No cats match this scenario or filter."
+	content_root.add_child(_cs_empty_table_lbl)
+
+	# Empty / Loading / Offline overlay state
+	_cs_status_box = Control.new()
+	_cs_status_box.name = "CatStatsStatusBox"
+	_cs_status_box.visible = false
+	_cs_status_box.position = Vector2(0, 0)
+	_cs_status_box.size = Vector2(1580, 614)
+	_cat_stats_pane.add_child(_cs_status_box)
+
+	_cs_status_lbl = Label.new()
+	_cs_status_lbl.name = "CatStatsStatusLabel"
+	_cs_status_lbl.position = Vector2(140, 210)
+	_cs_status_lbl.size = Vector2(1300, 96)
+	_cs_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cs_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cs_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_cs_status_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_cs_status_lbl.add_theme_font_size_override("font_size", 24)
+	_cs_status_lbl.text = "Loading your Cat Stats..."
+	_cs_status_box.add_child(_cs_status_lbl)
+
+	_cs_retry_btn = Button.new()
+	_cs_retry_btn.name = "CatStatsRetryButton"
+	_cs_retry_btn.text = "Retry Sync"
+	_cs_retry_btn.visible = false
+	_cs_retry_btn.position = Vector2(706, 320)
+	_cs_retry_btn.size = Vector2(168, 48)
+	_cs_retry_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_cs_retry_btn, "amber", 20, 14)
+	_cs_retry_btn.pressed.connect(_request_cat_stats_refresh)
+	_cs_status_box.add_child(_cs_retry_btn)
+
+func set_cat_stats_category(cat_mode: int) -> void:
+	_hide_cs_tooltip()
+	_cs_category = cat_mode
+	_style_cs_pill_group(_cs_cat_filter_btns, _cs_category, 15)
+	if _active_tab == ProfileTab.CAT_STATS:
+		_refresh_cat_stats_table()
+
+func set_cat_stats_sort(sort_mode: int) -> void:
+	_hide_cs_tooltip()
+	_cs_sort = sort_mode
+	_style_cs_pill_group(_cs_sort_btns, _cs_sort, 15)
+	if _active_tab == ProfileTab.CAT_STATS:
+		_refresh_cat_stats_table()
+
+func set_cat_stats_scenario(scenario_key: String) -> void:
+	_hide_cs_tooltip()
+	_cs_selected_scenario_key = scenario_key if not scenario_key.is_empty() else "all"
+	if is_instance_valid(_cs_scenario_opt):
+		var idx: int = _cs_scenario_keys.find(_cs_selected_scenario_key)
+		if idx >= 0:
+			_cs_syncing_scenarios = true
+			_cs_scenario_opt.select(idx)
+			_cs_syncing_scenarios = false
+	if _active_tab == ProfileTab.CAT_STATS:
+		_refresh_cat_stats_tab()
+
+func _on_cs_scenario_selected(idx: int) -> void:
+	if _cs_syncing_scenarios:
+		return
+	if idx >= 0 and idx < _cs_scenario_keys.size():
+		_hide_cs_tooltip()
+		_cs_selected_scenario_key = _cs_scenario_keys[idx]
+		_refresh_cat_stats_tab()
+
+func _get_cached_cat_stats() -> Dictionary:
+	if SaveManager.has_method("get_cat_stats"):
+		var d = SaveManager.get_cat_stats()
+		if d is Dictionary:
+			return d
+	return {}
+
+func _get_effective_cat_entry(cat_entry: Dictionary, scenario_key: String) -> Dictionary:
+	if scenario_key == "all" or scenario_key.is_empty():
+		return cat_entry
+	var by_sc = cat_entry.get("by_scenario", null)
+	if not (by_sc is Dictionary) or not by_sc.has(scenario_key):
+		return {}
+	var sc_raw = by_sc.get(scenario_key, null)
+	if not (sc_raw is Dictionary):
+		return {}
+	if int(sc_raw.get("runs_offered", 0)) <= 0 and int(sc_raw.get("runs_picked", 0)) <= 0 and int(sc_raw.get("impact_runs", 0)) <= 0:
+		return {}
+	var merged: Dictionary = cat_entry.duplicate(false)
+	for int_field in [
+		"runs_offered",
+		"runs_picked",
+		"runs_bought",
+		"total_final_copies",
+		"wins_with",
+		"runs_without",
+		"wins_without",
+		"impact_runs",
+	]:
+		merged[int_field] = int(sc_raw.get(int_field, 0))
+	for nullable_field in [
+		"avg_final_deck_copies",
+		"avg_copies_when_picked",
+		"pick_rate",
+		"win_rate_with",
+		"win_rate_without",
+		"win_rate_delta",
+		"avg_win_days",
+		"avg_pop_per_copy",
+		"avg_cash_per_copy",
+		"avg_pop_per_copy_per_day",
+		"avg_cash_per_copy_per_day",
+		"avg_first_buy_day",
+	]:
+		merged[nullable_field] = sc_raw.get(nullable_field, null)
+	merged["impact_source"] = str(sc_raw.get("impact_source", "none"))
+	return merged
+
+func _populate_cs_scenarios(data: Dictionary) -> void:
+	if not is_instance_valid(_cs_scenario_opt):
+		return
+	_cs_syncing_scenarios = true
+	_cs_scenario_opt.clear()
+	_cs_scenario_keys.clear()
+	var raw_scenarios = data.get("scenarios", [])
+	if raw_scenarios is Array and not raw_scenarios.is_empty():
+		for item in raw_scenarios:
+			if not (item is Dictionary):
+				continue
+			var key: String = str(item.get("key", ""))
+			var label: String = str(item.get("label", key))
+			var runs_n: int = int(item.get("runs", 0))
+			if key.is_empty():
+				continue
+			_cs_scenario_keys.append(key)
+			_cs_scenario_opt.add_item("%s (%d)" % [label, runs_n] if runs_n > 0 else label)
+	if _cs_scenario_keys.is_empty():
+		_cs_scenario_keys.append("all")
+		_cs_scenario_opt.add_item("All Scenarios")
+	var sel_idx: int = _cs_scenario_keys.find(_cs_selected_scenario_key)
+	if sel_idx < 0:
+		sel_idx = 0
+		_cs_selected_scenario_key = _cs_scenario_keys[0]
+	_cs_scenario_opt.select(sel_idx)
+	_cs_syncing_scenarios = false
+
+func _compute_active_spotlights(data: Dictionary, scenario_key: String) -> Dictionary:
+	if scenario_key == "all" or scenario_key.is_empty():
+		var raw_sp = data.get("spotlights", {})
+		return raw_sp if (raw_sp is Dictionary) else {}
+
+	var raw_cats = data.get("cats", [])
+	var pool: Array[Dictionary] = []
+	if raw_cats is Array:
+		for raw in raw_cats:
+			if not (raw is Dictionary):
+				continue
+			var category: String = str(raw.get("category", "shop"))
+			if category != "shop" and category != "star":
+				continue
+			var eff: Dictionary = _get_effective_cat_entry(raw, scenario_key)
+			if not eff.is_empty() and int(eff.get("runs_offered", 0)) > 0:
+				pool.append(eff)
+
+	var min_off: int = 1
+	for cand in [3, 2, 1]:
+		var cnt: int = 0
+		for e in pool:
+			if int(e.get("runs_offered", 0)) >= cand:
+				cnt += 1
+		if cnt >= 2:
+			min_off = cand
+			break
+
+	var favs: Array[Dictionary] = []
+	var avoided: Array[Dictionary] = []
+	for e in pool:
+		if int(e.get("runs_offered", 0)) < min_off:
+			continue
+		if int(e.get("runs_picked", 0)) > 0:
+			favs.append(e)
+		if _is_num(e.get("pick_rate", null)) and float(e.get("pick_rate", 1.0)) < 1.0:
+			avoided.append(e)
+
+	favs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: float = float(a.get("pick_rate", -1.0)) if _is_num(a.get("pick_rate", null)) else -1.0
+		var pb: float = float(b.get("pick_rate", -1.0)) if _is_num(b.get("pick_rate", null)) else -1.0
+		if not is_equal_approx(pa, pb):
+			return pa > pb
+		var ca: float = float(a.get("avg_final_deck_copies", 0.0)) if _is_num(a.get("avg_final_deck_copies", null)) else 0.0
+		var cb: float = float(b.get("avg_final_deck_copies", 0.0)) if _is_num(b.get("avg_final_deck_copies", null)) else 0.0
+		if not is_equal_approx(ca, cb):
+			return ca > cb
+		var rpa: int = int(a.get("runs_picked", 0))
+		var rpb: int = int(b.get("runs_picked", 0))
+		if rpa != rpb:
+			return rpa > rpb
+		return str(a.get("name", "")) < str(b.get("name", ""))
+	)
+	if favs.size() > 3:
+		favs.resize(3)
+
+	avoided.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: float = float(a.get("pick_rate", 2.0)) if _is_num(a.get("pick_rate", null)) else 2.0
+		var pb: float = float(b.get("pick_rate", 2.0)) if _is_num(b.get("pick_rate", null)) else 2.0
+		if not is_equal_approx(pa, pb):
+			return pa < pb
+		var ca: float = float(a.get("avg_final_deck_copies", 999.0)) if _is_num(a.get("avg_final_deck_copies", null)) else 999.0
+		var cb: float = float(b.get("avg_final_deck_copies", 999.0)) if _is_num(b.get("avg_final_deck_copies", null)) else 999.0
+		if not is_equal_approx(ca, cb):
+			return ca < cb
+		var roa: int = int(a.get("runs_offered", 0))
+		var rob: int = int(b.get("runs_offered", 0))
+		if roa != rob:
+			return roa > rob
+		return str(a.get("name", "")) < str(b.get("name", ""))
+	)
+	if avoided.size() > 3:
+		avoided.resize(3)
+
+	var pos_pop_pool: Array[Dictionary] = []
+	var pos_cash_pool: Array[Dictionary] = []
+	for e in pool:
+		var src: String = str(e.get("impact_source", "none"))
+		if src != "none" and int(e.get("impact_runs", 0)) > 0:
+			var pv = e.get("avg_pop_per_copy", null)
+			if _is_num(pv) and float(pv) > 0.0:
+				pos_pop_pool.append(e)
+			var cv = e.get("avg_cash_per_copy", null)
+			if _is_num(cv) and float(cv) > 0.0:
+				pos_cash_pool.append(e)
+
+	var pop_ge2: int = 0
+	for e in pos_pop_pool:
+		if int(e.get("impact_runs", 0)) >= 2:
+			pop_ge2 += 1
+	var min_pop_imp: int = 2 if pop_ge2 >= 3 else 1
+	var top_pop: Array[Dictionary] = []
+	for e in pos_pop_pool:
+		if int(e.get("impact_runs", 0)) >= min_pop_imp:
+			top_pop.append(e)
+	top_pop.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var va: float = float(a.get("avg_pop_per_copy", -9999.0))
+		var vb: float = float(b.get("avg_pop_per_copy", -9999.0))
+		if not is_equal_approx(va, vb):
+			return va > vb
+		var ra: int = int(a.get("impact_runs", 0))
+		var rb: int = int(b.get("impact_runs", 0))
+		if ra != rb:
+			return ra > rb
+		return str(a.get("name", "")) < str(b.get("name", ""))
+	)
+	if top_pop.size() > 3:
+		top_pop.resize(3)
+
+	var cash_ge2: int = 0
+	for e in pos_cash_pool:
+		if int(e.get("impact_runs", 0)) >= 2:
+			cash_ge2 += 1
+	var min_cash_imp: int = 2 if cash_ge2 >= 3 else 1
+	var top_cash: Array[Dictionary] = []
+	for e in pos_cash_pool:
+		if int(e.get("impact_runs", 0)) >= min_cash_imp:
+			top_cash.append(e)
+	top_cash.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var va: float = float(a.get("avg_cash_per_copy", -9999.0))
+		var vb: float = float(b.get("avg_cash_per_copy", -9999.0))
+		if not is_equal_approx(va, vb):
+			return va > vb
+		var ra: int = int(a.get("impact_runs", 0))
+		var rb: int = int(b.get("impact_runs", 0))
+		if ra != rb:
+			return ra > rb
+		return str(a.get("name", "")) < str(b.get("name", ""))
+	)
+	if top_cash.size() > 3:
+		top_cash.resize(3)
+
+	return {
+		"favorites": favs,
+		"most_avoided": avoided,
+		"top_pop_impact": top_pop,
+		"top_cash_impact": top_cash,
+	}
+
+func _make_cs_spotlight_card(card_name: String, tag_text: String, accent: String, items: Array, mode: String) -> PanelContainer:
+	var pal: Dictionary = _badge_palette(accent)
+	var card := PanelContainer.new()
+	card.name = card_name
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["bg"], pal["border"], 14, 2, 2, 12, 8))
+
+	var top_item: Dictionary = items[0] if (not items.is_empty() and items[0] is Dictionary) else {}
+	var has_item: bool = not top_item.is_empty()
+	var cat_name: String = str(top_item.get("name", "No data yet")) if has_item else "Not enough runs"
+
+	var hbox := HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 10)
+	card.add_child(hbox)
+
+	var tile := PanelContainer.new()
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.custom_minimum_size = Vector2(56, 56)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.add_theme_stylebox_override("panel", UIStyle.make_panel_style(pal["tile"], pal["border"], 11, 2, 0, 4, 4))
+	var top_key: String = str(top_item.get("key", ""))
+	if top_key.is_empty():
+		top_key = str(top_item.get("icon", "")).get_basename()
+	var tex: Texture2D = _lookup_cat_texture(cat_name, top_key) if has_item else null
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tile.add_child(tr)
+	else:
+		var ph := Label.new()
+		ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ph.text = "★" if mode == "favorite" else ("×" if mode == "avoided" else ("P" if mode == "pop" else "$"))
+		ph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ph.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ph.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		ph.add_theme_color_override("font_color", pal["tag"])
+		ph.add_theme_font_size_override("font_size", 22)
+		tile.add_child(ph)
+	hbox.add_child(tile)
+
+	var mid := VBoxContainer.new()
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", 1)
+	hbox.add_child(mid)
+
+	var tag := Label.new()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.text = tag_text
+	tag.add_theme_color_override("font_color", pal["tag"])
+	tag.add_theme_font_size_override("font_size", 12)
+	mid.add_child(tag)
+
+	var name_lbl := Label.new()
+	name_lbl.name = "SpotlightCatName"
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_lbl.text = cat_name
+	name_lbl.clip_text = true
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK if has_item else UIStyle.INK_MUTED)
+	name_lbl.add_theme_font_size_override("font_size", 19)
+	mid.add_child(name_lbl)
+
+	var sub_txt: String = "Play more runs to unlock"
+	var hero_val: String = "-"
+	var hero_col: Color = pal["tag"] if has_item else UIStyle.INK_MUTED
+	if has_item:
+		if mode == "favorite" or mode == "avoided":
+			hero_val = _fmt_pct(top_item.get("pick_rate", null))
+			var avg_c: String = _fmt_avg(top_item.get("avg_final_deck_copies", null), 2)
+			var picked_n: int = int(top_item.get("runs_picked", 0))
+			var off_n: int = int(top_item.get("runs_offered", 0))
+			sub_txt = "%s avg · %d/%d runs" % [avg_c, picked_n, off_n]
+		elif mode == "pop":
+			var src_p: String = str(top_item.get("impact_source", "exact"))
+			var pv = top_item.get("avg_pop_per_copy", null)
+			hero_val = _fmt_impact(pv, false, src_p)
+			if _is_num(pv) and float(pv) < -0.05:
+				hero_col = UIStyle.NOISE_COLOR
+			sub_txt = "per copy · %d runs" % int(top_item.get("impact_runs", 0))
+		else:
+			var src_c: String = str(top_item.get("impact_source", "exact"))
+			var cv = top_item.get("avg_cash_per_copy", null)
+			hero_val = _fmt_impact(cv, true, src_c)
+			if _is_num(cv) and float(cv) < -0.05:
+				hero_col = UIStyle.NOISE_COLOR
+			sub_txt = "per copy · %d runs" % int(top_item.get("impact_runs", 0))
+
+	var sub_lbl := Label.new()
+	sub_lbl.name = "SpotlightSubLabel"
+	sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sub_lbl.text = sub_txt
+	sub_lbl.clip_text = true
+	sub_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sub_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	sub_lbl.add_theme_font_size_override("font_size", 14)
+	mid.add_child(sub_lbl)
+
+	if items.size() > 1:
+		var runners: Array[String] = []
+		for i in range(1, mini(3, items.size())):
+			if items[i] is Dictionary:
+				runners.append(str(items[i].get("name", "")))
+		if not runners.is_empty():
+			var next_lbl := Label.new()
+			next_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			next_lbl.text = "Next: " + ", ".join(runners)
+			next_lbl.clip_text = true
+			next_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			next_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+			next_lbl.add_theme_font_size_override("font_size", 12)
+			mid.add_child(next_lbl)
+
+	var val_lbl := Label.new()
+	val_lbl.name = "SpotlightValue"
+	val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	val_lbl.text = hero_val
+	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	val_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	val_lbl.add_theme_color_override("font_color", hero_col)
+	val_lbl.add_theme_font_size_override("font_size", 21)
+	hbox.add_child(val_lbl)
+
+	# Full Top-3 hover/click tooltip
+	if has_item:
+		var lines: Array[String] = ["[b]%s[/b]" % tag_text]
+		var any_est: bool = false
+		for i in range(mini(3, items.size())):
+			if not (items[i] is Dictionary):
+				continue
+			var it: Dictionary = items[i]
+			var iname: String = str(it.get("name", ""))
+			if mode == "favorite" or mode == "avoided":
+				lines.append("%d. [b]%s[/b] · %s pick · %s avg deck (%d/%d runs)" % [
+					i + 1,
+					iname,
+					_fmt_pct(it.get("pick_rate", null)),
+					_fmt_avg(it.get("avg_final_deck_copies", null), 2),
+					int(it.get("runs_picked", 0)),
+					int(it.get("runs_offered", 0)),
+				])
+			elif mode == "pop":
+				var isrc: String = str(it.get("impact_source", "exact"))
+				if isrc == "estimated" or isrc == "mixed":
+					any_est = true
+				lines.append("%d. [b]%s[/b] · %s Pop/copy · %s Cash/copy (%d runs)" % [
+					i + 1,
+					iname,
+					_fmt_impact(it.get("avg_pop_per_copy", null), false, isrc),
+					_fmt_impact(it.get("avg_cash_per_copy", null), true, isrc),
+					int(it.get("impact_runs", 0)),
+				])
+			else:
+				var csrc: String = str(it.get("impact_source", "exact"))
+				if csrc == "estimated" or csrc == "mixed":
+					any_est = true
+				lines.append("%d. [b]%s[/b] · %s Cash/copy · %s Pop/copy (%d runs)" % [
+					i + 1,
+					iname,
+					_fmt_impact(it.get("avg_cash_per_copy", null), true, csrc),
+					_fmt_impact(it.get("avg_pop_per_copy", null), false, csrc),
+					int(it.get("impact_runs", 0)),
+				])
+		if any_est:
+			lines.append("[color=%s]~ Includes estimated historical run impact.[/color]" % UIStyle.POP_HEX_ON_CREAM)
+		_attach_cs_tooltip(card, "\n".join(lines), "bottom", false)
+	return card
+
+func _make_cs_insight_pill(pill_name: String, text_str: String, accent_col: Color, tip_text: String) -> PanelContainer:
+	var pill := PanelContainer.new()
+	pill.name = pill_name
+	pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, UIStyle.WOOD_SUBTLE, 9, 1, 0, 10, 2))
+	var lbl := Label.new()
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.text = text_str
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lbl.add_theme_color_override("font_color", accent_col)
+	lbl.add_theme_font_size_override("font_size", 14)
+	pill.add_child(lbl)
+	if not tip_text.is_empty():
+		_attach_cs_tooltip(pill, tip_text, "bottom", false)
+	return pill
+
+func _rebuild_cs_insights_strip(data: Dictionary) -> void:
+	_clear_container_children(_cs_insights_row)
+	var sp: Dictionary = data.get("spotlights", {}) if (data.get("spotlights", {}) is Dictionary) else {}
+	var play: Dictionary = data.get("playstyle", {}) if (data.get("playstyle", {}) is Dictionary) else {}
+	var pairs = data.get("synergy_pairs", [])
+	var max_days_n: int = int(data.get("max_days", GameConstants.MAX_DAYS))
+
+	# 1. Carry / Trap Cat pill
+	var carry = sp.get("biggest_carry", null)
+	var trap = sp.get("trap_cat", null)
+	var carry_txt: String = "Carry: -"
+	var carry_lines: Array[String] = ["[b]Win-Rate Impact (Carry vs. Trap)[/b]"]
+	if carry is Dictionary and not carry.is_empty():
+		carry_txt = "Carry: %s (%s)" % [str(carry.get("name", "")), _fmt_delta_pct(carry.get("win_rate_delta", null))]
+		carry_lines.append("[color=%s]Biggest Carry:[/color] [b]%s[/b] · %s WR with vs %s without (%s, %d/%d runs)" % [
+			UIStyle.CASH_HEX_ON_CREAM,
+			str(carry.get("name", "")),
+			_fmt_pct(carry.get("win_rate_with", null)),
+			_fmt_pct(carry.get("win_rate_without", null)),
+			_fmt_delta_pct(carry.get("win_rate_delta", null)),
+			int(carry.get("runs_picked", 0)),
+			int(carry.get("runs_offered", 0)),
+		])
+	else:
+		carry_lines.append("Biggest Carry: Need more runs both with & without a cat.")
+	if trap is Dictionary and not trap.is_empty():
+		carry_lines.append("[color=%s]Guilty Pleasure / Trap:[/color] [b]%s[/b] · %s pick, %s WR with vs %s without (%s)" % [
+			UIStyle.NOISE_HEX,
+			str(trap.get("name", "")),
+			_fmt_pct(trap.get("pick_rate", null)),
+			_fmt_pct(trap.get("win_rate_with", null)),
+			_fmt_pct(trap.get("win_rate_without", null)),
+			_fmt_delta_pct(trap.get("win_rate_delta", null)),
+		])
+	_cs_insights_row.add_child(_make_cs_insight_pill("CarryPill", carry_txt, UIStyle.CASH_TEXT_ON_CREAM if (carry is Dictionary and not carry.is_empty()) else UIStyle.INK_MUTED, "\n".join(carry_lines)))
+
+	# 2. Signature Opener & Favorite Star pill
+	var opener = sp.get("signature_opener", null)
+	var fav_star = sp.get("favorite_star", null)
+	var opener_txt: String = "Opener: -"
+	var opener_lines: Array[String] = ["[b]Draft Preferences[/b]"]
+	if opener is Dictionary and not opener.is_empty():
+		opener_txt = "Opener: %s (D%s)" % [str(opener.get("name", "")), _fmt_avg(opener.get("avg_first_buy_day", null), 1)]
+		opener_lines.append("Signature Opener (Days 1-3): [b]%s[/b] · %d early picks (avg Day %s)" % [
+			str(opener.get("name", "")),
+			int(opener.get("opener_picks", 0)),
+			_fmt_avg(opener.get("avg_first_buy_day", null), 1),
+		])
+	else:
+		opener_lines.append("Signature Opener: Buy a cat on Days 1-3 in 2+ runs.")
+	if fav_star is Dictionary and not fav_star.is_empty():
+		if opener_txt == "Opener: -":
+			opener_txt = "★ Star: %s (%s)" % [str(fav_star.get("name", "")), _fmt_pct(fav_star.get("pick_rate", null))]
+		opener_lines.append("Favorite ★ Star Cat: [b]%s[/b] · %s pick · %s avg deck (%s WR)" % [
+			str(fav_star.get("name", "")),
+			_fmt_pct(fav_star.get("pick_rate", null)),
+			_fmt_avg(fav_star.get("avg_final_deck_copies", null), 2),
+			_fmt_pct(fav_star.get("win_rate_with", null)),
+		])
+	_cs_insights_row.add_child(_make_cs_insight_pill("OpenerPill", opener_txt, UIStyle.POP_TEXT_ON_CREAM if opener_txt != "Opener: -" else UIStyle.INK_MUTED, "\n".join(opener_lines)))
+
+	# 3. Signature Synergy Duos pill
+	var duo_txt: String = "Top Duo: -"
+	var duo_lines: Array[String] = ["[b]Signature Cat Duos[/b]"]
+	if pairs is Array and not pairs.is_empty() and pairs[0] is Dictionary:
+		var p0: Dictionary = pairs[0]
+		duo_txt = "Duo: %s + %s (%s)" % [str(p0.get("cat_a", "")), str(p0.get("cat_b", "")), _fmt_pct(p0.get("win_rate", null))]
+		for i in range(mini(5, pairs.size())):
+			if pairs[i] is Dictionary:
+				var pr: Dictionary = pairs[i]
+				duo_lines.append("%d. [b]%s + %s[/b] · %d runs · %s WR" % [
+					i + 1,
+					str(pr.get("cat_a", "")),
+					str(pr.get("cat_b", "")),
+					int(pr.get("runs", 0)),
+					_fmt_pct(pr.get("win_rate", null)),
+				])
+	else:
+		duo_lines.append("Draft the same pair of shop cats in 2+ runs to track signature duos.")
+	_cs_insights_row.add_child(_make_cs_insight_pill("DuoPill", duo_txt, UIStyle.ABILITY_COLOR_ON_CREAM if duo_txt != "Top Duo: -" else UIStyle.INK_MUTED, "\n".join(duo_lines)))
+
+	# 4. House Honors pill (Most Activated, Bust Culprit, Most Kicked, Buyer's Remorse)
+	var m_act = sp.get("most_activated", null)
+	var m_bust = sp.get("biggest_bust_culprit", null)
+	var m_kick = sp.get("most_kicked", null)
+	var m_rem = sp.get("buyers_remorse", null)
+	var honors_txt: String = "House Honors"
+	var honor_lines: Array[String] = ["[b]House Action Honors[/b]"]
+	if m_act is Dictionary and not m_act.is_empty():
+		honors_txt = "Most Used: %s (%d×)" % [str(m_act.get("name", "")), int(m_act.get("ability_uses", 0))]
+		honor_lines.append("Most Activated: [b]%s[/b] (%d uses)" % [str(m_act.get("name", "")), int(m_act.get("ability_uses", 0))])
+	if m_bust is Dictionary and not m_bust.is_empty():
+		if honors_txt == "House Honors":
+			honors_txt = "Top Busts: %s (%d×)" % [str(m_bust.get("name", "")), int(m_bust.get("bust_triggers", 0))]
+		honor_lines.append("Biggest Bust Culprit: [b]%s[/b] (%d busts)" % [str(m_bust.get("name", "")), int(m_bust.get("bust_triggers", 0))])
+	if m_kick is Dictionary and not m_kick.is_empty():
+		honor_lines.append("Most Booted / Kicked: [b]%s[/b] (%d×)" % [str(m_kick.get("name", "")), int(m_kick.get("kicks_or_boots", 0))])
+	if m_rem is Dictionary and not m_rem.is_empty():
+		honor_lines.append("Buyer's Remorse: [b]%s[/b] (%d/%d undone, %s)" % [
+			str(m_rem.get("name", "")),
+			int(m_rem.get("undo_count", 0)),
+			int(m_rem.get("buy_count", 0)),
+			_fmt_pct(m_rem.get("undo_rate", null)),
+		])
+	if honor_lines.size() == 1:
+		honor_lines.append("Play runs with active abilities, kicks, or undos to unlock honors.")
+	_cs_insights_row.add_child(_make_cs_insight_pill("HonorsPill", honors_txt, UIStyle.WOOD_DARK if honor_lines.size() > 1 else UIStyle.INK_MUTED, "\n".join(honor_lines)))
+
+	# 5. Playstyle & Attribution Summary pill
+	var deck_s: String = _fmt_avg(play.get("avg_final_deck_size", null), 1)
+	var buys_s: String = _fmt_avg(play.get("avg_cats_bought", null), 1)
+	var tower_s: String = _fmt_avg(play.get("avg_tower_size", null), 1)
+	var play_txt: String = "Deck %s · Buys %s · Tower %s" % [deck_s, buys_s, tower_s]
+	var exact_n: int = int(data.get("runs_with_exact_impact", 0))
+	var est_n: int = int(data.get("runs_with_estimated_impact", 0))
+	var play_lines: Array[String] = [
+		"[b]Playstyle Profile (%d-Day Run Window)[/b]" % max_days_n,
+		"Avg Final Deck: [b]%s[/b] cats · Avg Bought: [b]%s[/b] · Avg Tower: [b]%s[/b] slots" % [deck_s, buys_s, tower_s],
+		"Shop Cats Drafted: [b]%d / %d[/b]" % [int(play.get("unique_shop_cats_drafted", 0)), int(play.get("total_shop_cats", 51))],
+		"Impact Attribution: [b]%d[/b] exact runs · [b]%d[/b] ~estimated historical runs" % [exact_n, est_n],
+	]
+	_cs_insights_row.add_child(_make_cs_insight_pill("PlaystylePill", play_txt, UIStyle.INK_DARK, "\n".join(play_lines)))
+
+func _build_cat_row_tooltip(eff: Dictionary, raw_entry: Dictionary, scenarios_list: Array) -> String:
+	var cname: String = str(eff.get("name", ""))
+	var category: String = str(eff.get("category", "shop"))
+	var cost: int = int(eff.get("cost", 0))
+	var tag_str: String = "★ Star (%d Pop)" % cost if category == "star" else ("Starter" if category == "starter" else ("Summon" if category == "summon" else "%d Pop" % cost))
+	var lines: Array[String] = ["[b]%s[/b]  ·  %s" % [cname, tag_str]]
+
+	var off_n: int = int(eff.get("runs_offered", 0))
+	var pick_n: int = int(eff.get("runs_picked", 0))
+	lines.append("Drafted: [b]%s[/b] (%d / %d runs)  ·  Avg Final Deck: [b]%s[/b] (%s when picked)" % [
+		_fmt_pct(eff.get("pick_rate", null)),
+		pick_n,
+		off_n,
+		_fmt_avg(eff.get("avg_final_deck_copies", null), 2),
+		_fmt_avg(eff.get("avg_copies_when_picked", null), 2),
+	])
+
+	var wr_w: String = _fmt_pct(eff.get("win_rate_with", null))
+	var wr_wo: String = _fmt_pct(eff.get("win_rate_without", null))
+	var wr_d: String = _fmt_delta_pct(eff.get("win_rate_delta", null))
+	var win_days: String = _fmt_avg(eff.get("avg_win_days", null), 1)
+	lines.append("Win Rate: [b]%s[/b] with vs %s without (%s)  ·  Avg Win: %s days" % [wr_w, wr_wo, wr_d, win_days])
+
+	var isrc: String = str(eff.get("impact_source", "none"))
+	var pop_s: String = _fmt_impact(eff.get("avg_pop_per_copy", null), false, isrc)
+	var cash_s: String = _fmt_impact(eff.get("avg_cash_per_copy", null), true, isrc)
+	var pop_d: String = _fmt_impact(eff.get("avg_pop_per_copy_per_day", null), false, isrc)
+	var cash_d: String = _fmt_impact(eff.get("avg_cash_per_copy_per_day", null), true, isrc)
+	var src_note: String = "exact" if isrc == "exact" else ("~estimated" if isrc == "estimated" else ("mixed exact/~est" if isrc == "mixed" else "no data"))
+	lines.append("Impact / Copy: [color=%s]%s Pop[/color], [color=%s]%s Cash[/color] (%s, %d runs)" % [
+		UIStyle.POP_HEX_ON_CREAM,
+		pop_s,
+		UIStyle.CASH_HEX_ON_CREAM,
+		cash_s,
+		src_note,
+		int(eff.get("impact_runs", 0)),
+	])
+	if pop_d != "-" or cash_d != "-":
+		lines.append("Per Copy / Day: %s Pop/d · %s Cash/d" % [pop_d, cash_d])
+
+	var buy_day: String = _fmt_avg(eff.get("avg_first_buy_day", null), 1)
+	var openers: int = int(raw_entry.get("opener_picks", 0))
+	var p_mvps: int = int(raw_entry.get("pop_mvp_count", 0))
+	var c_mvps: int = int(raw_entry.get("cash_mvp_count", 0))
+	if buy_day != "-" or openers > 0 or p_mvps > 0 or c_mvps > 0:
+		lines.append("Buy Day: %s (%d openers)  ·  MVPs: %d Pop · %d Cash" % [
+			("Day " + buy_day) if buy_day != "-" else "-",
+			openers,
+			p_mvps,
+			c_mvps,
+		])
+
+	var ab_u: int = int(raw_entry.get("ability_uses", 0))
+	var busts: int = int(raw_entry.get("bust_triggers", 0))
+	var kicks: int = int(raw_entry.get("kicks_or_boots", 0))
+	var undos: int = int(raw_entry.get("undo_count", 0))
+	if ab_u > 0 or busts > 0 or kicks > 0 or undos > 0:
+		lines.append("House Actions: %d abilities · %d busts · %d kicks/boots · %d undos" % [ab_u, busts, kicks, undos])
+
+	# Per-scenario final deck breakdown
+	var by_sc = raw_entry.get("by_scenario", null)
+	if by_sc is Dictionary and not by_sc.is_empty():
+		var sc_lines: Array[String] = []
+		var seen_keys: Dictionary = {}
+		for sc_meta in scenarios_list:
+			if not (sc_meta is Dictionary):
+				continue
+			var sk: String = str(sc_meta.get("key", ""))
+			if sk == "all" or not by_sc.has(sk):
+				continue
+			seen_keys[sk] = true
+			var sb = by_sc[sk]
+			if sb is Dictionary:
+				var sb_off: int = int(sb.get("runs_offered", 0))
+				var sb_imp: int = int(sb.get("impact_runs", 0))
+				if sb_off > 0 or sb_imp > 0:
+					var slbl: String = str(sb.get("scenario_name", sc_meta.get("label", sk)))
+					if sb_off > 0:
+						sc_lines.append("• %s: [b]%s[/b] avg deck · %s pick (%d/%d) · %s WR" % [
+							slbl,
+							_fmt_avg(sb.get("avg_final_deck_copies", null), 2),
+							_fmt_pct(sb.get("pick_rate", null)),
+							int(sb.get("runs_picked", 0)),
+							sb_off,
+							_fmt_pct(sb.get("win_rate_with", null)),
+						])
+					else:
+						var sb_src: String = str(sb.get("impact_source", "none"))
+						sc_lines.append("• %s: %d scored %s · %s Pop/copy · %s Cash/copy" % [
+							slbl,
+							sb_imp,
+							"run" if sb_imp == 1 else "runs",
+							_fmt_impact(sb.get("avg_pop_per_copy", null), false, sb_src),
+							_fmt_impact(sb.get("avg_cash_per_copy", null), true, sb_src),
+						])
+		var extra_keys = by_sc.keys()
+		extra_keys.sort()
+		for sk in extra_keys:
+			var sk_s: String = str(sk)
+			if seen_keys.has(sk_s):
+				continue
+			var sb = by_sc[sk]
+			if sb is Dictionary:
+				var sb_off: int = int(sb.get("runs_offered", 0))
+				var sb_imp: int = int(sb.get("impact_runs", 0))
+				if sb_off > 0 or sb_imp > 0:
+					var slbl: String = str(sb.get("scenario_name", sk_s))
+					if sb_off > 0:
+						sc_lines.append("• %s: [b]%s[/b] avg deck · %s pick (%d/%d)" % [
+							slbl,
+							_fmt_avg(sb.get("avg_final_deck_copies", null), 2),
+							_fmt_pct(sb.get("pick_rate", null)),
+							int(sb.get("runs_picked", 0)),
+							sb_off,
+						])
+					else:
+						var sb_src: String = str(sb.get("impact_source", "none"))
+						sc_lines.append("• %s: %d scored %s · %s Pop/copy · %s Cash/copy" % [
+							slbl,
+							sb_imp,
+							"run" if sb_imp == 1 else "runs",
+							_fmt_impact(sb.get("avg_pop_per_copy", null), false, sb_src),
+							_fmt_impact(sb.get("avg_cash_per_copy", null), true, sb_src),
+						])
+		if not sc_lines.is_empty():
+			lines.append("\n[b]By Scenario (Avg Final Deck):[/b]")
+			for i in range(mini(6, sc_lines.size())):
+				lines.append(sc_lines[i])
+			if sc_lines.size() > 6:
+				lines.append("... +%d more scenarios" % (sc_lines.size() - 6))
+
+	return "\n".join(lines)
+
+func _make_cs_table_row(eff: Dictionary, raw_entry: Dictionary, row_idx: int, min_offered: int, scenarios_list: Array) -> Panel:
+	var font = UIStyle.get_font()
+	var row := Panel.new()
+	var cname: String = str(eff.get("name", ""))
+	var ckey: String = str(eff.get("key", ""))
+	row.name = "CatStatRow_" + (ckey if not ckey.is_empty() else cname).replace(" ", "_")
+	row.set_meta("cat_name", cname)
+	row.custom_minimum_size = Vector2(1560, 44)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row_bg: Color = UIStyle.CREAM_BG if (row_idx % 2 == 0) else Color("#FBF1DF")
+	row.add_theme_stylebox_override("panel", UIStyle.make_panel_style(row_bg, Color(0.48, 0.29, 0.16, 0.18), 9, 1, 0, 0, 0))
+
+	# Portrait icon
+	var tex: Texture2D = _lookup_cat_texture(cname, ckey)
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.position = Vector2(10, 5)
+		tr.size = Vector2(34, 34)
+		row.add_child(tr)
+
+	# Name
+	var name_lbl := Label.new()
+	name_lbl.name = "NameLabel"
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_lbl.text = cname
+	name_lbl.position = Vector2(52, 0)
+	name_lbl.size = Vector2(178, 44)
+	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_lbl.clip_text = true
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	name_lbl.add_theme_font_size_override("font_size", 16)
+	if font:
+		name_lbl.add_theme_font_override("font", font)
+	row.add_child(name_lbl)
+
+	# Category / Cost chip
+	var category: String = str(eff.get("category", "shop"))
+	var cost: int = int(eff.get("cost", 0))
+	var chip := PanelContainer.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.position = Vector2(234, 10)
+	chip.size = Vector2(72, 24)
+	var chip_lbl := Label.new()
+	chip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chip_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	chip_lbl.add_theme_font_size_override("font_size", 12)
+	if category == "star":
+		chip.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#FFE17D"), Color("#C98200"), 7, 1, 0, 4, 1))
+		chip_lbl.text = "★ Star"
+		chip_lbl.add_theme_color_override("font_color", Color("#7A4A00"))
+	elif category == "starter":
+		chip.add_theme_stylebox_override("panel", UIStyle.make_well_style(7, 4, 1))
+		chip_lbl.text = "Starter"
+		chip_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	elif category == "summon":
+		chip.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#EAD9FD"), Color("#7C3AED"), 7, 1, 0, 4, 1))
+		chip_lbl.text = "Summon"
+		chip_lbl.add_theme_color_override("font_color", UIStyle.ABILITY_COLOR_ON_CREAM)
+	else:
+		chip.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#3F2433"), Color("#C98200"), 7, 1, 0, 4, 1))
+		chip_lbl.text = "%d Pop" % cost
+		chip_lbl.add_theme_color_override("font_color", UIStyle.POP_COLOR)
+	chip.add_child(chip_lbl)
+	row.add_child(chip)
+
+	var make_cell = func(cell_name: String, txt: String, x_pos: float, width: float, align: HorizontalAlignment, col: Color, fsz: int = 16) -> void:
+		var lbl := Label.new()
+		lbl.name = cell_name
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.text = txt
+		lbl.position = Vector2(x_pos, 0)
+		lbl.size = Vector2(width, 44)
+		lbl.horizontal_alignment = align
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.clip_text = true
+		lbl.add_theme_color_override("font_color", col)
+		lbl.add_theme_font_size_override("font_size", fsz)
+		if font:
+			lbl.add_theme_font_override("font", font)
+		row.add_child(lbl)
+
+	var off_n: int = int(eff.get("runs_offered", 0))
+	var pick_raw = eff.get("pick_rate", null)
+	var pick_col: Color = UIStyle.INK_MUTED
+	if _is_num(pick_raw) and off_n > 0:
+		var pf: float = float(pick_raw)
+		if pf >= 0.65:
+			pick_col = UIStyle.CASH_TEXT_ON_CREAM
+		elif pf >= 0.35:
+			pick_col = UIStyle.POP_TEXT_ON_CREAM
+		elif pf <= 0.20 and off_n >= min_offered and category != "starter":
+			pick_col = UIStyle.NOISE_COLOR
+		else:
+			pick_col = UIStyle.INK_DARK
+
+	var wr_raw = eff.get("win_rate_with", null)
+	var wr_col: Color = UIStyle.INK_MUTED
+	if _is_num(wr_raw):
+		wr_col = UIStyle.CASH_TEXT_ON_CREAM if float(wr_raw) >= 0.60 else UIStyle.INK_DARK
+
+	var wd_raw = eff.get("win_rate_delta", null)
+	var wd_col: Color = UIStyle.INK_MUTED
+	if _is_num(wd_raw):
+		var df: float = float(wd_raw)
+		if df >= 0.05:
+			wd_col = UIStyle.CASH_TEXT_ON_CREAM
+		elif df <= -0.05:
+			wd_col = UIStyle.NOISE_COLOR
+		else:
+			wd_col = UIStyle.INK_DARK
+
+	var isrc: String = str(eff.get("impact_source", "none"))
+	var pop_raw = eff.get("avg_pop_per_copy", null)
+	var pop_str: String = _fmt_impact(pop_raw, false, isrc)
+	var pop_col: Color = UIStyle.INK_MUTED
+	if pop_str != "-":
+		pop_col = UIStyle.NOISE_COLOR if float(pop_raw) < -0.05 else UIStyle.POP_TEXT_ON_CREAM
+
+	var cash_raw = eff.get("avg_cash_per_copy", null)
+	var cash_str: String = _fmt_impact(cash_raw, true, isrc)
+	var cash_col: Color = UIStyle.INK_MUTED
+	if cash_str != "-":
+		cash_col = UIStyle.NOISE_COLOR if float(cash_raw) < -0.05 else UIStyle.CASH_TEXT_ON_CREAM
+
+	var buy_raw = eff.get("avg_first_buy_day", null)
+	var buy_str: String = "Starter" if category == "starter" else (("D" + _fmt_avg(buy_raw, 1)) if _is_num(buy_raw) else "-")
+
+	var p_mvps: int = int(raw_entry.get("pop_mvp_count", 0))
+	var c_mvps: int = int(raw_entry.get("cash_mvp_count", 0))
+	var mvp_parts: Array[String] = []
+	if p_mvps > 0:
+		mvp_parts.append("%dP" % p_mvps)
+	if c_mvps > 0:
+		mvp_parts.append("%d$" % c_mvps)
+	var mvp_str: String = " · ".join(mvp_parts) if not mvp_parts.is_empty() else "-"
+
+	var by_sc = raw_entry.get("by_scenario", {})
+	var sc_count: int = 0
+	if by_sc is Dictionary:
+		for sk in by_sc.keys():
+			if by_sc[sk] is Dictionary and (int(by_sc[sk].get("runs_offered", 0)) > 0 or int(by_sc[sk].get("impact_runs", 0)) > 0):
+				sc_count += 1
+	var sc_str: String = "%d scen. · Info" % sc_count if sc_count > 0 else "No runs yet"
+
+	make_cell.call("OfferedLabel", str(off_n) if off_n > 0 else "-", 312.0, 88.0, HORIZONTAL_ALIGNMENT_CENTER, UIStyle.INK_DARK if off_n > 0 else UIStyle.INK_MUTED)
+	make_cell.call("PickRateLabel", _fmt_pct(pick_raw), 404.0, 96.0, HORIZONTAL_ALIGNMENT_CENTER, pick_col)
+	make_cell.call("AvgDeckLabel", _fmt_avg(eff.get("avg_final_deck_copies", null), 2) if off_n > 0 else "-", 504.0, 112.0, HORIZONTAL_ALIGNMENT_CENTER, UIStyle.WOOD_DARK if off_n > 0 else UIStyle.INK_MUTED)
+	make_cell.call("WinRateLabel", _fmt_pct(wr_raw), 620.0, 96.0, HORIZONTAL_ALIGNMENT_CENTER, wr_col)
+	make_cell.call("WinDeltaLabel", _fmt_delta_pct(wd_raw), 720.0, 96.0, HORIZONTAL_ALIGNMENT_CENTER, wd_col)
+	make_cell.call("PopCopyLabel", pop_str, 820.0, 156.0, HORIZONTAL_ALIGNMENT_RIGHT, pop_col)
+	make_cell.call("CashCopyLabel", cash_str, 980.0, 160.0, HORIZONTAL_ALIGNMENT_RIGHT, cash_col)
+	make_cell.call("BuyDayLabel", buy_str, 1148.0, 108.0, HORIZONTAL_ALIGNMENT_CENTER, UIStyle.INK_MUTED if buy_str == "-" or buy_str == "Starter" else UIStyle.INK_DARK, 15)
+	make_cell.call("MvpLabel", mvp_str, 1260.0, 118.0, HORIZONTAL_ALIGNMENT_CENTER, UIStyle.POP_TEXT_ON_CREAM if mvp_str != "-" else UIStyle.INK_MUTED, 15)
+	make_cell.call("ScenariosLabel", sc_str, 1384.0, 172.0, HORIZONTAL_ALIGNMENT_RIGHT, UIStyle.INK_MUTED, 14)
+
+	var tip: String = _build_cat_row_tooltip(eff, raw_entry, scenarios_list)
+	_attach_cs_tooltip(row, tip, "top", true)
+	return row
+
+func _refresh_cat_stats_table() -> void:
+	if not is_instance_valid(_cs_table_vbox):
+		return
+	_hide_cs_tooltip()
+	_clear_container_children(_cs_table_vbox)
+
+	var data: Dictionary = _get_cached_cat_stats()
+	var raw_cats = data.get("cats", [])
+	var scenarios_list: Array = data.get("scenarios", []) if (data.get("scenarios", []) is Array) else []
+	var min_offered: int = int(data.get("min_offered_threshold", 3))
+	var entries: Array[Dictionary] = []
+
+	if raw_cats is Array:
+		for raw in raw_cats:
+			if not (raw is Dictionary):
+				continue
+			var category: String = str(raw.get("category", "shop"))
+			if _cs_category == CatStatsCategory.SHOP and category != "shop":
+				continue
+			elif _cs_category == CatStatsCategory.STAR and category != "star":
+				continue
+			elif _cs_category == CatStatsCategory.STARTER and category != "starter":
+				continue
+			var cname: String = str(raw.get("name", ""))
+			if not _cs_search_query.is_empty() and not cname.to_lower().contains(_cs_search_query):
+				continue
+			var eff: Dictionary = _get_effective_cat_entry(raw, _cs_selected_scenario_key)
+			if eff.is_empty():
+				continue
+			entries.append({"eff": eff, "raw": raw})
+
+	var sort_mode: int = _cs_sort
+	var deprioritize_starters: bool = (_cs_category != CatStatsCategory.STARTER) and (sort_mode == CatStatsSort.FAVORITE or sort_mode == CatStatsSort.AVOIDED)
+
+	entries.sort_custom(func(wrap_a: Dictionary, wrap_b: Dictionary) -> bool:
+		var a: Dictionary = wrap_a["eff"]
+		var b: Dictionary = wrap_b["eff"]
+		var cat_a: String = str(a.get("category", "shop"))
+		var cat_b: String = str(b.get("category", "shop"))
+		var off_a: int = int(a.get("runs_offered", 0))
+		var off_b: int = int(b.get("runs_offered", 0))
+		var imp_a: int = int(a.get("impact_runs", 0))
+		var imp_b: int = int(b.get("impact_runs", 0))
+
+		if deprioritize_starters:
+			var st_a: bool = (cat_a == "starter" or cat_a == "summon")
+			var st_b: bool = (cat_b == "starter" or cat_b == "summon")
+			if st_a != st_b:
+				return not st_a
+
+		if sort_mode != CatStatsSort.POP_COPY and sort_mode != CatStatsSort.CASH_COPY:
+			var has_data_a: bool = off_a > 0 or imp_a > 0
+			var has_data_b: bool = off_b > 0 or imp_b > 0
+			if has_data_a != has_data_b:
+				return has_data_a
+
+		match sort_mode:
+			CatStatsSort.AVOIDED:
+				var pa: float = float(a.get("pick_rate", 2.0)) if _is_num(a.get("pick_rate", null)) else 2.0
+				var pb: float = float(b.get("pick_rate", 2.0)) if _is_num(b.get("pick_rate", null)) else 2.0
+				if not is_equal_approx(pa, pb):
+					return pa < pb
+				var da: float = float(a.get("avg_final_deck_copies", 999.0)) if _is_num(a.get("avg_final_deck_copies", null)) else 999.0
+				var db: float = float(b.get("avg_final_deck_copies", 999.0)) if _is_num(b.get("avg_final_deck_copies", null)) else 999.0
+				if not is_equal_approx(da, db):
+					return da < db
+				if off_a != off_b:
+					return off_a > off_b
+			CatStatsSort.AVG_DECK:
+				var da: float = float(a.get("avg_final_deck_copies", -1.0)) if _is_num(a.get("avg_final_deck_copies", null)) else -1.0
+				var db: float = float(b.get("avg_final_deck_copies", -1.0)) if _is_num(b.get("avg_final_deck_copies", null)) else -1.0
+				if not is_equal_approx(da, db):
+					return da > db
+				var pa: float = float(a.get("pick_rate", -1.0)) if _is_num(a.get("pick_rate", null)) else -1.0
+				var pb: float = float(b.get("pick_rate", -1.0)) if _is_num(b.get("pick_rate", null)) else -1.0
+				if not is_equal_approx(pa, pb):
+					return pa > pb
+			CatStatsSort.POP_COPY:
+				var has_a: bool = imp_a > 0 and _is_num(a.get("avg_pop_per_copy", null)) and str(a.get("impact_source", "none")) != "none"
+				var has_b: bool = imp_b > 0 and _is_num(b.get("avg_pop_per_copy", null)) and str(b.get("impact_source", "none")) != "none"
+				if has_a != has_b:
+					return has_a
+				if has_a:
+					var va: float = float(a.get("avg_pop_per_copy", 0.0))
+					var vb: float = float(b.get("avg_pop_per_copy", 0.0))
+					if not is_equal_approx(va, vb):
+						return va > vb
+				if imp_a != imp_b:
+					return imp_a > imp_b
+			CatStatsSort.CASH_COPY:
+				var has_a: bool = imp_a > 0 and _is_num(a.get("avg_cash_per_copy", null)) and str(a.get("impact_source", "none")) != "none"
+				var has_b: bool = imp_b > 0 and _is_num(b.get("avg_cash_per_copy", null)) and str(b.get("impact_source", "none")) != "none"
+				if has_a != has_b:
+					return has_a
+				if has_a:
+					var va: float = float(a.get("avg_cash_per_copy", 0.0))
+					var vb: float = float(b.get("avg_cash_per_copy", 0.0))
+					if not is_equal_approx(va, vb):
+						return va > vb
+				if imp_a != imp_b:
+					return imp_a > imp_b
+			CatStatsSort.WIN_RATE:
+				var has_a: bool = _is_num(a.get("win_rate_with", null))
+				var has_b: bool = _is_num(b.get("win_rate_with", null))
+				if has_a != has_b:
+					return has_a
+				if has_a:
+					var wa: float = float(a.get("win_rate_with", 0.0))
+					var wb: float = float(b.get("win_rate_with", 0.0))
+					if not is_equal_approx(wa, wb):
+						return wa > wb
+					var rpa: int = int(a.get("runs_picked", 0))
+					var rpb: int = int(b.get("runs_picked", 0))
+					if rpa != rpb:
+						return rpa > rpb
+			_:
+				var pa: float = float(a.get("pick_rate", -1.0)) if _is_num(a.get("pick_rate", null)) else -1.0
+				var pb: float = float(b.get("pick_rate", -1.0)) if _is_num(b.get("pick_rate", null)) else -1.0
+				if not is_equal_approx(pa, pb):
+					return pa > pb
+				var da: float = float(a.get("avg_final_deck_copies", -1.0)) if _is_num(a.get("avg_final_deck_copies", null)) else -1.0
+				var db: float = float(b.get("avg_final_deck_copies", -1.0)) if _is_num(b.get("avg_final_deck_copies", null)) else -1.0
+				if not is_equal_approx(da, db):
+					return da > db
+				var rpa: int = int(a.get("runs_picked", 0))
+				var rpb: int = int(b.get("runs_picked", 0))
+				if rpa != rpb:
+					return rpa > rpb
+
+		return str(a.get("name", "")) < str(b.get("name", ""))
+	)
+
+	for i in range(entries.size()):
+		_cs_table_vbox.add_child(_make_cs_table_row(entries[i]["eff"], entries[i]["raw"], i, min_offered, scenarios_list))
+
+	if is_instance_valid(_cs_empty_table_lbl):
+		_cs_empty_table_lbl.visible = entries.is_empty()
+	if is_instance_valid(_cs_table_scroll):
+		_cs_table_scroll.scroll_vertical = 0
+
+func _refresh_cat_stats_tab() -> void:
+	if not is_instance_valid(_cat_stats_pane):
+		return
+	_hide_cs_tooltip()
+	var content_root: Control = _cat_stats_pane.get_node_or_null("CatStatsContent")
+	var data: Dictionary = _get_cached_cat_stats()
+	var completed_runs: int = int(data.get("completed_runs", 0)) if not data.is_empty() else 0
+
+	if data.is_empty():
+		if is_instance_valid(content_root):
+			content_root.visible = false
+		if is_instance_valid(_cs_status_box):
+			_cs_status_box.visible = true
+		if _cs_loading:
+			_catalogue_header.text = "Cat Stats · Syncing..."
+			_cs_status_lbl.text = "Loading your Cat Stats from run history..."
+			_cs_retry_btn.visible = false
+		else:
+			_catalogue_header.text = "Cat Stats · Offline"
+			if not _cs_fetch_error.is_empty():
+				_cs_status_lbl.text = "Cat Stats require an online synced account (%s)." % _cs_fetch_error
+			else:
+				_cs_status_lbl.text = "Cat Stats sync automatically from your online run history."
+			_cs_retry_btn.visible = true
+		return
+
+	if completed_runs <= 0:
+		if is_instance_valid(content_root):
+			content_root.visible = false
+		if is_instance_valid(_cs_status_box):
+			_cs_status_box.visible = true
+		_catalogue_header.text = "Cat Stats · 0 Completed Runs"
+		_cs_status_lbl.text = "Finish a run (win or loss) to unlock your Favorites, Most Avoided, and Per-Copy Cat Impact!"
+		_cs_retry_btn.visible = false
+		return
+
+	if is_instance_valid(content_root):
+		content_root.visible = true
+	if is_instance_valid(_cs_status_box):
+		_cs_status_box.visible = false
+
+	_populate_cs_scenarios(data)
+
+	var exact_n: int = int(data.get("runs_with_exact_impact", 0))
+	var est_n: int = int(data.get("runs_with_estimated_impact", 0))
+	var max_days_n: int = int(data.get("max_days", GameConstants.MAX_DAYS))
+	var impact_tag: String = ""
+	if exact_n > 0 and est_n > 0:
+		impact_tag = " · %d exact, %d ~est." % [exact_n, est_n]
+	elif est_n > 0:
+		impact_tag = " · ~est. historical impact"
+	elif exact_n > 0:
+		impact_tag = " · exact impact"
+	_catalogue_header.text = "%d Completed %s · %d-Day Impact%s" % [
+		completed_runs,
+		"Run" if completed_runs == 1 else "Runs",
+		max_days_n,
+		impact_tag,
+	]
+
+	# Rebuild Spotlight Strip (reacts dynamically to selected scenario!)
+	_clear_container_children(_cs_spotlight_box)
+	var sp: Dictionary = _compute_active_spotlights(data, _cs_selected_scenario_key)
+	var favs: Array = sp.get("favorites", []) if (sp.get("favorites", []) is Array) else []
+	var avoided: Array = sp.get("most_avoided", []) if (sp.get("most_avoided", []) is Array) else []
+	var top_pop: Array = sp.get("top_pop_impact", []) if (sp.get("top_pop_impact", []) is Array) else []
+	var top_cash: Array = sp.get("top_cash_impact", []) if (sp.get("top_cash_impact", []) is Array) else []
+
+	_cs_spotlight_box.add_child(_make_cs_spotlight_card("SpotlightFavoriteCard", "FAVORITE CAT", "amber", favs, "favorite"))
+	_cs_spotlight_box.add_child(_make_cs_spotlight_card("SpotlightAvoidedCard", "MOST AVOIDED", "coral", avoided, "avoided"))
+	_cs_spotlight_box.add_child(_make_cs_spotlight_card("SpotlightPopCard", "TOP POP / COPY", "pop", top_pop, "pop"))
+	_cs_spotlight_box.add_child(_make_cs_spotlight_card("SpotlightCashCard", "TOP CASH / COPY", "green", top_cash, "cash"))
+
+	# Rebuild Secondary Insights & Table
+	_rebuild_cs_insights_strip(data)
+	_style_cs_pill_group(_cs_cat_filter_btns, _cs_category, 15)
+	_style_cs_pill_group(_cs_sort_btns, _cs_sort, 15)
+	_refresh_cat_stats_table()
+

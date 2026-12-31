@@ -12,6 +12,8 @@ signal identity_ready(recovery_code: String)
 signal registration_completed(ok: bool)
 signal stats_loaded(data: Dictionary)
 signal stats_fetch_completed(result: Dictionary)
+signal cat_stats_loaded(data: Dictionary)
+signal cat_stats_fetch_completed(result: Dictionary)
 signal run_started(ok: bool)
 signal run_finished(status: String, ok: bool)
 signal run_share_ready(share_url: String)
@@ -34,6 +36,7 @@ var _flushing: bool = false
 var _finishing_run: bool = false
 var _syncing_profile: bool = false
 var _fetching_stats: bool = false
+var _fetching_cat_stats: bool = false
 var _run_start_ms: int = 0
 var _event_seq: int = 0
 var _pending_events: Array[Dictionary] = []
@@ -361,6 +364,39 @@ func fetch_player_stats(replace_empty_names: bool = false) -> Dictionary:
 	return out
 
 
+func fetch_player_cat_stats() -> Dictionary:
+	if not is_configured():
+		return {"ok": false, "data": {}, "error": "Backend not configured"}
+	if player_token.is_empty():
+		await ensure_registered()
+	if player_token.is_empty():
+		return {"ok": false, "data": {}, "error": "Not registered"}
+
+	while _starting_run:
+		await run_started
+	while _finishing_run:
+		await run_finished
+
+	if _fetching_cat_stats:
+		return await cat_stats_fetch_completed
+
+	_fetching_cat_stats = true
+	var res = await _http_json(HTTPClient.METHOD_GET, "/v1/players/me/cat-stats", null, true)
+	_fetching_cat_stats = false
+
+	var out: Dictionary
+	if res["ok"]:
+		var d: Dictionary = res["data"]
+		if has_node("/root/SaveManager") and SaveManager.has_method("apply_remote_cat_stats"):
+			SaveManager.apply_remote_cat_stats(d)
+		emit_signal("cat_stats_loaded", d)
+		out = {"ok": true, "data": d, "error": ""}
+	else:
+		out = {"ok": false, "data": {}, "error": str(res.get("error", "Could not fetch cat stats"))}
+	emit_signal("cat_stats_fetch_completed", out)
+	return out
+
+
 func sync_profile(display_name: String, cat_name: String) -> void:
 	if not is_configured():
 		return
@@ -431,8 +467,11 @@ func recover_account(code: String) -> Dictionary:
 		SaveManager.save_catname(restored_cat)
 		if not restored_wall.is_empty() and SaveManager.has_method("set_wall_color"):
 			SaveManager.set_wall_color(restored_wall, false)
+		if SaveManager.has_method("clear_cat_stats"):
+			SaveManager.clear_cat_stats()
 
 	await fetch_player_stats(true)
+	fetch_player_cat_stats()
 
 	return {
 		"ok": true,
@@ -725,7 +764,7 @@ func ensure_run_share_url(stats: RunStats = null, won: bool = true) -> Dictionar
 			"scenario_id": int(stats.scenario),
 			"scenario_code": str(stats.scenario_code),
 			"is_random": bool(stats.is_random_scenario),
-			"shop_cats": [],
+			"shop_cats": stats.shop_cats.duplicate(),
 			"platform": get_platform(),
 		},
 		true
@@ -737,8 +776,10 @@ func ensure_run_share_url(stats: RunStats = null, won: bool = true) -> Dictionar
 	var new_share_id: String = str(start_res["data"].get("share_id", ""))
 	var deck_names: Array[String] = []
 	for c in stats.cats:
-		if c != null and not str(c.name).is_empty():
-			deck_names.append(str(c.name))
+		if c != null:
+			var cname: String = RunStats.get_canonical_cat_name(c)
+			if not cname.is_empty():
+				deck_names.append(cname)
 
 	var finish_res = await _http_json(
 		HTTPClient.METHOD_POST,

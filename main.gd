@@ -53,8 +53,10 @@ func _get_backend() -> Node:
 func _collect_cat_names(cat_list: Array) -> Array[String]:
 	var names: Array[String] = []
 	for c in cat_list:
-		if c != null and not str(c.name).is_empty():
-			names.append(str(c.name))
+		if c != null:
+			var cname: String = RunStats.get_canonical_cat_name(c)
+			if not cname.is_empty():
+				names.append(cname)
 	return names
 
 func _build_finish_summary(winning_stars: int = 0, badges_earned: Array[String] = [], won: bool = false) -> Dictionary:
@@ -103,6 +105,7 @@ func restart_current_run() -> void:
 	run_stats.scenario = _current_scenario
 	run_stats.scenario_code = _current_scenario_code
 	run_stats.is_random_scenario = false
+	run_stats.shop_cats = _available_shop_cat_names.duplicate()
 	start_time = Time.get_unix_time_from_system()
 	_active_run_finished = false
 	if bc != null:
@@ -397,6 +400,7 @@ func _on_start_game_start_game(cats: Variant) -> void:
 	run_stats.scenario = _current_scenario
 	run_stats.scenario_code = _current_scenario_code
 	run_stats.is_random_scenario = _current_is_random
+	run_stats.shop_cats = _available_shop_cat_names.duplicate()
 	$StartGame.queue_free()
 	start_time = Time.get_unix_time_from_system()
 	_active_run_finished = false

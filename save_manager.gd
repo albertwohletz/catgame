@@ -9,15 +9,18 @@ const SETTINGS_PATH = "user://settings.json"
 const CATALOGUE_PATH = "user://catalogue.json"
 const BADGES_PATH = "user://badges.json"
 const RANDOM_STATS_PATH = "user://random_stats.json"
+const CAT_STATS_PATH = "user://cat_stats.json"
 const NAME_PATH = "user://name.text"
 const CAT_PATH = "user://cat.text"
 
 signal stats_synced
+signal cat_stats_synced
 signal wall_color_changed(hex: String)
 
 var username = ""
 var won_cats: Dictionary = {}
 var earned_badges: Dictionary = {}
+var cat_stats: Dictionary = {}
 var random_stats: Dictionary = {
 	"current_streak": 0,
 	"best_streak": 0,
@@ -150,6 +153,7 @@ func _ready():
 	load_catalogue()
 	load_badges()
 	load_random_stats()
+	load_cat_stats()
 
 func load_settings() -> void:
 	if FileAccess.file_exists(SETTINGS_PATH):
@@ -671,6 +675,45 @@ func apply_remote_stats(data: Dictionary, replace_empty_names: bool = false) -> 
 			set_wall_color(remote_wall, false)
 
 	emit_signal("stats_synced")
+
+
+func load_cat_stats() -> void:
+	cat_stats = {}
+	if not FileAccess.file_exists(CAT_STATS_PATH):
+		return
+	var file = FileAccess.open(CAT_STATS_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed is Dictionary:
+		cat_stats = parsed
+
+
+func save_cat_stats() -> void:
+	var file = FileAccess.open(CAT_STATS_PATH, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(cat_stats, "\t"))
+	file.close()
+
+
+func get_cat_stats() -> Dictionary:
+	return cat_stats
+
+
+func apply_remote_cat_stats(data: Dictionary) -> void:
+	if not (data is Dictionary) or data.is_empty():
+		return
+	cat_stats = data.duplicate(true)
+	save_cat_stats()
+	emit_signal("cat_stats_synced")
+
+
+func clear_cat_stats() -> void:
+	cat_stats = {}
+	save_cat_stats()
+	emit_signal("cat_stats_synced")
 
 
 func sync_profile_to_backend() -> void:

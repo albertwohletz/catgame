@@ -49,9 +49,9 @@ def generate_unique_share_id(db: Session) -> str:
 def _sanitize_summary_data(raw: dict) -> dict:
     if not isinstance(raw, dict):
         return {}
-    # Guard against oversized payloads (keep under ~32 KB)
+    # Guard against oversized payloads (keep under ~64 KB)
     encoded = json.dumps(raw, ensure_ascii=False)
-    if len(encoded.encode("utf-8")) > 32768:
+    if len(encoded.encode("utf-8")) > 65536:
         return {}
     return raw
 

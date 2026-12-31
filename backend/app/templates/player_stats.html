@@ -738,6 +738,574 @@
       margin-top: 16px;
     }
 
+    /* Cat Analytics Section */
+    .cat-analytics-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .cat-scenario-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cat-select, .cat-search {
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--wood);
+      background: #FFFDF8;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .cat-select:focus, .cat-search:focus {
+      border-color: var(--pop-dark);
+      box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.28);
+    }
+
+    .cat-search {
+      min-width: 190px;
+      flex: 1 1 200px;
+      max-width: 280px;
+    }
+
+    .playstyle-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .playstyle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--cream-warm);
+      border: 2px solid var(--border-soft);
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .playstyle-pill strong {
+      color: var(--wood-dark);
+      font-weight: 700;
+    }
+
+    .spotlight-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .spotlight-card {
+      background: var(--cream-detail);
+      border: 2px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 13px 15px;
+    }
+
+    .spotlight-card.fav { background: #F1FBF5; border-color: rgba(46, 184, 102, 0.45); }
+    .spotlight-card.avoid { background: #FFF2F0; border-color: rgba(224, 72, 72, 0.36); }
+    .spotlight-card.pop { background: #FFF9E6; border-color: rgba(217, 155, 22, 0.45); }
+    .spotlight-card.cash { background: #EEFBF2; border-color: rgba(21, 122, 61, 0.38); }
+
+    .spotlight-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .spotlight-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--wood-dark);
+    }
+
+    .spotlight-card.fav .spotlight-title { color: var(--cash-dark); }
+    .spotlight-card.avoid .spotlight-title { color: var(--coral-dark); }
+    .spotlight-card.pop .spotlight-title { color: var(--pop-dark); }
+    .spotlight-card.cash .spotlight-title { color: var(--cash-dark); }
+
+    .spotlight-hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .spotlight-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .spotlight-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 12px;
+      background: rgba(255, 252, 246, 0.86);
+      border: 1px solid rgba(122, 75, 42, 0.16);
+    }
+
+    .cat-thumb {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      object-fit: contain;
+      background: #FFF6E5;
+      border: 1.5px solid rgba(122, 75, 42, 0.22);
+      flex-shrink: 0;
+      padding: 2px;
+    }
+
+    .cat-thumb.sm {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+    }
+
+    .cat-thumb-fallback {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--cream-alt);
+      border: 1.5px solid rgba(122, 75, 42, 0.22);
+      color: var(--wood-dark);
+      font-weight: 700;
+      font-size: 0.82rem;
+      flex-shrink: 0;
+    }
+
+    .cat-thumb-fallback.sm {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      font-size: 0.72rem;
+    }
+
+    .spotlight-info {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .spotlight-name {
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--wood-dark);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spotlight-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .spotlight-stat {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .spotlight-stat-main {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--wood-dark);
+      white-space: nowrap;
+    }
+
+    .spotlight-stat-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .est-tilde {
+      display: inline-block;
+      margin-right: 2px;
+      padding: 0 4px;
+      border-radius: 6px;
+      background: rgba(122, 75, 42, 0.12);
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: help;
+      vertical-align: baseline;
+    }
+
+    .honors-section {
+      margin-bottom: 16px;
+    }
+
+    .sub-heading-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin: 0 0 10px;
+    }
+
+    .sub-heading {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .honors-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .honor-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 13px;
+      background: var(--cream-warm);
+      border: 2px solid var(--border-soft);
+      min-width: 0;
+    }
+
+    .honor-card.good { background: #EFFBF3; border-color: rgba(46, 184, 102, 0.42); }
+    .honor-card.warn { background: #FFF2F0; border-color: rgba(224, 72, 72, 0.38); }
+    .honor-card.gold { background: #FFF8DF; border-color: rgba(217, 155, 22, 0.45); }
+    .honor-card.purple { background: #F6EEFE; border-color: rgba(139, 92, 246, 0.42); }
+
+    .honor-body {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .honor-label {
+      font-size: 0.67rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .honor-card.good .honor-label { color: var(--cash-dark); }
+    .honor-card.warn .honor-label { color: var(--coral-dark); }
+    .honor-card.gold .honor-label { color: var(--pop-dark); }
+    .honor-card.purple .honor-label { color: var(--purple-dark); }
+
+    .honor-name {
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: var(--wood-dark);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .honor-detail {
+      font-size: 0.73rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .duos-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-bottom: 16px;
+    }
+
+    .duo-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 13px;
+      background: #FFF9EC;
+      border: 2px solid rgba(122, 75, 42, 0.25);
+      font-size: 0.8rem;
+    }
+
+    .duo-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .duo-names {
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .duo-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Cat Breakdown Table Controls */
+    .cat-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .cat-filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-pill {
+      font-family: inherit;
+      font-size: 0.79rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--border-soft);
+      background: #FFF8EC;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .filter-pill:hover {
+      background: #FCEFD7;
+      border-color: var(--wood);
+      color: var(--wood-dark);
+    }
+
+    .filter-pill.active {
+      background: var(--wood);
+      border-color: var(--wood-dark);
+      color: #FFF7E8;
+    }
+
+    .cat-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .cat-table thead th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .cat-table thead th.sortable:hover {
+      background: #683E21;
+    }
+
+    .sort-arrow {
+      margin-left: 4px;
+      font-size: 0.68rem;
+      opacity: 0.85;
+    }
+
+    .cat-table tbody tr.cat-main-row {
+      cursor: pointer;
+      transition: background-color 0.1s ease;
+    }
+
+    .cat-table tbody tr.cat-main-row:hover {
+      background: #FFF4DF;
+    }
+
+    .cat-table tbody tr.cat-main-row.expanded {
+      background: #FCEFD7;
+    }
+
+    .cat-cell {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 170px;
+    }
+
+    .cat-chevron {
+      font-size: 0.72rem;
+      color: var(--muted);
+      width: 12px;
+      flex-shrink: 0;
+    }
+
+    .cat-name-stack {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+      min-width: 0;
+    }
+
+    .cat-name-text {
+      font-weight: 700;
+      color: var(--wood-dark);
+      white-space: nowrap;
+    }
+
+    .cat-tags-line {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .cat-badge-mini {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 6px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .cat-badge-mini.star { background: #FFF2C2; color: #8A5A00; border: 1px solid #C78E00; }
+    .cat-badge-mini.starter { background: #EAE0CF; color: var(--muted); border: 1px solid var(--border-soft); }
+    .cat-badge-mini.summon { background: #F1E8FE; color: var(--purple-dark); border: 1px solid rgba(139, 92, 246, 0.35); }
+
+    .cell-sub {
+      display: block;
+      font-size: 0.71rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .delta-pos { color: var(--cash-dark); font-weight: 700; }
+    .delta-neg { color: var(--coral-dark); font-weight: 700; }
+    .neg-num { color: var(--coral-dark); font-weight: 700; }
+    .muted-dash { color: rgba(110, 84, 66, 0.45); }
+
+    .mvp-chips {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+
+    .mvp-chip {
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .mvp-chip.pop { background: #FFF3C6; color: var(--pop-dark); border: 1px solid rgba(158, 107, 0, 0.32); }
+    .mvp-chip.cash { background: #E3F9EC; color: var(--cash-dark); border: 1px solid rgba(21, 122, 61, 0.3); }
+
+    /* Expandable Per-Scenario Row Detail */
+    tr.cat-detail-row {
+      background: var(--cream-detail);
+    }
+
+    tr.cat-detail-row td {
+      padding: 12px 16px 14px;
+    }
+
+    .cat-detail-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cat-detail-meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      font-size: 0.77rem;
+    }
+
+    .cat-detail-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #FFFDF8;
+      border: 1.5px solid rgba(122, 75, 42, 0.22);
+      color: var(--muted);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cat-detail-pill strong {
+      color: var(--wood-dark);
+    }
+
+    .sc-breakdown-wrap {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1.5px solid rgba(122, 75, 42, 0.22);
+      background: #FFFDF8;
+    }
+
+    .sc-breakdown-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.79rem;
+    }
+
+    .sc-breakdown-table th {
+      background: #EFE1CA;
+      color: var(--wood-dark);
+      padding: 6px 10px;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .sc-breakdown-table th.num { text-align: right; }
+
+    .sc-breakdown-table td {
+      padding: 6px 10px;
+      border-top: 1px solid rgba(122, 75, 42, 0.12);
+    }
+
+    .cat-footnote {
+      margin-top: 12px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.45;
+      background: var(--cream-warm);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 9px 12px;
+    }
+
     footer.foot a {
       color: var(--wood-dark);
       font-weight: 700;
@@ -747,6 +1315,8 @@
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .spotlight-grid { grid-template-columns: 1fr; }
+      .honors-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     @media (max-width: 640px) {
@@ -756,6 +1326,7 @@
       .detail-box { padding: 14px; }
       .detail-grid { grid-template-columns: 1fr; }
       .badges-grid { grid-template-columns: 1fr; }
+      .honors-grid { grid-template-columns: 1fr; }
       .metric-item { align-items: flex-start; }
     }
   </style>
@@ -1102,6 +1673,8 @@
             '</div>' +
           '</section>' +
 
+          '<section class="card" id="catAnalyticsCard"></section>' +
+
           '<section class="card" id="challengesCard">' +
             '<div class="section-title-row">' +
               '<h2 class="section-title">&#9733; Challenges</h2>' +
@@ -1133,6 +1706,693 @@
             '</div>' +
             runsInner +
           '</section>';
+
+        mountCatAnalytics(data.cat_stats);
+      }
+
+      /* ===== Cat Analytics Interactive Controller ===== */
+      let currentCatStats = null;
+      const catUiState = {
+        scenario: 'all',
+        category: 'all',
+        search: '',
+        showUnoffered: false,
+        sortCol: 'pick_rate',
+        sortDir: 'desc',
+        expandedCats: new Set(),
+      };
+
+      function catThumbHtml(icon, name, small) {
+        const cls = small ? ' sm' : '';
+        if (icon) {
+          return '<img class="cat-thumb' + cls + '" src="/v1/assets/icons/' + encodeURIComponent(icon) + '" alt="' + esc(name) + '" loading="lazy" />';
+        }
+        const init = (name || '?').trim().charAt(0).toUpperCase() || '?';
+        return '<span class="cat-thumb-fallback' + cls + '">' + esc(init) + '</span>';
+      }
+
+      function fmtPct(frac) {
+        if (frac == null || Number.isNaN(frac)) return '<span class="muted-dash">&mdash;</span>';
+        return Math.round(frac * 100) + '%';
+      }
+
+      function fmtDelta(frac) {
+        if (frac == null || Number.isNaN(frac)) return '<span class="muted-dash">&mdash;</span>';
+        const pct = Math.round(frac * 100);
+        const sign = pct > 0 ? '+' : '';
+        const cls = pct > 0 ? 'delta-pos' : (pct < 0 ? 'delta-neg' : '');
+        return '<span class="' + cls + '">' + sign + pct + '%</span>';
+      }
+
+      function impactSourceTooltip(src, runs, perDay, unit) {
+        const parts = [];
+        if (src === 'exact') {
+          parts.push('Exact per-cat run totals (' + runs + (runs === 1 ? ' run' : ' runs') + ')');
+        } else if (src === 'mixed') {
+          parts.push('Mix of exact & ~estimated historical runs (' + runs + (runs === 1 ? ' run' : ' runs') + ')');
+        } else if (src === 'estimated') {
+          parts.push('~Estimated from historical day-end logs (' + runs + (runs === 1 ? ' run' : ' runs') + ')');
+        }
+        if (perDay != null) {
+          const sign = perDay > 0 ? '+' : '';
+          parts.push('Per day owned: ' + sign + perDay.toFixed(2) + ' ' + unit + '/copy/day');
+        }
+        return parts.join(' · ');
+      }
+
+      function fmtImpactPop(val, src, runs, perDay) {
+        if (val == null || Number.isNaN(val)) return '<span class="muted-dash">&mdash;</span>';
+        const sign = val > 0 ? '+' : '';
+        const cls = val < 0 ? 'neg-num' : 'pop-num';
+        const tilde = (src && src !== 'exact')
+          ? '<span class="est-tilde" title="' + esc(impactSourceTooltip(src, runs, perDay, 'Pop')) + '">~</span>'
+          : '';
+        const tip = impactSourceTooltip(src, runs, perDay, 'Pop');
+        return '<span title="' + esc(tip) + '">' + tilde + '<span class="' + cls + '">' + sign + val.toFixed(1) + '</span></span>';
+      }
+
+      function fmtImpactCash(val, src, runs, perDay) {
+        if (val == null || Number.isNaN(val)) return '<span class="muted-dash">&mdash;</span>';
+        const sign = val < 0 ? '-$' : (val > 0 ? '+$' : '$');
+        const cls = val < 0 ? 'neg-num' : 'cash-num';
+        const tilde = (src && src !== 'exact')
+          ? '<span class="est-tilde" title="' + esc(impactSourceTooltip(src, runs, perDay, 'Cash')) + '">~</span>'
+          : '';
+        const tip = impactSourceTooltip(src, runs, perDay, 'Cash');
+        return '<span title="' + esc(tip) + '">' + tilde + '<span class="' + cls + '">' + sign + Math.abs(val).toFixed(1) + '</span></span>';
+      }
+
+      function getRowForScenario(cat, scenarioKey) {
+        if (scenarioKey === 'all') {
+          return cat;
+        }
+        const sc = (cat.by_scenario || {})[scenarioKey];
+        if (!sc) return null;
+        return Object.assign({}, cat, sc);
+      }
+
+      function computeScenarioSpotlights(cs, scenarioKey) {
+        if (scenarioKey === 'all') {
+          return {
+            favorites: (cs.spotlights && cs.spotlights.favorites) || [],
+            most_avoided: (cs.spotlights && cs.spotlights.most_avoided) || [],
+            top_pop_impact: (cs.spotlights && cs.spotlights.top_pop_impact) || [],
+            top_cash_impact: (cs.spotlights && cs.spotlights.top_cash_impact) || [],
+            minOffered: cs.min_offered_threshold || 1,
+          };
+        }
+        const rows = [];
+        (cs.cats || []).forEach(c => {
+          if (c.category !== 'shop' && c.category !== 'star') return;
+          const sc = (c.by_scenario || {})[scenarioKey];
+          if (sc && sc.runs_offered > 0) {
+            rows.push(Object.assign({}, c, sc));
+          }
+        });
+        let minOff = 1;
+        for (const t of [3, 2, 1]) {
+          if (rows.filter(r => r.runs_offered >= t).length >= 3) {
+            minOff = t;
+            break;
+          }
+        }
+        const popPos = rows.filter(r => (r.impact_runs || 0) > 0 && r.avg_pop_per_copy != null && r.avg_pop_per_copy > 0);
+        let minPopImp = 1;
+        for (const t of [2, 1]) {
+          if (popPos.filter(r => (r.impact_runs || 0) >= t).length >= 3) {
+            minPopImp = t;
+            break;
+          }
+        }
+        const cashPos = rows.filter(r => (r.impact_runs || 0) > 0 && r.avg_cash_per_copy != null && r.avg_cash_per_copy > 0);
+        let minCashImp = 1;
+        for (const t of [2, 1]) {
+          if (cashPos.filter(r => (r.impact_runs || 0) >= t).length >= 3) {
+            minCashImp = t;
+            break;
+          }
+        }
+        const favs = rows
+          .filter(r => r.runs_offered >= minOff && r.runs_picked > 0 && r.pick_rate != null)
+          .sort((a, b) => (b.pick_rate - a.pick_rate) || (b.avg_final_deck_copies - a.avg_final_deck_copies) || (b.runs_picked - a.runs_picked) || a.name.localeCompare(b.name))
+          .slice(0, 3);
+        const avoids = rows
+          .filter(r => r.runs_offered >= minOff && r.pick_rate != null && r.pick_rate < 1.0)
+          .sort((a, b) => (a.pick_rate - b.pick_rate) || (a.avg_final_deck_copies - b.avg_final_deck_copies) || (b.runs_offered - a.runs_offered) || a.name.localeCompare(b.name))
+          .slice(0, 3);
+        const topPop = popPos
+          .filter(r => (r.impact_runs || 0) >= minPopImp)
+          .sort((a, b) => (b.avg_pop_per_copy - a.avg_pop_per_copy) || ((b.impact_runs || 0) - (a.impact_runs || 0)) || a.name.localeCompare(b.name))
+          .slice(0, 3);
+        const topCash = cashPos
+          .filter(r => (r.impact_runs || 0) >= minCashImp)
+          .sort((a, b) => (b.avg_cash_per_copy - a.avg_cash_per_copy) || ((b.impact_runs || 0) - (a.impact_runs || 0)) || a.name.localeCompare(b.name))
+          .slice(0, 3);
+        return {
+          favorites: favs,
+          most_avoided: avoids,
+          top_pop_impact: topPop,
+          top_cash_impact: topCash,
+          minOffered: minOff,
+        };
+      }
+
+      function renderSpotlightsHtml(cs, scenarioKey) {
+        const sp = computeScenarioSpotlights(cs, scenarioKey);
+        const minLabel = 'min ' + sp.minOffered + (sp.minOffered === 1 ? ' run' : ' runs');
+
+        function renderDraftList(items, emptyMsg) {
+          if (!items.length) return '<div class="empty-note">' + esc(emptyMsg) + '</div>';
+          return '<div class="spotlight-list">' + items.map(item =>
+            '<div class="spotlight-item">' +
+              catThumbHtml(item.icon, item.name, false) +
+              '<div class="spotlight-info">' +
+                '<div class="spotlight-name">' + esc(item.name) + '</div>' +
+                '<div class="spotlight-meta">' + item.runs_picked + '/' + item.runs_offered + ' runs' +
+                  (item.win_rate_with != null ? (' &middot; ' + Math.round(item.win_rate_with * 100) + '% WR') : '') +
+                '</div>' +
+              '</div>' +
+              '<div class="spotlight-stat">' +
+                '<div class="spotlight-stat-main">' + Math.round((item.pick_rate || 0) * 100) + '% pick</div>' +
+                '<div class="spotlight-stat-sub">' + Number(item.avg_final_deck_copies || 0).toFixed(2) + ' avg deck</div>' +
+              '</div>' +
+            '</div>'
+          ).join('') + '</div>';
+        }
+
+        function renderImpactList(items, mode, emptyMsg) {
+          if (!items.length) return '<div class="empty-note">' + esc(emptyMsg) + '</div>';
+          return '<div class="spotlight-list">' + items.map(item => {
+            const isPop = mode === 'pop';
+            const mainHtml = isPop
+              ? fmtImpactPop(item.avg_pop_per_copy, item.impact_source, item.impact_runs, null) + ' <span style="font-size:0.74rem;color:var(--muted);">Pop</span>'
+              : fmtImpactCash(item.avg_cash_per_copy, item.impact_source, item.impact_runs, null) + ' <span style="font-size:0.74rem;color:var(--muted);">Cash</span>';
+            const otherVal = isPop ? item.avg_cash_per_copy : item.avg_pop_per_copy;
+            const otherTxt = otherVal != null
+              ? (isPop
+                ? ((otherVal < 0 ? '-$' : (otherVal > 0 ? '+$' : '$')) + Math.abs(otherVal).toFixed(1) + ' Cash')
+                : ((otherVal > 0 ? '+' : '') + otherVal.toFixed(1) + ' Pop'))
+              : '';
+            return (
+              '<div class="spotlight-item">' +
+                catThumbHtml(item.icon, item.name, false) +
+                '<div class="spotlight-info">' +
+                  '<div class="spotlight-name">' + esc(item.name) + '</div>' +
+                  '<div class="spotlight-meta">' + item.impact_runs + (item.impact_runs === 1 ? ' run' : ' runs') +
+                    (otherTxt ? (' &middot; ' + esc(otherTxt) + '/copy') : '') +
+                  '</div>' +
+                '</div>' +
+                '<div class="spotlight-stat">' +
+                  '<div class="spotlight-stat-main">' + mainHtml + '</div>' +
+                  '<div class="spotlight-stat-sub">per copy / run</div>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('') + '</div>';
+        }
+
+        return (
+          '<div class="spotlight-grid">' +
+            '<div class="spotlight-card fav">' +
+              '<div class="spotlight-head">' +
+                '<span class="spotlight-title">&#9733; Favorite Cats</span>' +
+                '<span class="spotlight-hint">Highest pick rate (' + esc(minLabel) + ')</span>' +
+              '</div>' +
+              renderDraftList(sp.favorites, 'No drafted shop cats in this view yet.') +
+            '</div>' +
+            '<div class="spotlight-card avoid">' +
+              '<div class="spotlight-head">' +
+                '<span class="spotlight-title">Most Avoided</span>' +
+                '<span class="spotlight-hint">Lowest pick rate (' + esc(minLabel) + ')</span>' +
+              '</div>' +
+              renderDraftList(sp.most_avoided, 'No skipped shop cats in this view yet.') +
+            '</div>' +
+            '<div class="spotlight-card pop">' +
+              '<div class="spotlight-head">' +
+                '<span class="spotlight-title">Top Popularity / Copy</span>' +
+                '<span class="spotlight-hint">Avg full-run Pop impact</span>' +
+              '</div>' +
+              renderImpactList(sp.top_pop_impact, 'pop', 'Play runs with telemetry to unlock Pop impact.') +
+            '</div>' +
+            '<div class="spotlight-card cash">' +
+              '<div class="spotlight-head">' +
+                '<span class="spotlight-title">Top Cash / Copy</span>' +
+                '<span class="spotlight-hint">Avg full-run Cash impact</span>' +
+              '</div>' +
+              renderImpactList(sp.top_cash_impact, 'cash', 'Play runs with telemetry to unlock Cash impact.') +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function renderHonorsAndDuosHtml(cs) {
+        const sp = cs.spotlights || {};
+        const honorCards = [];
+
+        function pushHonor(cls, label, item, detail) {
+          if (!item) return;
+          honorCards.push(
+            '<div class="honor-card ' + cls + '">' +
+              catThumbHtml(item.icon, item.name, false) +
+              '<div class="honor-body">' +
+                '<div class="honor-label">' + label + '</div>' +
+                '<div class="honor-name" title="' + esc(item.name) + '">' + esc(item.name) + '</div>' +
+                '<div class="honor-detail">' + detail + '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        if (sp.biggest_carry) {
+          const c = sp.biggest_carry;
+          pushHonor('good', 'Biggest Carry', c,
+            '+' + Math.round(c.win_rate_delta * 100) + '% WR (' + Math.round(c.win_rate_with * 100) + '% vs ' + Math.round(c.win_rate_without * 100) + '%)');
+        }
+        if (sp.trap_cat) {
+          const t = sp.trap_cat;
+          pushHonor('warn', 'Guilty Pleasure', t,
+            Math.round(t.win_rate_delta * 100) + '% WR &middot; picked ' + Math.round(t.pick_rate * 100) + '%');
+        }
+        if (sp.signature_opener) {
+          const o = sp.signature_opener;
+          pushHonor('gold', 'Signature Opener', o,
+            o.opener_picks + '&times; in D1&ndash;3' + (o.avg_first_buy_day != null ? (' &middot; avg D' + o.avg_first_buy_day.toFixed(1)) : ''));
+        }
+        if (sp.favorite_star) {
+          const fs = sp.favorite_star;
+          pushHonor('gold', 'Favorite &#9733; Star', fs,
+            Math.round((fs.pick_rate || 0) * 100) + '% pick &middot; ' + Number(fs.avg_final_deck_copies || 0).toFixed(2) + '/run');
+        }
+        if (sp.most_activated) {
+          const ma = sp.most_activated;
+          pushHonor('purple', 'Most Activated', ma,
+            ma.ability_uses + ' ability ' + (ma.ability_uses === 1 ? 'use' : 'uses'));
+        }
+        if (sp.biggest_bust_culprit) {
+          const bb = sp.biggest_bust_culprit;
+          pushHonor('warn', 'Biggest Bust Culprit', bb,
+            bb.bust_triggers + (bb.bust_triggers === 1 ? ' bust' : ' busts') + ' triggered');
+        }
+        if (sp.most_kicked) {
+          const mk = sp.most_kicked;
+          pushHonor('warn', 'Most Kicked / Booted', mk,
+            mk.kicks_or_boots + '&times; booted or kicked');
+        }
+        if (sp.buyers_remorse) {
+          const br = sp.buyers_remorse;
+          pushHonor('purple', 'Buyer&rsquo;s Remorse', br,
+            Math.round(br.undo_rate * 100) + '% undone (' + br.undo_count + '/' + br.buy_count + ')');
+        }
+
+        let html = '';
+        if (honorCards.length > 0) {
+          html +=
+            '<div class="honors-section">' +
+              '<div class="sub-heading-row">' +
+                '<h3 class="sub-heading">Career Insights &amp; Honors</h3>' +
+                '<span class="section-sub">Across all completed runs</span>' +
+              '</div>' +
+              '<div class="honors-grid">' + honorCards.join('') + '</div>' +
+            '</div>';
+        }
+
+        const duos = cs.synergy_pairs || [];
+        if (duos.length > 0) {
+          html +=
+            '<div class="honors-section">' +
+              '<div class="sub-heading-row">' +
+                '<h3 class="sub-heading">Signature Duos</h3>' +
+                '<span class="section-sub">Most frequent shop-cat pairs in final decks</span>' +
+              '</div>' +
+              '<div class="duos-strip">' + duos.map(d =>
+                '<div class="duo-chip">' +
+                  '<span class="duo-icons">' + catThumbHtml(d.icon_a, d.cat_a, true) + catThumbHtml(d.icon_b, d.cat_b, true) + '</span>' +
+                  '<span class="duo-names">' + esc(d.cat_a) + ' + ' + esc(d.cat_b) + '</span>' +
+                  '<span class="duo-meta">' + d.runs + ' runs &middot; ' + Math.round((d.win_rate || 0) * 100) + '% WR</span>' +
+                '</div>'
+              ).join('') + '</div>' +
+            '</div>';
+        }
+        return html;
+      }
+
+      function renderCatDetailDrawer(cat) {
+        const scEntries = Object.values(cat.by_scenario || {});
+        const pills = [];
+        if (cat.category === 'shop' || cat.category === 'star') {
+          pills.push('<span class="cat-detail-pill">Cost: <strong>' + cat.cost + ' Pop</strong></span>');
+        }
+        pills.push('<span class="cat-detail-pill">Base: <strong>' + (cat.base_pop >= 0 ? '+' : '') + cat.base_pop + ' Pop</strong> / <strong>' + (cat.base_cash < 0 ? '-$' : '$') + Math.abs(cat.base_cash) + '</strong>' + (cat.trouble !== 0 ? (' / ' + (cat.trouble > 0 ? '+' : '') + cat.trouble + ' Noise') : '') + '</span>');
+        if (cat.avg_pop_per_copy_per_day != null || cat.avg_cash_per_copy_per_day != null) {
+          const pDay = cat.avg_pop_per_copy_per_day != null ? ((cat.avg_pop_per_copy_per_day > 0 ? '+' : '') + cat.avg_pop_per_copy_per_day.toFixed(2) + ' Pop') : '—';
+          const cDay = cat.avg_cash_per_copy_per_day != null ? ((cat.avg_cash_per_copy_per_day < 0 ? '-$' : (cat.avg_cash_per_copy_per_day > 0 ? '+$' : '$')) + Math.abs(cat.avg_cash_per_copy_per_day).toFixed(2)) : '—';
+          pills.push('<span class="cat-detail-pill">Per Day Owned: <strong>' + pDay + '</strong> &middot; <strong>' + cDay + '</strong>/copy/day</span>');
+        }
+        if (cat.avg_win_days != null) {
+          pills.push('<span class="cat-detail-pill">Avg Win Speed: <strong>' + cat.avg_win_days.toFixed(1) + 'd</strong></span>');
+        }
+        if (cat.opener_picks > 0) {
+          pills.push('<span class="cat-detail-pill">Early Opener (D1&ndash;3): <strong>' + cat.opener_picks + '&times;</strong></span>');
+        }
+        if (cat.ability_uses > 0) {
+          pills.push('<span class="cat-detail-pill">Abilities Used: <strong>' + cat.ability_uses + '</strong></span>');
+        }
+        if (cat.bust_triggers > 0) {
+          pills.push('<span class="cat-detail-pill">Busts Triggered: <strong>' + cat.bust_triggers + '</strong></span>');
+        }
+        if (cat.kicks_or_boots > 0) {
+          pills.push('<span class="cat-detail-pill">Booted / Kicked: <strong>' + cat.kicks_or_boots + '</strong></span>');
+        }
+        if (cat.buy_count > 0 || cat.undo_count > 0) {
+          pills.push('<span class="cat-detail-pill">Buys / Undos: <strong>' + cat.buy_count + '</strong> / <strong>' + cat.undo_count + '</strong></span>');
+        }
+
+        let scTableHtml = '';
+        if (scEntries.length > 0) {
+          scTableHtml =
+            '<div class="sc-breakdown-wrap"><table class="sc-breakdown-table">' +
+              '<thead><tr>' +
+                '<th>Scenario</th>' +
+                '<th class="num">Offered</th>' +
+                '<th class="num">Pick %</th>' +
+                '<th class="num">Avg Final Deck</th>' +
+                '<th class="num">When Picked</th>' +
+                '<th class="num">Win %</th>' +
+                '<th class="num">&Delta; WR</th>' +
+                '<th class="num">Pop / Copy</th>' +
+                '<th class="num">Cash / Copy</th>' +
+                '<th class="num">Buy Day</th>' +
+              '</tr></thead>' +
+              '<tbody>' + scEntries.map(sc =>
+                '<tr>' +
+                  '<td><strong>' + esc(sc.scenario_name) + '</strong></td>' +
+                  '<td class="num">' + sc.runs_picked + '/' + sc.runs_offered + '</td>' +
+                  '<td class="num">' + fmtPct(sc.pick_rate) + '</td>' +
+                  '<td class="num"><strong>' + Number(sc.avg_final_deck_copies || 0).toFixed(2) + '</strong></td>' +
+                  '<td class="num">' + (sc.runs_picked > 0 ? Number(sc.avg_copies_when_picked || 0).toFixed(2) : '<span class="muted-dash">&mdash;</span>') + '</td>' +
+                  '<td class="num">' + fmtPct(sc.win_rate_with) + '</td>' +
+                  '<td class="num">' + fmtDelta(sc.win_rate_delta) + '</td>' +
+                  '<td class="num">' + fmtImpactPop(sc.avg_pop_per_copy, sc.impact_source, sc.impact_runs, sc.avg_pop_per_copy_per_day) + '</td>' +
+                  '<td class="num">' + fmtImpactCash(sc.avg_cash_per_copy, sc.impact_source, sc.impact_runs, sc.avg_cash_per_copy_per_day) + '</td>' +
+                  '<td class="num">' + (sc.avg_first_buy_day != null ? ('D' + sc.avg_first_buy_day.toFixed(1)) : '<span class="muted-dash">&mdash;</span>') + '</td>' +
+                '</tr>'
+              ).join('') + '</tbody>' +
+            '</table></div>';
+        } else {
+          scTableHtml = '<div class="empty-note">Not offered in any completed scenario yet.</div>';
+        }
+
+        return (
+          '<div class="cat-detail-panel">' +
+            '<div class="cat-detail-meta-strip">' + pills.join('') + '</div>' +
+            scTableHtml +
+          '</div>'
+        );
+      }
+
+      function renderCatTableBody() {
+        const tbody = document.getElementById('catStatsTableBody');
+        const countEl = document.getElementById('catTableCount');
+        if (!tbody || !currentCatStats) return;
+
+        const q = (catUiState.search || '').trim().toLowerCase();
+        const scKey = catUiState.scenario;
+        const catFilter = catUiState.category;
+
+        let rows = [];
+        (currentCatStats.cats || []).forEach(origCat => {
+          const view = getRowForScenario(origCat, scKey);
+          if (!view) return;
+          if (catFilter !== 'all' && origCat.category !== catFilter) return;
+          if (q && !origCat.name.toLowerCase().includes(q)) return;
+          if (!q && !catUiState.showUnoffered && scKey === 'all' && view.runs_offered === 0 && view.runs_picked === 0 && view.impact_runs === 0) {
+            return;
+          }
+          rows.push({ orig: origCat, view: view });
+        });
+
+        const col = catUiState.sortCol;
+        const dir = catUiState.sortDir === 'asc' ? 1 : -1;
+
+        function sortVal(item) {
+          const v = item.view;
+          const o = item.orig;
+          if (col === 'name') return o.name.toLowerCase();
+          if (col === 'runs_offered') return v.runs_offered;
+          if (col === 'pick_rate') return v.pick_rate;
+          if (col === 'avg_final_deck_copies') return v.avg_final_deck_copies;
+          if (col === 'win_rate_with') return v.win_rate_with;
+          if (col === 'win_rate_delta') return v.win_rate_delta;
+          if (col === 'avg_pop_per_copy') return v.avg_pop_per_copy;
+          if (col === 'avg_cash_per_copy') return v.avg_cash_per_copy;
+          if (col === 'avg_first_buy_day') return v.avg_first_buy_day;
+          if (col === 'mvps') return (o.pop_mvp_count || 0) + (o.cash_mvp_count || 0);
+          return v.pick_rate;
+        }
+
+        rows.sort((a, b) => {
+          const va = sortVal(a);
+          const vb = sortVal(b);
+          if (col === 'name') return dir * va.localeCompare(vb);
+          const aNull = (va == null || Number.isNaN(va));
+          const bNull = (vb == null || Number.isNaN(vb));
+          if (aNull && bNull) return a.orig.name.localeCompare(b.orig.name);
+          if (aNull) return 1;
+          if (bNull) return -1;
+          if (va !== vb) return dir * (va - vb);
+          return (b.view.runs_picked - a.view.runs_picked) || a.orig.name.localeCompare(b.orig.name);
+        });
+
+        if (countEl) {
+          countEl.textContent = rows.length + (rows.length === 1 ? ' cat shown' : ' cats shown');
+        }
+
+        // Update sort arrows in headers
+        document.querySelectorAll('#catAnalyticsCard th.sortable').forEach(th => {
+          const arrow = th.querySelector('.sort-arrow');
+          if (!arrow) return;
+          if (th.getAttribute('data-sort') === col) {
+            arrow.textContent = catUiState.sortDir === 'asc' ? '▲' : '▼';
+          } else {
+            arrow.textContent = '';
+          }
+        });
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="10" class="empty-note" style="text-align:center;padding:18px;">No cats match the current filters.</td></tr>';
+          return;
+        }
+
+        const parts = [];
+        rows.forEach(({ orig, view }) => {
+          const isOpen = catUiState.expandedCats.has(orig.name);
+          let tagBadge = '';
+          if (orig.category === 'star') tagBadge = '<span class="cat-badge-mini star">&#9733; Star</span>';
+          else if (orig.category === 'starter') tagBadge = '<span class="cat-badge-mini starter">Starter</span>';
+          else if (orig.category === 'summon') tagBadge = '<span class="cat-badge-mini summon">Summon</span>';
+          const costMeta = (orig.category === 'shop' || orig.category === 'star') ? ('<span>' + orig.cost + ' Pop</span>') : '';
+
+          const mvpBits = [];
+          if (orig.pop_mvp_count > 0) mvpBits.push('<span class="mvp-chip pop" title="Pop MVP awards">&#9733;' + orig.pop_mvp_count + '</span>');
+          if (orig.cash_mvp_count > 0) mvpBits.push('<span class="mvp-chip cash" title="Cash MVP awards">$' + orig.cash_mvp_count + '</span>');
+          const mvpHtml = mvpBits.length ? ('<span class="mvp-chips">' + mvpBits.join('') + '</span>') : '<span class="muted-dash">&mdash;</span>';
+
+          parts.push(
+            '<tr class="cat-main-row' + (isOpen ? ' expanded' : '') + '" data-cat="' + esc(orig.name) + '">' +
+              '<td>' +
+                '<div class="cat-cell">' +
+                  '<span class="cat-chevron">' + (isOpen ? '&#9662;' : '&#9656;') + '</span>' +
+                  catThumbHtml(orig.icon, orig.name, true) +
+                  '<div class="cat-name-stack">' +
+                    '<span class="cat-name-text">' + esc(orig.name) + '</span>' +
+                    '<span class="cat-tags-line">' + tagBadge + costMeta + '</span>' +
+                  '</div>' +
+                '</div>' +
+              '</td>' +
+              '<td class="num">' + view.runs_offered + '<span class="cell-sub">' + view.runs_picked + ' picked</span></td>' +
+              '<td class="num">' + fmtPct(view.pick_rate) + '</td>' +
+              '<td class="num"><strong>' + Number(view.avg_final_deck_copies || 0).toFixed(2) + '</strong>' +
+                (view.runs_picked > 0 ? ('<span class="cell-sub">' + Number(view.avg_copies_when_picked || 0).toFixed(2) + ' when picked</span>') : '') +
+              '</td>' +
+              '<td class="num">' + fmtPct(view.win_rate_with) + '</td>' +
+              '<td class="num">' + fmtDelta(view.win_rate_delta) + '</td>' +
+              '<td class="num">' + fmtImpactPop(view.avg_pop_per_copy, view.impact_source, view.impact_runs, view.avg_pop_per_copy_per_day) + '</td>' +
+              '<td class="num">' + fmtImpactCash(view.avg_cash_per_copy, view.impact_source, view.impact_runs, view.avg_cash_per_copy_per_day) + '</td>' +
+              '<td class="num">' + (view.avg_first_buy_day != null ? ('D' + view.avg_first_buy_day.toFixed(1)) : '<span class="muted-dash">&mdash;</span>') + '</td>' +
+              '<td class="num">' + mvpHtml + '</td>' +
+            '</tr>'
+          );
+
+          if (isOpen) {
+            parts.push(
+              '<tr class="cat-detail-row" data-cat-detail="' + esc(orig.name) + '">' +
+                '<td colspan="10">' + renderCatDetailDrawer(orig) + '</td>' +
+              '</tr>'
+            );
+          }
+        });
+
+        tbody.innerHTML = parts.join('');
+        tbody.querySelectorAll('tr.cat-main-row').forEach(tr => {
+          tr.addEventListener('click', () => {
+            const cname = tr.getAttribute('data-cat');
+            if (!cname) return;
+            if (catUiState.expandedCats.has(cname)) {
+              catUiState.expandedCats.delete(cname);
+            } else {
+              catUiState.expandedCats.add(cname);
+            }
+            renderCatTableBody();
+          });
+        });
+      }
+
+      function mountCatAnalytics(cs) {
+        const root = document.getElementById('catAnalyticsCard');
+        if (!root) return;
+        currentCatStats = cs;
+
+        if (!cs || !cs.completed_runs) {
+          root.innerHTML =
+            '<div class="section-title-row">' +
+              '<h2 class="section-title">Cat Analytics</h2>' +
+              '<span class="section-sub">0 completed runs</span>' +
+            '</div>' +
+            '<div class="empty-note">Finish at least one completed run (win or loss) to unlock personalized Cat Analytics, draft favorites, and per-copy Pop/Cash impact.</div>';
+          return;
+        }
+
+        const scenarios = cs.scenarios || [{ key: 'all', label: 'All Scenarios', runs: cs.completed_runs, wins: 0 }];
+        if (!scenarios.some(s => s.key === catUiState.scenario)) {
+          catUiState.scenario = 'all';
+        }
+        const ps = cs.playstyle || {};
+        const hasSummons = (cs.cats || []).some(c => c.category === 'summon');
+        const hasOfferedAny = (cs.cats || []).some(c => c.runs_offered > 0 || c.runs_picked > 0);
+        if (!hasOfferedAny) catUiState.showUnoffered = true;
+
+        const scenarioOpts = scenarios.map(s =>
+          '<option value="' + esc(s.key) + '"' + (s.key === catUiState.scenario ? ' selected' : '') + '>' +
+            esc(s.label) + ' (' + s.runs + (s.runs === 1 ? ' run' : ' runs') + ')' +
+          '</option>'
+        ).join('');
+
+        const playstylePills = [];
+        if (ps.avg_final_deck_size != null) playstylePills.push('<span class="playstyle-pill">Avg Final Deck <strong>' + ps.avg_final_deck_size.toFixed(1) + ' cats</strong></span>');
+        if (ps.avg_cats_bought != null) playstylePills.push('<span class="playstyle-pill">Avg Bought <strong>' + ps.avg_cats_bought.toFixed(1) + '/run</strong></span>');
+        if (ps.avg_tower_size != null) playstylePills.push('<span class="playstyle-pill">Avg Tower <strong>' + ps.avg_tower_size.toFixed(1) + ' slots</strong></span>');
+        playstylePills.push('<span class="playstyle-pill">Shop Cats Drafted <strong>' + (ps.unique_shop_cats_drafted || 0) + ' / ' + (ps.total_shop_cats || 51) + '</strong></span>');
+
+        const impactNoteBits = [];
+        if (cs.runs_with_exact_impact > 0) impactNoteBits.push(cs.runs_with_exact_impact + ' exact');
+        if (cs.runs_with_estimated_impact > 0) impactNoteBits.push(cs.runs_with_estimated_impact + ' ~estimated');
+        const impactCoverageTxt = impactNoteBits.length
+          ? ('Impact data from ' + impactNoteBits.join(' + ') + ' of ' + cs.completed_runs + ' completed runs.')
+          : 'New runs automatically record exact per-cat Pop &amp; Cash totals.';
+
+        const catFilters = [
+          { key: 'all', label: 'All' },
+          { key: 'shop', label: 'Shop' },
+          { key: 'star', label: '&#9733; Star' },
+          { key: 'starter', label: 'Starters' },
+        ];
+        if (hasSummons) catFilters.push({ key: 'summon', label: 'Summons' });
+
+        root.innerHTML =
+          '<div class="cat-analytics-head">' +
+            '<div>' +
+              '<h2 class="section-title">Cat Analytics</h2>' +
+              '<div class="section-sub">Based on ' + cs.completed_runs + ' completed ' + (cs.completed_runs === 1 ? 'run' : 'runs') + ' (up to ' + (cs.max_days || 25) + ' days/run)</div>' +
+            '</div>' +
+            '<div class="cat-scenario-bar">' +
+              '<label for="catScenarioSelect" class="section-sub">Scenario:</label>' +
+              '<select id="catScenarioSelect" class="cat-select">' + scenarioOpts + '</select>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="playstyle-strip">' + playstylePills.join('') + '</div>' +
+          '<div id="catSpotlightsMount">' + renderSpotlightsHtml(cs, catUiState.scenario) + '</div>' +
+          renderHonorsAndDuosHtml(cs) +
+
+          '<div class="sub-heading-row" style="margin-top:4px;">' +
+            '<h3 class="sub-heading">Full Cat Breakdown</h3>' +
+            '<span class="section-sub" id="catTableCount">Click any cat row for per-scenario breakdown</span>' +
+          '</div>' +
+          '<div class="cat-toolbar">' +
+            '<div class="cat-filter-pills" id="catFilterPills">' +
+              catFilters.map(f =>
+                '<button type="button" class="filter-pill' + (catUiState.category === f.key ? ' active' : '') + '" data-cat-filter="' + f.key + '">' + f.label + '</button>'
+              ).join('') +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">' +
+              '<input id="catSearchInput" class="cat-search" type="search" placeholder="Search cats..." value="' + esc(catUiState.search) + '" />' +
+              '<label class="cat-toggle-label"><input id="catShowUnoffered" type="checkbox"' + (catUiState.showUnoffered ? ' checked' : '') + ' /> Show unoffered</label>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="table-wrap"><table class="cat-table">' +
+            '<thead><tr>' +
+              '<th class="sortable" data-sort="name">Cat<span class="sort-arrow"></span></th>' +
+              '<th class="num sortable" data-sort="runs_offered" title="Completed runs where this cat was available">Offered<span class="sort-arrow"></span></th>' +
+              '<th class="num sortable" data-sort="pick_rate" title="Share of offered runs where you drafted this cat">Pick %<span class="sort-arrow"></span></th>' +
+              '<th class="num sortable" data-sort="avg_final_deck_copies" title="Average copies in your final deck across offered runs">Avg Deck<span class="sort-arrow"></span></th>' +
+              '<th class="num sortable" data-sort="win_rate_with" title="Win rate in runs where you drafted this cat">Win %<span class="sort-arrow"></span></th>' +
+              '<th class="num sortable" data-sort="win_rate_delta" title="Win rate with cat minus win rate when offered and skipped">&Delta; WR<span class="sort-arrow"></span></th>' +
+              '<th class="num sortable" data-sort="avg_pop_per_copy" title="Average full-run Popularity earned per copy">Pop/Copy<span class="sort-arrow"></span></th>' +
+              '<th class="num sortable" data-sort="avg_cash_per_copy" title="Average full-run Cash earned per copy">Cash/Copy<span class="sort-arrow"></span></th>' +
+              '<th class="num sortable" data-sort="avg_first_buy_day" title="Average day of first purchase">Buy Day<span class="sort-arrow"></span></th>' +
+              '<th class="num sortable" data-sort="mvps" title="Career Pop MVP & Cash MVP awards">MVPs<span class="sort-arrow"></span></th>' +
+            '</tr></thead>' +
+            '<tbody id="catStatsTableBody"></tbody>' +
+          '</table></div>' +
+
+          '<div class="cat-footnote">' +
+            '<strong>How stats are calculated:</strong> CatGame runs span up to <strong>' + (cs.max_days || 25) + ' days</strong>. ' +
+            '<em>Avg Deck</em> is the mean number of copies in your final deck across completed runs where that cat was offered in the scenario. ' +
+            '<em>Pop/Copy</em> and <em>Cash/Copy</em> measure copy-weighted full-run impact (hover any value for per-day-owned rate). ' +
+            '<span class="est-tilde">~</span> marks impact reconstructed from historical day-end logs prior to full per-cat telemetry. ' +
+            impactCoverageTxt +
+          '</div>';
+
+        document.getElementById('catScenarioSelect').addEventListener('change', (ev) => {
+          catUiState.scenario = ev.target.value || 'all';
+          document.getElementById('catSpotlightsMount').innerHTML = renderSpotlightsHtml(currentCatStats, catUiState.scenario);
+          renderCatTableBody();
+        });
+
+        document.getElementById('catSearchInput').addEventListener('input', (ev) => {
+          catUiState.search = ev.target.value || '';
+          renderCatTableBody();
+        });
+
+        document.getElementById('catShowUnoffered').addEventListener('change', (ev) => {
+          catUiState.showUnoffered = !!ev.target.checked;
+          renderCatTableBody();
+        });
+
+        root.querySelectorAll('#catFilterPills .filter-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            catUiState.category = btn.getAttribute('data-cat-filter') || 'all';
+            root.querySelectorAll('#catFilterPills .filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+            renderCatTableBody();
+          });
+        });
+
+        root.querySelectorAll('th.sortable').forEach(th => {
+          th.addEventListener('click', () => {
+            const col = th.getAttribute('data-sort');
+            if (!col) return;
+            if (catUiState.sortCol === col) {
+              catUiState.sortDir = catUiState.sortDir === 'desc' ? 'asc' : 'desc';
+            } else {
+              catUiState.sortCol = col;
+              catUiState.sortDir = (col === 'name' || col === 'avg_first_buy_day') ? 'asc' : 'desc';
+            }
+            renderCatTableBody();
+          });
+        });
+
+        renderCatTableBody();
       }
 
       async function loadPlayer() {
