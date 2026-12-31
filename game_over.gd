@@ -18,6 +18,9 @@ var _star_count_lbl: Label = null
 var _star_hint_lbl: Label = null
 var _kpi_grid: GridContainer = null
 var _mvp_box: VBoxContainer = null
+var _code_row_panel: PanelContainer = null
+var _code_val_lbl: Label = null
+var _code_copy_btn: Button = null
 var _card_tooltip: PanelContainer = null
 var _pinned_card: Control = null
 var _share_button: Button = null
@@ -34,11 +37,23 @@ func _ready() -> void:
 	_setup_loss_summary_card()
 	_apply_theme()
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if _pinned_card != null:
+		if event.is_action_pressed("ui_cancel"):
+			_hide_card_tooltip()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if not _pinned_card.get_global_rect().has_point(event.position):
+				_hide_card_tooltip()
+
 func _setup_stats_view() -> void:
 	_stats_graph_card = Panel.new()
 	_stats_graph_card.name = "StatsGraphCard"
 	_stats_graph_card.position = Vector2(36, 136)
-	_stats_graph_card.size = Vector2(1336, 810)
+	_stats_graph_card.size = Vector2(1336, 800)
 	_stats_graph_card.visible = true
 	add_child(_stats_graph_card)
 	if has_node("MemeFrame"):
@@ -47,7 +62,9 @@ func _setup_stats_view() -> void:
 	_stats_view = RunStatsGraphScript.new()
 	_stats_view.name = "StatsView"
 	_stats_view.position = Vector2(12, 10)
-	_stats_view.size = Vector2(1312, 790)
+	_stats_view.size = Vector2(1312, 780)
+	if _stats_view.has_signal("tooltip_opened"):
+		_stats_view.tooltip_opened.connect(_hide_card_tooltip)
 	_stats_graph_card.add_child(_stats_view)
 
 func _setup_loss_summary_card() -> void:
@@ -163,13 +180,52 @@ func _setup_loss_summary_card() -> void:
 	_mvp_box.add_theme_constant_override("separation", 10)
 	_loss_vbox.add_child(_mvp_box)
 
-	# Footer hint + Share Run CTA
+	var flex_spacer := Control.new()
+	flex_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_loss_vbox.add_child(flex_spacer)
+
+	# 4. Flex Custom Level Code Row inside LossVBox (replaces floating CodeRow sibling!)
+	_code_row_panel = PanelContainer.new()
+	_code_row_panel.name = "CustomCodeRow"
+	_code_row_panel.visible = false
+	_code_row_panel.add_theme_stylebox_override("panel", UIStyle.make_well_style(12, 12, 6))
+	_loss_vbox.add_child(_code_row_panel)
+
+	var code_hbox := HBoxContainer.new()
+	code_hbox.add_theme_constant_override("separation", 8)
+	_code_row_panel.add_child(code_hbox)
+
+	var code_k := Label.new()
+	code_k.text = "Level Code:"
+	code_k.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	code_k.add_theme_font_size_override("font_size", 17)
+	code_hbox.add_child(code_k)
+
+	_code_val_lbl = Label.new()
+	_code_val_lbl.name = "CodeValue"
+	_code_val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_code_val_lbl.clip_text = true
+	_code_val_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_code_val_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_code_val_lbl.add_theme_font_size_override("font_size", 19)
+	code_hbox.add_child(_code_val_lbl)
+
+	_code_copy_btn = Button.new()
+	_code_copy_btn.name = "CopyCodeButton"
+	_code_copy_btn.text = "Copy"
+	_code_copy_btn.custom_minimum_size = Vector2(124, 54) if UIStyle.is_mobile_web() else Vector2(116, 42)
+	_code_copy_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_code_copy_btn.pressed.connect(_on_copy_code_button_pressed)
+	code_hbox.add_child(_code_copy_btn)
+
+	# Footer hint flush-aligned at x=36 (clear of bottom-right VersionPill!) + Share Run CTA
 	_footer_hint = Label.new()
 	_footer_hint.name = "FooterHint"
-	_footer_hint.position = Vector2(220, 982)
-	_footer_hint.size = Vector2(780, 46)
+	_footer_hint.position = Vector2(36, 968)
+	_footer_hint.size = Vector2(948, 46)
 	_footer_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_footer_hint.text = "Tip: Hover any day column, cat tile, or badge to inspect run details."
+	var inspect_verb: String = "Tap" if UIStyle.is_mobile_web() else "Hover"
+	_footer_hint.text = "Tip: %s any day column, cat tile, or badge to inspect run details." % inspect_verb
 	_footer_hint.add_theme_color_override("font_color", Color(1.0, 0.973, 0.925, 0.88))
 	_footer_hint.add_theme_font_size_override("font_size", 18)
 	add_child(_footer_hint)
@@ -178,9 +234,10 @@ func _setup_loss_summary_card() -> void:
 	_share_button.name = "ShareButton"
 	_share_button.text = "Share Run"
 	_share_button.offset_left = 1018.0
-	_share_button.offset_top = 964.0
+	_share_button.offset_top = 950.0
 	_share_button.offset_right = 1234.0
-	_share_button.offset_bottom = 1048.0
+	_share_button.offset_bottom = 1034.0
+	_share_button.clip_text = true
 	_share_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_share_button.tooltip_text = "Generate and copy a shareable web summary link for this run"
 	_share_button.pressed.connect(_on_share_button_pressed)
@@ -217,12 +274,15 @@ func _apply_theme() -> void:
 	if is_instance_valid(_stats_graph_card):
 		_stats_graph_card.add_theme_stylebox_override("panel", UIStyle.make_card_style(20, 12, 10, 3))
 
+	$CodeRow.visible = false
 	$CodeRow.add_theme_stylebox_override("panel", UIStyle.make_well_style(14, 10, 6))
 	$CodeRow/CodeCaption.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	$CodeRow/CodeCaption.add_theme_font_size_override("font_size", 18)
 	$CodeRow/CodeValue.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	$CodeRow/CodeValue.add_theme_font_size_override("font_size", 20)
 	UIStyle.style_button($CodeRow/CopyCodeButton, "cream", 18, 12)
+	if is_instance_valid(_code_copy_btn):
+		UIStyle.style_button(_code_copy_btn, "cream", 18, 12)
 
 	if is_instance_valid(_share_button):
 		UIStyle.style_button(_share_button, "cream", 24, 18)
@@ -364,6 +424,8 @@ func _make_loss_mvp_card(card_name: String, tag_text: String, cat_name: String, 
 	if not tip_text.is_empty():
 		card.set_meta("tooltip_text", tip_text)
 		card.mouse_entered.connect(func():
+			if is_instance_valid(_stats_view):
+				_stats_view.dismiss_tooltip()
 			if is_instance_valid(_card_tooltip):
 				_card_tooltip.show_tooltip_for_control(tip_text, card, true, "left")
 		)
@@ -376,6 +438,8 @@ func _make_loss_mvp_card(card_name: String, tag_text: String, cat_name: String, 
 				if _pinned_card == card and is_instance_valid(_card_tooltip) and _card_tooltip.visible:
 					_hide_card_tooltip()
 				else:
+					if is_instance_valid(_stats_view):
+						_stats_view.dismiss_tooltip()
 					_pinned_card = card
 					_card_tooltip.show_tooltip_for_control(tip_text, card, true, "left")
 		)
@@ -436,8 +500,8 @@ func set_stats(stats: RunStats) -> void:
 	_kpi_grid.add_child(_make_kpi_pill("Time", format_duration(stats.time_seconds), UIStyle.WOOD_DARK))
 	_kpi_grid.add_child(_make_kpi_pill("Tower", "%d slots" % tower_size, UIStyle.WOOD_DARK))
 	_kpi_grid.add_child(_make_kpi_pill("Deck", "%d cats" % stats.cats.size(), UIStyle.WOOD_DARK))
-	_kpi_grid.add_child(_make_kpi_pill("Total Pop", str(stats.total_popularity), UIStyle.POP_TEXT_ON_CREAM))
-	_kpi_grid.add_child(_make_kpi_pill("Best Pop", str(stats.best_pop_day), UIStyle.POP_TEXT_ON_CREAM))
+	_kpi_grid.add_child(_make_kpi_pill("Total Pop", "%d P" % stats.total_popularity, UIStyle.POP_TEXT_ON_CREAM))
+	_kpi_grid.add_child(_make_kpi_pill("Best Pop", "%d P" % stats.best_pop_day, UIStyle.POP_TEXT_ON_CREAM))
 	_kpi_grid.add_child(_make_kpi_pill("Total Cash", "$%d" % stats.total_cash, UIStyle.CASH_TEXT_ON_CREAM))
 	_kpi_grid.add_child(_make_kpi_pill("Busts", str(stats.days_failed), bust_col))
 
@@ -448,7 +512,7 @@ func set_stats(stats: RunStats) -> void:
 		var p_copies: int = int(pop_mvp.get("copies", 0))
 		var p_sub: String = "across %d copies" % p_copies if p_copies > 1 else "top scorer"
 		var p_tip: String = "[b]Popularity MVP[/b]\n%s generated [color=%s]+%d Popularity[/color] across the run." % [str(pop_mvp["name"]), UIStyle.POP_HEX_ON_CREAM, int(pop_mvp["value"])]
-		_mvp_box.add_child(_make_loss_mvp_card("PopMvpCard", "POPULARITY MVP", str(pop_mvp["name"]), p_sub, "+%d" % int(pop_mvp["value"]), pop_mvp.get("cat", null), "pop", p_tip))
+		_mvp_box.add_child(_make_loss_mvp_card("PopMvpCard", "POPULARITY MVP", str(pop_mvp["name"]), p_sub, "+%d P" % int(pop_mvp["value"]), pop_mvp.get("cat", null), "pop", p_tip))
 	else:
 		_mvp_box.add_child(_make_loss_mvp_card("PopMvpCard", "POPULARITY MVP", "No Popularity scored", "", "-", null, "pop", ""))
 
@@ -464,10 +528,15 @@ func set_stats(stats: RunStats) -> void:
 			_mvp_box.add_child(_make_loss_mvp_card("CashMvpCard", "CASH MVP", str(cash_mvp["name"]), "top earner", "+$%d" % int(cash_mvp["value"]), cash_mvp.get("cat", null), "cash", cm_tip))
 
 	var show_code = stats.scenario == GameConstants.CUSTOM_SCENARIO_ID and not stats.scenario_code.is_empty()
-	$CodeRow.visible = show_code
+	$CodeRow.visible = false
+	$CodeRow/CodeValue.text = stats.scenario_code
+	if is_instance_valid(_code_row_panel):
+		_code_row_panel.visible = show_code
 	if show_code:
-		$CodeRow/CodeValue.text = stats.scenario_code
-		$CodeRow/CopyCodeButton.text = "Copy"
+		if is_instance_valid(_code_val_lbl):
+			_code_val_lbl.text = stats.scenario_code
+		if is_instance_valid(_code_copy_btn):
+			_code_copy_btn.text = "Copy"
 
 	if is_instance_valid(_stats_view):
 		_stats_view.set_run_stats(run_stats)
@@ -491,10 +560,16 @@ func _on_copy_code_button_pressed() -> void:
 	if run_stats == null or run_stats.scenario_code.is_empty():
 		return
 	DisplayServer.clipboard_set(run_stats.scenario_code)
-	$CodeRow/CopyCodeButton.text = "Copied!"
+	if is_instance_valid(_code_copy_btn):
+		_code_copy_btn.text = "Copied!"
+	if has_node("CodeRow/CopyCodeButton"):
+		$CodeRow/CopyCodeButton.text = "Copied!"
 	get_tree().create_timer(1.2).timeout.connect(func():
-		if is_instance_valid(self) and has_node("CodeRow/CopyCodeButton"):
-			$CodeRow/CopyCodeButton.text = "Copy"
+		if is_instance_valid(self):
+			if is_instance_valid(_code_copy_btn):
+				_code_copy_btn.text = "Copy"
+			if has_node("CodeRow/CopyCodeButton"):
+				$CodeRow/CopyCodeButton.text = "Copy"
 	)
 
 func _on_share_button_pressed() -> void:

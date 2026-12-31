@@ -1445,11 +1445,11 @@ stream = ExtResource("10_q8yd6")
 
 [node name="ViewDeck" parent="." instance=ExtResource("11_k3v7f")]
 visible = false
-z_index = 1000
+z_index = 1990
 
 [node name="ViewShop" parent="." instance=ExtResource("28_vshop")]
 visible = false
-z_index = 1000
+z_index = 1990
 
 [node name="ToolTip" parent="." instance=ExtResource("14_umavc")]
 offset_left = 240.0

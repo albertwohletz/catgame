@@ -117,9 +117,9 @@ item_10/text = "Custom Scenario"
 
 [node name="Button" type="Button" parent="."]
 offset_left = 28.0
-offset_top = 968.0
+offset_top = 964.0
 offset_right = 716.0
-offset_bottom = 1040.0
+offset_bottom = 1036.0
 theme_override_font_sizes/font_size = 34
 text = "Start Scenario"
 
@@ -127,7 +127,7 @@ text = "Start Scenario"
 offset_left = 738.0
 offset_top = 504.0
 offset_right = 1262.0
-offset_bottom = 1040.0
+offset_bottom = 1036.0
 
 [node name="Divider" type="ColorRect" parent="YourStats"]
 layout_mode = 0
@@ -165,7 +165,7 @@ scroll_active = false
 offset_left = 1284.0
 offset_top = 504.0
 offset_right = 1892.0
-offset_bottom = 1040.0
+offset_bottom = 1036.0
 
 [node name="StatsLabel" type="RichTextLabel" parent="Leaderboard"]
 layout_mode = 0
@@ -184,7 +184,7 @@ layout_mode = 0
 offset_left = 18.0
 offset_top = 66.0
 offset_right = 590.0
-offset_bottom = 524.0
+offset_bottom = 520.0
 theme_override_font_sizes/font_size = 20
 columns = 4
 column_titles_visible = true

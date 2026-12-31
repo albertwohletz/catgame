@@ -43,6 +43,14 @@ func _ready() -> void:
 	_iou_base_pos = $MeowIou.position
 	_build_redesign_ui()
 	_apply_theme()
+	visibility_changed.connect(_on_visibility_changed)
+	_on_visibility_changed()
+
+func _exit_tree() -> void:
+	UIStyle.set_modal_active(self, false)
+
+func _on_visibility_changed() -> void:
+	UIStyle.set_modal_active(self, is_visible_in_tree())
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -53,6 +61,10 @@ func _process(delta: float) -> void:
 	$MeowIou.position.y = _iou_base_pos.y + sin(_anim_t * 2.6 + 0.8) * 6.0
 
 	if _countdown_active:
+		if not UIStyle.is_mobile_web() and has_node("ActionPanel"):
+			_countdown_hovered = $ActionPanel.get_global_rect().has_point(get_viewport().get_mouse_position())
+		else:
+			_countdown_hovered = false
 		if not _countdown_paused and not _countdown_hovered:
 			_countdown_remaining = maxf(0.0, _countdown_remaining - delta)
 			_update_countdown_ui()
@@ -113,7 +125,7 @@ func _build_redesign_ui() -> void:
 	_formula_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_formula_pill.add_theme_stylebox_override("panel", UIStyle.make_well_style(20, 18, 10))
 	_formula_lbl = Label.new()
-	_formula_lbl.text = "-$3 × 7 Pop/$1"
+	_formula_lbl.text = "-$3 × 7 P/$1"
 	_formula_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_formula_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	_formula_lbl.add_theme_font_size_override("font_size", 20)
@@ -193,17 +205,15 @@ func _build_redesign_ui() -> void:
 	_pause_btn = Button.new()
 	_pause_btn.name = "PauseButton"
 	_pause_btn.text = "Pause"
-	_pause_btn.custom_minimum_size = Vector2(114, 46)
+	var mob_touch: bool = UIStyle.is_mobile_web()
+	_pause_btn.custom_minimum_size = Vector2(132, 58) if mob_touch else Vector2(114, 46)
+	_pause_btn.focus_mode = Control.FOCUS_NONE
 	_pause_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_pause_btn.pressed.connect(_on_pause_pressed)
 	timer_row.add_child(_pause_btn)
 
-	$ActionPanel.mouse_entered.connect(_on_action_hover_entered)
-	$ActionPanel.mouse_exited.connect(_on_action_hover_exited)
-	$Button.mouse_entered.connect(_on_action_hover_entered)
-	$Button.mouse_exited.connect(_on_action_hover_exited)
-	_pause_btn.mouse_entered.connect(_on_action_hover_entered)
-	_pause_btn.mouse_exited.connect(_on_action_hover_exited)
+	if has_node("Button"):
+		$Button.focus_mode = Control.FOCUS_NONE
 
 func _make_ledger_card(node_name: String, key_text: String) -> Dictionary:
 	var card := PanelContainer.new()
@@ -314,27 +324,32 @@ func _update_countdown_ui() -> void:
 	var frac: float = clampf(_countdown_remaining / maxf(0.1, _countdown_duration), 0.0, 1.0)
 	_progress_fill.size.x = _progress_track.size.x * frac
 	if not _countdown_active:
-		_timer_lbl.text = "Press Space or click Continue"
+		_timer_lbl.text = "Tap Continue" if UIStyle.is_mobile_web() else "Press Space or click Continue"
 	elif _countdown_paused:
 		_timer_lbl.text = "Paused at %.1fs" % _countdown_remaining
 	elif _countdown_hovered:
 		_timer_lbl.text = "Paused on hover (%.1fs)" % _countdown_remaining
 	else:
-		_timer_lbl.text = "Auto in %.1fs · Hover pauses" % _countdown_remaining
+		var hint_txt: String = "Tap Pause" if UIStyle.is_mobile_web() else "Hover pauses"
+		_timer_lbl.text = "Auto in %.1fs · %s" % [_countdown_remaining, hint_txt]
 
 func set_penalty(is_cash_debt: bool, current_pop: int, current_cash: int, penalty: int = -1, day_num: int = 0, is_final_day: bool = false) -> void:
-	$Button.text = "See Day 25 Results →" if is_final_day else "Continue to Shop →"
+	var final_day_n: int = day_num if day_num > 0 else GameConstants.MAX_DAYS
+	$Button.text = ("See Day %d Results →" % final_day_n) if is_final_day else "Continue to Shop →"
 	if is_cash_debt:
 		if penalty < 0:
 			penalty = GameConstants.get_cash_iou_penalty(current_cash)
 		var new_pop: int = max(current_pop - penalty, 0)
-		var actual_loss: int = current_pop - new_pop
+		var actual_loss: int = max(0, current_pop - new_pop)
 		var is_capped: bool = actual_loss < penalty
 		if is_instance_valid(_day_context_lbl):
-			var d_prefix := ("Day %d · " % day_num) if day_num > 0 else ""
+			var d_prefix := ("Day %d / %d · " % [day_num, GameConstants.MAX_DAYS]) if day_num > 0 else ""
 			_day_context_lbl.text = "%s%s" % [d_prefix, "Final Reckoning (No Shop)" if is_final_day else "Cash Overdraft Settled"]
 		if is_capped:
-			$PenaltyCard/PenaltyTitle.text = "Cash Overdraft · -%d Pop (-%d Popularity Floored at 0)" % [actual_loss, penalty]
+			if actual_loss == 0:
+				$PenaltyCard/PenaltyTitle.text = "Cash Overdraft · 0 P Lost (-%d Popularity Floored at 0)" % penalty
+			else:
+				$PenaltyCard/PenaltyTitle.text = "Cash Overdraft · -%d P (-%d Popularity Floored at 0)" % [actual_loss, penalty]
 		else:
 			$PenaltyCard/PenaltyTitle.text = "Cash Overdraft Settled · -%d Popularity" % penalty
 
@@ -346,16 +361,19 @@ func set_penalty(is_cash_debt: bool, current_pop: int, current_cash: int, penalt
 			_left_chip_lbl.add_theme_color_override("font_color", UIStyle.CASH_PILL_INK)
 			_left_chip_lbl.text = "Debt Wiped"
 
-			_formula_lbl.text = "-$%d × %d Pop/$1" % [abs(current_cash), GameConstants.IOU_CASH_SHORTFALL_POP_PENALTY]
+			_formula_lbl.text = "-$%d × %d P/$1" % [abs(current_cash), GameConstants.IOU_CASH_SHORTFALL_POP_PENALTY]
 
 			_right_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#FFF8E1"), UIStyle.POP_PILL_BORDER, 14, 2, 0, 18, 10))
-			_right_key_lbl.text = "POPULARITY"
-			_right_val_rtl.text = "[color=%s]%d[/color]  →  [b][color=%s]%d[/color][/b]" % [UIStyle.POP_HEX_ON_CREAM, current_pop, UIStyle.NOISE_HEX if new_pop == 0 else UIStyle.POP_HEX_ON_CREAM, new_pop]
+			_right_key_lbl.text = "POPULARITY (P)"
+			_right_val_rtl.text = "[color=%s]%d P[/color]  →  [b][color=%s]%d P[/color][/b]" % [UIStyle.POP_HEX_ON_CREAM, current_pop, UIStyle.NOISE_HEX if new_pop == 0 else UIStyle.POP_HEX_ON_CREAM, new_pop]
 			_right_chip_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_NEG_BORDER, 12, 2, 0, 12, 4))
 			_right_chip_lbl.add_theme_color_override("font_color", UIStyle.NOISE_NEG_INK)
-			_right_chip_lbl.text = ("-%d Pop (floored)" % actual_loss) if is_capped else ("-%d Pop" % penalty)
+			if is_capped:
+				_right_chip_lbl.text = "0 P (floored)" if actual_loss == 0 else ("-%d P (floored)" % actual_loss)
+			else:
+				_right_chip_lbl.text = "-%d P" % penalty
 
-		var cap_note := ("  ([color=%s]-%d Pop penalty capped at 0[/color])" % [UIStyle.POP_HEX_ON_CREAM, penalty]) if is_capped else ""
+		var cap_note := ("  ([color=%s]-%d P penalty capped at 0[/color])" % [UIStyle.POP_HEX_ON_CREAM, penalty]) if is_capped else ""
 		$PenaltyCard/PenaltyDetail.text = "[center]Cash [color=%s]-$%d → $0[/color]  ·  Popularity [color=%s]%d → %d[/color]%s[/center]" % [
 			UIStyle.CASH_HEX_ON_CREAM,
 			abs(current_cash),
@@ -368,20 +386,23 @@ func set_penalty(is_cash_debt: bool, current_pop: int, current_cash: int, penalt
 		if penalty < 0:
 			penalty = GameConstants.IOU_PENALTY
 		var new_cash: int = max(current_cash - penalty, 0)
-		var actual_loss: int = current_cash - new_cash
+		var actual_loss: int = max(0, current_cash - new_cash)
 		var is_capped: bool = actual_loss < penalty
 		if is_instance_valid(_day_context_lbl):
-			var d_prefix := ("Day %d · " % day_num) if day_num > 0 else ""
+			var d_prefix := ("Day %d / %d · " % [day_num, GameConstants.MAX_DAYS]) if day_num > 0 else ""
 			_day_context_lbl.text = "%s%s" % [d_prefix, "Final Reckoning (No Shop)" if is_final_day else "Popularity Overdraft Settled"]
 		if is_capped:
-			$PenaltyCard/PenaltyTitle.text = "Popularity Overdraft · -$%d (-$%d Cash Floored at $0)" % [actual_loss, penalty]
+			if actual_loss == 0:
+				$PenaltyCard/PenaltyTitle.text = "Popularity Overdraft · $0 Lost (-$%d Cash Floored at $0)" % penalty
+			else:
+				$PenaltyCard/PenaltyTitle.text = "Popularity Overdraft · -$%d (-$%d Cash Floored at $0)" % [actual_loss, penalty]
 		else:
 			$PenaltyCard/PenaltyTitle.text = "Popularity Overdraft Settled · -$%d Cash" % penalty
 
 		if is_instance_valid(_left_card):
 			_left_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#FFF8E1"), UIStyle.POP_PILL_BORDER, 14, 2, 0, 18, 10))
-			_left_key_lbl.text = "POPULARITY"
-			_left_val_rtl.text = "[color=%s]-%d[/color]  →  [b][color=%s]0[/color][/b]" % [UIStyle.NOISE_HEX, abs(current_pop), UIStyle.POP_HEX_ON_CREAM]
+			_left_key_lbl.text = "POPULARITY (P)"
+			_left_val_rtl.text = "[color=%s]-%d P[/color]  →  [b][color=%s]0 P[/color][/b]" % [UIStyle.NOISE_HEX, abs(current_pop), UIStyle.POP_HEX_ON_CREAM]
 			_left_chip_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.POP_PILL_BG, UIStyle.POP_PILL_BORDER, 12, 2, 0, 12, 4))
 			_left_chip_lbl.add_theme_color_override("font_color", UIStyle.POP_PILL_INK)
 			_left_chip_lbl.text = "Debt Wiped"
@@ -393,7 +414,10 @@ func set_penalty(is_cash_debt: bool, current_pop: int, current_cash: int, penalt
 			_right_val_rtl.text = "[color=%s]$%d[/color]  →  [b][color=%s]$%d[/color][/b]" % [UIStyle.CASH_HEX_ON_CREAM, current_cash, UIStyle.NOISE_HEX if new_cash == 0 else UIStyle.CASH_HEX_ON_CREAM, new_cash]
 			_right_chip_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_NEG_BORDER, 12, 2, 0, 12, 4))
 			_right_chip_lbl.add_theme_color_override("font_color", UIStyle.NOISE_NEG_INK)
-			_right_chip_lbl.text = ("-$%d (floored)" % actual_loss) if is_capped else ("-$%d Cash" % penalty)
+			if is_capped:
+				_right_chip_lbl.text = "$0 (floored)" if actual_loss == 0 else ("-$%d (floored)" % actual_loss)
+			else:
+				_right_chip_lbl.text = "-$%d Cash" % penalty
 
 		var cap_note := ("  ([color=%s]-$%d Cash penalty capped at $0[/color])" % [UIStyle.POP_HEX_ON_CREAM, penalty]) if is_capped else ""
 		$PenaltyCard/PenaltyDetail.text = "[center]Popularity [color=%s]-%d → 0[/color]  ·  Cash [color=%s]$%d → $%d[/color]%s[/center]" % [

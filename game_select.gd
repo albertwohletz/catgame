@@ -163,6 +163,8 @@ func _get_filepath(filename):
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_scenario_badge_tooltip):
+		UIStyle.set_tooltip_rect(_scenario_badge_tooltip, Rect2())
 	if is_instance_valid(_how_to_play_modal):
 		UIStyle.set_modal_active(_how_to_play_modal, false)
 	if is_instance_valid(_settings_popover):
@@ -245,9 +247,10 @@ func _apply_theme() -> void:
 	if has_node("HeaderSubtitle"):
 		$HeaderSubtitle.offset_left = 294.0
 		$HeaderSubtitle.offset_top = 24.0
-		$HeaderSubtitle.offset_right = 1260.0
+		$HeaderSubtitle.offset_right = 1244.0
 		$HeaderSubtitle.offset_bottom = 66.0
 		$HeaderSubtitle.clip_text = true
+		$HeaderSubtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		$HeaderSubtitle.add_theme_font_size_override("font_size", 20)
 		$HeaderSubtitle.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 		if font:
@@ -284,8 +287,8 @@ func _apply_theme() -> void:
 	var code_edit: LineEdit = $ScenarioCard/CatCode
 	_style_code_edit(code_edit, false)
 
-	# Primary Start Scenario button (permanently anchored at bottom-left, clear of bottom-left VersionOverlay)
-	$Button.position = Vector2(28, 968)
+	# Primary Start Scenario button (permanently anchored at bottom-left, aligned with y=1036 baseline clear of bottom-right VersionOverlay)
+	$Button.position = Vector2(28, 964)
 	$Button.size = Vector2(688, 72)
 	UIStyle.style_button($Button, "green", 34, 20)
 
@@ -296,12 +299,21 @@ func _apply_theme() -> void:
 		$CatsAvailable.add_theme_constant_override("h_separation", 72)
 		$CatsAvailable.add_theme_constant_override("v_separation", 10)
 
-	# Top-right utility toolbar (aligned to x=1892, clear of VersionOverlay)
+	# Top-right utility toolbar (aligned to x=1892, widened ProfileButton w/ ellipsis so real names never chop mid-word)
+	var icon_sz: float = UIStyle.mobile_scale(52.0, 56.0)
+	var icon_y: float = 18.0 - (icon_sz - 52.0) * 0.5
+	var mute_x: float = 1892.0 - icon_sz
+	var settings_x: float = mute_x - 10.0 - icon_sz
+	var profile_w: float = 288.0
+	var profile_x: float = settings_x - 12.0 - profile_w
+	var htp_w: float = 204.0
+	var htp_x: float = profile_x - 12.0 - htp_w
+
 	_how_to_play_btn = Button.new()
 	_how_to_play_btn.name = "HowToPlayButton"
 	_how_to_play_btn.text = "? How to Play"
-	_how_to_play_btn.position = Vector2(1306, 18)
-	_how_to_play_btn.size = Vector2(204, 52)
+	_how_to_play_btn.position = Vector2(htp_x, 18)
+	_how_to_play_btn.size = Vector2(htp_w, 52)
 	_how_to_play_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_how_to_play_btn, "cream", 20, 16)
 	_how_to_play_btn.pressed.connect(open_how_to_play)
@@ -311,8 +323,9 @@ func _apply_theme() -> void:
 	_profile_btn.name = "ProfileButton"
 	_profile_btn.text = "★ Profile"
 	_profile_btn.clip_text = true
-	_profile_btn.position = Vector2(1522, 18)
-	_profile_btn.size = Vector2(242, 52)
+	_profile_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_profile_btn.position = Vector2(profile_x, 18)
+	_profile_btn.size = Vector2(profile_w, 52)
 	_profile_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_profile_btn, "cream", 20, 16)
 	_profile_btn.pressed.connect(open_profile)
@@ -325,12 +338,12 @@ func _apply_theme() -> void:
 	_settings_btn.tooltip_text = "Audio & House Settings"
 	_settings_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_settings_btn.icon = load("res://sprites/icons/cog.png")
-	UIStyle.style_button(_settings_btn, "icon_cream", 0, 26)
+	UIStyle.style_button(_settings_btn, "icon_cream", 0, int(icon_sz * 0.5))
 	_settings_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
 	_settings_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	_settings_btn.add_theme_color_override("icon_pressed_color", UIStyle.WOOD_DARK)
-	_settings_btn.position = Vector2(1776, 18)
-	_settings_btn.size = Vector2(52, 52)
+	_settings_btn.position = Vector2(settings_x, icon_y)
+	_settings_btn.size = Vector2(icon_sz, icon_sz)
 	_settings_btn.pressed.connect(toggle_settings)
 	add_child(_settings_btn)
 
@@ -344,12 +357,12 @@ func _apply_theme() -> void:
 	var tex_on = load("res://sprites/icons/speaker.png")
 	var tex_off = load("res://sprites/icons/speaker-off.png")
 	_mute_btn.icon = tex_off if _mute_btn.button_pressed else tex_on
-	UIStyle.style_button(_mute_btn, "icon_cream", 0, 26)
+	UIStyle.style_button(_mute_btn, "icon_cream", 0, int(icon_sz * 0.5))
 	_mute_btn.add_theme_color_override("icon_normal_color", UIStyle.WOOD_DARK)
 	_mute_btn.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	_mute_btn.add_theme_color_override("icon_pressed_color", UIStyle.NOISE_COLOR)
-	_mute_btn.position = Vector2(1840, 18)
-	_mute_btn.size = Vector2(52, 52)
+	_mute_btn.position = Vector2(mute_x, icon_y)
+	_mute_btn.size = Vector2(icon_sz, icon_sz)
 	_mute_btn.toggled.connect(func(pressed: bool):
 		SaveManager.set_audio_muted(pressed)
 		_mute_btn.icon = tex_off if pressed else tex_on
@@ -502,7 +515,7 @@ func _setup_cats_card_header() -> void:
 
 	_pool_hint_lbl = Label.new()
 	_pool_hint_lbl.name = "PoolHintLabel"
-	_pool_hint_lbl.text = "Hover or click any cat to inspect abilities & shop cost"
+	_pool_hint_lbl.text = "Tap any cat to inspect abilities & shop cost" if UIStyle.is_mobile_web() else "Hover or click any cat to inspect abilities & shop cost"
 	_pool_hint_lbl.position = Vector2(1244, 10)
 	_pool_hint_lbl.size = Vector2(600, 32)
 	_pool_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -599,16 +612,21 @@ func _update_cats_card_header() -> void:
 
 
 func _style_header_badge_button(btn: Button, text_color: Color, border_color: Color, bg_color: Color = UIStyle.CREAM_BG_ALT, hover_bg: Color = Color("#FFF0CC")) -> void:
-	var normal_sb = UIStyle.make_panel_style(bg_color, border_color, 12, 2, 0, 8, 4)
-	var hover_sb = UIStyle.make_panel_style(hover_bg, border_color, 12, 2, 2, 8, 4)
+	# Override ALL 6 button states with compact 3px vertical margin so ui_theme.tres NEVER inflates badges to 44px!
+	var normal_sb = UIStyle.make_panel_style(bg_color, border_color, 12, 2, 0, 8, 3)
+	var hover_sb = UIStyle.make_panel_style(hover_bg, border_color, 12, 2, 2, 8, 3)
 	btn.add_theme_stylebox_override("normal", normal_sb)
 	btn.add_theme_stylebox_override("hover", hover_sb)
 	btn.add_theme_stylebox_override("pressed", hover_sb)
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	btn.add_theme_stylebox_override("hover_pressed", hover_sb)
+	btn.add_theme_stylebox_override("disabled", normal_sb)
+	btn.add_theme_stylebox_override("focus", UIStyle.make_focus_ring_style(12, false))
 	btn.add_theme_color_override("font_color", text_color)
 	btn.add_theme_color_override("font_hover_color", text_color)
 	btn.add_theme_color_override("font_pressed_color", text_color)
+	btn.add_theme_color_override("font_hover_pressed_color", text_color)
 	btn.add_theme_color_override("font_focus_color", text_color)
+	btn.add_theme_color_override("font_disabled_color", text_color)
 	btn.add_theme_font_size_override("font_size", 18)
 	var font = UIStyle.get_font()
 	if font:
@@ -652,10 +670,10 @@ func _setup_scenario_header_badges() -> void:
 	_cleared_badge_btn = Button.new()
 	_cleared_badge_btn.name = "ClearedBadge"
 	_cleared_badge_btn.text = "✓ 0/%d" % GameConstants.PRESET_SCENARIO_IDS.size()
-	_cleared_badge_btn.focus_mode = Control.FOCUS_NONE
+	_cleared_badge_btn.focus_mode = Control.FOCUS_ALL
 	_cleared_badge_btn.mouse_default_cursor_shape = Control.CURSOR_HELP
 	_cleared_badge_btn.position = Vector2(246, 12)
-	_cleared_badge_btn.size = Vector2(132, 34)
+	_cleared_badge_btn.custom_minimum_size = Vector2(132, 34)
 	_style_header_badge_button(_cleared_badge_btn, UIStyle.CASH_TEXT_ON_CREAM, Color(0.18, 0.52, 0.30, 0.55), Color("#EAF8EF"), Color("#D4F3DF"))
 	_cleared_badge_btn.mouse_entered.connect(func(): _show_scenario_badge_tooltip("cleared_header", cleared_tip, _cleared_badge_btn.global_position))
 	_cleared_badge_btn.mouse_exited.connect(func(): _hide_scenario_badge_tooltip("cleared_header"))
@@ -666,14 +684,15 @@ func _setup_scenario_header_badges() -> void:
 			_show_scenario_badge_tooltip("cleared_header", cleared_tip, _cleared_badge_btn.global_position)
 	)
 	$ScenarioCard.add_child(_cleared_badge_btn)
+	_cleared_badge_btn.size = Vector2(132, 34)
 
 	_mastered_badge_btn = Button.new()
 	_mastered_badge_btn.name = "MasteredBadge"
 	_mastered_badge_btn.text = "★ 0/%d" % GameConstants.PRESET_SCENARIO_IDS.size()
-	_mastered_badge_btn.focus_mode = Control.FOCUS_NONE
+	_mastered_badge_btn.focus_mode = Control.FOCUS_ALL
 	_mastered_badge_btn.mouse_default_cursor_shape = Control.CURSOR_HELP
 	_mastered_badge_btn.position = Vector2(388, 12)
-	_mastered_badge_btn.size = Vector2(132, 34)
+	_mastered_badge_btn.custom_minimum_size = Vector2(132, 34)
 	_style_header_badge_button(_mastered_badge_btn, UIStyle.WOOD_DARK, Color(0.48, 0.29, 0.16, 0.55))
 	_mastered_badge_btn.mouse_entered.connect(func(): _show_scenario_badge_tooltip("mastered_header", mastered_tip, _mastered_badge_btn.global_position))
 	_mastered_badge_btn.mouse_exited.connect(func(): _hide_scenario_badge_tooltip("mastered_header"))
@@ -684,14 +703,15 @@ func _setup_scenario_header_badges() -> void:
 			_show_scenario_badge_tooltip("mastered_header", mastered_tip, _mastered_badge_btn.global_position)
 	)
 	$ScenarioCard.add_child(_mastered_badge_btn)
+	_mastered_badge_btn.size = Vector2(132, 34)
 
 	_gold_mastered_badge_btn = Button.new()
 	_gold_mastered_badge_btn.name = "GoldMasteredBadge"
 	_gold_mastered_badge_btn.text = ""
-	_gold_mastered_badge_btn.focus_mode = Control.FOCUS_NONE
+	_gold_mastered_badge_btn.focus_mode = Control.FOCUS_ALL
 	_gold_mastered_badge_btn.mouse_default_cursor_shape = Control.CURSOR_HELP
 	_gold_mastered_badge_btn.position = Vector2(530, 12)
-	_gold_mastered_badge_btn.size = Vector2(138, 34)
+	_gold_mastered_badge_btn.custom_minimum_size = Vector2(138, 34)
 	_style_header_badge_button(_gold_mastered_badge_btn, UIStyle.POP_TEXT_ON_CREAM, Color("#C88A00"), Color("#FFF3C4"), Color("#FFE899"))
 	_gold_mastered_badge_btn.mouse_entered.connect(func(): _show_scenario_badge_tooltip("gold_header", gold_tip, _gold_mastered_badge_btn.global_position))
 	_gold_mastered_badge_btn.mouse_exited.connect(func(): _hide_scenario_badge_tooltip("gold_header"))
@@ -702,6 +722,7 @@ func _setup_scenario_header_badges() -> void:
 			_show_scenario_badge_tooltip("gold_header", gold_tip, _gold_mastered_badge_btn.global_position)
 	)
 	$ScenarioCard.add_child(_gold_mastered_badge_btn)
+	_gold_mastered_badge_btn.size = Vector2(138, 34)
 
 	_gold_mastered_badge_rtl = RichTextLabel.new()
 	_gold_mastered_badge_rtl.name = "GoldBadgeLabel"
@@ -807,6 +828,7 @@ func _setup_scenario_rows_rail() -> void:
 		name_lbl.size = Vector2(496, row_h)
 		name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		name_lbl.clip_text = true
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		name_lbl.add_theme_color_override("font_color", UIStyle.INK_DARK)
 		name_lbl.add_theme_font_size_override("font_size", 19 if is_custom_row else 18)
@@ -892,6 +914,7 @@ func _show_scenario_badge_tooltip(key: String, bbcode_text: String, anchor_globa
 	var y: float = maxf(12.0, anchor_global.y - tip_h - 8.0)
 	_scenario_badge_tooltip.global_position = Vector2(x, y)
 	_scenario_badge_tooltip.visible = true
+	UIStyle.set_tooltip_rect(_scenario_badge_tooltip, Rect2(Vector2(x, y), Vector2(tip_w, tip_h)))
 
 
 func _hide_scenario_badge_tooltip(key: String = "") -> void:
@@ -901,6 +924,7 @@ func _hide_scenario_badge_tooltip(key: String = "") -> void:
 		return
 	_badge_tooltip_key = ""
 	_scenario_badge_tooltip.visible = false
+	UIStyle.set_tooltip_rect(_scenario_badge_tooltip, Rect2())
 
 
 func _restore_muted_star_row_tooltip() -> void:
@@ -1540,6 +1564,7 @@ func _setup_custom_scenario_ui() -> void:
 	_code_feedback_lbl.name = "CodeFeedbackLabel"
 	_code_feedback_lbl.text = "Paste any friend's share code to load their exact cat pool."
 	_code_feedback_lbl.clip_text = true
+	_code_feedback_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_code_feedback_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	_code_feedback_lbl.add_theme_font_size_override("font_size", 14)
 	if font:
@@ -1586,15 +1611,27 @@ func _set_code_feedback(msg: String, is_error: bool = false, is_ok: bool = false
 			_code_feedback_lbl.add_theme_color_override("font_color", UIStyle.CASH_TEXT_ON_CREAM)
 		else:
 			_code_feedback_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	# If currently docked above Custom Board, reveal/hide inline error banner dynamically
+	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID and is_custom_selection_valid() and not selected_scenario_code.is_empty():
+		_layout_level_code_card(true)
+		var lb_tree: Tree = $Leaderboard/Tree
+		if is_instance_valid(lb_tree) and lb_tree.visible:
+			if _code_has_error:
+				lb_tree.position = Vector2(18, 152)
+				lb_tree.size = Vector2(572, 362)
+			else:
+				lb_tree.position = Vector2(18, 122)
+				lb_tree.size = Vector2(572, 392)
 
 
 func _layout_level_code_card(docked_above_lb: bool) -> void:
 	if not is_instance_valid(_level_code_card):
 		return
 	if docked_above_lb:
-		# Compact dock above Leaderboard/Tree when Custom Scenario is Valid
+		# Compact dock above Leaderboard/Tree when Custom Scenario is Valid; expands cleanly on invalid-code error!
+		var show_err: bool = _code_has_error and is_instance_valid(_code_feedback_lbl) and not _code_feedback_lbl.text.strip_edges().is_empty()
 		_level_code_card.position = Vector2(20, 62)
-		_level_code_card.size = Vector2(568, 52)
+		_level_code_card.size = Vector2(568, 82 if show_err else 52)
 		_level_code_card.add_theme_stylebox_override("panel", UIStyle.make_well_style(12, 0, 0))
 		_cat_code_lbl.text = "Code:"
 		_cat_code_lbl.position = Vector2(12, 6)
@@ -1609,7 +1646,10 @@ func _layout_level_code_card(docked_above_lb: bool) -> void:
 		_copy_code_btn.position = Vector2(448, 6)
 		_copy_code_btn.size = Vector2(110, 40)
 		UIStyle.style_button(_copy_code_btn, "cream", 17, 10)
-		_code_feedback_lbl.visible = false
+		_code_feedback_lbl.visible = show_err
+		if show_err:
+			_code_feedback_lbl.position = Vector2(12, 52)
+			_code_feedback_lbl.size = Vector2(544, 24)
 	else:
 		# Spacious well inside Custom Setup pane (y = 282..416 of $Leaderboard)
 		_level_code_card.position = Vector2(20, 282)
@@ -1653,11 +1693,21 @@ func _setup_profile_modal() -> void:
 		profile_modal.profile_saved.connect(_on_profile_saved)
 
 
+func _close_all_modals(except_modal: Node = null) -> void:
+	if except_modal != _settings_popover:
+		close_settings()
+	if except_modal != _how_to_play_modal:
+		close_how_to_play()
+	if except_modal != profile_modal and is_instance_valid(profile_modal) and profile_modal.visible:
+		profile_modal.close_profile()
+	if except_modal != custom_picker and is_instance_valid(custom_picker) and custom_picker.visible:
+		custom_picker.close_picker()
+
+
 func open_profile() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	_hide_scenario_badge_tooltip()
-	close_settings()
-	close_how_to_play()
+	_close_all_modals(profile_modal)
 	if is_instance_valid(profile_modal):
 		profile_modal.open_profile()
 
@@ -1696,8 +1746,9 @@ func _setup_settings_popover() -> void:
 	card.add_child(title)
 
 	var close_btn := UIStyle.make_close_button(close_settings, 40, "Close Settings (Esc)")
-	close_btn.position = Vector2(506, 16)
+	close_btn.position = Vector2(500, 16)
 	card.add_child(close_btn)
+	close_btn.size = Vector2(40, 40)
 
 	var div := UIStyle.make_divider(516.0, 2.0)
 	div.position = Vector2(24, 66)
@@ -1763,13 +1814,21 @@ func _setup_settings_popover() -> void:
 		_settings_meow_val.add_theme_font_override("font", font)
 	card.add_child(_settings_meow_val)
 
+	var meow_row := HBoxContainer.new()
+	meow_row.name = "MeowSliderRow"
+	meow_row.position = Vector2(24, 186)
+	meow_row.size = Vector2(516, 40)
+	meow_row.add_theme_constant_override("separation", 12)
+	card.add_child(meow_row)
+
 	_settings_meow_slider = HSlider.new()
 	_settings_meow_slider.name = "MeowFreqSlider"
 	_settings_meow_slider.min_value = 0.0
 	_settings_meow_slider.max_value = 10.0
 	_settings_meow_slider.step = 0.5
-	_settings_meow_slider.position = Vector2(24, 192)
-	_settings_meow_slider.size = Vector2(376, 28)
+	_settings_meow_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_meow_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_settings_meow_slider.custom_minimum_size = Vector2(0, 28)
 	_settings_meow_slider.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_settings_meow_slider.value_changed.connect(func(v: float):
 		if _syncing_settings_ui:
@@ -1777,60 +1836,67 @@ func _setup_settings_popover() -> void:
 		SaveManager.set_meow_freq(v)
 		_sync_settings_ui_from_save()
 	)
-	card.add_child(_settings_meow_slider)
+	meow_row.add_child(_settings_meow_slider)
 
 	var test_meow_btn := Button.new()
 	test_meow_btn.name = "TestMeowButton"
 	test_meow_btn.text = "Test Meow"
-	test_meow_btn.position = Vector2(414, 186)
-	test_meow_btn.size = Vector2(126, 38)
+	test_meow_btn.custom_minimum_size = Vector2(126, 38)
+	test_meow_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	test_meow_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(test_meow_btn, "cream", 16, 12)
 	test_meow_btn.pressed.connect(func():
 		if has_node("MeowPlayer"):
 			$MeowPlayer.play_random_meow()
 	)
-	card.add_child(test_meow_btn)
+	meow_row.add_child(test_meow_btn)
 
 	var div2 := UIStyle.make_divider(516.0, 2.0)
 	div2.position = Vector2(24, 240)
 	card.add_child(div2)
 
-	# 3. House Wall Color Swatches
+	# 3. House Wall Color Swatches (HBoxContainer aligned flush to x=540!)
+	var wall_row := HBoxContainer.new()
+	wall_row.name = "WallHeaderRow"
+	wall_row.position = Vector2(24, 252)
+	wall_row.size = Vector2(516, 36)
+	wall_row.add_theme_constant_override("separation", 10)
+	card.add_child(wall_row)
+
 	var wall_lbl := Label.new()
 	wall_lbl.text = "House Wall Color"
-	wall_lbl.position = Vector2(24, 256)
-	wall_lbl.size = Vector2(210, 28)
+	wall_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	wall_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	wall_lbl.add_theme_font_size_override("font_size", 19)
 	if font:
 		wall_lbl.add_theme_font_override("font", font)
-	card.add_child(wall_lbl)
+	wall_row.add_child(wall_lbl)
 
 	_settings_wall_name_lbl = Label.new()
 	_settings_wall_name_lbl.text = "Soft Sage Green"
-	_settings_wall_name_lbl.position = Vector2(220, 258)
-	_settings_wall_name_lbl.size = Vector2(224, 26)
+	_settings_wall_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_settings_wall_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_settings_wall_name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_settings_wall_name_lbl.clip_text = true
+	_settings_wall_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_settings_wall_name_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	_settings_wall_name_lbl.add_theme_font_size_override("font_size", 16)
 	if font:
 		_settings_wall_name_lbl.add_theme_font_override("font", font)
-	card.add_child(_settings_wall_name_lbl)
+	wall_row.add_child(_settings_wall_name_lbl)
 
 	var reset_wall_btn := Button.new()
 	reset_wall_btn.name = "ResetWallColorButton"
 	reset_wall_btn.text = "Reset"
-	reset_wall_btn.position = Vector2(456, 252)
-	reset_wall_btn.size = Vector2(84, 34)
+	reset_wall_btn.custom_minimum_size = Vector2(84, 34)
+	reset_wall_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	reset_wall_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(reset_wall_btn, "cream", 15, 10)
 	reset_wall_btn.pressed.connect(func():
 		SaveManager.set_wall_color(GameConstants.DEFAULT_WALL_COLOR)
 		_sync_settings_ui_from_save()
 	)
-	card.add_child(reset_wall_btn)
+	wall_row.add_child(reset_wall_btn)
 
 	var swatch_grid := GridContainer.new()
 	swatch_grid.name = "WallSwatchGrid"
@@ -1935,12 +2001,12 @@ func _sync_settings_ui_from_save() -> void:
 func open_settings() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	_hide_scenario_badge_tooltip()
-	close_how_to_play()
+	_close_all_modals(_settings_popover)
 	if is_instance_valid(_settings_popover):
 		_sync_settings_ui_from_save()
-		_settings_popover.move_to_front()
 		_settings_popover.visible = true
-		UIStyle.set_modal_active(_settings_popover, true)
+		UIStyle.raise_modal(self, _settings_popover)
+		UIStyle.trap_modal_focus(_settings_popover)
 
 
 func close_settings() -> void:
@@ -2001,7 +2067,7 @@ func _make_rule_chip(text: String, bg: Color, border: Color, ink: Color, font_sz
 func _make_htp_rule_card(parent: Node, badge_text: String, badge_bg: Color, badge_border: Color, badge_ink: Color, heading: String, body_bbcode: String) -> HBoxContainer:
 	var font = UIStyle.get_font()
 	var card := Panel.new()
-	card.custom_minimum_size = Vector2(586, 218)
+	card.custom_minimum_size = Vector2(586, 230)
 	card.add_theme_stylebox_override("panel", UIStyle.make_well_style(16, 0, 0))
 	parent.add_child(card)
 
@@ -2028,14 +2094,14 @@ func _make_htp_rule_card(parent: Node, badge_text: String, badge_bg: Color, badg
 	rtl.bbcode_enabled = true
 	rtl.scroll_active = false
 	rtl.position = Vector2(18, 56)
-	rtl.size = Vector2(550, 110)
+	rtl.size = Vector2(550, 124)
 	rtl.add_theme_color_override("default_color", UIStyle.INK_DARK)
 	UIStyle.apply_rich_text_fonts(rtl, 18, 19)
 	rtl.text = body_bbcode
 	card.add_child(rtl)
 
 	var chips_row := HBoxContainer.new()
-	chips_row.position = Vector2(18, 170)
+	chips_row.position = Vector2(18, 184)
 	chips_row.size = Vector2(550, 34)
 	chips_row.add_theme_constant_override("separation", 8)
 	card.add_child(chips_row)
@@ -2263,7 +2329,7 @@ func _setup_how_to_play_modal() -> void:
 	_htp_icons_pane.add_child(left_leg)
 
 	var leg_h := Label.new()
-	leg_h.text = "Card Badges & Mastery Icons"
+	leg_h.text = "Card Badges & HUD Icons"
 	leg_h.position = Vector2(20, 16)
 	leg_h.size = Vector2(554, 34)
 	leg_h.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
@@ -2273,27 +2339,28 @@ func _setup_how_to_play_modal() -> void:
 	left_leg.add_child(leg_h)
 
 	var leg_list := VBoxContainer.new()
-	leg_list.position = Vector2(20, 62)
-	leg_list.size = Vector2(554, 594)
-	leg_list.add_theme_constant_override("separation", 14)
+	leg_list.position = Vector2(20, 58)
+	leg_list.size = Vector2(554, 604)
+	leg_list.add_theme_constant_override("separation", 10)
 	left_leg.add_child(leg_list)
 
 	var legend_rows: Array[Array] = [
-		["+2", UIStyle.POP_PILL_BG, UIStyle.POP_PILL_BORDER, UIStyle.POP_PILL_INK, "Popularity earned at End Day (buy cats in shop)"],
-		["$2", UIStyle.CASH_PILL_BG, UIStyle.CASH_PILL_BORDER, UIStyle.CASH_PILL_INK, "Cash earned at End Day (upgrade Cat Tower)"],
-		["5 Pop", Color("#5C374C"), Color("#3D2131"), Color.WHITE, "Shop recruit cost in Popularity"],
-		["♫", UIStyle.NOISE_PILL_BG, UIStyle.NOISE_NEG_BORDER, Color.WHITE, "Adds 1 Noise (3 Noise busts the day!)"],
+		["(P) / +2", UIStyle.POP_PILL_BG, UIStyle.POP_PILL_BORDER, UIStyle.POP_PILL_INK, "Popularity (P / Pop) earned at End Day (buy cats in shop)"],
+		["$2 · $4/$9", UIStyle.CASH_PILL_BG, UIStyle.CASH_PILL_BORDER, UIStyle.CASH_PILL_INK, "Cash earned & Cash Bar markers for Cat Tower upgrades"],
+		["5 Pop", Color("#3F2433"), Color("#C98200"), UIStyle.POP_COLOR, "Shop recruit cost in Popularity (P)"],
+		["♫ Bust", UIStyle.NOISE_PILL_BG, UIStyle.NOISE_NEG_BORDER, Color.WHITE, "3 ♫ Noise busts the day — pick 1 tower cat to salvage!"],
 		["Quiet", UIStyle.CASH_PILL_BG, UIStyle.CASH_PILL_BORDER, UIStyle.CASH_PILL_INK, "Cancels 1 ♫ Noise while on the tower"],
 		["★ Star", Color("#FFF3C4"), Color("#C88A00"), UIStyle.POP_TEXT_ON_CREAM, "Get 4 ★ Star Cats on the tower to win!"],
 		["Active", UIStyle.ABILITY_ORB_BG, UIStyle.ABILITY_ORB_BORDER, UIStyle.ABILITY_BRIGHT, "Blue glow: click cat on tower to trigger ability"],
+		["Spent / Shh", UIStyle.CREAM_BG_ALT, UIStyle.WOOD_BORDER, UIStyle.INK_MUTED, "Ability used today · Silenced passive/active disabled"],
 		["✓ / ★ / ★★", UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, UIStyle.WOOD_DARK, "Cleared (<=25d) · Mastered (<=20d) · Gold (2× <=20d)"],
 	]
 	for lr in legend_rows:
 		var r := HBoxContainer.new()
-		r.add_theme_constant_override("separation", 14)
+		r.add_theme_constant_override("separation", 12)
 		leg_list.add_child(r)
-		var chip := _make_rule_chip(lr[0], lr[1], lr[2], lr[3], 16)
-		chip.custom_minimum_size = Vector2(124, 38)
+		var chip := _make_rule_chip(lr[0], lr[1], lr[2], lr[3], 15)
+		chip.custom_minimum_size = Vector2(130, 36)
 		r.add_child(chip)
 		var desc := Label.new()
 		desc.text = lr[4]
@@ -2301,7 +2368,7 @@ func _setup_how_to_play_modal() -> void:
 		desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.add_theme_color_override("font_color", UIStyle.INK_DARK)
-		desc.add_theme_font_size_override("font_size", 17)
+		desc.add_theme_font_size_override("font_size", 16)
 		if font:
 			desc.add_theme_font_override("font", font)
 		r.add_child(desc)
@@ -2313,7 +2380,7 @@ func _setup_how_to_play_modal() -> void:
 	_htp_icons_pane.add_child(right_keys)
 
 	var keys_h := Label.new()
-	keys_h.text = "Keyboard & Touch Controls"
+	keys_h.text = "Touch Controls" if UIStyle.is_mobile_web() else "Keyboard & Touch Controls"
 	keys_h.position = Vector2(20, 16)
 	keys_h.size = Vector2(554, 34)
 	keys_h.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
@@ -2323,14 +2390,16 @@ func _setup_how_to_play_modal() -> void:
 	right_keys.add_child(keys_h)
 
 	var keys_list := VBoxContainer.new()
-	keys_list.position = Vector2(20, 62)
-	keys_list.size = Vector2(554, 594)
-	keys_list.add_theme_constant_override("separation", 18)
+	keys_list.position = Vector2(20, 58)
+	keys_list.size = Vector2(554, 604)
+	keys_list.add_theme_constant_override("separation", 12)
 	right_keys.add_child(keys_list)
 
 	var key_rows: Array[Array] = [
 		["Space", "Invite Next Cat onto your Cat Tower"],
-		["Enter", "End Day & bank your Popularity and Cash"],
+		["Enter", "End Day & bank your Popularity (P) and $ Cash"],
+		["Bust Salvage", "Click/tap any 1 tower cat on Bust to keep its Pop & Cash"],
+		["1× / 2× / Fast", "Cycle turn animation speed in bottom-right HUD or Settings"],
 		["Esc", "Close active modal or cancel ability targeting"],
 		["Click / Tap", "Inspect cat stats & abilities (or use blue active cat)"],
 		["Press & Hold", "Inspect active tower cats or Custom Picker tiles without clicking"],
@@ -2338,10 +2407,10 @@ func _setup_how_to_play_modal() -> void:
 	]
 	for kr in key_rows:
 		var r := HBoxContainer.new()
-		r.add_theme_constant_override("separation", 14)
+		r.add_theme_constant_override("separation", 12)
 		keys_list.add_child(r)
-		var chip := _make_rule_chip(kr[0], UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, UIStyle.WOOD_DARK, 16)
-		chip.custom_minimum_size = Vector2(146, 40)
+		var chip := _make_rule_chip(kr[0], UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, UIStyle.WOOD_DARK, 15)
+		chip.custom_minimum_size = Vector2(148, 38)
 		r.add_child(chip)
 		var desc := Label.new()
 		desc.text = kr[1]
@@ -2349,7 +2418,7 @@ func _setup_how_to_play_modal() -> void:
 		desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.add_theme_color_override("font_color", UIStyle.INK_DARK)
-		desc.add_theme_font_size_override("font_size", 18)
+		desc.add_theme_font_size_override("font_size", 17)
 		if font:
 			desc.add_theme_font_override("font", font)
 		r.add_child(desc)
@@ -2360,7 +2429,7 @@ func _setup_how_to_play_modal() -> void:
 	card.add_child(f_div)
 
 	var esc_hint := Label.new()
-	esc_hint.text = "Press Esc or click outside to close"
+	esc_hint.text = "Tap outside or × to close" if UIStyle.is_mobile_web() else "Press Esc or click outside to close"
 	esc_hint.position = Vector2(36, 824)
 	esc_hint.size = Vector2(460, 34)
 	esc_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2396,11 +2465,12 @@ func _set_htp_tab(tab_idx: int) -> void:
 func open_how_to_play() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	_hide_scenario_badge_tooltip()
-	close_settings()
+	_close_all_modals(_how_to_play_modal)
 	if is_instance_valid(_how_to_play_modal):
 		_set_htp_tab(0)
-		_how_to_play_modal.move_to_front()
 		_how_to_play_modal.visible = true
+		UIStyle.raise_modal(self, _how_to_play_modal)
+		UIStyle.trap_modal_focus(_how_to_play_modal)
 
 
 func close_how_to_play() -> void:
@@ -2457,11 +2527,10 @@ func _on_play_random_pressed() -> void:
 func open_custom_picker() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	_hide_scenario_badge_tooltip()
-	close_settings()
+	_close_all_modals(custom_picker)
 	if is_instance_valid(custom_picker):
 		custom_picker.set_selected_keys(custom_cat_keys)
 		custom_picker.set_share_code(selected_scenario_code if is_custom_selection_valid() else "")
-		custom_picker.move_to_front()
 		custom_picker.open_picker()
 		_update_custom_controls_state()
 
@@ -2487,6 +2556,7 @@ func is_custom_selection_valid() -> bool:
 
 
 func _on_custom_selection_changed(keys: Array[String]) -> void:
+	_code_has_error = false
 	custom_cat_keys = keys.duplicate()
 	selected_is_random = is_instance_valid(custom_picker) and custom_picker.last_selection_was_pure_random
 	if selected_scenario == GameConstants.CUSTOM_SCENARIO_ID:
@@ -2534,7 +2604,7 @@ func _update_custom_controls_state() -> void:
 			_lb_tabs_container.visible = true
 		lb_tree.visible = true
 		lb_tree.position = Vector2(18, 66)
-		lb_tree.size = Vector2(572, 452)
+		lb_tree.size = Vector2(572, 448)
 		$Leaderboard/StatsLabel.size = Vector2(328, 38)
 		$Leaderboard/StatsLabel.add_theme_font_size_override("normal_font_size", 28)
 		$Leaderboard/StatsLabel.text = "Leaderboard"
@@ -2547,8 +2617,12 @@ func _update_custom_controls_state() -> void:
 		if is_instance_valid(_lb_tabs_container):
 			_lb_tabs_container.visible = true
 		lb_tree.visible = true
-		lb_tree.position = Vector2(18, 122)
-		lb_tree.size = Vector2(572, 396)
+		if _code_has_error:
+			lb_tree.position = Vector2(18, 152)
+			lb_tree.size = Vector2(572, 362)
+		else:
+			lb_tree.position = Vector2(18, 122)
+			lb_tree.size = Vector2(572, 392)
 		$Leaderboard/StatsLabel.size = Vector2(328, 38)
 		$Leaderboard/StatsLabel.add_theme_font_size_override("normal_font_size", 26)
 		$Leaderboard/StatsLabel.text = "Custom Board"
@@ -2611,20 +2685,24 @@ func _update_custom_controls_state() -> void:
 		$Button.disabled = not valid
 		if valid:
 			$Button.text = "Start Scenario"
+			$Button.tooltip_text = ""
 			$Button.add_theme_font_size_override("font_size", 34)
 			$Button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			_ensure_custom_leaderboard_loaded(selected_scenario_code)
 		elif has_custom_cats:
 			$Button.text = "Pick 12 Normal + 1–2 ★ to Start (%d/12, %d ★)" % [n_cnt, s_cnt]
+			$Button.tooltip_text = "Click Edit Cats or paste a Level Code in Custom Setup & Code to complete your 12 Normal + 1–2 ★ lineup."
 			$Button.add_theme_font_size_override("font_size", 22)
 			$Button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 		else:
 			$Button.text = "Pick 12 Normal + 1–2 ★ Star Cats to Start"
+			$Button.tooltip_text = "Click Pick Custom Cats or paste a Level Code in Custom Setup & Code to build your custom pool."
 			$Button.add_theme_font_size_override("font_size", 24)
 			$Button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	else:
 		$Button.disabled = false
 		$Button.text = "Start Scenario"
+		$Button.tooltip_text = ""
 		$Button.add_theme_font_size_override("font_size", 34)
 		$Button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -2825,21 +2903,21 @@ func add_cat(cat: Cat):
 		name_lbl.add_theme_color_override("font_color", UIStyle.INK_DARK)
 		name_lbl.add_theme_font_size_override("font_size", 18)
 
-	# Compact Shop Cost pill on bottom-right of preview sprite (clear of StarIcon and left stat pills)
+	# Unified gold-bordered dark-plum Shop Cost pill (matches ProfileModal & CustomScenarioPicker, tucked clear of whiskers)
 	if cat != null and cat.cost > 0:
 		var cost_pill := Panel.new()
 		cost_pill.name = "CostChip"
-		cost_pill.position = Vector2(126, 94)
-		cost_pill.size = Vector2(68, 25)
+		cost_pill.position = Vector2(128, 98)
+		cost_pill.size = Vector2(64, 23)
 		cost_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cost_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#5C374C"), Color("#3D2131"), 9, 2, 2, 0, 0))
+		cost_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#3F2433"), Color("#C98200"), 8, 2, 2, 0, 0))
 		var cost_lbl := Label.new()
 		cost_lbl.text = "%d Pop" % cat.cost
 		cost_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 		cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cost_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cost_lbl.add_theme_color_override("font_color", Color.WHITE)
+		cost_lbl.add_theme_color_override("font_color", UIStyle.POP_COLOR)
 		cost_lbl.add_theme_font_size_override("font_size", 13)
 		var font = UIStyle.get_font()
 		if font:
@@ -3154,6 +3232,10 @@ static func _format_short_date(ts_ms: float) -> String:
 	var dt: Dictionary = Time.get_datetime_dict_from_unix_time(int(ts_ms / 1000.0))
 	var m_idx: int = clampi(int(dt.get("month", 1)) - 1, 0, 11)
 	var d: int = int(dt.get("day", 1))
+	var yr: int = int(dt.get("year", 0))
+	var cur_yr: int = int(Time.get_datetime_dict_from_system().get("year", yr))
+	if yr > 0 and cur_yr > 0 and yr != cur_yr:
+		return "%s '%02d" % [SHORT_MONTHS[m_idx], yr % 100]
 	return "%s %d" % [SHORT_MONTHS[m_idx], d]
 
 
@@ -3211,7 +3293,15 @@ func _apply_leaderboard_row_style(row: TreeItem, rank: int, player_name: String)
 
 	var local_user := str(SaveManager.get_username()).strip_edges()
 	var is_self := (not local_user.is_empty()) and (player_name.strip_edges().to_lower() == local_user.to_lower())
-	row.set_text(1, "%s (You)" % player_name if is_self else player_name)
+	if is_self:
+		var display_self := player_name
+		if display_self.length() > 11:
+			display_self = display_self.substr(0, 9).strip_edges() + "..."
+		row.set_text(1, "%s (You)" % display_self)
+		row.set_tooltip_text(1, "%s (You)" % player_name)
+	else:
+		row.set_text(1, player_name)
+		row.set_tooltip_text(1, player_name)
 	row.set_text_alignment(2, HORIZONTAL_ALIGNMENT_RIGHT)
 	row.set_text_alignment(3, HORIZONTAL_ALIGNMENT_RIGHT)
 	row.set_custom_color(3, UIStyle.INK_MUTED)

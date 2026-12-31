@@ -2,7 +2,7 @@ extends CanvasLayer
 
 const UIStyle = preload("res://ui_style.gd")
 
-const DEFAULT_VERSION := "0.8.15.0"
+const DEFAULT_VERSION := "0.8.17.0"
 
 var version_pill: PanelContainer = null
 var version_label: Label = null
@@ -35,24 +35,17 @@ func _ready() -> void:
 	version_pill.anchor_bottom = 1.0
 	version_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	version_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	version_pill.offset_left = -112.0
-	version_pill.offset_top = -34.0
-	version_pill.offset_right = -12.0
-	version_pill.offset_bottom = -8.0
+	version_pill.offset_left = -104.0
+	version_pill.offset_top = -28.0
+	version_pill.offset_right = -10.0
+	version_pill.offset_bottom = -6.0
 
-	# Translucent warm cocoa pill: #FFFDF9 on rgba(44, 26, 16, 0.84) >= 9.07:1 AAA on any background
-	var pill_sb := StyleBoxFlat.new()
-	pill_sb.bg_color = Color(0.172549, 0.101961, 0.0627451, 0.84)
-	pill_sb.border_color = Color(1.0, 0.972549, 0.92549, 0.22)
-	pill_sb.set_border_width_all(1)
-	pill_sb.set_corner_radius_all(999)
-	pill_sb.content_margin_left = 11.0
-	pill_sb.content_margin_right = 11.0
-	pill_sb.content_margin_top = 3.0
-	pill_sb.content_margin_bottom = 3.0
-	pill_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.24)
-	pill_sb.shadow_size = 4
-	pill_sb.shadow_offset = Vector2(0, 2)
+	# Slim 22px translucent warm cocoa pill: #FFFDF9 on rgba(47, 28, 18, 0.84) >= 9.0:1 AAA
+	var pill_bg := Color(UIStyle.SURFACE_COCOA.r, UIStyle.SURFACE_COCOA.g, UIStyle.SURFACE_COCOA.b, 0.84)
+	var pill_border := Color(UIStyle.CREAM_BG.r, UIStyle.CREAM_BG.g, UIStyle.CREAM_BG.b, 0.22)
+	var pill_sb := UIStyle.make_panel_style(pill_bg, pill_border, 999, 1, 3, 10, 2)
+	pill_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.22)
+	pill_sb.shadow_offset = Vector2(0, 1)
 	version_pill.add_theme_stylebox_override("panel", pill_sb)
 	root_ctrl.add_child(version_pill)
 
@@ -62,8 +55,8 @@ func _ready() -> void:
 	version_label.text = get_display_version()
 	version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	version_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	version_label.add_theme_font_size_override("font_size", 14)
-	version_label.add_theme_color_override("font_color", Color("#FFFDF9"))
+	version_label.add_theme_font_size_override("font_size", UIStyle.TEXT_XS)
+	version_label.add_theme_color_override("font_color", UIStyle.INK_PILL_LIGHT)
 	var font = UIStyle.get_body_font()
 	if font != null:
 		version_label.add_theme_font_override("font", font)
@@ -75,5 +68,8 @@ func _ready() -> void:
 func _on_modal_state_changed(any_modal_open: bool) -> void:
 	if is_instance_valid(version_pill):
 		var pill_rect := Rect2(version_pill.global_position, version_pill.size)
-		var overlaps_tip := UIStyle.does_any_tooltip_intersect(pill_rect) if pill_rect.size.x > 0.0 else false
+		if pill_rect.size.x <= 0.0 or pill_rect.size.y <= 0.0:
+			var vp_sz := get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1920.0, 1080.0)
+			pill_rect = Rect2(vp_sz.x - 104.0, vp_sz.y - 28.0, 94.0, 22.0)
+		var overlaps_tip := UIStyle.does_any_tooltip_intersect(pill_rect)
 		version_pill.visible = (not any_modal_open) and (not overlaps_tip)

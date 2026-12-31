@@ -259,7 +259,7 @@ offset_bottom = 1056.0
 offset_left = 1364.0
 offset_top = 24.0
 offset_right = 1896.0
-offset_bottom = 936.0
+offset_bottom = 932.0
 
 [node name="RunStatsText" type="RichTextLabel" parent="."]
 visible = false
@@ -358,6 +358,7 @@ offset_left = 202.0
 offset_top = 2.0
 offset_right = 496.0
 offset_bottom = 50.0
+max_length = 28
 placeholder_text = "Enter display name"
 
 [node name="CatName" type="Control" parent="NamePopup"]
@@ -384,6 +385,7 @@ offset_left = 202.0
 offset_top = 2.0
 offset_right = 496.0
 offset_bottom = 50.0
+max_length = 28
 placeholder_text = "Optional (profile flair)"
 
 [node name="Label2" type="Label" parent="NamePopup"]

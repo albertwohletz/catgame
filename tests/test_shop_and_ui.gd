@@ -36,6 +36,7 @@ func get_tests() -> Array[String]:
 		"test_mobile_web_only_larger_house_and_shop_buttons",
 		"test_house_view_shop_preview_modal_and_thresholds",
 		"test_p0_ui_audit_regressions",
+		"test_p2_ui_audit_regressions",
 		"test_shop_view_deck_sort_filter_search_and_hit_testing",
 	]
 
@@ -65,12 +66,15 @@ func test_shop_sorts_cats_and_initializes_stock() -> void:
 	assert_eq(shop.cats_in_shop[1].cat.name, "Chef Cat")
 	assert_eq(shop.cats_in_shop[2].cat.name, "Party Cat", "Most expensive cat should be last")
 	assert_eq(shop.cats_in_shop[1].num_available, 3, "Owning 1 Chef Cat leaves 3 available")
-	assert_false(shop.cats_in_shop[0].get_node("OwnedCountBadge").visible, "Unowned cat hides OwnedCountBadge")
-	assert_true(shop.cats_in_shop[1].get_node("OwnedCountBadge").visible, "Owned normal cat shows OwnedCountBadge")
-	assert_eq(shop.cats_in_shop[1].get_node("OwnedCountBadge/OwnedCountLabel").text, "×1")
+	assert_null(shop.cats_in_shop[0].get_node_or_null("OwnedCountBadge"), "Duplicate top-right OwnedCountBadge removed")
+	assert_false(shop.cats_in_shop[0].get_node("StockBadge/VBox/StockSubLabel").visible, "Unowned cat hides owned sub-label in StockBadge")
+	assert_null(shop.cats_in_shop[1].get_node_or_null("OwnedCountBadge"), "Owned normal cat consolidates owned count into StockBadge")
+	assert_true(shop.cats_in_shop[1].get_node("StockBadge/VBox/StockSubLabel").visible, "Owned normal cat shows owned count in StockBadge")
+	assert_eq(shop.cats_in_shop[1].get_node("StockBadge/VBox/StockSubLabel").text, "1 owned")
 	assert_eq(shop.cats_in_shop[2].num_owned, 1, "Star cat shows 1 owned")
-	assert_true(shop.cats_in_shop[2].get_node("OwnedCountBadge").visible, "Owned star cat shows OwnedCountBadge")
-	assert_eq(shop.cats_in_shop[2].get_node("OwnedCountBadge/OwnedCountLabel").text, "×1")
+	assert_null(shop.cats_in_shop[2].get_node_or_null("OwnedCountBadge"), "Owned star cat consolidates owned count into StockBadge")
+	assert_eq(shop.cats_in_shop[2].get_node("StockBadge/VBox/StockLabel").text, "1")
+	assert_eq(shop.cats_in_shop[2].get_node("StockBadge/VBox/StockSubLabel").text, "Owned")
 	assert_eq(shop.cats_in_shop[2].num_available, 999, "Star cat has unlimited stock")
 	await free_node(shop)
 
@@ -87,8 +91,9 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 
 	var item = shop.cats_in_shop[0]
 	assert_eq(item.num_available, 1)
-	assert_true(item.get_node("OwnedCountBadge").visible, "OwnedCountBadge visible when owning 3 copies")
-	assert_eq(item.get_node("OwnedCountBadge/OwnedCountLabel").text, "×3")
+	assert_null(item.get_node_or_null("OwnedCountBadge"), "Owned count consolidated into StockBadge instead of OwnedCountBadge")
+	assert_true(item.get_node("StockBadge/VBox/StockSubLabel").visible, "StockSubLabel visible when owning 3 copies")
+	assert_eq(item.get_node("StockBadge/VBox/StockSubLabel").text, "3 owned")
 	assert_null(item.get_node_or_null("TopStatBar"), "CatInShop uses native left-side stat pills instead of tiny corner TopStatBar")
 	assert_true(item.get_node("CatInHouse/PopPill").visible, "CatInShop displays big left-side PopPill")
 	assert_eq(item.get_node("CatInHouse/PopPill").size, Vector2(58, 32), "CatInShop PopPill uses full 58x32 native side-pill size")
@@ -108,8 +113,7 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 	assert_eq(shop.current_cats.size(), 4, "Purchased cat added to deck")
 	assert_ne(shop.current_cats[3], bongo, "Purchased cat should be duplicated, not shared template")
 	assert_eq(item.num_available, 0)
-	assert_true(item.get_node("OwnedCountBadge").visible, "OwnedCountBadge stays visible at ×4 when sold out")
-	assert_eq(item.get_node("OwnedCountBadge/OwnedCountLabel").text, "×4")
+	assert_null(item.get_node_or_null("OwnedCountBadge"), "Sold-out card uses footer Owned 4/4 label instead of OwnedCountBadge")
 	assert_true(item.get_node("SoldOut").visible, "SoldOut banner should appear at 0 remaining")
 	assert_false(item.get_node("StockBadge").visible, "StockBadge hides when sold out")
 	assert_eq(item.get_node("BuyButton").offset_right, 234.0, "Sold-out BuyButton expands across full card bottom")
@@ -143,9 +147,10 @@ func test_shop_buy_star_cat_increments_owned_counter() -> void:
 
 	assert_eq(shop.popularity, 25, "Buying 40-cost Star Cat leaves 25 popularity")
 	assert_eq(item.num_owned, 2, "Star Cat num_owned should increment immediately on purchase")
-	assert_eq(item.get_node("OwnedCountBadge/OwnedCountLabel").text, "×2", "Star Cat OwnedCountBadge updates to ×2")
+	assert_null(item.get_node_or_null("OwnedCountBadge"), "Star Cat owned count lives in StockBadge")
 	assert_eq(item.get_node("BuyButton/CatRemaining").text, "2", "Owned label should update to 2")
 	assert_eq(item.get_node("StockBadge/VBox/StockLabel").text, "2")
+	assert_eq(item.get_node("StockBadge/VBox/StockSubLabel").text, "Owned")
 	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when remaining pop < 40")
 	assert_false(item.get_node("BuyButton/ActionRow").visible, "Unaffordable Star Cat hides ActionRow")
 	assert_true(item.get_node("BuyButton/LockedRow").visible, "Unaffordable Star Cat shows muted LockedRow")
@@ -280,7 +285,8 @@ func test_ui_stats_formatting() -> void:
 	assert_true(pop_val.position.x - (pop_delta.position.x + pop_delta.size.x) >= 6.0 and pop_val.position.x - (pop_delta.position.x + pop_delta.size.x) <= 9.0, "PopDeltaPill maintains clean 6-8px gap before PopValueLabel")
 	assert_contains(ui.get_node("Cash").text, "$5 / $30")
 	assert_contains(ui.get_node("Cash").text, "-$2")
-	assert_eq(ui.get_node("CashHeaderRow/CashTitleLabel").text, "$ Cash")
+	assert_eq(ui.get_node("CashHeaderRow/CashIconBadge/Label").text, "$", "Cash header uses symmetric emerald $ badge")
+	assert_eq(ui.get_node("CashHeaderRow/CashTitleLabel").text, "Cash")
 	assert_eq(cash_val.text, "$5 / $30")
 	assert_true(cash_delta.visible)
 	assert_eq(ui.get_node("CashHeaderRow/CashDeltaPill/Label").text, "-$2")
@@ -987,7 +993,7 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	assert_true(d_end.get_node("KeycapBadge").visible, "Desktop End Day shows Enter keycap badge")
 	var d_peek_card: Control = desktop_house.get_node("Door/PeekCard")
 	var d_peek_rect = Rect2(desktop_house.get_node("Door").position + d_peek_card.position, d_peek_card.size)
-	assert_eq(d_peek_rect.position, Vector2(1328, 474), "Desktop PeekCard centers vertically between End Day and Next Cat")
+	assert_eq(d_peek_rect.position, Vector2(1328, 464), "Desktop PeekCard centers vertically between End Day and Next Cat")
 	assert_false(d_peek_rect.intersects(Rect2(d_end.position, d_end.size)), "Desktop PeekCard does not overlap End Day")
 	assert_false(d_peek_rect.intersects(Rect2(d_next.position, d_next.size)), "Desktop PeekCard does not overlap Next Cat")
 	desktop_house._update_end_day_button(0, 4, 7)
@@ -1065,18 +1071,18 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	assert_true(m_next.position.y - (m_end.position.y + m_end.size.y) >= 350.0, "Mobile keeps wide separation (~366px) between End Day and Next Cat")
 	assert_false(m_next.has_node("KeycapBadge") and m_next.get_node("KeycapBadge").visible, "Mobile Next Cat hides Space keycap badge")
 	assert_false(m_end.has_node("KeycapBadge") and m_end.get_node("KeycapBadge").visible, "Mobile End Day hides Enter keycap badge")
-	assert_eq(m_view.position, Vector2(1328, 944), "Mobile View Cats starts flush at x=1328 under Next Cat")
+	assert_eq(m_view.position, Vector2(1328, 940), "Mobile View Cats starts flush at x=1328 under Next Cat")
 	assert_eq(m_view.size, Vector2(214, 96), "Mobile View Cats uses 214x96 target")
-	assert_eq(m_shop.position, Vector2(1550, 944), "Mobile View Shop aligns cleanly beside View Cats")
+	assert_eq(m_shop.position, Vector2(1550, 940), "Mobile View Shop aligns cleanly beside View Cats")
 	assert_eq(m_shop.size, Vector2(178, 96), "Mobile View Shop uses 178x96 target")
 	for spd_mode in ["1x", "2x", "fast"]:
 		mobile_house._apply_speed_mode(spd_mode, false)
-		assert_eq(m_speed.position, Vector2(1736, 944), "Mobile Speed toggle stays aligned in %s mode" % spd_mode)
+		assert_eq(m_speed.position, Vector2(1736, 940), "Mobile Speed toggle stays aligned in %s mode" % spd_mode)
 		assert_eq(m_speed.size, Vector2(76, 96), "Mobile Speed toggle stays 76x96 in %s mode" % spd_mode)
-	assert_eq(m_settings.position, Vector2(1820, 944), "Mobile Settings aligns flush at right rail edge")
+	assert_eq(m_settings.position, Vector2(1820, 940), "Mobile Settings aligns flush at right rail edge")
 	assert_eq(m_settings.size, Vector2(76, 96), "Mobile Settings uses 76x96 target")
 	assert_eq(m_settings.position.x + m_settings.size.x, 1896.0, "Mobile utility bar aligns flush to right rail edge x=1896")
-	assert_true(m_view.position.y + m_view.size.y <= 1040.0, "Mobile bottom utility row clears bottom-right VersionPill (y=1046)")
+	assert_true(m_view.position.y + m_view.size.y <= 1036.0, "Mobile bottom utility row clears bottom-right VersionPill (y=1052)")
 
 	assert_true(m_end.size.x >= d_end_size.x and m_end.size.y > d_end_size.y, "Mobile web End Day button is taller than desktop")
 	assert_true(m_next.size.x >= d_next_size.x and m_next.size.y > d_next_size.y, "Mobile web Next Cat button is taller than desktop")
@@ -1100,7 +1106,7 @@ func test_mobile_web_only_larger_house_and_shop_buttons() -> void:
 	var peek_card: Control = mobile_house.get_node("Door/PeekCard")
 	var peek_rect = Rect2(mobile_house.get_node("Door").position + peek_card.position, peek_card.size)
 
-	assert_eq(peek_rect.position, Vector2(1328, 450), "Mobile PeekCard centers vertically between End Day and Next Cat")
+	assert_eq(peek_rect.position, Vector2(1328, 442), "Mobile PeekCard centers vertically between End Day and Next Cat")
 	assert_false(bread_rect.intersects(ui_rect), "Mobile ScenarioBreadcrumb must not overlap UI HUD card")
 	assert_false(ui_rect.intersects(peek_rect), "Mobile UI HUD card must not overlap Peek card")
 	assert_false(end_rect.intersects(ui_rect), "Mobile End Day must not overlap UI HUD card")
@@ -1253,12 +1259,14 @@ func test_house_view_shop_preview_modal_and_thresholds() -> void:
 
 	# Verify remaining stock, SOLD OUT, Star Owned, and non-dimmed full-brightness read-only pills
 	assert_eq(view_shop.shop_cards[0].num_available, 4, "Unowned cat shows 4 left")
-	assert_false(view_shop.shop_cards[0].get_node("OwnedCountBadge").visible, "Unowned preview card hides OwnedCountBadge")
+	assert_null(view_shop.shop_cards[0].get_node_or_null("OwnedCountBadge"), "Preview card removes duplicate OwnedCountBadge")
+	assert_false(view_shop.shop_cards[0].get_node("StockBadge/VBox/StockSubLabel").visible, "Unowned preview card hides StockSubLabel")
 	assert_false(view_shop.shop_cards[0].get_node("BuyButton").disabled, "Preview card stays full brightness")
 	assert_eq(view_shop.shop_cards[1].num_available, 3, "Transformed CopyCat still counts as 1 owned -> 3 left")
-	assert_eq(view_shop.shop_cards[1].get_node("OwnedCountBadge/OwnedCountLabel").text, "×1", "Preview card shows ×1 owned badge")
+	assert_true(view_shop.shop_cards[1].get_node("StockBadge/VBox/StockSubLabel").visible, "Owned preview card shows StockSubLabel")
+	assert_eq(view_shop.shop_cards[1].get_node("StockBadge/VBox/StockSubLabel").text, "1 owned", "Preview card shows 1 owned in StockBadge")
 	assert_eq(view_shop.shop_cards[2].num_available, 0, "4+ owned Fortune Cats show 0 left")
-	assert_eq(view_shop.shop_cards[2].get_node("OwnedCountBadge/OwnedCountLabel").text, "×5", "Sold-out preview card shows total owned count badge (4 outside + 1 inside)")
+	assert_eq(view_shop.shop_cards[2].get_node("BuyButton").text, "Owned 5/4 · 9 Pop", "Sold-out preview card shows total owned count in footer (4 outside + 1 inside)")
 	assert_true(view_shop.shop_cards[2].get_node("SoldOut").visible, "Sold-out cat displays SOLD OUT stamp")
 	assert_eq(view_shop.shop_cards[3].num_owned, 1, "Star cat shows 1 owned")
 	assert_false(view_shop.shop_cards[3].get_node("BuyButton").disabled, "Unaffordable Star Cat is NOT dimmed in preview")
@@ -1355,10 +1363,10 @@ func test_p0_ui_audit_regressions() -> void:
 	var went_scenarios := [false]
 	wg.retry_scenario.connect(func(): retried[0] = true)
 	wg.new_game.connect(func(): went_scenarios[0] = true)
-	assert_eq(wg.get_node("ReplayButton").text, "Play Again")
-	wg.get_node("ReplayButton").emit_signal("pressed")
+	assert_eq(wg.get_node("FooterButtons/ReplayButton").text, "Play Again")
+	wg.get_node("FooterButtons/ReplayButton").emit_signal("pressed")
 	assert_true(retried[0], "WinGame Play Again (ReplayButton) emits retry_scenario")
-	wg.get_node("NewGameButton").emit_signal("pressed")
+	wg.get_node("FooterButtons/NewGameButton").emit_signal("pressed")
 	assert_true(went_scenarios[0], "WinGame Scenarios (NewGameButton) emits new_game")
 	await free_node(wg)
 
@@ -1377,6 +1385,275 @@ func test_p0_ui_audit_regressions() -> void:
 	assert_true(live_sch.alive and live_sch.trouble == 0, "ViewDeck Schrödinger preview toggle must not mutate live deck cat")
 	vd.clean_up()
 	await free_node(vd)
+
+func _push_left_click(vp: Viewport, pt: Vector2) -> void:
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = pt
+	down.global_position = pt
+	vp.push_input(down)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = pt
+	up.global_position = pt
+	vp.push_input(up)
+
+func test_p2_ui_audit_regressions() -> void:
+	var prev_root_size: Vector2i = tree.root.size
+	tree.root.size = Vector2i(1920, 1080)
+
+	# 1. Shared UIStyle / ui_theme.tres / CatTooltip / circular close button regressions
+	var ui_theme: Theme = preload("res://ui_theme.tres")
+	assert_not_null(ui_theme.get_stylebox("hover_pressed", "Button"), "ui_theme.tres defines Button/styles/hover_pressed")
+	assert_not_null(ui_theme.get_icon("grabber", "HSlider"), "ui_theme.tres defines Cozy Storybook HSlider grabber icon")
+	assert_not_null(ui_theme.get_icon("grabber_highlight", "HSlider"), "ui_theme.tres defines Cozy Storybook HSlider grabber_highlight icon")
+
+	var b1 := Button.new()
+	var b2 := Button.new()
+	UIStyle.style_button(b1, "cream", 20, 14)
+	UIStyle.style_button(b2, "cream", 20, 14)
+	assert_eq(b1.get_theme_stylebox("normal"), b2.get_theme_stylebox("normal"), "UIStyle.style_button caches StyleBoxFlat across matching buttons")
+	assert_true(b1.has_theme_stylebox_override("hover_pressed"), "UIStyle.style_button sets hover_pressed override")
+	b1.free()
+	b2.free()
+
+	var close40 := UIStyle.make_close_button(Callable(), 40)
+	var close44 := UIStyle.make_close_button(Callable(), 44)
+	tree.root.add_child(close40)
+	tree.root.add_child(close44)
+	await wait_frames(1)
+	assert_eq(close40.size, Vector2(40, 40), "make_close_button(40) stays exact 40x40 circle")
+	assert_eq(close44.size, Vector2(44, 44), "make_close_button(44) stays exact 44x44 circle")
+	await free_node(close40)
+	await free_node(close44)
+
+	UIStyle.set_mobile_web_override(1)
+	var mob_tt = TooltipScene.instantiate()
+	mob_tt.tooltip_delay = 0.0
+	tree.root.add_child(mob_tt)
+	await wait_frames(1)
+	mob_tt.show_tooltip_at_global("[b]Mobile Cat[/b]\nReads cleanly on phone viewports.", Vector2(400, 300))
+	await wait_frames(1)
+	assert_true(mob_tt.size.x >= 460.0, "CatTooltip widens to >=460px on mobile web")
+	assert_eq(mob_tt.get_node("RichTextLabel").get_theme_font_size("normal_font_size"), 24, "CatTooltip scales body font to 24px on mobile web")
+	mob_tt.hide_tooltip()
+	await free_node(mob_tt)
+	UIStyle.set_mobile_web_override(-1)
+
+	# 2. P0-1 Real Viewport.push_input clicks inside House/Settings + UIStyle.raise_modal & trap_modal_focus
+	var HouseScene = preload("res://house.tscn")
+	var house = HouseScene.instantiate()
+	var mew = load_cat_copy("mew_cat")
+	var dj = load_cat_copy("dj_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var chill = load_cat_copy("chill_cat")
+	var h_cats: Array[Cat] = [mew, dj, roomba, chill]
+	var h_pool: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("party_cat")]
+	house.cat_resources = h_cats
+	house.available_shop_cats = h_pool
+	house.cat_tower_size = 6
+	tree.root.add_child(house)
+	await wait_frames(2)
+
+	var prev_speed: String = house._load_speed_mode()
+	house._apply_speed_mode("1x", false)
+	house.get_node("SettingsButton").emit_signal("pressed")
+	await wait_frames(1)
+	var scrim: Control = house.get_node("SettingsScrim")
+	var settings_panel: Control = house.get_node("Settings")
+	assert_true(scrim.visible and settings_panel.visible, "House Settings and scrim open cleanly")
+	assert_true(scrim.get_index() < settings_panel.get_index(), "P0-1: SettingsScrim must sit BEFORE Settings in scene-tree order")
+	var speed_2x: Button = settings_panel.get_node("SpeedButton_2x")
+	var wheel_btn: Button = settings_panel.get_node("ColorWheelButton")
+	assert_false(speed_2x.focus_next.is_empty(), "UIStyle.trap_modal_focus wires circular focus_next inside Settings")
+	assert_false(speed_2x.focus_previous.is_empty(), "UIStyle.trap_modal_focus wires circular focus_previous inside Settings")
+
+	# Real Viewport.push_input click on SpeedButton_2x must NOT be eaten by SettingsScrim
+	_push_left_click(house.get_viewport(), speed_2x.get_global_rect().get_center())
+	await wait_frames(1)
+	assert_true(settings_panel.visible, "P0-1: Clicking SpeedButton_2x via Viewport.push_input keeps Settings open")
+	assert_eq(house._load_speed_mode(), "2x", "P0-1: Real click inside House/Settings activates SpeedButton_2x")
+
+	# Real Viewport.push_input click on ColorWheelButton opens WallColorWheelPanel above Settings
+	_push_left_click(house.get_viewport(), wheel_btn.get_global_rect().get_center())
+	await wait_frames(1)
+	assert_true(settings_panel.visible, "P0-1: Clicking ColorWheelButton keeps Settings open")
+	assert_true(house._wall_color_wheel_panel.visible, "P0-1: Real click on ColorWheelButton opens WallColorWheelPanel")
+	assert_true(house._wall_color_wheel_panel.get_index() > settings_panel.get_index(), "WallColorWheelPanel sits above Settings in tree order")
+
+	# Real Viewport.push_input click on Settings Close X closes Settings cleanly
+	_push_left_click(house.get_viewport(), house._settings_close_x.get_global_rect().get_center())
+	await wait_frames(1)
+	assert_false(settings_panel.visible or scrim.visible, "P0-1: Clicking Close X dismisses House/Settings")
+	assert_false(UIStyle.is_any_modal_active(), "Closing House/Settings clears modal active registry")
+	house._apply_speed_mode(prev_speed, false)
+
+	# 3. VersionPill slim bounds & modal yield on ViewDeck, ViewShop, and IOUScene
+	var vo = tree.root.get_node_or_null("VersionOverlay")
+	assert_not_null(vo)
+	var vpill: PanelContainer = vo.version_pill
+	assert_eq(vpill.offset_top, -28.0, "Slim VersionPill top offset is -28px")
+	assert_eq(vpill.offset_bottom, -6.0, "Slim VersionPill bottom offset is -6px")
+	assert_eq(vpill.offset_left, -104.0, "Slim VersionPill left offset is -104px")
+	assert_eq(vpill.offset_right, -10.0, "Slim VersionPill right offset is -10px")
+	assert_true(vpill.visible, "VersionPill visible when no modal is open")
+
+	house.get_node("ViewDeckButton").emit_signal("pressed")
+	await wait_frames(1)
+	assert_false(vpill.visible, "VersionPill hides while ViewDeck modal is open")
+	house.get_node("ViewDeck")._on_exit_pressed()
+	await wait_frames(1)
+	assert_true(vpill.visible, "VersionPill restores when ViewDeck closes")
+
+	house.get_node("ViewShopButton").emit_signal("pressed")
+	await wait_frames(1)
+	assert_false(vpill.visible, "VersionPill hides while ViewShop modal is open")
+	house.get_node("ViewShop")._on_exit_pressed()
+	await wait_frames(1)
+	assert_true(vpill.visible, "VersionPill restores when ViewShop closes")
+
+	# 4. PeekCard 0px clipping on Mew Cat + live DJ Cat CatTooltip refresh on noise draw
+	var peek_only: Array[Cat] = [mew]
+	house.cats_outside = peek_only
+	house.show_next_cat()
+	await wait_frames(2)
+	assert_eq(house.get_node("Door/PeekCard/PeekCatName").text, "Mew Cat", "PeekCard displays Mew Cat")
+	var peek_well: Control = house.get_node("Door/PeekCard/PeekWell")
+	var peek_desc: RichTextLabel = house.get_node("Door/PeekCard/PeekDesc")
+	assert_true(peek_desc.get_content_height() <= int(ceil(peek_desc.size.y)) + 1, "PeekCard Mew Cat description fits with 0px vertical clipping")
+	assert_true(peek_desc.position.y + peek_desc.size.y <= peek_well.position.y + peek_well.size.y + 0.5, "PeekCard PeekDesc stays inside PeekWell")
+	house.clear_next_cat()
+
+	house.cats_outside.assign([dj, roomba, chill])
+	house.next_cat = dj
+	house.cats_outside.erase(dj)
+	house.open_door()
+	await wait_frames(2)
+	var dj_sp = house.cat_sprites[0]
+	assert_eq(dj_sp.cat.name, "DJ Cat", "First admitted cat is DJ Cat")
+	var dj_tt = dj_sp.get_node("CatTooltip")
+	dj_tt.tooltip_delay = 0.0
+	dj_sp._on_mouse_entered()
+	await wait_frames(1)
+	assert_true(dj_tt.visible, "Hovering DJ Cat shows CatTooltip")
+	var before_tip: String = dj_tt.get_node("RichTextLabel").text
+	assert_false(before_tip.contains("+$2"), "DJ Cat tooltip does not show +$2 at 0 Noise: " + before_tip)
+	house.next_cat = roomba
+	house.cats_outside.erase(roomba)
+	house.open_door()
+	await wait_frames(2)
+	var after_tip: String = dj_tt.get_node("RichTextLabel").text
+	assert_true(after_tip.contains("+$2"), "DJ Cat CatTooltip updates live to +$2 when Roomba enters without re-hovering: " + after_tip)
+	dj_sp._on_mouse_exited()
+	await free_node(house)
+
+	# 5. ViewDeck trouble-aware Noise Risk math (Schrödinger 0.5 + Bongo at trouble=0 vs trouble=2)
+	var vd = ViewDeckScene.instantiate()
+	tree.root.add_child(vd)
+	await wait_frames(1)
+	var risk_deck: Array[Cat] = [
+		load_cat_copy("shrodinger_cat"),
+		load_cat_copy("bongo_cat"),
+		load_cat_copy("chill_cat"),
+		load_cat_copy("chill_cat"),
+	]
+	vd.draw_cats(risk_deck, false, "", 0)
+	await wait_frames(1)
+	assert_eq(vd._risk_pct_label.text, "38%", "At trouble=0, Schrödinger(0.5) + Bongo(1.0) / 4 = 38%")
+	assert_contains(vd._risk_desc_label.text, "1.5 expected noisy / 4 outside")
+	vd.draw_cats(risk_deck, false, "", 2)
+	await wait_frames(1)
+	assert_eq(vd._risk_pct_label.text, "13%", "At trouble=2, Bongo is safe (0.0) so Schrödinger(0.5) / 4 = 13%")
+	assert_contains(vd._risk_desc_label.text, "0.5 expected noisy / 4 outside")
+	assert_contains(vd._risk_sub_label.text, "1 safe at 2/3")
+	vd.clean_up()
+	await free_node(vd)
+
+	# 6. IOUScene dual-debt "0 P Lost" (no "--3 Pop"), FOCUS_NONE, and VersionPill modal hide
+	var IouScene = preload("res://iou_scene.tscn")
+	var iou = IouScene.instantiate()
+	tree.root.add_child(iou)
+	await wait_frames(1)
+	assert_false(vpill.visible, "VersionPill hides while IOUScene is visible")
+	iou.set_penalty(true, 0, -2, 6, 3, false)
+	var iou_title: String = iou.get_node("PenaltyCard/PenaltyTitle").text
+	assert_contains(iou_title, "0 P Lost", "Dual-debt IOU at 0 Pop renders '0 P Lost' cleanly")
+	assert_false(iou_title.contains("--"), "Dual-debt IOU never renders double-minus '--': " + iou_title)
+	assert_eq(iou.get_node("Button").focus_mode, Control.FOCUS_NONE, "IOUScene Continue button disables keyboard focus trap")
+	assert_eq(iou._pause_btn.focus_mode, Control.FOCUS_NONE, "IOUScene Pause button disables Space focus trap")
+	await free_node(iou)
+	await wait_frames(1)
+	assert_true(vpill.visible, "VersionPill restores after IOUScene exits tree")
+
+	# 7. WinGame FooterButtons non-collision & NamePopup GlareOverlay order + max_length=28
+	var WinScene = preload("res://win_game.tscn")
+	var wg = WinScene.instantiate()
+	tree.root.add_child(wg)
+	await wait_frames(1)
+	var wg_footer: HBoxContainer = wg.get_node("FooterButtons")
+	var wg_share: Button = wg.get_node("FooterButtons/ShareButton")
+	var wg_scn: Button = wg.get_node("FooterButtons/NewGameButton")
+	var wg_rep: Button = wg.get_node("FooterButtons/ReplayButton")
+	assert_true(wg_share.clip_text, "WinGame ShareButton clips feedback text cleanly")
+	assert_true(wg_share.get_global_rect().end.x < wg_scn.get_global_rect().position.x, "WinGame ShareButton never collides with NewGameButton")
+	assert_true(wg_scn.get_global_rect().end.x < wg_rep.get_global_rect().position.x, "WinGame NewGameButton never collides with ReplayButton")
+	assert_true(wg_footer.position.y + wg_footer.size.y <= 1036.0, "WinGame FooterButtons clears slim VersionPill")
+	var np = wg.get_node("NamePopup")
+	var h_edit: LineEdit = np.get_node("HumanName/TextEdit")
+	var c_edit: LineEdit = np.get_node("CatName/TextEdit")
+	assert_eq(h_edit.max_length, 28, "NamePopup HumanName enforces max_length=28")
+	assert_eq(c_edit.max_length, 28, "NamePopup CatName enforces max_length=28")
+	h_edit.text = "Mochi"
+	h_edit.emit_signal("text_changed", "Mochi")
+	assert_eq(np.get_node("CharCountLabel").text, "5 / 28", "NamePopup live char counter tracks input length")
+	var glare_overlay: Control = np.get_node("GlareOverlay")
+	var glare_cat: Node = np.get_node("GlareCat")
+	var np_close: Control = np.get_node("CloseNamePopupButton")
+	assert_true(glare_overlay.get_index() > np_close.get_index(), "NamePopup GlareOverlay sits above CloseNamePopupButton to block click-through")
+	assert_true(glare_cat.get_index() > glare_overlay.get_index(), "NamePopup GlareCat sits above GlareOverlay")
+	await free_node(wg)
+
+	# 8. RunStats Bust Salvage salvaged_cat recording & backend serialization
+	var rs := RunStats.new()
+	var chef_salvaged := load_cat_copy("chef_cat")
+	rs.record_day_house(4, 4, 0, true, false, "", 0, "noise", chef_salvaged)
+	var day4: Dictionary = rs.get_day_entry(4)
+	assert_eq(day4.get("salvaged_cat"), chef_salvaged, "RunStats stores salvaged_cat Cat reference")
+	assert_eq(str(day4.get("salvaged_cat_name", "")), "Chef Cat", "RunStats stores canonical salvaged_cat_name")
+	var days_arr: Array[Dictionary] = rs.to_backend_days_array()
+	assert_eq(days_arr.size(), 1)
+	assert_eq(str(days_arr[0].get("salvaged_cat", "")), "Chef Cat", "RunStats.to_backend_days_array serializes salvaged_cat")
+
+	# 9. Menu 34px mastery badges & 40x40 circular Quick Settings close button
+	var GameSelectScene = preload("res://game_select.tscn")
+	var gs = GameSelectScene.instantiate()
+	tree.root.add_child(gs)
+	await wait_frames(2)
+	var b_clr: Button = gs.get_node("ScenarioCard/ClearedBadge")
+	var b_mst: Button = gs.get_node("ScenarioCard/MasteredBadge")
+	var b_gld: Button = gs.get_node("ScenarioCard/GoldMasteredBadge")
+	assert_eq(b_clr.size.y, 34.0, "Menu ClearedBadge locks to 34px height")
+	assert_eq(b_mst.size.y, 34.0, "Menu MasteredBadge locks to 34px height")
+	assert_eq(b_gld.size.y, 34.0, "Menu GoldMasteredBadge locks to 34px height")
+	assert_true(b_clr.position.y + b_clr.size.y < 54.0, "34px mastery badges clear y=54 header divider")
+	gs.get_node("SettingsButton").emit_signal("pressed")
+	await wait_frames(1)
+	var gs_card: Panel = gs._settings_popover.get_node("SettingsCard")
+	var gs_close: Button = null
+	for ch in gs_card.get_children():
+		if ch is Button and ch.text == "×":
+			gs_close = ch
+			break
+	assert_not_null(gs_close, "Menu Quick Settings mounts circular Close button")
+	assert_eq(gs_close.size, Vector2(40, 40), "Menu Quick Settings close button stays exact 40x40 circle")
+	gs_close.emit_signal("pressed")
+	await wait_frames(1)
+	assert_false(UIStyle.is_any_modal_active(), "Closing Menu Quick Settings clears modal registry")
+	await free_node(gs)
+
+	tree.root.size = prev_root_size
 
 func _find_topmost_gui_control_at(node: Node, pt: Vector2) -> Control:
 	if node is CanvasItem and not node.visible:

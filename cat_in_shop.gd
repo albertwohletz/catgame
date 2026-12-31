@@ -82,8 +82,6 @@ var _role_label: Label = null
 var _stock_badge: PanelContainer = null
 var _stock_label: Label = null
 var _stock_sub_label: Label = null
-var _owned_badge: Panel = null
-var _owned_badge_label: Label = null
 var _star_sparkles: Control = null
 var _action_row: MarginContainer = null
 var _preview_check_pill: PanelContainer = null
@@ -106,6 +104,8 @@ static func get_role_badge_info(c: Cat) -> Dictionary:
 				return {"text": "★ Star · Peek", "kind": "star", "icon": PeekIconTexture}
 			Cat.AbilityType.BOOT:
 				return {"text": "★ Star · Boot", "kind": "star", "icon": KickIconTexture}
+			Cat.AbilityType.FETCH:
+				return {"text": "★ Star · Fetch", "kind": "star", "icon": FishIconTexture}
 			Cat.AbilityType.COPY_CAT:
 				return {"text": "★ Star · Copy", "kind": "star", "icon": SwapIconTexture}
 			Cat.AbilityType.EXTRA:
@@ -121,7 +121,10 @@ static func get_role_badge_info(c: Cat) -> Dictionary:
 					return {"text": "★ Star · -$%d" % abs(c.cash), "kind": "star", "icon": null}
 				if c.popularity > 0:
 					return {"text": "★ Star · +%d Pop" % c.popularity, "kind": "star", "icon": null}
-				return {"text": "★ Win 4 to Win", "kind": "star", "icon": null}
+				return {"text": "★ 4 to Win", "kind": "star", "icon": null}
+
+	if c.is_dbz_cat():
+		return {"text": "Passive · PowerUp", "kind": "passive", "icon": null}
 
 	match c.ability_type:
 		Cat.AbilityType.PEEK:
@@ -167,8 +170,6 @@ static func get_role_badge_info(c: Cat) -> Dictionary:
 		Cat.AbilityType.SCORE_CASH:
 			return {"text": "Passive · +Cash", "kind": "passive", "icon": null}
 
-	if c.is_dbz_cat():
-		return {"text": "Passive · PowerUp", "kind": "passive", "icon": null}
 	if c.trouble < 0:
 		return {"text": "Quiet · -1 ♫", "kind": "quiet", "icon": null}
 	if c.trouble > 0:
@@ -204,7 +205,7 @@ static func apply_role_pill_style(pill: PanelContainer, lbl: Label, icon_rect: T
 			bg = Color("#DCFCE7")
 			bd = Color("#4ADE80")
 			ink = Color("#14532D")
-	pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(bg, bd, 10, 1, 0, 7, 1))
+	pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(bg, bd, 10, 1, 0, 6, 1))
 	lbl.add_theme_color_override("font_color", ink)
 	if is_instance_valid(icon_rect):
 		icon_rect.modulate = ink
@@ -416,7 +417,7 @@ func _ensure_chalkboard_chrome() -> void:
 	_role_label.name = "RoleLabel"
 	_role_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_role_label.add_theme_constant_override("outline_size", 0)
-	_role_label.add_theme_font_size_override("font_size", 12)
+	_role_label.add_theme_font_size_override("font_size", 13)
 	if font:
 		_role_label.add_theme_font_override("font", font)
 	role_hb.add_child(_role_label)
@@ -470,7 +471,7 @@ func _ensure_chalkboard_chrome() -> void:
 	_stock_sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stock_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stock_sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_stock_sub_label.add_theme_font_size_override("font_size", 10)
+	_stock_sub_label.add_theme_font_size_override("font_size", 11)
 	if font:
 		_stock_sub_label.add_theme_font_override("font", font)
 	stock_vbox.add_child(_stock_sub_label)
@@ -599,12 +600,14 @@ func _ensure_chalkboard_chrome() -> void:
 		_locked_unit_label.add_theme_font_override("font", font)
 	lock_box.add_child(_locked_unit_label)
 
-	# Single clean SoldOut diagonal portrait ribbon
+	# Single clean SoldOut diagonal portrait ribbon raised cleanly above left Pop/Cash pills
 	$SoldOut.color = Color(0, 0, 0, 0)
-	$SoldOut.offset_left = 18.0
-	$SoldOut.offset_top = 62.0
-	$SoldOut.offset_right = 222.0
-	$SoldOut.offset_bottom = 100.0
+	$SoldOut.offset_left = 72.0
+	$SoldOut.offset_top = 44.0
+	$SoldOut.offset_right = 228.0
+	$SoldOut.offset_bottom = 80.0
+	$SoldOut.pivot_offset = Vector2(78.0, 18.0)
+	$SoldOut.rotation = -0.13
 	_sold_out_border = Panel.new()
 	_sold_out_border.name = "SoldOutBorder"
 	_sold_out_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -621,40 +624,17 @@ func _ensure_chalkboard_chrome() -> void:
 	$SoldOut.add_child(_sold_out_border)
 	$SoldOut.move_child(_sold_out_border, 0)
 
+	$SoldOut/Label.offset_right = 156.0
+	$SoldOut/Label.offset_bottom = 36.0
 	$SoldOut/Label.add_theme_color_override("font_color", UIStyle.CREAM_BG)
 	$SoldOut/Label.add_theme_color_override("font_outline_color", Color("#1C0A08"))
 	$SoldOut/Label.add_theme_constant_override("outline_size", 4)
-	$SoldOut/Label.add_theme_font_size_override("font_size", 21)
+	$SoldOut/Label.add_theme_font_size_override("font_size", 19)
 
-	# Compact top-right corner owned count badge ("×1", "×2", ...) matching ViewDeck
-	_owned_badge = Panel.new()
-	_owned_badge.name = "OwnedCountBadge"
-	_owned_badge.z_index = 36
-	_owned_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_owned_badge.position = Vector2(182, 12)
-	_owned_badge.size = Vector2(46, 26)
-	_owned_badge.visible = false
-	_owned_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.WOOD_DARK, UIStyle.CREAM_BG, 13, 2, 2, 0, 0))
-	add_child(_owned_badge)
-
-	_owned_badge_label = Label.new()
-	_owned_badge_label.name = "OwnedCountLabel"
-	_owned_badge_label.text = "×1"
-	_owned_badge_label.size = Vector2(46, 26)
-	_owned_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_owned_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_owned_badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_owned_badge_label.add_theme_color_override("font_color", UIStyle.CREAM_BG)
-	_owned_badge_label.add_theme_font_size_override("font_size", 15)
-	if font:
-		_owned_badge_label.add_theme_font_override("font", font)
-	_owned_badge.add_child(_owned_badge_label)
-
-	# Ensure NameLabel, RoleBadge & OwnedCountBadge render cleanly above CatInHouse and below SoldOut
+	# Ensure NameLabel & RoleBadge render cleanly above CatInHouse and below SoldOut
 	_role_center.z_index = 35
 	move_child($NameLabel, get_child_count() - 1)
 	move_child(_role_center, get_child_count() - 1)
-	move_child(_owned_badge, get_child_count() - 1)
 	move_child($SoldOut, get_child_count() - 1)
 
 func _on_card_hover_enter() -> void:
@@ -670,9 +650,12 @@ func _sync_hosted_cat_visuals() -> void:
 	if cih == null:
 		return
 	var cfg := SHOP_HOSTED_LAYOUT.duplicate()
-	if cat != null and cat.star and num_owned > 0:
-		cfg["star_pos"] = Vector2(156.0, 20.0)
-		cfg["star_scale"] = 0.50
+	if cat != null and cat.star:
+		# Keep full-size StarIcon top-right and gently nudge wide Star sprites clear of both left pills and StarIcon
+		cfg["star_pos"] = Vector2(204.0, 22.0)
+		cfg["star_scale"] = 0.60
+		cfg["sprite_pos_pills"] = Vector2(136.0, 69.0)
+		cfg["sprite_scale_pills"] = 0.72
 	layout_hosted_cat_with_side_pills(cih, cfg)
 
 func _apply_card_style() -> void:
@@ -752,13 +735,7 @@ func _update_visual_state() -> void:
 
 	_star_sparkles.visible = is_star and portrait_bright
 
-	# Top-right owned count pill ("×1", "×2", ...) matching ViewDeck's CountBadge
-	if is_instance_valid(_owned_badge) and is_instance_valid(_owned_badge_label):
-		_owned_badge.visible = num_owned > 0
-		if num_owned > 0:
-			_owned_badge_label.text = "×%d" % num_owned
-
-	# 2. Side StockBadge ("3 left" / Star Cats: "2 / Owned")
+	# 2. Side StockBadge ("3 left" + "1 owned" / Star Cats: "2 / Owned")
 	if is_sold_out:
 		_stock_badge.visible = false
 		$BuyButton.offset_right = 234.0
@@ -769,6 +746,7 @@ func _update_visual_state() -> void:
 			_stock_label.text = str(num_owned)
 			_stock_label.add_theme_font_size_override("font_size", 19)
 			_stock_sub_label.text = "Owned"
+			_stock_sub_label.add_theme_font_size_override("font_size", 11)
 			_stock_sub_label.visible = true
 			var sb_bg := Color("#3D2B10") if is_active else Color("#2B2012")
 			var sb_bd := Color("#C4911F") if is_active else Color("#6B5326")
@@ -779,22 +757,29 @@ func _update_visual_state() -> void:
 			_stock_sub_label.add_theme_color_override("font_color", sb_sub)
 		else:
 			_stock_label.text = "%d left" % num_available
-			_stock_label.add_theme_font_size_override("font_size", 15)
-			_stock_sub_label.visible = false
+			var show_owned_sub := num_owned > 0
+			_stock_label.add_theme_font_size_override("font_size", 14 if show_owned_sub else 15)
+			_stock_sub_label.text = "%d owned" % num_owned
+			_stock_sub_label.add_theme_font_size_override("font_size", 11)
+			_stock_sub_label.visible = show_owned_sub
 			var is_last := num_available == 1
 			var sb_bg: Color
 			var sb_bd: Color
 			var sb_txt: Color
+			var sb_sub_txt: Color
 			if is_last:
 				sb_bg = Color("#4F1B17") if is_active else Color("#361816")
 				sb_bd = Color("#E06B5E") if is_active else Color("#7D3C35")
 				sb_txt = Color("#FFD9C0") if is_active else Color("#C79990")
+				sb_sub_txt = Color("#F5B8A8") if is_active else Color("#B0837B")
 			else:
 				sb_bg = Color("#241A14") if is_active else Color("#1D1612")
 				sb_bd = Color("#6E4B35") if is_active else Color("#46362C")
 				sb_txt = UIStyle.CREAM_BG if is_active else Color("#A69282")
+				sb_sub_txt = Color("#DEC8B0") if is_active else Color("#8F7C6E")
 			_stock_badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(sb_bg, sb_bd, 10, 2, 0, 3, 2))
 			_stock_label.add_theme_color_override("font_color", sb_txt)
+			_stock_sub_label.add_theme_color_override("font_color", sb_sub_txt)
 
 	# 3. Footer BuyButton / Preview Price Tag / Sold Out (retaining original price!)
 	$BuyButton.tooltip_text = ""
@@ -825,6 +810,8 @@ func _update_visual_state() -> void:
 			$BuyButton.add_theme_stylebox_override("normal", flat_ok)
 			$BuyButton.add_theme_stylebox_override("hover", flat_ok_hv)
 			$BuyButton.add_theme_stylebox_override("pressed", flat_ok_hv)
+			$BuyButton.add_theme_stylebox_override("hover_pressed", flat_ok_hv)
+			$BuyButton.add_theme_stylebox_override("disabled", flat_ok)
 			$BuyButton.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 			_preview_check_pill.visible = true
 			_star_prefix_label.add_theme_color_override("font_color", UIStyle.POP_COLOR)
@@ -838,6 +825,8 @@ func _update_visual_state() -> void:
 			$BuyButton.add_theme_stylebox_override("normal", flat_lock)
 			$BuyButton.add_theme_stylebox_override("hover", flat_lock_hv)
 			$BuyButton.add_theme_stylebox_override("pressed", flat_lock_hv)
+			$BuyButton.add_theme_stylebox_override("hover_pressed", flat_lock_hv)
+			$BuyButton.add_theme_stylebox_override("disabled", flat_lock)
 			$BuyButton.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 			_preview_check_pill.visible = false
 			_action_row.visible = false

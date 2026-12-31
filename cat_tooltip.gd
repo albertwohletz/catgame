@@ -30,17 +30,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = UIStyle.Z_TOOLTIP
 
-	var sb := UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 16, 3, 12, int(PANEL_PAD_X), int(PANEL_PAD_TOP))
-	sb.border_width_bottom = 5
-	sb.content_margin_bottom = PANEL_PAD_BOTTOM
-	sb.shadow_color = Color(0.12549, 0.0705882, 0.0392157, 0.34)
-	sb.shadow_offset = Vector2(0, 5)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", UIStyle.make_tooltip_style(int(PANEL_PAD_X), int(PANEL_PAD_TOP), int(PANEL_PAD_BOTTOM)))
 
 	var rtl: RichTextLabel = $RichTextLabel
 	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rtl.add_theme_color_override("default_color", UIStyle.INK_DARK)
-	UIStyle.apply_rich_text_fonts(rtl, 20, 24)
+	_apply_responsive_typography()
 	hide()
 
 	if tooltip_delay > 0.0:
@@ -49,10 +44,19 @@ func _ready() -> void:
 	tooltip_timer.timeout.connect(_on_tooltip_timer_timeout)
 	add_child(tooltip_timer)
 
+func _apply_responsive_typography() -> void:
+	var rtl: RichTextLabel = get_node_or_null("RichTextLabel")
+	if rtl == null:
+		return
+	var norm_sz := int(UIStyle.mobile_scale(20.0, 24.0))
+	var bold_sz := int(UIStyle.mobile_scale(24.0, 28.0))
+	UIStyle.apply_rich_text_fonts(rtl, norm_sz, bold_sz)
+	rtl.add_theme_font_size_override("italics_font_size", norm_sz)
+	rtl.add_theme_font_size_override("bold_italics_font_size", bold_sz)
+
 func _resolve_target_width() -> float:
-	if custom_minimum_size.x > 0.0:
-		return custom_minimum_size.x
-	return maxf(_preferred_width, 280.0)
+	var base_w := custom_minimum_size.x if custom_minimum_size.x > 0.0 else maxf(_preferred_width, 280.0)
+	return UIStyle.mobile_scale(base_w, maxf(base_w, 460.0))
 
 func _measure_tooltip_size() -> Vector2:
 	var target_w := _resolve_target_width()
@@ -149,6 +153,7 @@ func _clamp_to_viewport() -> void:
 		UIStyle.set_tooltip_rect(self, Rect2(self.global_position, self.size))
 
 func _apply_text(text: String) -> void:
+	_apply_responsive_typography()
 	$RichTextLabel.text = UIStyle.remap_bbcode_for_cream(text)
 	reset_size()
 	_clamp_to_viewport()

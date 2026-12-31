@@ -8,6 +8,21 @@ const CatInShopScript = preload("res://cat_in_shop.gd")
 
 const MAX_EACH_NORMAL_CAT: int = 4
 const BAR_TRACK_WIDTH: float = 388.0
+const SCRIM_COLOR_DEEP := Color(0.094, 0.055, 0.031, 0.78)
+const KNOWN_STAR_CAT_NAMES: Array[String] = [
+	"Mew Cat",
+	"Party Cat",
+	"Alien Cat",
+	"Astronaut Cat",
+	"Box Cat",
+	"Cat-Al-Gaib",
+	"Cowboy Cat",
+	"Ghostbuster Cat",
+	"Hero Cat",
+	"Kirby Cat",
+	"Meowth",
+	"Nyan Cat",
+]
 
 var shop_cards: Array[Node] = []
 var _upgrade_preview_price_label: Label = null
@@ -35,11 +50,16 @@ var _filter_buttons: Dictionary = {}
 var _active_filter: String = "all"
 var _search_edit: LineEdit = null
 var _search_query: String = ""
+var _close_btn: Button = null
+var _filter_box: HBoxContainer = null
 
 var _last_tower_size: int = 5
 var _last_proj_pop: int = 0
 var _last_proj_cash: int = 0
 var _last_stars_owned: int = 0
+var _last_busted: bool = false
+var _last_can_salvage: bool = true
+var _suppress_cancel_frame: int = -1
 
 signal closed
 
@@ -48,38 +68,38 @@ func _ready() -> void:
 
 func _apply_theme() -> void:
 	var font := UIStyle.get_font()
-	$BackdropDim.color = UIStyle.SCRIM_COLOR
+	$BackdropDim.color = SCRIM_COLOR_DEEP
 
 	# Header bar with read-only pill + standardized top-right close button
 	$HeaderPanel.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 20, 4, 8, 16, 10))
 	$HeaderPanel/TitleLabel.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	$HeaderPanel/TitleLabel.add_theme_font_size_override("font_size", 34)
 	$HeaderPanel/BudgetSummaryLabel.add_theme_color_override("default_color", UIStyle.INK_DARK)
-	UIStyle.apply_rich_text_fonts($HeaderPanel/BudgetSummaryLabel, 21, 21)
+	UIStyle.apply_rich_text_fonts($HeaderPanel/BudgetSummaryLabel, 19, 19)
 	$HeaderPanel/SubtitleLabel.add_theme_color_override("font_color", UIStyle.INK_MUTED)
-	$HeaderPanel/SubtitleLabel.add_theme_font_size_override("font_size", 17)
+	$HeaderPanel/SubtitleLabel.add_theme_font_size_override("font_size", 16)
 
 	var ro_pill := PanelContainer.new()
 	ro_pill.name = "ReadOnlyBadge"
-	ro_pill.position = Vector2(290, 21)
-	ro_pill.size = Vector2(300, 36)
+	ro_pill.position = Vector2(278, 21)
+	ro_pill.size = Vector2(274, 36)
 	ro_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ro_pill.add_theme_stylebox_override("panel", UIStyle.make_well_style(18, 12, 4))
+	ro_pill.add_theme_stylebox_override("panel", UIStyle.make_well_style(18, 10, 4))
 	$HeaderPanel.add_child(ro_pill)
 
 	var ro_lbl := Label.new()
-	ro_lbl.text = "Read-Only · Buy After Day Ends"
+	ro_lbl.text = "Read-Only · After Day Ends"
 	ro_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ro_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ro_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
-	ro_lbl.add_theme_font_size_override("font_size", 15)
+	ro_lbl.add_theme_font_size_override("font_size", 14)
 	if font:
 		ro_lbl.add_theme_font_override("font", font)
 	ro_pill.add_child(ro_lbl)
 
-	var close_btn := UIStyle.make_close_button(_on_exit_pressed, 46, "Close (Esc)")
-	close_btn.position = Vector2(1788, 16)
-	$HeaderPanel.add_child(close_btn)
+	_close_btn = UIStyle.make_close_button(_on_exit_pressed, 46, "Close (Esc)")
+	_close_btn.position = Vector2(1788, 16)
+	$HeaderPanel.add_child(_close_btn)
 
 	# Left Catalog Card with recessed Chalkboard Shelf inset + Filter/Search toolbar
 	$ShopCard.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.WOOD_BORDER, 22, 4, 10, 0, 0))
@@ -90,17 +110,18 @@ func _apply_theme() -> void:
 	_setup_filter_toolbar()
 	_setup_budget_sidebar_cards()
 	_setup_tower_preview_card()
+	_apply_responsive_layout()
 
 	UIStyle.style_button($Exit, "cream", 36, 20)
 
 func _setup_filter_toolbar() -> void:
 	var font := UIStyle.get_font()
-	var filter_box := HBoxContainer.new()
-	filter_box.name = "FilterBar"
-	filter_box.position = Vector2(20, 15)
-	filter_box.size = Vector2(990, 42)
-	filter_box.add_theme_constant_override("separation", 8)
-	$ShopCard.add_child(filter_box)
+	_filter_box = HBoxContainer.new()
+	_filter_box.name = "FilterBar"
+	_filter_box.position = Vector2(20, 15)
+	_filter_box.size = Vector2(990, 42)
+	_filter_box.add_theme_constant_override("separation", 8)
+	$ShopCard.add_child(_filter_box)
 
 	var specs := [
 		{"key": "all", "label": "All"},
@@ -126,7 +147,7 @@ func _setup_filter_toolbar() -> void:
 			_refresh_filter_buttons()
 			_apply_catalog_filters()
 		)
-		filter_box.add_child(btn)
+		_filter_box.add_child(btn)
 		_filter_buttons[key] = btn
 
 	_search_edit = LineEdit.new()
@@ -143,7 +164,28 @@ func _setup_filter_toolbar() -> void:
 	$ShopCard.add_child(_search_edit)
 	_refresh_filter_buttons()
 
+func _apply_responsive_layout() -> void:
+	var mobile := UIStyle.is_mobile_web()
+	if is_instance_valid(_close_btn):
+		var csz: float = 54.0 if mobile else 46.0
+		_close_btn.custom_minimum_size = Vector2(csz, csz)
+		_close_btn.size = Vector2(csz, csz)
+		_close_btn.position = Vector2(1782.0, 12.0) if mobile else Vector2(1788.0, 16.0)
+	if is_instance_valid(_filter_box):
+		_filter_box.position = Vector2(20.0, 12.0) if mobile else Vector2(20.0, 15.0)
+		_filter_box.size = Vector2(990.0, 48.0 if mobile else 42.0)
+	for btn in _filter_buttons.values():
+		if is_instance_valid(btn):
+			btn.custom_minimum_size = Vector2(0.0, 46.0 if mobile else 38.0)
+	if is_instance_valid(_search_edit):
+		_search_edit.position = Vector2(1024.0, 12.0) if mobile else Vector2(1038.0, 14.0)
+		_search_edit.size = Vector2(348.0, 46.0) if mobile else Vector2(334.0, 42.0)
+		_search_edit.add_theme_font_size_override("font_size", 18 if mobile else 16)
+	_refresh_filter_buttons()
+
 func _refresh_filter_buttons() -> void:
+	var mobile := UIStyle.is_mobile_web()
+	var font_sz: int = 17 if mobile else 15
 	for key in _filter_buttons.keys():
 		var btn: Button = _filter_buttons[key]
 		if not is_instance_valid(btn):
@@ -153,13 +195,18 @@ func _refresh_filter_buttons() -> void:
 		var hv := Color("#5A3520") if active else Color("#FFE7BC")
 		var bd := UIStyle.WOOD_DARK if active else UIStyle.WOOD_SUBTLE
 		var ink := UIStyle.CREAM_BG if active else UIStyle.WOOD_DARK
-		btn.add_theme_stylebox_override("normal", UIStyle.make_panel_style(bg, bd, 18, 2, 0, 14, 4))
-		btn.add_theme_stylebox_override("hover", UIStyle.make_panel_style(hv, UIStyle.WOOD_BORDER, 18, 2, 0, 14, 4))
-		btn.add_theme_stylebox_override("pressed", UIStyle.make_panel_style(bg, bd, 18, 2, 0, 14, 4))
+		var norm_sb := UIStyle.make_panel_style(bg, bd, 18, 2, 0, 14, 4)
+		var hov_sb := UIStyle.make_panel_style(hv, UIStyle.WOOD_BORDER, 18, 2, 0, 14, 4)
+		btn.add_theme_stylebox_override("normal", norm_sb)
+		btn.add_theme_stylebox_override("hover", hov_sb)
+		btn.add_theme_stylebox_override("pressed", norm_sb)
+		btn.add_theme_stylebox_override("hover_pressed", norm_sb)
+		btn.add_theme_stylebox_override("disabled", norm_sb)
+		btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		btn.add_theme_color_override("font_color", ink)
 		btn.add_theme_color_override("font_hover_color", ink)
 		btn.add_theme_color_override("font_pressed_color", ink)
-		btn.add_theme_font_size_override("font_size", 15)
+		btn.add_theme_font_size_override("font_size", font_sz)
 
 func _setup_budget_sidebar_cards() -> void:
 	var font := UIStyle.get_font()
@@ -537,6 +584,8 @@ func _refresh_tower_preview_visuals() -> void:
 		upg_btn.add_theme_stylebox_override("normal", flat_ok)
 		upg_btn.add_theme_stylebox_override("hover", flat_ok)
 		upg_btn.add_theme_stylebox_override("pressed", flat_ok)
+		upg_btn.add_theme_stylebox_override("hover_pressed", flat_ok)
+		upg_btn.add_theme_stylebox_override("disabled", flat_ok)
 		upg_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		_upgrade_preview_check_pill.visible = true
 		_upgrade_preview_price_label.add_theme_color_override("font_color", Color("#E7FFF0"))
@@ -559,6 +608,8 @@ func _refresh_tower_preview_visuals() -> void:
 		upg_btn.add_theme_stylebox_override("normal", flat_lock)
 		upg_btn.add_theme_stylebox_override("hover", flat_lock)
 		upg_btn.add_theme_stylebox_override("pressed", flat_lock)
+		upg_btn.add_theme_stylebox_override("hover_pressed", flat_lock)
+		upg_btn.add_theme_stylebox_override("disabled", flat_lock)
 		upg_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		_upgrade_preview_check_pill.visible = false
 		_upgrade_preview_price_label.add_theme_color_override("font_color", Color("#8EB59E"))
@@ -566,6 +617,9 @@ func _refresh_tower_preview_visuals() -> void:
 		_tower_status_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_NEG_BORDER, 10, 2, 0, 8, 2))
 		_tower_status_label.text = "Need $%d" % upgrade_cost
 		_tower_status_label.add_theme_color_override("font_color", UIStyle.NOISE_NEG_INK)
+
+static func _fmt_cash(v: int) -> String:
+	return ("-$%d" % abs(v)) if v < 0 else ("$%d" % v)
 
 static func get_tower_upgrade_cost(tower_size: int) -> int:
 	return mini(tower_size - 3, GameConstants.MAX_TOWER_UPGRADE_COST)
@@ -575,7 +629,8 @@ static func format_budget_bbcode(
 	earned_pop: int,
 	banked_cash: int,
 	earned_cash: int,
-	busted: bool = false
+	busted: bool = false,
+	can_salvage: bool = true
 ) -> String:
 	var eff_pop := 0 if busted else earned_pop
 	var eff_cash := 0 if busted else earned_cash
@@ -601,21 +656,24 @@ static func format_budget_bbcode(
 	var cash_part: String
 	if eff_cash > 0:
 		var cap_tag := " (MAX)" if banked_cash + eff_cash >= GameConstants.MAX_CASH else ""
-		cash_part = "[b][color=%s]Cash:[/color][/b] $%d + $%d = [b][color=%s]$%d%s[/color][/b]" % [
-			UIStyle.CASH_HEX_ON_CREAM, banked_cash, eff_cash, UIStyle.CASH_HEX_ON_CREAM, proj_cash, cap_tag
+		cash_part = "[b][color=%s]Cash:[/color][/b] %s + $%d = [b][color=%s]%s%s[/color][/b]" % [
+			UIStyle.CASH_HEX_ON_CREAM, _fmt_cash(banked_cash), eff_cash, UIStyle.CASH_HEX_ON_CREAM, _fmt_cash(proj_cash), cap_tag
 		]
 	elif eff_cash < 0:
 		var res_col := UIStyle.NOISE_HEX if proj_cash < 0 else UIStyle.CASH_HEX_ON_CREAM
-		cash_part = "[b][color=%s]Cash:[/color][/b] $%d - $%d = [b][color=%s]$%d[/color][/b]" % [
-			UIStyle.CASH_HEX_ON_CREAM, banked_cash, abs(eff_cash), res_col, proj_cash
+		cash_part = "[b][color=%s]Cash:[/color][/b] %s - $%d = [b][color=%s]%s[/color][/b]" % [
+			UIStyle.CASH_HEX_ON_CREAM, _fmt_cash(banked_cash), abs(eff_cash), res_col, _fmt_cash(proj_cash)
 		]
 	else:
-		cash_part = "[b][color=%s]Cash:[/color][/b] [b][color=%s]$%d[/color][/b]" % [
-			UIStyle.CASH_HEX_ON_CREAM, UIStyle.CASH_HEX_ON_CREAM, banked_cash
+		var bank_col := UIStyle.NOISE_HEX if banked_cash < 0 else UIStyle.CASH_HEX_ON_CREAM
+		cash_part = "[b][color=%s]Cash:[/color][/b] [b][color=%s]%s[/color][/b]" % [
+			UIStyle.CASH_HEX_ON_CREAM, bank_col, _fmt_cash(banked_cash)
 		]
 
-	var suffix := "  [color=%s](Busted: pick 1 cat)[/color]" % UIStyle.NOISE_HEX if busted else ""
-	return "[center]%s   ·   %s%s[/center]" % [pop_part, cash_part, suffix]
+	var suffix := ""
+	if busted:
+		suffix = "  [color=%s](Busted: pick 1 cat)[/color]" % UIStyle.NOISE_HEX if can_salvage else "  [color=%s](Busted: +0)[/color]" % UIStyle.NOISE_HEX
+	return "[center]%s  ·  %s%s[/center]" % [pop_part, cash_part, suffix]
 
 func _sort_shop_cats(a: Cat, b: Cat) -> bool:
 	if a.cost != b.cost:
@@ -631,8 +689,9 @@ func _update_afford_summary() -> void:
 		if is_instance_valid(card) and card.cat != null:
 			if card.num_available > 0 and _last_proj_pop >= card.cat.cost:
 				afford_count += 1
-	_afford_summary_label.text = "[center]Can afford [b][color=%s]%d of %d[/color][/b] cats\n[b][color=%s]★ %d / %d[/color][/b] Stars owned in deck[/center]" % [
-		UIStyle.CASH_HEX_ON_CREAM, afford_count, total_cats,
+	var salvage_note := " (+1 salvaged)" if (_last_busted and _last_can_salvage) else ""
+	_afford_summary_label.text = "[center]Can afford [b][color=%s]%d of %d[/color][/b] cats%s\n[b][color=%s]★ %d / %d[/color][/b] Stars owned in deck[/center]" % [
+		UIStyle.CASH_HEX_ON_CREAM, afford_count, total_cats, salvage_note,
 		UIStyle.POP_HEX_ON_CREAM, _last_stars_owned, GameConstants.STARS_TO_WIN,
 	]
 
@@ -641,10 +700,13 @@ func update_budget_summary(
 	earned_pop: int,
 	banked_cash: int,
 	earned_cash: int,
-	busted: bool = false
+	busted: bool = false,
+	can_salvage: bool = true
 ) -> void:
+	_last_busted = busted
+	_last_can_salvage = can_salvage
 	$HeaderPanel/BudgetSummaryLabel.text = format_budget_bbcode(
-		banked_pop, earned_pop, banked_cash, earned_cash, busted
+		banked_pop, earned_pop, banked_cash, earned_cash, busted, can_salvage
 	)
 	var eff_pop := 0 if busted else earned_pop
 	var eff_cash := 0 if busted else earned_cash
@@ -653,10 +715,18 @@ func update_budget_summary(
 
 	if is_instance_valid(_budget_status_label):
 		var at_cap := (banked_pop + eff_pop >= GameConstants.MAX_POPULARITY) or (banked_cash + eff_cash >= GameConstants.MAX_CASH)
-		if busted:
+		if busted and can_salvage:
+			_budget_status_label.text = "Bust · Pick 1"
+			_budget_status_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#FEF08A"), Color("#CA8A04"), 10, 2, 0, 8, 2))
+			_budget_status_label.add_theme_color_override("font_color", Color("#6B3B00"))
+		elif busted:
 			_budget_status_label.text = "Busted (+0)"
 			_budget_status_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_PILL_BG, UIStyle.CREAM_BG, 10, 2, 0, 8, 2))
 			_budget_status_label.add_theme_color_override("font_color", Color.WHITE)
+		elif _last_proj_cash < 0 or _last_proj_pop < 0:
+			_budget_status_label.text = "Cash IOU" if _last_proj_cash < 0 else "At Risk"
+			_budget_status_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_NEG_BG, UIStyle.NOISE_NEG_BORDER, 10, 2, 0, 8, 2))
+			_budget_status_label.add_theme_color_override("font_color", UIStyle.NOISE_NEG_INK)
 		elif at_cap:
 			_budget_status_label.text = "At Cap"
 			_budget_status_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.POP_PILL_BG, UIStyle.POP_PILL_BORDER, 10, 2, 0, 8, 2))
@@ -670,8 +740,17 @@ func update_budget_summary(
 		var pop_bank_ratio := clampf(float(banked_pop) / float(GameConstants.MAX_POPULARITY), 0.0, 1.0)
 		var pop_proj_ratio := clampf(float(_last_proj_pop) / float(GameConstants.MAX_POPULARITY), 0.0, 1.0)
 		_pop_banked_bar.size.x = inner_w * minf(pop_bank_ratio, pop_proj_ratio)
-		_pop_pending_bar.size.x = inner_w * maxf(pop_bank_ratio, pop_proj_ratio)
-		if eff_pop > 0:
+		if eff_pop < 0:
+			_pop_pending_bar.color = UIStyle.NOISE_COLOR
+			var pop_neg_w := inner_w * maxf(pop_bank_ratio, clampf(abs(float(_last_proj_pop)) / float(GameConstants.MAX_POPULARITY), 0.0, 1.0))
+			_pop_pending_bar.size.x = maxf(10.0, pop_neg_w) if _last_proj_pop < 0 else (inner_w * pop_bank_ratio)
+		else:
+			_pop_pending_bar.color = Color("#FFE47A")
+			_pop_pending_bar.size.x = inner_w * maxf(pop_bank_ratio, pop_proj_ratio)
+		_pop_val_label.add_theme_color_override("font_color", UIStyle.NOISE_COLOR if _last_proj_pop < 0 else UIStyle.INK_DARK)
+		if busted and can_salvage:
+			_pop_val_label.text = "%d + 1 cat / %d" % [banked_pop, GameConstants.MAX_POPULARITY]
+		elif eff_pop > 0:
 			_pop_val_label.text = "%d + %d = %d / %d" % [banked_pop, eff_pop, _last_proj_pop, GameConstants.MAX_POPULARITY]
 		elif eff_pop < 0:
 			_pop_val_label.text = "%d - %d = %d / %d" % [banked_pop, abs(eff_pop), _last_proj_pop, GameConstants.MAX_POPULARITY]
@@ -681,13 +760,22 @@ func update_budget_summary(
 		var cash_bank_ratio := clampf(float(banked_cash) / float(GameConstants.MAX_CASH), 0.0, 1.0)
 		var cash_proj_ratio := clampf(float(_last_proj_cash) / float(GameConstants.MAX_CASH), 0.0, 1.0)
 		_cash_banked_bar.size.x = inner_w * minf(cash_bank_ratio, cash_proj_ratio)
-		_cash_pending_bar.size.x = inner_w * maxf(cash_bank_ratio, cash_proj_ratio)
-		if eff_cash > 0:
-			_cash_val_label.text = "$%d + $%d = $%d / $%d" % [banked_cash, eff_cash, _last_proj_cash, GameConstants.MAX_CASH]
-		elif eff_cash < 0:
-			_cash_val_label.text = "$%d - $%d = $%d / $%d" % [banked_cash, abs(eff_cash), _last_proj_cash, GameConstants.MAX_CASH]
+		if eff_cash < 0 or _last_proj_cash < 0:
+			_cash_pending_bar.color = UIStyle.NOISE_COLOR
+			var cash_neg_ratio := maxf(cash_bank_ratio, clampf(abs(float(_last_proj_cash)) / float(GameConstants.MAX_CASH), 0.0, 1.0))
+			_cash_pending_bar.size.x = maxf(10.0, inner_w * cash_neg_ratio) if _last_proj_cash < 0 else (inner_w * cash_bank_ratio)
 		else:
-			_cash_val_label.text = "$%d / $%d" % [_last_proj_cash, GameConstants.MAX_CASH]
+			_cash_pending_bar.color = UIStyle.CASH_COLOR
+			_cash_pending_bar.size.x = inner_w * maxf(cash_bank_ratio, cash_proj_ratio)
+		_cash_val_label.add_theme_color_override("font_color", UIStyle.NOISE_COLOR if _last_proj_cash < 0 else UIStyle.INK_DARK)
+		if busted and can_salvage:
+			_cash_val_label.text = "%s + 1 cat / $%d" % [_fmt_cash(banked_cash), GameConstants.MAX_CASH]
+		elif eff_cash > 0:
+			_cash_val_label.text = "%s + $%d = %s / $%d" % [_fmt_cash(banked_cash), eff_cash, _fmt_cash(_last_proj_cash), GameConstants.MAX_CASH]
+		elif eff_cash < 0:
+			_cash_val_label.text = "%s - $%d = %s / $%d" % [_fmt_cash(banked_cash), abs(eff_cash), _fmt_cash(_last_proj_cash), GameConstants.MAX_CASH]
+		else:
+			_cash_val_label.text = "%s / $%d" % [_fmt_cash(_last_proj_cash), GameConstants.MAX_CASH]
 
 	for card in shop_cards:
 		if is_instance_valid(card) and card.has_method("set_projected_pop"):
@@ -715,7 +803,7 @@ func _apply_catalog_filters() -> void:
 			"active":
 				matches_filter = c.has_active_ability()
 			"noisy":
-				matches_filter = c.trouble > 0 or c.ability_type == Cat.AbilityType.SET_NOISE_TWO or c.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE
+				matches_filter = c.trouble > 0 or c.is_quantum() or c.ability_type == Cat.AbilityType.SET_NOISE_TWO or c.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE
 			"quiet":
 				matches_filter = c.trouble < 0
 		var matches_search := true
@@ -740,12 +828,16 @@ func open_shop_preview(
 	earned_pop: int,
 	banked_cash: int,
 	earned_cash: int,
-	busted: bool = false
+	busted: bool = false,
+	can_salvage: bool = true
 ) -> void:
 	# Raise ViewShop to the end of its parent's child list so background House Controls never intercept clicks
 	var p := get_parent()
 	if p != null:
 		p.move_child(self, p.get_child_count() - 1)
+	self.visible = true
+	UIStyle.set_modal_active(self, true)
+	_apply_responsive_layout()
 	_clear_entries()
 	_active_filter = "all"
 	_search_query = ""
@@ -769,15 +861,22 @@ func open_shop_preview(
 			sorted_cats.append(c)
 	sorted_cats.sort_custom(_sort_shop_cats)
 
+	# Count owned Star Cats across both shop pool AND summoned / non-shop Stars (e.g., Mew Cat)
+	var counted_stars: Dictionary = {}
 	_last_stars_owned = 0
 	for c in sorted_cats:
-		if c.star:
+		if c.star and not counted_stars.has(c.name):
+			counted_stars[c.name] = true
 			_last_stars_owned += int(owned_counts.get(c.name, 0))
+	for star_name in KNOWN_STAR_CAT_NAMES:
+		if not counted_stars.has(star_name):
+			counted_stars[star_name] = true
+			_last_stars_owned += int(owned_counts.get(star_name, 0))
 
 	if sorted_cats.is_empty():
 		$ShopCard/EmptyLabel.text = "No shop cats available in this scenario."
 		$ShopCard/EmptyLabel.visible = true
-		update_budget_summary(banked_pop, earned_pop, banked_cash, earned_cash, busted)
+		update_budget_summary(banked_pop, earned_pop, banked_cash, earned_cash, busted, can_salvage)
 		return
 	$ShopCard/EmptyLabel.visible = false
 
@@ -799,7 +898,7 @@ func open_shop_preview(
 		grid.add_child(card)
 		shop_cards.append(card)
 
-	update_budget_summary(banked_pop, earned_pop, banked_cash, earned_cash, busted)
+	update_budget_summary(banked_pop, earned_pop, banked_cash, earned_cash, busted, can_salvage)
 
 func _clear_entries() -> void:
 	for card in shop_cards:
@@ -818,9 +917,35 @@ func _clear_entries() -> void:
 func clean_up() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	self.hide()
+	UIStyle.set_modal_active(self, false)
 	_clear_entries()
 
+func _exit_tree() -> void:
+	UIStyle.set_modal_active(self, false)
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if is_instance_valid(_search_edit) and _search_edit.has_focus():
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			if not _search_edit.text.is_empty():
+				_search_edit.text = ""
+				_search_query = ""
+				_apply_catalog_filters()
+			_search_edit.release_focus()
+			_suppress_cancel_frame = Engine.get_process_frames()
+			get_viewport().set_input_as_handled()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	# Prevent right-click (part of legacy 'cancel' action) from dismissing ViewShop or breaking Search Paste
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		get_viewport().set_input_as_handled()
+
 func _on_exit_pressed() -> void:
+	if _suppress_cancel_frame == Engine.get_process_frames():
+		return
 	clean_up()
 	emit_signal("closed")
 

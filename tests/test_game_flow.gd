@@ -2214,18 +2214,22 @@ func test_victory_share_button_and_summary_serialization() -> void:
 	assert_eq(int(days_arr[0]["tower_upgrades"]), 2)
 	assert_eq(str(days_arr[1]["bust_reason"]), "bamboozled")
 
-	# 2. Verify ShareButton layout alongside NewGameButton directly below StatsCard (no overlap)
+	# 2. Verify ShareButton, NewGameButton, ReplayButton live in FooterButtons below StatsCard (no overlap, clears VersionPill)
 	var wg = main.get_node("WinGame")
-	var share_btn: Button = wg.get_node("ShareButton")
-	var play_btn: Button = wg.get_node("NewGameButton")
+	var footer: HBoxContainer = wg.get_node("FooterButtons")
+	var share_btn: Button = wg.get_node("FooterButtons/ShareButton")
+	var play_btn: Button = wg.get_node("FooterButtons/NewGameButton")
+	var replay_btn: Button = wg.get_node("FooterButtons/ReplayButton")
 	var stats_card: Control = wg.get_node("StatsCard")
-	assert_not_null(share_btn, "WinGame should mount ShareButton")
+	assert_not_null(share_btn, "WinGame should mount ShareButton inside FooterButtons")
 	assert_true(share_btn.visible)
 	assert_eq(share_btn.text, "Share Run")
-	assert_true(share_btn.offset_right < play_btn.offset_left, "ShareButton and NewGameButton should sit side-by-side without overlapping")
-	assert_true(share_btn.offset_top >= stats_card.offset_bottom, "ShareButton should sit cleanly beneath StatsCard")
-	assert_eq(share_btn.offset_left, stats_card.offset_left, "ShareButton left edge aligns with StatsCard")
-	assert_eq(play_btn.offset_right, stats_card.offset_right, "NewGameButton right edge aligns with StatsCard")
+	assert_true(share_btn.get_global_rect().end.x < play_btn.get_global_rect().position.x, "ShareButton and NewGameButton should sit side-by-side without overlapping")
+	assert_true(play_btn.get_global_rect().end.x < replay_btn.get_global_rect().position.x, "NewGameButton and ReplayButton should sit side-by-side without overlapping")
+	assert_true(footer.position.y >= stats_card.offset_bottom, "FooterButtons should sit cleanly beneath StatsCard")
+	assert_eq(footer.position.x, stats_card.offset_left, "FooterButtons left edge aligns with StatsCard")
+	assert_eq(footer.position.x + footer.size.x, stats_card.offset_right, "FooterButtons right edge aligns with StatsCard")
+	assert_true(footer.position.y + footer.size.y <= 1040.0, "WinGame FooterButtons stays clear of bottom-right VersionPill")
 
 	# 3. Fast-path share click copies URL immediately & updates feedback text
 	bc.ready_share_url = "https://catgame.al/runs/k9m2p7qr"
@@ -2233,7 +2237,7 @@ func test_victory_share_button_and_summary_serialization() -> void:
 	await wait_frames(1)
 	assert_eq(bc.shared_urls.size(), 1, "Clicking ShareButton invokes share_or_copy_run_url")
 	assert_eq(bc.shared_urls[0]["url"], "https://catgame.al/runs/k9m2p7qr")
-	assert_eq(share_btn.text, "Link Copied!")
+	assert_eq(share_btn.text, "Copied!")
 	assert_contains(share_btn.tooltip_text, "https://catgame.al/runs/k9m2p7qr")
 
 	# 4. Async fallback path when share URL isn't immediately ready yet

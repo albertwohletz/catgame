@@ -54,7 +54,9 @@ const SCRIM_COLOR := Color(0.094118, 0.054902, 0.031373, 0.58)
 const INK_DARK := Color("#2C1A10")           # 15.76:1 on CREAM_BG (AAA)
 const INK_HEX_DARK := "#2C1A10"
 const INK_MUTED := Color("#654B3A")          # 7.59:1 on CREAM_BG, 6.57:1 on CREAM_BG_ALT (AA+)
+const INK_HEX_MUTED := "#654B3A"
 const INK_ON_DARK := Color("#FFF8EC")        # 15.35:1 on SURFACE_COCOA (AAA)
+const INK_PILL_LIGHT := Color("#FFFDF9")     # High-contrast warm ivory for dark translucent pills
 
 # Unified Tactile Button Palette (all fills/inks verified WCAG AA/AAA without outline dependency)
 const BTN_GREEN := Color("#198245")          # White text 4.86:1 (AA)
@@ -122,6 +124,8 @@ static var _mobile_web_auto_cached: int = -1
 static var _font_cache: Font = null
 static var _body_font_cache: Font = null
 static var _panel_style_cache: Dictionary = {}
+static var _button_style_cache: Dictionary = {}
+static var _shop_button_style_cache: Dictionary = {}
 static var _focus_style_cache: Dictionary = {}
 static var _resource_pill_cache: Dictionary = {}
 static var _gold_star_icon_cache: Dictionary = {}
@@ -136,13 +140,14 @@ static func set_modal_active(owner: Object, active: bool) -> void:
 	var id := owner.get_instance_id()
 	if active:
 		_active_modal_ids[id] = true
+		_prune_stale_modals(id)
 	else:
 		_active_modal_ids.erase(id)
-	_prune_stale_modals()
+		_prune_stale_modals(-1)
 	_notify_modal_state_listeners()
 
 static func is_any_modal_active() -> bool:
-	_prune_stale_modals()
+	_prune_stale_modals(-1)
 	return not _active_modal_ids.is_empty()
 
 static func set_tooltip_rect(owner: Object, rect: Rect2) -> void:
@@ -151,13 +156,14 @@ static func set_tooltip_rect(owner: Object, rect: Rect2) -> void:
 	var id := owner.get_instance_id()
 	if rect.size.x > 0.0 and rect.size.y > 0.0:
 		_active_tooltip_rects[id] = rect
+		_prune_stale_modals(-1, id)
 	else:
 		_active_tooltip_rects.erase(id)
-	_prune_stale_modals()
+		_prune_stale_modals(-1)
 	_notify_modal_state_listeners()
 
 static func does_any_tooltip_intersect(test_rect: Rect2) -> bool:
-	_prune_stale_modals()
+	_prune_stale_modals(-1)
 	for r in _active_tooltip_rects.values():
 		if r is Rect2 and r.intersects(test_rect):
 			return true
@@ -167,9 +173,11 @@ static func register_modal_state_listener(cb: Callable) -> void:
 	if cb.is_valid() and not _modal_state_listeners.has(cb):
 		_modal_state_listeners.append(cb)
 
-static func _prune_stale_modals() -> void:
+static func _prune_stale_modals(skip_modal_id: int = -1, skip_tip_id: int = -1) -> void:
 	var dead_ids: Array = []
 	for id in _active_modal_ids.keys():
+		if id == skip_modal_id:
+			continue
 		if not is_instance_id_valid(id):
 			dead_ids.append(id)
 		else:
@@ -180,6 +188,8 @@ static func _prune_stale_modals() -> void:
 		_active_modal_ids.erase(id)
 	var dead_tips: Array = []
 	for id in _active_tooltip_rects.keys():
+		if id == skip_tip_id:
+			continue
 		if not is_instance_id_valid(id):
 			dead_tips.append(id)
 		else:
@@ -230,6 +240,9 @@ static func is_mobile_web() -> bool:
 				return true
 	_mobile_web_auto_cached = 0
 	return false
+
+static func mobile_scale(desktop_val: float, mobile_val: float) -> float:
+	return mobile_val if is_mobile_web() else desktop_val
 
 static func get_font() -> Font:
 	if _font_cache == null:
@@ -307,6 +320,80 @@ static func apply_modal_card_style(panel: Control, radius: int = 22, pad_x: int 
 		return
 	panel.add_theme_stylebox_override("panel", make_modal_card_style(radius, pad_x, pad_y))
 
+static func make_tooltip_style(pad_x: int = 16, pad_top: int = 12, pad_bottom: int = 14) -> StyleBoxFlat:
+	var key := "tooltip_%d_%d_%d" % [pad_x, pad_top, pad_bottom]
+	if not _panel_style_cache.has(key):
+		var sb := make_panel_style(CREAM_BG, WOOD_BORDER, 16, 3, 12, pad_x, pad_top)
+		sb.border_width_bottom = 5
+		sb.content_margin_bottom = pad_bottom
+		sb.shadow_color = Color(0.12549, 0.0705882, 0.0392157, 0.34)
+		sb.shadow_offset = Vector2(0, 5)
+		_panel_style_cache[key] = sb
+	return _panel_style_cache[key]
+
+# Atomically enforces reverse-scene-tree order [..., scrim, modal, ...extras] at the top of host
+# so modal controls ALWAYS win GUI hit-testing over their own scrim and sibling HUD controls.
+static func raise_modal(host: Node, modal: Control, scrim: Control = null, extras: Array = []) -> void:
+	if modal == null:
+		return
+	var target_host: Node = host if host != null else modal.get_parent()
+	if target_host == null:
+		return
+	var ordered: Array[Node] = []
+	if scrim != null and is_instance_valid(scrim) and scrim.get_parent() == target_host:
+		ordered.append(scrim)
+	if is_instance_valid(modal) and modal.get_parent() == target_host:
+		ordered.append(modal)
+	for extra in extras:
+		if extra is Node and is_instance_valid(extra) and extra.get_parent() == target_host and not ordered.has(extra):
+			ordered.append(extra)
+	for item in ordered:
+		target_host.move_child(item, target_host.get_child_count() - 1)
+	if modal.visible:
+		set_modal_active(modal, true)
+
+static func _collect_focusable_controls(node: Node, out: Array[Control]) -> void:
+	if node == null:
+		return
+	if node is CanvasItem and not node.visible:
+		return
+	if node is Control:
+		var ctrl := node as Control
+		var is_disabled_btn := (ctrl is BaseButton and (ctrl as BaseButton).disabled)
+		if ctrl.focus_mode == Control.FOCUS_ALL and not is_disabled_btn:
+			out.append(ctrl)
+	for ch in node.get_children():
+		_collect_focusable_controls(ch, out)
+
+# Loops keyboard Tab / Shift+Tab focus strictly among visible, enabled focusable descendants of modal.
+static func trap_modal_focus(modal: Control, initial_focus: Control = null) -> void:
+	if modal == null or not is_instance_valid(modal):
+		return
+	var focusables: Array[Control] = []
+	_collect_focusable_controls(modal, focusables)
+	var count := focusables.size()
+	if count == 0:
+		return
+	for i in range(count):
+		var cur := focusables[i]
+		var nxt := focusables[(i + 1) % count]
+		var prv := focusables[(i - 1 + count) % count]
+		cur.focus_next = cur.get_path_to(nxt)
+		cur.focus_previous = cur.get_path_to(prv)
+	if modal.is_inside_tree() and modal.is_visible_in_tree():
+		var vp := modal.get_viewport()
+		var current_owner: Control = vp.gui_get_focus_owner() if vp != null else null
+		var inside_modal := current_owner != null and (current_owner == modal or modal.is_ancestor_of(current_owner))
+		if initial_focus != null and is_instance_valid(initial_focus) and focusables.has(initial_focus):
+			initial_focus.grab_focus()
+		elif not inside_modal and not is_mobile_web():
+			var preferred: Control = focusables[0]
+			for c in focusables:
+				if not (c is LineEdit) and not (c is TextEdit):
+					preferred = c
+					break
+			preferred.grab_focus()
+
 static func make_modal_scrim(on_pressed: Callable = Callable(), scrim_size: Vector2 = Vector2(1920, 1080)) -> Button:
 	var dim := Button.new()
 	dim.name = "ModalScrim"
@@ -330,12 +417,13 @@ static func make_modal_scrim(on_pressed: Callable = Callable(), scrim_size: Vect
 static func make_close_button(on_pressed: Callable = Callable(), sz: int = 44, tooltip: String = "Close (Esc)") -> Button:
 	var btn := Button.new()
 	btn.name = "CloseButton"
-	btn.text = "×"
-	btn.size = Vector2(sz, sz)
 	btn.custom_minimum_size = Vector2(sz, sz)
 	btn.tooltip_text = tooltip
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	style_button(btn, "cream", maxi(22, int(sz * 0.58)), int(sz * 0.5))
+	style_button(btn, "close_circle", maxi(18, int(sz * 0.48)), int(sz * 0.5))
+	btn.text = "×"
+	btn.size = Vector2(sz, sz)
+	btn.ready.connect(func(): btn.size = Vector2(sz, sz))
 	if on_pressed.is_valid():
 		btn.pressed.connect(on_pressed)
 	return btn
@@ -414,6 +502,7 @@ static func style_button(btn: Button, variant: String = "green", font_size: int 
 	var font_col := Color.WHITE
 	var shadow_col := Color(0.06, 0.28, 0.14, 0.28)
 	var is_icon := (variant == "icon_cream")
+	var is_close := (variant == "close_circle")
 
 	match variant:
 		"amber":
@@ -437,7 +526,7 @@ static func style_button(btn: Button, variant: String = "green", font_size: int 
 			border = BTN_CORAL_BORDER
 			font_col = Color.WHITE
 			shadow_col = Color(0.38, 0.07, 0.07, 0.30)
-		"cream", "icon_cream":
+		"cream", "icon_cream", "close_circle":
 			bg = BTN_CREAM
 			hover = BTN_CREAM_HOVER
 			pressed = BTN_CREAM_PRESSED
@@ -445,23 +534,36 @@ static func style_button(btn: Button, variant: String = "green", font_size: int 
 			font_col = WOOD_DARK
 			shadow_col = Color(0.17, 0.10, 0.06, 0.22)
 
-	var px := 8 if is_icon else 14
-	var pt := 6 if is_icon else 7
-	var pb := 8 if is_icon else 9
-	var normal_sb := make_tactile_button_style(bg, border, radius, 2, 4, 4, shadow_col, px, pt, pb)
-	var hover_sb := make_tactile_button_style(hover, border, radius, 2, 5, 6, shadow_col, px, maxi(pt - 1, 2), pb + 1)
-	var pressed_sb := make_tactile_button_style(pressed, border, radius, 2, 1, 1, shadow_col, px, pt + 2, maxi(pb - 2, 2))
-	var disabled_sb := make_tactile_button_style(BTN_DISABLED_BG, BTN_DISABLED_BORDER, radius, 2, 2, 0, Color(0, 0, 0, 0), px, pt + 1, pb - 1)
+	var cache_key := "%s_%d" % [variant, radius]
+	var styles: Dictionary
+	if _button_style_cache.has(cache_key):
+		styles = _button_style_cache[cache_key]
+	else:
+		var px := 0 if is_close else (8 if is_icon else 14)
+		var pt := 0 if is_close else (6 if is_icon else 7)
+		var pb := 0 if is_close else (8 if is_icon else 9)
+		var bevel_n := 3 if is_close else 4
+		var bevel_h := 4 if is_close else 5
+		styles = {
+			"normal": make_tactile_button_style(bg, border, radius, 2, bevel_n, 4, shadow_col, px, pt, pb),
+			"hover": make_tactile_button_style(hover, border, radius, 2, bevel_h, 6, shadow_col, px, maxi(pt - 1, 0), pb + (0 if is_close else 1)),
+			"pressed": make_tactile_button_style(pressed, border, radius, 2, 1, 1, shadow_col, px, pt + (1 if is_close else 2), maxi(pb - 2, 0)),
+			"hover_pressed": make_tactile_button_style(hover, border, radius, 2, 2, 3, shadow_col, px, pt + (0 if is_close else 1), maxi(pb - 1, 0)),
+			"disabled": make_tactile_button_style(BTN_DISABLED_BG, BTN_DISABLED_BORDER, radius, 2, 2, 0, Color(0, 0, 0, 0), px, pt, pb),
+		}
+		_button_style_cache[cache_key] = styles
 
-	btn.add_theme_stylebox_override("normal", normal_sb)
-	btn.add_theme_stylebox_override("hover", hover_sb)
-	btn.add_theme_stylebox_override("pressed", pressed_sb)
-	btn.add_theme_stylebox_override("disabled", disabled_sb)
+	btn.add_theme_stylebox_override("normal", styles["normal"])
+	btn.add_theme_stylebox_override("hover", styles["hover"])
+	btn.add_theme_stylebox_override("pressed", styles["pressed"])
+	btn.add_theme_stylebox_override("hover_pressed", styles["hover_pressed"])
+	btn.add_theme_stylebox_override("disabled", styles["disabled"])
 	btn.add_theme_stylebox_override("focus", make_focus_ring_style(radius, false))
 
 	btn.add_theme_color_override("font_color", font_col)
 	btn.add_theme_color_override("font_hover_color", font_col)
 	btn.add_theme_color_override("font_pressed_color", font_col)
+	btn.add_theme_color_override("font_hover_pressed_color", font_col)
 	btn.add_theme_color_override("font_focus_color", font_col)
 	btn.add_theme_color_override("font_disabled_color", BTN_DISABLED_INK)
 	btn.add_theme_constant_override("outline_size", 0)
@@ -474,47 +576,65 @@ static func style_button(btn: Button, variant: String = "green", font_size: int 
 static func style_shop_action_button(btn: Button, variant: String = "cat", radius: int = 11, font_size: int = 18) -> void:
 	if btn == null:
 		return
-	var normal_sb: StyleBoxFlat
-	var hover_sb: StyleBoxFlat
-	var pressed_sb: StyleBoxFlat
-	var disabled_sb: StyleBoxFlat
 	var font_col := BTN_AMBER_INK
 	var disabled_font_col := BTN_DISABLED_DARK_INK
-
 	match variant:
-		"star":
-			normal_sb = make_tactile_button_style(BTN_STAR, BTN_STAR_BORDER, radius, 2, 5, 6, Color(0.96, 0.77, 0.26, 0.42), 10, 4, 6)
-			hover_sb = make_tactile_button_style(BTN_STAR_HOVER, BTN_STAR_BORDER, radius, 2, 6, 9, Color(0.96, 0.77, 0.26, 0.56), 10, 3, 7)
-			pressed_sb = make_tactile_button_style(BTN_STAR_PRESSED, BTN_STAR_BORDER, radius, 2, 1, 1, Color(0.4, 0.22, 0.0, 0.28), 10, 6, 4)
-			disabled_sb = make_tactile_button_style(BTN_DISABLED_DARK_BG, Color("#6E5528"), radius, 2, 2, 0, Color(0, 0, 0, 0), 10, 5, 5)
 		"cash":
-			normal_sb = make_tactile_button_style(BTN_GREEN, BTN_GREEN_BORDER, radius, 2, 5, 5, Color(0.10, 0.51, 0.27, 0.34), 10, 4, 6)
-			hover_sb = make_tactile_button_style(BTN_GREEN_HOVER, BTN_GREEN_BORDER, radius, 2, 6, 8, Color(0.12, 0.58, 0.31, 0.46), 10, 3, 7)
-			pressed_sb = make_tactile_button_style(BTN_GREEN_PRESSED, BTN_GREEN_BORDER, radius, 2, 1, 1, Color(0.06, 0.28, 0.14, 0.28), 10, 6, 4)
-			disabled_sb = make_tactile_button_style(Color("#15241B"), Color("#385845"), radius, 2, 2, 0, Color(0, 0, 0, 0), 10, 5, 5)
 			font_col = Color.WHITE
 			disabled_font_col = Color("#8EB59E")
 		"sold_out":
-			normal_sb = make_tactile_button_style(BTN_SOLDOUT_BG, BTN_SOLDOUT_BORDER, radius, 2, 2, 0, Color(0, 0, 0, 0), 10, 5, 5)
-			hover_sb = normal_sb
-			pressed_sb = normal_sb
-			disabled_sb = normal_sb
 			font_col = BTN_SOLDOUT_INK
 			disabled_font_col = BTN_SOLDOUT_INK
-		_:
-			normal_sb = make_tactile_button_style(BTN_AMBER, BTN_AMBER_BORDER, radius, 2, 5, 4, Color(0.96, 0.77, 0.26, 0.26), 10, 4, 6)
-			hover_sb = make_tactile_button_style(BTN_AMBER_HOVER, BTN_AMBER_BORDER, radius, 2, 6, 7, Color(0.96, 0.77, 0.26, 0.42), 10, 3, 7)
-			pressed_sb = make_tactile_button_style(BTN_AMBER_PRESSED, BTN_AMBER_BORDER, radius, 2, 1, 1, Color(0.35, 0.18, 0.02, 0.28), 10, 6, 4)
-			disabled_sb = make_tactile_button_style(BTN_DISABLED_DARK_BG, BTN_DISABLED_DARK_BORDER, radius, 2, 2, 0, Color(0, 0, 0, 0), 10, 5, 5)
 
-	btn.add_theme_stylebox_override("normal", normal_sb)
-	btn.add_theme_stylebox_override("hover", hover_sb)
-	btn.add_theme_stylebox_override("pressed", pressed_sb)
-	btn.add_theme_stylebox_override("disabled", disabled_sb)
+	var cache_key := "%s_%d" % [variant, radius]
+	var styles: Dictionary
+	if _shop_button_style_cache.has(cache_key):
+		styles = _shop_button_style_cache[cache_key]
+	else:
+		var normal_sb: StyleBoxFlat
+		var hover_sb: StyleBoxFlat
+		var pressed_sb: StyleBoxFlat
+		var disabled_sb: StyleBoxFlat
+		match variant:
+			"star":
+				normal_sb = make_tactile_button_style(BTN_STAR, BTN_STAR_BORDER, radius, 2, 5, 6, Color(0.96, 0.77, 0.26, 0.42), 10, 4, 6)
+				hover_sb = make_tactile_button_style(BTN_STAR_HOVER, BTN_STAR_BORDER, radius, 2, 6, 9, Color(0.96, 0.77, 0.26, 0.56), 10, 3, 7)
+				pressed_sb = make_tactile_button_style(BTN_STAR_PRESSED, BTN_STAR_BORDER, radius, 2, 1, 1, Color(0.4, 0.22, 0.0, 0.28), 10, 6, 4)
+				disabled_sb = make_tactile_button_style(BTN_DISABLED_DARK_BG, Color("#6E5528"), radius, 2, 2, 0, Color(0, 0, 0, 0), 10, 5, 5)
+			"cash":
+				normal_sb = make_tactile_button_style(BTN_GREEN, BTN_GREEN_BORDER, radius, 2, 5, 5, Color(0.10, 0.51, 0.27, 0.34), 10, 4, 6)
+				hover_sb = make_tactile_button_style(BTN_GREEN_HOVER, BTN_GREEN_BORDER, radius, 2, 6, 8, Color(0.12, 0.58, 0.31, 0.46), 10, 3, 7)
+				pressed_sb = make_tactile_button_style(BTN_GREEN_PRESSED, BTN_GREEN_BORDER, radius, 2, 1, 1, Color(0.06, 0.28, 0.14, 0.28), 10, 6, 4)
+				disabled_sb = make_tactile_button_style(Color("#15241B"), Color("#385845"), radius, 2, 2, 0, Color(0, 0, 0, 0), 10, 5, 5)
+			"sold_out":
+				normal_sb = make_tactile_button_style(BTN_SOLDOUT_BG, BTN_SOLDOUT_BORDER, radius, 2, 2, 0, Color(0, 0, 0, 0), 10, 5, 5)
+				hover_sb = normal_sb
+				pressed_sb = normal_sb
+				disabled_sb = normal_sb
+			_:
+				normal_sb = make_tactile_button_style(BTN_AMBER, BTN_AMBER_BORDER, radius, 2, 5, 4, Color(0.96, 0.77, 0.26, 0.26), 10, 4, 6)
+				hover_sb = make_tactile_button_style(BTN_AMBER_HOVER, BTN_AMBER_BORDER, radius, 2, 6, 7, Color(0.96, 0.77, 0.26, 0.42), 10, 3, 7)
+				pressed_sb = make_tactile_button_style(BTN_AMBER_PRESSED, BTN_AMBER_BORDER, radius, 2, 1, 1, Color(0.35, 0.18, 0.02, 0.28), 10, 6, 4)
+				disabled_sb = make_tactile_button_style(BTN_DISABLED_DARK_BG, BTN_DISABLED_DARK_BORDER, radius, 2, 2, 0, Color(0, 0, 0, 0), 10, 5, 5)
+		styles = {
+			"normal": normal_sb,
+			"hover": hover_sb,
+			"pressed": pressed_sb,
+			"hover_pressed": hover_sb,
+			"disabled": disabled_sb,
+		}
+		_shop_button_style_cache[cache_key] = styles
+
+	btn.add_theme_stylebox_override("normal", styles["normal"])
+	btn.add_theme_stylebox_override("hover", styles["hover"])
+	btn.add_theme_stylebox_override("pressed", styles["pressed"])
+	btn.add_theme_stylebox_override("hover_pressed", styles["hover_pressed"])
+	btn.add_theme_stylebox_override("disabled", styles["disabled"])
 	btn.add_theme_stylebox_override("focus", make_focus_ring_style(radius, true))
 	btn.add_theme_color_override("font_color", font_col)
 	btn.add_theme_color_override("font_hover_color", font_col)
 	btn.add_theme_color_override("font_pressed_color", font_col)
+	btn.add_theme_color_override("font_hover_pressed_color", font_col)
 	btn.add_theme_color_override("font_focus_color", font_col)
 	btn.add_theme_color_override("font_disabled_color", disabled_font_col)
 	btn.add_theme_constant_override("outline_size", 0)

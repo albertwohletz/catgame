@@ -39,6 +39,8 @@ func show_trouble_exclamation():
 func set_trouble(trouble):
 	var exclaim = $Pivot.get_node_or_null("Exclamation")
 	if trouble <= 1:
+		if has_node("AnimationPlayer"):
+			$AnimationPlayer.stop()
 		$Pivot.get_node("NoTroubleCat").show()
 		$Pivot.get_node("TroubleCat").hide()
 		if exclaim != null:
@@ -49,6 +51,8 @@ func set_trouble(trouble):
 		if exclaim != null:
 			exclaim.show()
 	else:
+		if has_node("AnimationPlayer"):
+			$AnimationPlayer.stop()
 		if exclaim != null:
 			exclaim.hide()
 	
@@ -70,12 +74,17 @@ func start_overflow_warning(cat_in_house: Node = null) -> void:
 	if has_node("AnimationPlayer"):
 		$AnimationPlayer.stop()
 	var angry_cat = $Pivot.get_node_or_null("AngryCat")
+	$Pivot.get_node("NoTroubleCat").hide()
 	if angry_cat:
 		angry_cat.visible = true
 		if angry_cat.has_method("play"):
 			angry_cat.play()
-	$Pivot.get_node("NoTroubleCat").hide()
-	$Pivot.get_node("TroubleCat").hide()
+		$Pivot.get_node("TroubleCat").hide()
+	else:
+		# Keep the wincing topper cat visible beside the bouncing overflow cat instead of leaving an empty gap
+		var t_cat: Node2D = $Pivot.get_node("TroubleCat")
+		t_cat.position.x = -34.0
+		t_cat.show()
 	var exclaim = $Pivot.get_node_or_null("Exclamation")
 	if exclaim != null:
 		exclaim.hide()
@@ -89,12 +98,23 @@ func start_overflow_warning(cat_in_house: Node = null) -> void:
 
 	if cat_in_house != null:
 		_overflow_cat_node = cat_in_house
-		$Pivot.get_node("Top").add_child(cat_in_house)
-		cat_in_house.position = Vector2(-90.0, -300.0)
-		var bounce_height := 50.0
+		if "hide_overlay_badges" in cat_in_house:
+			cat_in_house.hide_overlay_badges = true
+		if cat_in_house is Control:
+			cat_in_house.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cat_in_house.z_index = 25
+		cat_in_house.scale = Vector2(0.76, 0.76)
+		var top_node: Node2D = $Pivot.get_node("Top")
+		top_node.add_child(cat_in_house)
+		var bounce_height := 18.0
+		var base_y := -136.0
+		if top_node.is_inside_tree():
+			var min_local_y := 18.0 + bounce_height - top_node.global_position.y
+			base_y = maxf(base_y, min_local_y)
+		cat_in_house.position = Vector2(-22.0, base_y)
 		_overflow_bounce_tween = create_tween().set_loops()
-		_overflow_bounce_tween.tween_property(cat_in_house, "position:y", -300.0 - bounce_height, 0.2).set_ease(Tween.EASE_IN_OUT)
-		_overflow_bounce_tween.tween_property(cat_in_house, "position:y", -300.0, 0.2).set_ease(Tween.EASE_IN_OUT)
+		_overflow_bounce_tween.tween_property(cat_in_house, "position:y", base_y - bounce_height, 0.2).set_ease(Tween.EASE_IN_OUT)
+		_overflow_bounce_tween.tween_property(cat_in_house, "position:y", base_y, 0.2).set_ease(Tween.EASE_IN_OUT)
 
 	if _overflow_wobble_tween != null and _overflow_wobble_tween.is_valid():
 		_overflow_wobble_tween.kill()

@@ -61,7 +61,7 @@ vertical_alignment = 1
 offset_left = 1396.0
 offset_top = 136.0
 offset_right = 1884.0
-offset_bottom = 946.0
+offset_bottom = 936.0
 
 [node name="Areyawinningson" type="Sprite2D" parent="MemeFrame"]
 visible = false
@@ -109,18 +109,18 @@ text = "Copy"
 
 [node name="RetryButton" type="Button" parent="."]
 offset_left = 1586.0
-offset_top = 964.0
+offset_top = 950.0
 offset_right = 1884.0
-offset_bottom = 1048.0
+offset_bottom = 1034.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 26
 text = "Retry Scenario"
 
 [node name="NewGameButton" type="Button" parent="."]
 offset_left = 1252.0
-offset_top = 964.0
+offset_top = 950.0
 offset_right = 1568.0
-offset_bottom = 1048.0
+offset_bottom = 1034.0
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 26
 text = "Back to Scenarios"

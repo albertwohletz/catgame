@@ -58,6 +58,7 @@ var _summary_panel: PanelContainer = null
 var _summary_grid: GridContainer = null
 var _mvp_section_lbl: Label = null
 var _mvp_box: VBoxContainer = null
+var _highlights_header_row: HBoxContainer = null
 var _highlights_section_lbl: Label = null
 var _highlights_scroll: ScrollContainer = null
 var _highlights_box: VBoxContainer = null
@@ -66,16 +67,19 @@ var _code_bar_panel: PanelContainer = null
 var _code_bar_val: Label = null
 var _code_bar_copy: Button = null
 
+var _footer_bar: HBoxContainer = null
 var _badge_tooltip: PanelContainer = null
 var _pinned_card: Control = null
 var _share_button: Button = null
 var _replay_button: Button = null
 var _name_popup_scrim: Button = null
+var _name_close_btn: Button = null
+var _name_char_count_lbl: Label = null
 var _name_validation_lbl: Label = null
 var _name_glare_bg: PanelContainer = null
 var _glare_busy: bool = false
+var _glare_seq: int = 0
 var _sharing_in_progress: bool = false
-var _last_shared_url: String = ""
 var _share_feedback_seq: int = 0
 
 signal new_game
@@ -90,6 +94,8 @@ func _ready() -> void:
 	_apply_theme()
 
 func _exit_tree() -> void:
+	if has_node("NamePopup"):
+		UIStyle.set_modal_active($NamePopup, false)
 	UIStyle.set_modal_active(self, false)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -117,15 +123,18 @@ func _setup_stats_view() -> void:
 	_stats_view.size = Vector2(1296, 840)
 	_stats_view.purchases_max_height = 205.0
 	_stats_view.visible = true
+	if _stats_view.has_signal("tooltip_opened"):
+		_stats_view.tooltip_opened.connect(_hide_card_tooltip)
 	add_child(_stats_view)
 	if has_node("CatsCard"):
 		move_child(_stats_view, $CatsCard.get_index() + 1)
 
-	# Winning Star Board Showcase reclaiming the bottom strip of CatsCard
+	# Winning Star Board Showcase reclaiming the bottom strip of CatsCard (clip_contents guards overflow)
 	_winning_board_strip = PanelContainer.new()
 	_winning_board_strip.name = "WinningBoardStrip"
 	_winning_board_strip.position = Vector2(36, 888)
 	_winning_board_strip.size = Vector2(1296, 154)
+	_winning_board_strip.clip_contents = true
 	_winning_board_strip.add_theme_stylebox_override("panel", UIStyle.make_well_style(16, 18, 12))
 	add_child(_winning_board_strip)
 	move_child(_winning_board_strip, _stats_view.get_index() + 1)
@@ -286,9 +295,9 @@ func _setup_victory_breakdown() -> void:
 	_right_vbox.add_child(_mvp_box)
 
 	# 5. Conditional Highlights Section (expands cleanly into remaining VBox height)
-	var hl_hdr_row := HBoxContainer.new()
-	hl_hdr_row.name = "HighlightsHeaderRow"
-	_right_vbox.add_child(hl_hdr_row)
+	_highlights_header_row = HBoxContainer.new()
+	_highlights_header_row.name = "HighlightsHeaderRow"
+	_right_vbox.add_child(_highlights_header_row)
 
 	_highlights_section_lbl = Label.new()
 	_highlights_section_lbl.name = "HighlightsSectionLabel"
@@ -298,7 +307,7 @@ func _setup_victory_breakdown() -> void:
 	_highlights_section_lbl.add_theme_font_size_override("font_size", 14)
 	if font:
 		_highlights_section_lbl.add_theme_font_override("font", font)
-	hl_hdr_row.add_child(_highlights_section_lbl)
+	_highlights_header_row.add_child(_highlights_section_lbl)
 
 	_highlights_fade_lbl = Label.new()
 	_highlights_fade_lbl.name = "ScrollHintLabel"
@@ -306,7 +315,7 @@ func _setup_victory_breakdown() -> void:
 	_highlights_fade_lbl.visible = false
 	_highlights_fade_lbl.add_theme_color_override("font_color", UIStyle.POP_TEXT_ON_CREAM)
 	_highlights_fade_lbl.add_theme_font_size_override("font_size", 13)
-	hl_hdr_row.add_child(_highlights_fade_lbl)
+	_highlights_header_row.add_child(_highlights_fade_lbl)
 
 	_highlights_scroll = ScrollContainer.new()
 	_highlights_scroll.name = "HighlightsScroll"
@@ -352,7 +361,7 @@ func _setup_victory_breakdown() -> void:
 
 	_code_bar_copy = Button.new()
 	_code_bar_copy.text = "Copy"
-	_code_bar_copy.custom_minimum_size = Vector2(118, 40)
+	_code_bar_copy.custom_minimum_size = Vector2(118, UIStyle.mobile_scale(40.0, 54.0))
 	_code_bar_copy.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_code_bar_copy.pressed.connect(_on_copy_button_pressed)
 	code_hbox.add_child(_code_bar_copy)
@@ -364,30 +373,48 @@ func _setup_victory_breakdown() -> void:
 	_badge_tooltip.custom_minimum_size = Vector2(320, 0)
 	add_child(_badge_tooltip)
 
-	# Unified 3-Button Action Bar flush beneath StatsCard (1364..1896)
+	# Unified 3-Button HBoxContainer Action Bar lifted clear of bottom-right VersionPill (y=944..1036)
+	# Consistent Cream | Amber | Green order matching GameOver: [Share Run] [Scenarios] [Play Again]
+	_footer_bar = HBoxContainer.new()
+	_footer_bar.name = "FooterButtons"
+	_footer_bar.position = Vector2(1364.0, 944.0)
+	_footer_bar.size = Vector2(532.0, 92.0)
+	_footer_bar.add_theme_constant_override("separation", 10)
+	add_child(_footer_bar)
+
 	_share_button = Button.new()
 	_share_button.name = "ShareButton"
 	_share_button.text = "Share Run"
-	_share_button.offset_left = 1364.0
-	_share_button.offset_top = 950.0
-	_share_button.offset_right = 1516.0
-	_share_button.offset_bottom = 1052.0
+	_share_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_share_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_share_button.size_flags_stretch_ratio = 0.96
+	_share_button.clip_text = true
 	_share_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_share_button.tooltip_text = "Generate and copy a shareable web summary link for this run"
 	_share_button.pressed.connect(_on_share_button_pressed)
-	add_child(_share_button)
+	_footer_bar.add_child(_share_button)
+
+	if has_node("NewGameButton"):
+		var ng_btn: Button = $NewGameButton
+		remove_child(ng_btn)
+		ng_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ng_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		ng_btn.size_flags_stretch_ratio = 0.94
+		ng_btn.clip_text = true
+		ng_btn.text = "Scenarios"
+		_footer_bar.add_child(ng_btn)
 
 	_replay_button = Button.new()
 	_replay_button.name = "ReplayButton"
 	_replay_button.text = "Play Again"
-	_replay_button.offset_left = 1528.0
-	_replay_button.offset_top = 950.0
-	_replay_button.offset_right = 1716.0
-	_replay_button.offset_bottom = 1052.0
+	_replay_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_replay_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_replay_button.size_flags_stretch_ratio = 1.15
+	_replay_button.clip_text = true
 	_replay_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_replay_button.tooltip_text = "Replay this exact scenario immediately (great for Gold Star streaks!)"
 	_replay_button.pressed.connect(_on_replay_button_pressed)
-	add_child(_replay_button)
+	_footer_bar.add_child(_replay_button)
 
 	if has_node("NamePopup"):
 		move_child($NamePopup, get_child_count() - 1)
@@ -400,14 +427,15 @@ func _setup_name_popup_chrome() -> void:
 	_name_popup_scrim.visible = false
 	add_child(_name_popup_scrim)
 	if has_node("NamePopup"):
-		move_child(_name_popup_scrim, $NamePopup.get_index())
+		UIStyle.raise_modal(self, $NamePopup, _name_popup_scrim)
 		$NamePopup.z_index = UIStyle.Z_MODAL
 		$NamePopup.clip_contents = true
 
-		var close_btn := UIStyle.make_close_button(_on_skip_button_pressed, 38, "Skip (Esc)")
-		close_btn.name = "CloseNamePopupButton"
-		close_btn.position = Vector2(506, 14)
-		$NamePopup.add_child(close_btn)
+		var close_sz: int = int(UIStyle.mobile_scale(38.0, 52.0))
+		_name_close_btn = UIStyle.make_close_button(_on_skip_button_pressed, close_sz, "Skip (Esc)")
+		_name_close_btn.name = "CloseNamePopupButton"
+		_name_close_btn.position = Vector2(560.0 - float(close_sz) - 14.0, 14.0)
+		$NamePopup.add_child(_name_close_btn)
 
 		var cb: CheckBox = $NamePopup/CheckBox
 		if cb:
@@ -422,6 +450,16 @@ func _setup_name_popup_chrome() -> void:
 			cb.add_theme_font_size_override("font_size", 16)
 			cb.text = "(Not recommended!)"
 
+		_name_char_count_lbl = Label.new()
+		_name_char_count_lbl.name = "CharCountLabel"
+		_name_char_count_lbl.position = Vector2(230, 195)
+		_name_char_count_lbl.size = Vector2(294, 18)
+		_name_char_count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_name_char_count_lbl.text = "0 / 28"
+		_name_char_count_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+		_name_char_count_lbl.add_theme_font_size_override("font_size", 13)
+		$NamePopup.add_child(_name_char_count_lbl)
+
 		_name_validation_lbl = Label.new()
 		_name_validation_lbl.name = "ValidationLabel"
 		_name_validation_lbl.visible = false
@@ -434,10 +472,11 @@ func _setup_name_popup_chrome() -> void:
 		_name_validation_lbl.add_theme_font_size_override("font_size", 17)
 		$NamePopup.add_child(_name_validation_lbl)
 
-		# Contained overlay behind GlareCat so the gag stays cleanly inside NamePopup
+		# Contained overlay behind GlareCat placed at VERY TOP of NamePopup tree (blocks CloseNamePopupButton!)
 		_name_glare_bg = PanelContainer.new()
 		_name_glare_bg.name = "GlareOverlay"
 		_name_glare_bg.visible = false
+		_name_glare_bg.mouse_filter = Control.MOUSE_FILTER_STOP
 		_name_glare_bg.z_index = 8
 		_name_glare_bg.position = Vector2.ZERO
 		_name_glare_bg.size = $NamePopup.size
@@ -451,35 +490,67 @@ func _setup_name_popup_chrome() -> void:
 		g_lbl.add_theme_font_size_override("font_size", 24)
 		_name_glare_bg.add_child(g_lbl)
 		$NamePopup.add_child(_name_glare_bg)
-		$NamePopup.move_child(_name_glare_bg, $NamePopup/GlareCat.get_index())
+		# Keep GlareOverlay + GlareCat strictly AFTER CloseNamePopupButton/ValidationLabel in reverse-tree order!
+		$NamePopup.move_child(_name_glare_bg, $NamePopup.get_child_count() - 1)
+		$NamePopup.move_child($NamePopup/GlareCat, $NamePopup.get_child_count() - 1)
 
 		var h_edit: LineEdit = $NamePopup/HumanName/TextEdit
 		var c_edit: LineEdit = $NamePopup/CatName/TextEdit
 		if h_edit:
+			h_edit.max_length = 28
 			h_edit.text_submitted.connect(func(_t: String): _on_save_name_button_pressed())
-			h_edit.text_changed.connect(func(_t: String):
+			h_edit.text_changed.connect(func(t: String):
 				if is_instance_valid(_name_validation_lbl):
 					_name_validation_lbl.visible = false
+				if is_instance_valid(_name_char_count_lbl):
+					_name_char_count_lbl.text = "%d / 28" % t.length()
 			)
 		if c_edit:
+			c_edit.max_length = 28
 			c_edit.text_submitted.connect(func(_t: String): _on_save_name_button_pressed())
 
+func _cancel_name_glare() -> void:
+	_glare_seq += 1
+	_glare_busy = false
+	if is_instance_valid(_name_glare_bg):
+		_name_glare_bg.visible = false
+	if has_node("NamePopup/GlareCat"):
+		$NamePopup/GlareCat.hide()
+	if has_node("NamePopup/CheckBox"):
+		$NamePopup/CheckBox.button_pressed = false
+
 func _set_name_popup_visible(show_modal: bool) -> void:
+	_cancel_name_glare()
 	$NamePopup.visible = show_modal
 	if is_instance_valid(_name_popup_scrim):
 		_name_popup_scrim.visible = show_modal
-	UIStyle.set_modal_active(self, show_modal)
 	if show_modal:
 		_hide_card_tooltip()
 		if is_instance_valid(_stats_view):
 			_stats_view.dismiss_tooltip()
 		if is_instance_valid(_name_validation_lbl):
 			_name_validation_lbl.visible = false
+		var h_edit: LineEdit = $NamePopup/HumanName/TextEdit
+		var c_edit: LineEdit = $NamePopup/CatName/TextEdit
+		if h_edit:
+			h_edit.text = ""
+		if c_edit:
+			c_edit.text = ""
+		if is_instance_valid(_name_char_count_lbl):
+			_name_char_count_lbl.text = "0 / 28"
+		UIStyle.raise_modal(self, $NamePopup, _name_popup_scrim)
 		$NamePopup/PartyCat.play()
 		$NamePopup/PartyCat2.play()
+		if is_inside_tree():
+			call_deferred("_trap_name_popup_focus")
+	else:
+		UIStyle.set_modal_active($NamePopup, false)
+		UIStyle.set_modal_active(self, false)
+
+func _trap_name_popup_focus() -> void:
+	if is_instance_valid(self) and has_node("NamePopup") and $NamePopup.visible:
 		var h_edit: LineEdit = $NamePopup/HumanName/TextEdit
-		if h_edit and h_edit.is_inside_tree():
-			h_edit.call_deferred("grab_focus")
+		UIStyle.trap_modal_focus($NamePopup, h_edit)
 
 func _apply_theme() -> void:
 	for card_name in ["CatsCard", "StatsCard"]:
@@ -492,15 +563,13 @@ func _apply_theme() -> void:
 	$CodeLabel.visible = false
 
 	if is_instance_valid(_share_button):
-		UIStyle.style_button(_share_button, "cream", 22, 18)
+		UIStyle.style_button(_share_button, "cream", 21, 16)
+	var ng_btn: Button = _footer_bar.get_node_or_null("NewGameButton") if is_instance_valid(_footer_bar) else get_node_or_null("NewGameButton")
+	if ng_btn != null:
+		ng_btn.text = "Scenarios"
+		UIStyle.style_button(ng_btn, "amber", 23, 16)
 	if is_instance_valid(_replay_button):
-		UIStyle.style_button(_replay_button, "green", 26, 18)
-	$NewGameButton.offset_left = 1728.0
-	$NewGameButton.offset_top = 950.0
-	$NewGameButton.offset_right = 1896.0
-	$NewGameButton.offset_bottom = 1052.0
-	$NewGameButton.text = "Scenarios"
-	UIStyle.style_button($NewGameButton, "amber", 24, 18)
+		UIStyle.style_button(_replay_button, "green", 24, 16)
 
 	if is_instance_valid(_code_bar_copy):
 		UIStyle.style_button(_code_bar_copy, "cream", 18, 12)
@@ -647,6 +716,8 @@ func _show_card_tooltip(card: Control, tip_text: String) -> void:
 		return
 	if not is_instance_valid(_badge_tooltip) or tip_text.is_empty():
 		return
+	if is_instance_valid(_stats_view):
+		_stats_view.dismiss_tooltip()
 	# Always open cleanly to the LEFT of StatsCard so tooltips NEVER cover hovered cards!
 	_badge_tooltip.show_tooltip_for_control(tip_text, card, true, "left")
 
@@ -866,10 +937,29 @@ func _populate_winning_board_strip() -> void:
 	_winning_board_hdr.text = "★ WINNING STAR BOARD (DAY %d)" % run_stats.days
 	_winning_board_sub.text = "%d Cats in Deck  ·  %d ★ Stars  ·  %d-Slot Tower" % [run_stats.cats.size(), star_cnt, run_stats.cat_tower_size]
 
-	var shown_count: int = 0
+	# Group duplicate Star Cats (e.g. "Princess Donut ×4") so 5-Star boards never overflow CatsCard
+	var order: Array[String] = []
+	var grouped: Dictionary = {}
 	for c in stars_list:
-		if shown_count >= 5:
+		if c == null:
+			continue
+		var cname: String = RunStats.get_canonical_cat_name(c)
+		if cname.is_empty():
+			cname = c.name
+		if not grouped.has(cname):
+			order.append(cname)
+			grouped[cname] = {"cat": c, "count": 1}
+		else:
+			grouped[cname]["count"] = int(grouped[cname]["count"]) + 1
+
+	var shown_count: int = 0
+	var max_unique: int = 4
+	for cname in order:
+		if shown_count >= max_unique:
 			break
+		var entry: Dictionary = grouped[cname]
+		var c: Cat = entry["cat"]
+		var qty: int = int(entry["count"])
 		var chip := PanelContainer.new()
 		chip.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#FFF3C4"), Color("#C98200"), 12, 2, 2, 10, 6))
 		var row := HBoxContainer.new()
@@ -886,13 +976,37 @@ func _populate_winning_board_strip() -> void:
 			row.add_child(tr)
 
 		var lbl := Label.new()
-		lbl.text = c.name
+		lbl.text = cname
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.add_theme_color_override("font_color", UIStyle.POP_PILL_INK)
 		lbl.add_theme_font_size_override("font_size", 16)
 		row.add_child(lbl)
+
+		if qty > 1:
+			var qty_pill := PanelContainer.new()
+			qty_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			qty_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.POP_TEXT_ON_CREAM, UIStyle.POP_TEXT_ON_CREAM, 10, 0, 0, 7, 2))
+			var qty_lbl := Label.new()
+			qty_lbl.text = "×%d" % qty
+			qty_lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+			qty_lbl.add_theme_font_size_override("font_size", 14)
+			qty_pill.add_child(qty_lbl)
+			row.add_child(qty_pill)
+
 		_winning_board_row.add_child(chip)
 		shown_count += 1
+
+	if order.size() > max_unique:
+		var extra_n: int = order.size() - max_unique
+		var more_chip := PanelContainer.new()
+		more_chip.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG_ALT, UIStyle.WOOD_BORDER, 12, 2, 0, 10, 6))
+		var more_lbl := Label.new()
+		more_lbl.text = "+%d more" % extra_n
+		more_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		more_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+		more_lbl.add_theme_font_size_override("font_size", 15)
+		more_chip.add_child(more_lbl)
+		_winning_board_row.add_child(more_chip)
 
 	if shown_count == 0:
 		var fallback := Label.new()
@@ -1053,15 +1167,24 @@ func _rebuild_victory_breakdown() -> void:
 	_clear_container(_highlights_box)
 
 	var days_left: int = GameConstants.MAX_DAYS - run_stats.days
-	var sc_short: String = GameConstants.SCENARIO_NAMES.get(run_stats.scenario, "Cat House")
+	var day_word: String = "Day" if days_left == 1 else "Days"
+	var sc_short: String = "Random Seed" if run_stats.is_random_scenario else GameConstants.SCENARIO_NAMES.get(run_stats.scenario, "Cat House")
 	if is_instance_valid(_hero_score_rtl):
-		_hero_score_rtl.text = "[b][color=%s]%d Days Left[/color][/b]  ·  Day %d / %d  ·  %s" % [
+		_hero_score_rtl.text = "[b][color=%s]%d %s Left[/color][/b]  ·  Day %d / %d  ·  %s" % [
 			UIStyle.POP_HEX_BRIGHT,
 			days_left,
+			day_word,
 			run_stats.days,
 			GameConstants.MAX_DAYS,
 			sc_short,
 		]
+	if is_instance_valid(_replay_button):
+		if run_stats.is_random_scenario:
+			_replay_button.text = "Replay Seed"
+			_replay_button.tooltip_text = "Replay this exact rolled seed (start a fresh Random run from Scenarios to extend Random Streak)"
+		else:
+			_replay_button.text = "Play Again"
+			_replay_button.tooltip_text = "Replay this exact scenario immediately (great for Gold Star streaks!)"
 
 	var has_banner: bool = _populate_mastery_banner()
 	_mastery_banner.visible = has_banner
@@ -1085,8 +1208,8 @@ func _rebuild_victory_breakdown() -> void:
 	_summary_grid.add_child(_make_summary_cell("Busts:", str(run_stats.days_failed), failed_color, "", has_banner))
 	_summary_grid.add_child(_make_summary_cell("Tower / Deck:", "%d / %d" % [run_stats.cat_tower_size, run_stats.cats.size()], UIStyle.WOOD_DARK, "", has_banner))
 	_summary_grid.add_child(_make_summary_cell("Cats Bought:", str(bought_total), UIStyle.WOOD_DARK, "", has_banner))
-	_summary_grid.add_child(_make_summary_cell("Total Pop:", str(run_stats.total_popularity), UIStyle.POP_TEXT_ON_CREAM, "", has_banner))
-	_summary_grid.add_child(_make_summary_cell("Best Pop:", str(run_stats.best_pop_day), UIStyle.POP_TEXT_ON_CREAM, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Total Pop:", "%d P" % run_stats.total_popularity, UIStyle.POP_TEXT_ON_CREAM, "", has_banner))
+	_summary_grid.add_child(_make_summary_cell("Best Pop:", "%d P" % run_stats.best_pop_day, UIStyle.POP_TEXT_ON_CREAM, "", has_banner))
 	_summary_grid.add_child(_make_summary_cell("Total Cash:", "$%d" % run_stats.total_cash, UIStyle.CASH_TEXT_ON_CREAM, "", has_banner))
 	_summary_grid.add_child(_make_summary_cell("Best Cash:", "$%d" % run_stats.best_cash_day, UIStyle.CASH_TEXT_ON_CREAM, "", has_banner))
 	_summary_grid.add_child(_make_summary_cell(str(streak_info["label"]), str(int(streak_info["current"])), UIStyle.POP_TEXT_ON_CREAM, "WinStreakCell", has_banner))
@@ -1107,7 +1230,7 @@ func _rebuild_victory_breakdown() -> void:
 			"POPULARITY MVP",
 			str(pop_mvp["name"]),
 			pop_sub,
-			"+%d Pop" % int(pop_mvp["value"]),
+			"+%d P" % int(pop_mvp["value"]),
 			pop_mvp.get("cat", null),
 			"pop",
 			pop_tip,
@@ -1142,6 +1265,8 @@ func _rebuild_victory_breakdown() -> void:
 
 	var highlights: Array[Dictionary] = run_stats.get_victory_highlights(0)
 	var has_highlights: bool = not highlights.is_empty()
+	if is_instance_valid(_highlights_header_row):
+		_highlights_header_row.visible = has_highlights
 	_highlights_section_lbl.visible = has_highlights
 	_highlights_section_lbl.text = ("RUN HIGHLIGHTS (%d)" % highlights.size()) if highlights.size() > 3 else "RUN HIGHLIGHTS"
 	_highlights_scroll.visible = has_highlights
@@ -1179,7 +1304,6 @@ func set_stats(stats: RunStats):
 	_hide_card_tooltip()
 	_rebuild_victory_breakdown()
 
-	_last_shared_url = ""
 	_sharing_in_progress = false
 	_share_feedback_seq += 1
 	if is_instance_valid(_share_button):
@@ -1187,7 +1311,8 @@ func set_stats(stats: RunStats):
 		_share_button.text = "Share Run"
 		_share_button.tooltip_text = "Generate and copy a shareable web summary link for this run"
 
-	$NamePopup/WinLabel2.text = "%d Days Left · Save your name for leaderboards" % days_left
+	var day_word: String = "Day" if days_left == 1 else "Days"
+	$NamePopup/WinLabel2.text = "%d %s Left · Save your name for leaderboards" % [days_left, day_word]
 	var username = SaveManager.get_username().strip_edges()
 	if not username.is_empty():
 		_set_name_popup_visible(false)
@@ -1222,14 +1347,16 @@ func _on_check_box_pressed() -> void:
 	if _glare_busy:
 		return
 	_glare_busy = true
+	_glare_seq += 1
+	var my_seq := _glare_seq
 	if is_instance_valid(_name_glare_bg):
 		_name_glare_bg.visible = true
 	$NamePopup/GlareCat.show()
 	$NamePopup/GlareCat.play()
 	await get_tree().create_timer(3.2).timeout
-	_glare_busy = false
-	if not is_inside_tree():
+	if not is_inside_tree() or _glare_seq != my_seq:
 		return
+	_glare_busy = false
 	$NamePopup/CheckBox.button_pressed = false
 	$NamePopup/GlareCat.hide()
 	if is_instance_valid(_name_glare_bg):
@@ -1257,12 +1384,11 @@ func _on_skip_button_pressed() -> void:
 	_set_name_popup_visible(false)
 
 func _dispatch_share_url(bc: Node, url: String) -> void:
-	_last_shared_url = url
 	var sc_name: String = GameConstants.SCENARIO_NAMES.get(run_stats.scenario, "CatGame")
 	if run_stats.scenario == GameConstants.CUSTOM_SCENARIO_ID and not run_stats.scenario_code.is_empty():
 		sc_name = "Custom Scenario (%s)" % run_stats.scenario_code
 	var title: String = "Beat %s in %d days! · CatGame" % [sc_name, run_stats.days]
-	var share_text: String = "Check out my CatGame victory on %s (%d days, %d Pop, $%d Cash)!" % [
+	var share_text: String = "Check out my CatGame victory on %s (%d days, %d P, $%d Cash)!" % [
 		sc_name,
 		run_stats.days,
 		run_stats.total_popularity,
@@ -1273,7 +1399,7 @@ func _dispatch_share_url(bc: Node, url: String) -> void:
 		mode = str(bc.share_or_copy_run_url(url, title, share_text))
 	else:
 		DisplayServer.clipboard_set(url)
-	var label: String = "Shared!" if mode == "shared" else "Link Copied!"
+	var label: String = "Shared!" if mode == "shared" else "Copied!"
 	_show_share_feedback(label, "Share link copied: " + url)
 
 func _on_share_button_pressed() -> void:
@@ -1281,7 +1407,7 @@ func _on_share_button_pressed() -> void:
 		return
 	var bc = get_node_or_null("/root/BackendClient")
 	if bc == null or not bc.has_method("ensure_run_share_url"):
-		_show_share_feedback("Unavailable", "Sharing is unavailable offline.")
+		_show_share_feedback("Offline", "Sharing is unavailable offline.")
 		return
 
 	if bc.has_method("get_ready_share_url"):
@@ -1305,7 +1431,7 @@ func _on_share_button_pressed() -> void:
 	if bool(res.get("ok", false)) and not url.is_empty():
 		_dispatch_share_url(bc, url)
 	else:
-		_show_share_feedback("Share Failed", str(res.get("error", "Could not generate share link.")))
+		_show_share_feedback("Failed", str(res.get("error", "Could not generate share link.")))
 
 func _show_share_feedback(btn_text: String, tip_text: String) -> void:
 	if not is_instance_valid(_share_button):

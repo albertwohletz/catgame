@@ -167,19 +167,22 @@ func _build_ui() -> void:
 	_greeting_lbl = Label.new()
 	_greeting_lbl.name = "GreetingLabel"
 	_greeting_lbl.position = Vector2(488, 22)
-	_greeting_lbl.size = Vector2(560, 40)
+	_greeting_lbl.size = Vector2(536, 40)
 	_greeting_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_greeting_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	_greeting_lbl.add_theme_font_size_override("font_size", 21)
 	_greeting_lbl.clip_text = true
+	_greeting_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	panel.add_child(_greeting_lbl)
 
 	var hint_lbl := Label.new()
-	hint_lbl.text = "Press Enter to save names · Esc to close"
+	hint_lbl.text = "Tap Save to update names · Tap outside or × to close" if UIStyle.is_mobile_web() else "Press Enter to save names · Esc to close"
 	hint_lbl.position = Vector2(1040, 22)
 	hint_lbl.size = Vector2(444, 40)
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint_lbl.clip_text = true
+	hint_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hint_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	hint_lbl.add_theme_font_size_override("font_size", 17)
 	panel.add_child(hint_lbl)
@@ -261,6 +264,8 @@ func _build_ui() -> void:
 	_save_status_lbl.position = Vector2(20, 102)
 	_save_status_lbl.size = Vector2(740, 32)
 	_save_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_save_status_lbl.clip_text = true
+	_save_status_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_save_status_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	_save_status_lbl.add_theme_font_size_override("font_size", 17)
 	names_card.add_child(_save_status_lbl)
@@ -333,21 +338,24 @@ func _build_ui() -> void:
 	_tab_sync_btn.text = "Account & Sync"
 	_tab_sync_btn.position = Vector2(538, 250)
 	_tab_sync_btn.size = Vector2(196, 46)
+	_tab_sync_btn.clip_text = true
 	_tab_sync_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(_tab_sync_btn, "cream", 19, 14)
+	UIStyle.style_button(_tab_sync_btn, "cream", 18, 14)
 	_tab_sync_btn.pressed.connect(func(): set_active_tab(ProfileTab.SYNC))
 	panel.add_child(_tab_sync_btn)
+	_tab_sync_btn.size = Vector2(196, 46)
 
 	_catalogue_header = Label.new()
 	_catalogue_header.name = "CatalogueHeader"
-	_catalogue_header.text = "Cat-alogue: Won with 0 / 0 Cats"
+	_catalogue_header.text = "Won with 0 / 0 Cats"
 	_catalogue_header.position = Vector2(746, 250)
-	_catalogue_header.size = Vector2(258, 46)
 	_catalogue_header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_catalogue_header.clip_text = true
+	_catalogue_header.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_catalogue_header.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	_catalogue_header.add_theme_font_size_override("font_size", 19)
 	panel.add_child(_catalogue_header)
+	_catalogue_header.size = Vector2(250, 46)
 
 	# Cat-alogue Search & 4 Filter Buttons (All / Won ✓ / Unwon / ★ Star)
 	_cat_search_edit = LineEdit.new()
@@ -372,6 +380,7 @@ func _build_ui() -> void:
 	panel.add_child(_filter_won_btn)
 	panel.add_child(_filter_unwon_btn)
 	panel.add_child(_filter_star_btn)
+	_lock_profile_filter_sizes()
 
 	# Badges 4 Filter Buttons (replaces 500px empty void!)
 	_bfilter_all_btn = _make_badge_filter_button("BadgeFilterAll", "All", Vector2(1106, 252), Vector2(84, 42), BadgeFilter.ALL)
@@ -382,6 +391,7 @@ func _build_ui() -> void:
 	panel.add_child(_bfilter_unlocked_btn)
 	panel.add_child(_bfilter_locked_btn)
 	panel.add_child(_bfilter_challenge_btn)
+	_lock_badge_filter_sizes()
 
 	# Spacious Collection Frame (+118px taller: 1608x640!)
 	var cat_frame = Panel.new()
@@ -668,6 +678,7 @@ func _add_stat_tile(parent: Control, caption: String, initial_val: String, sub_t
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sub.clip_text = true
+	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sub.add_theme_color_override("font_color", UIStyle.INK_MUTED)
 	sub.add_theme_font_size_override("font_size", 15)
 	tile.add_child(sub)
@@ -679,8 +690,9 @@ func _make_filter_button(btn_name: String, label_text: String, pos: Vector2, sz:
 	btn.text = label_text
 	btn.position = pos
 	btn.size = sz
+	btn.set_meta("target_size", sz)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(btn, "cream", 18, 12)
+	UIStyle.style_button(btn, "cream", 17, 12)
 	btn.pressed.connect(func(): set_filter_mode(mode))
 	return btn
 
@@ -690,37 +702,55 @@ func _make_badge_filter_button(btn_name: String, label_text: String, pos: Vector
 	btn.text = label_text
 	btn.position = pos
 	btn.size = sz
+	btn.set_meta("target_size", sz)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	UIStyle.style_button(btn, "cream", 18, 12)
+	UIStyle.style_button(btn, "cream", 17, 12)
 	btn.pressed.connect(func(): set_badge_filter(mode))
 	return btn
+
+func _lock_profile_filter_sizes() -> void:
+	for btn in [_filter_all_btn, _filter_won_btn, _filter_unwon_btn, _filter_star_btn]:
+		if is_instance_valid(btn) and btn.has_meta("target_size"):
+			var sz: Vector2 = btn.get_meta("target_size")
+			btn.size = sz
+
+func _lock_badge_filter_sizes() -> void:
+	for btn in [_bfilter_all_btn, _bfilter_unlocked_btn, _bfilter_locked_btn, _bfilter_challenge_btn]:
+		if is_instance_valid(btn) and btn.has_meta("target_size"):
+			var sz: Vector2 = btn.get_meta("target_size")
+			btn.size = sz
 
 func _realign_catalogue_cat_node(cat_node: Node) -> void:
 	# Hide built-in StarIcon (we render clean top-left StarTag clear of top-right WinBadge)
 	var star_ic := cat_node.get_node_or_null("StarIcon")
 	if star_ic is CanvasItem:
 		star_ic.visible = false
-	# Inset internal pills so they never touch the 3px slot border and clear top-left chip cleanly
+	# Inset internal pills cleanly and keep Pop/Cash clear below Ability/Noise orbs (Cat-Al-Gaib, Kirby Cat)
+	var has_top_orb := false
+	if "cat" in cat_node and cat_node.cat != null:
+		has_top_orb = cat_node.cat.has_active_ability() or cat_node.cat.trouble != 0
+	var orb_dy := 14.0
+	var stat_dy := 24.0 if has_top_orb else 14.0
 	for n_name in ["PopularityLabel", "CashLabel"]:
 		var nd := cat_node.get_node_or_null(n_name)
 		if nd is Control or nd is Node2D:
 			nd.position.x += 18.0
-			nd.position.y += 12.0
+			nd.position.y += stat_dy
 	for n_name in ["AbilityIcon", "NoiseIcon", "NoiseIcon2"]:
 		var nd := cat_node.get_node_or_null(n_name)
 		if nd is Control or nd is Node2D:
 			nd.position.x += 18.0
-			nd.position.y += 18.0
+			nd.position.y += orb_dy
 	if "_pop_pill" in cat_node and is_instance_valid(cat_node._pop_pill):
-		cat_node._pop_pill.position += Vector2(18.0, 12.0)
+		cat_node._pop_pill.position += Vector2(18.0, stat_dy)
 	if "_cash_pill" in cat_node and is_instance_valid(cat_node._cash_pill):
-		cat_node._cash_pill.position += Vector2(18.0, 12.0)
+		cat_node._cash_pill.position += Vector2(18.0, stat_dy)
 	if "_ability_badge" in cat_node and is_instance_valid(cat_node._ability_badge):
-		cat_node._ability_badge.position += Vector2(18.0, 18.0)
+		cat_node._ability_badge.position += Vector2(18.0, orb_dy)
 	if "_noise_badge" in cat_node and is_instance_valid(cat_node._noise_badge):
-		cat_node._noise_badge.position += Vector2(18.0, 18.0)
+		cat_node._noise_badge.position += Vector2(18.0, orb_dy)
 	if "_noise_count_label" in cat_node and is_instance_valid(cat_node._noise_count_label):
-		cat_node._noise_count_label.position += Vector2(18.0, 18.0)
+		cat_node._noise_count_label.position += Vector2(18.0, orb_dy)
 
 func _ensure_catalogue_grid_built() -> void:
 	if _grid_built:
@@ -730,6 +760,7 @@ func _ensure_catalogue_grid_built() -> void:
 	for cat in _catalogue_cats:
 		var slot = Panel.new()
 		slot.custom_minimum_size = Vector2(210, 206)
+		slot.clip_contents = true
 		slot.mouse_filter = Control.MOUSE_FILTER_PASS
 		_catalogue_grid.add_child(slot)
 
@@ -739,12 +770,18 @@ func _ensure_catalogue_grid_built() -> void:
 		cat_node.show_name = false
 		cat_node.mouse_filter = Control.MOUSE_FILTER_PASS
 		cat_node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		cat_node.position = Vector2(2, 22)
+		var is_tall_cat := cat.name == "Stretch Cat" or cat.name == "Hero Cat"
+		if is_tall_cat:
+			cat_node.scale = Vector2(0.88, 0.88)
+			cat_node.position = Vector2(14, 28)
+		else:
+			cat_node.position = Vector2(2, 22)
 		slot.add_child(cat_node)
 		_realign_catalogue_cat_node(cat_node)
 
-		# Top-left Cost / Star / Starter chip
+		# Top-left Cost / Star / Starter chip (z_index=20 above tall sprites!)
 		var tag_pill := PanelContainer.new()
+		tag_pill.z_index = 20
 		tag_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag_pill.position = Vector2(8, 6)
 		tag_pill.size = Vector2(74, 24)
@@ -796,6 +833,7 @@ func _ensure_catalogue_grid_built() -> void:
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		name_lbl.clip_text = true
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		name_lbl.add_theme_color_override("font_color", UIStyle.INK_DARK)
 		name_lbl.add_theme_font_size_override("font_size", 17)
@@ -821,7 +859,8 @@ func set_active_tab(tab: int) -> void:
 	UIStyle.style_button(_tab_catalogue_btn, "amber" if on_cat else "cream", 19, 14)
 	UIStyle.style_button(_tab_cat_stats_btn, "amber" if on_cat_stats else "cream", 19, 14)
 	UIStyle.style_button(_tab_badges_btn, "amber" if on_badges else "cream", 19, 14)
-	UIStyle.style_button(_tab_sync_btn, "amber" if on_sync else "cream", 19, 14)
+	UIStyle.style_button(_tab_sync_btn, "amber" if on_sync else "cream", 18, 14)
+	_tab_sync_btn.size = Vector2(196, 46)
 
 	_cat_search_edit.visible = on_cat
 	_filter_all_btn.visible = on_cat
@@ -866,10 +905,11 @@ func set_filter_mode(mode: int) -> void:
 		_refresh_catalogue_cards()
 
 func _update_cat_filter_styles() -> void:
-	UIStyle.style_button(_filter_all_btn, "amber" if _filter_mode == FilterMode.ALL else "cream", 18, 12)
-	UIStyle.style_button(_filter_won_btn, "amber" if _filter_mode == FilterMode.WON else "cream", 18, 12)
-	UIStyle.style_button(_filter_unwon_btn, "amber" if _filter_mode == FilterMode.UNWON else "cream", 18, 12)
-	UIStyle.style_button(_filter_star_btn, "amber" if _filter_mode == FilterMode.STAR else "cream", 18, 12)
+	UIStyle.style_button(_filter_all_btn, "amber" if _filter_mode == FilterMode.ALL else "cream", 17, 12)
+	UIStyle.style_button(_filter_won_btn, "amber" if _filter_mode == FilterMode.WON else "cream", 17, 12)
+	UIStyle.style_button(_filter_unwon_btn, "amber" if _filter_mode == FilterMode.UNWON else "cream", 17, 12)
+	UIStyle.style_button(_filter_star_btn, "amber" if _filter_mode == FilterMode.STAR else "cream", 17, 12)
+	_lock_profile_filter_sizes()
 
 func set_badge_filter(mode: int) -> void:
 	_badge_filter = mode
@@ -878,10 +918,11 @@ func set_badge_filter(mode: int) -> void:
 		_refresh_badges_tab()
 
 func _update_badge_filter_styles() -> void:
-	UIStyle.style_button(_bfilter_all_btn, "amber" if _badge_filter == BadgeFilter.ALL else "cream", 18, 12)
-	UIStyle.style_button(_bfilter_unlocked_btn, "amber" if _badge_filter == BadgeFilter.UNLOCKED else "cream", 18, 12)
-	UIStyle.style_button(_bfilter_locked_btn, "amber" if _badge_filter == BadgeFilter.LOCKED else "cream", 18, 12)
-	UIStyle.style_button(_bfilter_challenge_btn, "amber" if _badge_filter == BadgeFilter.CHALLENGE else "cream", 18, 12)
+	UIStyle.style_button(_bfilter_all_btn, "amber" if _badge_filter == BadgeFilter.ALL else "cream", 17, 12)
+	UIStyle.style_button(_bfilter_unlocked_btn, "amber" if _badge_filter == BadgeFilter.UNLOCKED else "cream", 17, 12)
+	UIStyle.style_button(_bfilter_locked_btn, "amber" if _badge_filter == BadgeFilter.LOCKED else "cream", 17, 12)
+	UIStyle.style_button(_bfilter_challenge_btn, "amber" if _badge_filter == BadgeFilter.CHALLENGE else "cream", 17, 12)
+	_lock_badge_filter_sizes()
 
 func _update_save_dirty_state() -> void:
 	if not is_instance_valid(_save_btn):
@@ -1104,16 +1145,22 @@ func _make_badge_collection_card(meta: Dictionary, earned_count: int) -> PanelCo
 	title_lbl.name = "BadgeNameLabel"
 	title_lbl.text = name_str
 	title_lbl.clip_text = true
+	title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_lbl.add_theme_color_override("font_color", UIStyle.WOOD_DARK if achieved else ghost_title)
 	title_lbl.add_theme_font_size_override("font_size", 18 if name_str.length() >= 22 else 20)
 	mid.add_child(title_lbl)
 
+	var full_desc: String = str(meta.get("description", ""))
+	card.tooltip_text = full_desc
 	var desc_lbl = Label.new()
 	desc_lbl.name = "BadgeDescLabel"
-	desc_lbl.text = str(meta.get("description", ""))
+	desc_lbl.text = full_desc
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.clip_text = true
+	desc_lbl.max_lines_visible = 2
+	desc_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	desc_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED if achieved else ghost_desc)
-	desc_lbl.add_theme_font_size_override("font_size", 16)
+	desc_lbl.add_theme_font_size_override("font_size", 15)
 	mid.add_child(desc_lbl)
 
 	var count_pill = PanelContainer.new()
@@ -1264,10 +1311,12 @@ func _on_identity_ready(_code: String) -> void:
 func _on_stats_synced() -> void:
 	if not is_instance_valid(self) or not visible:
 		return
+	var dirty := (_player_name_edit.text.strip_edges() != _saved_username) or (_cat_name_edit.text.strip_edges() != _saved_catname)
 	_saved_username = SaveManager.get_username().strip_edges()
 	_saved_catname = SaveManager.get_catname().strip_edges()
-	_player_name_edit.text = _saved_username
-	_cat_name_edit.text = _saved_catname
+	if not dirty:
+		_player_name_edit.text = _saved_username
+		_cat_name_edit.text = _saved_catname
 	_update_save_dirty_state()
 	_refresh_greeting()
 	_refresh_career_stats()
@@ -1355,9 +1404,9 @@ func open_profile() -> void:
 	_update_badge_tab_button_count()
 	_refresh_recovery_code()
 	set_active_tab(_active_tab)
-	move_to_front()
 	visible = true
-	UIStyle.set_modal_active(self, true)
+	UIStyle.raise_modal(get_parent(), self)
+	UIStyle.trap_modal_focus(self)
 	_request_cat_stats_refresh()
 
 func close_profile() -> void:

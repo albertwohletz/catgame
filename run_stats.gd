@@ -27,7 +27,9 @@ extends Resource
 #   "pop_earned": int,
 #   "cash_earned": int,
 #   "busted": bool,
-#   "bust_reason": String, # "", "noise", or "overflow"
+#   "bust_reason": String, # "", "noise", "overflow", or "bamboozled"
+#   "salvaged_cat": Cat,
+#   "salvaged_cat_name": String,
 #   "won": bool,
 #   "iou_type": String, # "", "cash", or "pop"
 #   "iou_penalty": int,
@@ -1402,7 +1404,7 @@ func _find_day_index(day_num: int) -> int:
 			return i
 	return -1
 
-func record_day_house(day_num: int, pop_earned: int, cash_earned: int, busted: bool, won: bool = false, iou_type: String = "", iou_penalty: int = 0, bust_reason: String = "") -> Dictionary:
+func record_day_house(day_num: int, pop_earned: int, cash_earned: int, busted: bool, won: bool = false, iou_type: String = "", iou_penalty: int = 0, bust_reason: String = "", salvaged_cat: Cat = null) -> Dictionary:
 	var idx = _find_day_index(day_num)
 	var existing_cats: Array[Cat] = []
 	var existing_upgrades: int = 0
@@ -1413,12 +1415,17 @@ func record_day_house(day_num: int, pop_earned: int, cash_earned: int, busted: b
 			if c is Cat:
 				existing_cats.append(c)
 		existing_upgrades = int(prev.get("tower_upgrades", 0))
+	var salvaged_name: String = get_canonical_cat_name(salvaged_cat) if salvaged_cat != null else ""
+	if salvaged_cat != null and not salvaged_name.is_empty():
+		_remember_cat_template(salvaged_cat, salvaged_name)
 	var entry: Dictionary = {
 		"day": day_num,
 		"pop_earned": pop_earned,
 		"cash_earned": cash_earned,
 		"busted": busted,
 		"bust_reason": bust_reason,
+		"salvaged_cat": salvaged_cat,
+		"salvaged_cat_name": salvaged_name,
 		"won": won,
 		"iou_type": iou_type,
 		"iou_penalty": iou_penalty,
@@ -1559,6 +1566,7 @@ func to_backend_days_array() -> Array[Dictionary]:
 			"cash_earned": int(raw.get("cash_earned", 0)),
 			"busted": bool(raw.get("busted", false)),
 			"bust_reason": str(raw.get("bust_reason", "")),
+			"salvaged_cat": str(raw.get("salvaged_cat_name", "")),
 			"won": bool(raw.get("won", false)),
 			"stars_in_house": int(winning_stars) if bool(raw.get("won", false)) else 0,
 			"cats_admitted": 0,

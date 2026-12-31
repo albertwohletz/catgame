@@ -111,7 +111,7 @@ func _build_ui() -> void:
 	_panel.add_child(title)
 
 	var subtitle = Label.new()
-	subtitle.text = "Tap cats to toggle · Hover or hold any cat for abilities"
+	subtitle.text = "Tap cats to toggle · Press & hold any cat for abilities" if UIStyle.is_mobile_web() else "Tap cats to toggle · Hover or hold any cat for abilities"
 	subtitle.position = Vector2(30, 58)
 	subtitle.size = Vector2(580, 26)
 	subtitle.add_theme_color_override("font_color", UIStyle.INK_MUTED)
@@ -181,26 +181,31 @@ func _build_ui() -> void:
 	)
 	_panel.add_child(_search_edit)
 
+	var filter_row := HBoxContainer.new()
+	filter_row.name = "FilterBar"
+	filter_row.position = Vector2(344, 98)
+	filter_row.size = Vector2(616, 40)
+	filter_row.add_theme_constant_override("separation", 10)
+	_panel.add_child(filter_row)
+
 	var filter_specs := [
-		{"id": TraitFilter.ALL, "name": "FilterAll", "label": "All", "w": 84},
-		{"id": TraitFilter.SELECTED, "name": "FilterSelected", "label": "Selected", "w": 124},
+		{"id": TraitFilter.ALL, "name": "FilterAll", "label": "All", "w": 80},
+		{"id": TraitFilter.SELECTED, "name": "FilterSelected", "label": "Selected", "w": 118},
 		{"id": TraitFilter.ACTIVE, "name": "FilterActive", "label": "Active Ability", "w": 168},
-		{"id": TraitFilter.CASH, "name": "FilterCash", "label": "Cash", "w": 96},
-		{"id": TraitFilter.QUIET, "name": "FilterQuiet", "label": "Quiet", "w": 100},
+		{"id": TraitFilter.CASH, "name": "FilterCash", "label": "Cash", "w": 92},
+		{"id": TraitFilter.QUIET, "name": "FilterQuiet", "label": "Quiet", "w": 96},
 	]
-	var fx: float = 344.0
 	for spec in filter_specs:
 		var fb := Button.new()
 		fb.name = spec["name"]
 		fb.text = spec["label"]
-		fb.position = Vector2(fx, 98)
-		fb.size = Vector2(float(spec["w"]), 40)
+		fb.custom_minimum_size = Vector2(float(spec["w"]), 40)
+		fb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		fb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var fid: int = int(spec["id"])
 		fb.pressed.connect(func(): _set_trait_filter(fid))
-		_panel.add_child(fb)
+		filter_row.add_child(fb)
 		_filter_buttons[fid] = fb
-		fx += float(spec["w"]) + 8.0
 	_update_filter_button_styles()
 
 	_cap_toast_lbl = Label.new()
@@ -299,36 +304,42 @@ func _build_ui() -> void:
 	bot_div.position = Vector2(24, 932)
 	_panel.add_child(bot_div)
 
-	# Footer: Clear All + Undo Clear (safely in bottom-left!) + Status + Share Code + Save & Back + Start Scenario
+	# Footer: HBoxContainer for Clear All + Undo Clear + Status (prevents UndoClear inflation collision!)
+	var footer_left := HBoxContainer.new()
+	footer_left.name = "FooterLeftRow"
+	footer_left.position = Vector2(28, 948)
+	footer_left.size = Vector2(770, 60)
+	footer_left.add_theme_constant_override("separation", 12)
+	_panel.add_child(footer_left)
+
 	_clear_btn = Button.new()
 	_clear_btn.name = "ClearButton"
 	_clear_btn.text = "Clear All"
-	_clear_btn.position = Vector2(28, 948)
-	_clear_btn.size = Vector2(138, 60)
+	_clear_btn.custom_minimum_size = Vector2(138, 60)
 	_clear_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_clear_btn, "coral", 21, 14)
 	_clear_btn.pressed.connect(clear_selection)
-	_panel.add_child(_clear_btn)
+	footer_left.add_child(_clear_btn)
 
 	_undo_clear_btn = Button.new()
 	_undo_clear_btn.name = "UndoClearButton"
 	_undo_clear_btn.visible = false
 	_undo_clear_btn.text = "← Undo Clear"
-	_undo_clear_btn.position = Vector2(176, 948)
-	_undo_clear_btn.size = Vector2(176, 60)
+	_undo_clear_btn.custom_minimum_size = Vector2(176, 60)
 	_undo_clear_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UIStyle.style_button(_undo_clear_btn, "amber", 20, 14)
 	_undo_clear_btn.pressed.connect(_on_undo_clear_pressed)
-	_panel.add_child(_undo_clear_btn)
+	footer_left.add_child(_undo_clear_btn)
 
 	_status_lbl = Label.new()
 	_status_lbl.name = "StatusLabel"
-	_status_lbl.position = Vector2(182, 950)
-	_status_lbl.size = Vector2(616, 56)
+	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_status_lbl.clip_text = true
+	_status_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_status_lbl.add_theme_font_size_override("font_size", 22)
-	_panel.add_child(_status_lbl)
+	footer_left.add_child(_status_lbl)
 
 	_code_pill = PanelContainer.new()
 	_code_pill.name = "ShareCodePill"
@@ -412,7 +423,8 @@ func _update_filter_button_styles() -> void:
 	for fid in _filter_buttons.keys():
 		var btn: Button = _filter_buttons[fid]
 		if is_instance_valid(btn):
-			UIStyle.style_button(btn, "amber" if fid == _trait_filter else "cream", 18, 12)
+			UIStyle.style_button(btn, "amber" if fid == _trait_filter else "cream", 17, 12)
+			btn.size.y = 40.0
 
 func _matches_filter(key: String, cat: Cat) -> bool:
 	if not _search_query.is_empty():
@@ -542,15 +554,21 @@ func _realign_picker_cat_node(cat_node: Node, is_star: bool) -> void:
 	if star_ic is CanvasItem:
 		star_ic.visible = false
 	var shift_x := 10.0
-	var top_badge_dy := 24.0 if is_star else 6.0
+	var top_badge_dy := 22.0 if is_star else 6.0
+	var has_top_orb := false
+	if "cat" in cat_node and cat_node.cat != null:
+		has_top_orb = cat_node.cat.has_active_ability() or cat_node.cat.trouble != 0
+	# Shift left stat pills in lockstep on Star Cats so AbilityBadge NEVER collides with Pop pill (Cat-Al-Gaib, Kirby Cat)
+	var stat_dy := 22.0 if (is_star and has_top_orb) else (10.0 if is_star else 4.0)
 	for n_name in ["PopularityLabel", "CashLabel"]:
 		var nd := cat_node.get_node_or_null(n_name)
 		if nd is Control or nd is Node2D:
 			nd.position.x += shift_x
+			nd.position.y += stat_dy
 	if "_pop_pill" in cat_node and is_instance_valid(cat_node._pop_pill):
-		cat_node._pop_pill.position.x += shift_x
+		cat_node._pop_pill.position += Vector2(shift_x, stat_dy)
 	if "_cash_pill" in cat_node and is_instance_valid(cat_node._cash_pill):
-		cat_node._cash_pill.position.x += shift_x
+		cat_node._cash_pill.position += Vector2(shift_x, stat_dy)
 	for n_name in ["AbilityIcon", "NoiseIcon", "NoiseIcon2"]:
 		var nd := cat_node.get_node_or_null(n_name)
 		if nd is Control or nd is Node2D:
@@ -567,25 +585,32 @@ func _add_cat_tile(grid: GridContainer, key: String, cat: Cat, is_star: bool) ->
 	var tile = Button.new()
 	tile.name = "Tile_" + key
 	tile.custom_minimum_size = Vector2(236, 192)
+	tile.clip_contents = true
 	tile.mouse_filter = Control.MOUSE_FILTER_PASS
 	tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tile.focus_mode = Control.FOCUS_NONE
-	tile.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	tile.focus_mode = Control.FOCUS_ALL
+	tile.add_theme_stylebox_override("focus", UIStyle.make_focus_ring_style(14, false))
 	grid.add_child(tile)
 
 	var cat_node = CatInHouseScene.instantiate()
 	cat_node.cat = cat
 	cat_node.show_name = false
 	# AnimatedSprite sits at local x=104 -> tile x = 16 + 104 = 120 (dead-center of 236px tile!)
-	cat_node.position = Vector2(16, 12)
+	var is_tall_cat := cat.name == "Stretch Cat" or cat.name == "Hero Cat"
+	if is_tall_cat:
+		cat_node.scale = Vector2(0.88, 0.88)
+		cat_node.position = Vector2(26, 20)
+	else:
+		cat_node.position = Vector2(16, 12)
 	tile.add_child(cat_node)
 	_set_mouse_filter_recursive(cat_node, Control.MOUSE_FILTER_IGNORE)
 	_realign_picker_cat_node(cat_node, is_star)
 
-	# Top-left gold "★ Star" pill (separated completely from top-right CheckBadge!)
+	# Top-left gold "★ Star" pill (z_index=20 above tall sprites, clear of CheckBadge!)
 	if is_star:
 		var star_pill := PanelContainer.new()
 		star_pill.name = "StarTag"
+		star_pill.z_index = 20
 		star_pill.position = Vector2(8, 6)
 		star_pill.size = Vector2(78, 26)
 		star_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -607,6 +632,7 @@ func _add_cat_tile(grid: GridContainer, key: String, cat: Cat, is_star: bool) ->
 	name_lbl.size = Vector2(146, 32)
 	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_lbl.clip_text = true
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_lbl.add_theme_color_override("font_color", UIStyle.INK_DARK)
 	name_lbl.add_theme_font_size_override("font_size", 16)
@@ -829,12 +855,13 @@ func _update_share_code_badge() -> void:
 
 func open_picker() -> void:
 	visible = true
-	UIStyle.set_modal_active(self, true)
+	UIStyle.raise_modal(get_parent(), self)
 	if is_instance_valid(_scroll):
 		_scroll.scroll_vertical = 0
 	if is_instance_valid(_cap_toast_lbl):
 		_cap_toast_lbl.text = ""
 	_refresh_all_visuals()
+	UIStyle.trap_modal_focus(self)
 
 func close_picker() -> void:
 	if is_instance_valid(_long_press_timer):
@@ -916,15 +943,12 @@ func _refresh_all_visuals() -> void:
 			btn.modulate = Color(1, 1, 1, 0.48) if capped else Color.WHITE
 			btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
-	# Undo Clear & Clear All state
+	# Undo Clear & Clear All state (FooterLeftRow HBoxContainer auto-reflows StatusLabel!)
 	var show_undo := _selected_set.is_empty() and not _undo_clear_backup.is_empty()
 	if is_instance_valid(_clear_btn):
 		_clear_btn.disabled = _selected_set.is_empty()
 	if is_instance_valid(_undo_clear_btn):
 		_undo_clear_btn.visible = show_undo
-	if is_instance_valid(_status_lbl):
-		_status_lbl.position.x = 368.0 if show_undo else 182.0
-		_status_lbl.size.x = 430.0 if show_undo else 616.0
 
 	# Footer status, explicit Done/Save Draft label & Start button
 	if valid:

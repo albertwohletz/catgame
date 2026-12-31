@@ -2707,10 +2707,10 @@ func test_bust_salvage_pick_one_any_scoring_overflow_and_final_day() -> void:
 	for sp in h1.cat_sprites:
 		assert_true(sp.is_valid_target(), "Every cat on the tower (including busting Roomba) is pickable")
 
-	# Hover CatJam -> banner previews +4 Pop (base 1 + 3 CatJams on tower)
+	# Hover CatJam -> banner previews +4 P (base 1 + 3 CatJams on tower)
 	var cj_sp = h1.cat_sprites[0]
 	h1._on_cat_hover_changed(cj_sp, true)
-	assert_contains(h1.get_node("TroublePanel/TroubleCard/BustSubtitle").text, "+4 Pop", "Hovering CatJam previews synergy Pop counting all 3 CatJams")
+	assert_contains(h1.get_node("TroublePanel/TroubleCard/BustSubtitle").text, "+4 P", "Hovering CatJam previews synergy Pop counting all 3 CatJams")
 
 	# Hover DJ Cat -> banner previews +$6 Cash (counts all 3 Noise on tower!)
 	var dj_sp = h1.cat_sprites[3]

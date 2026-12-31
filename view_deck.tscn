@@ -11,7 +11,7 @@ cat_in_house = ExtResource("2_vyqdu")
 offset_right = 1920.0
 offset_bottom = 1080.0
 mouse_filter = 0
-color = Color(0.094, 0.055, 0.031, 0.62)
+color = Color(0.094, 0.055, 0.031, 0.8)
 
 [node name="HeaderPanel" type="Panel" parent="."]
 offset_left = 36.0

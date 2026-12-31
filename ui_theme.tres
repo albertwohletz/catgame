@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=20 format=3 uid="uid://bq4qywahg7ggj"]
+[gd_resource type="Theme" load_steps=27 format=3 uid="uid://bq4qywahg7ggj"]
 
 [ext_resource type="FontVariation" path="res://fonts/ui_font.tres" id="1_font"]
 [ext_resource type="FontVariation" path="res://fonts/ui_font_body.tres" id="2_body_font"]
@@ -73,6 +73,25 @@ shadow_color = Color(0.172549, 0.101961, 0.0627451, 0.22)
 shadow_size = 3
 shadow_offset = Vector2(0, 2)
 
+[sub_resource type="StyleBoxFlat" id="sb_btn_hover_pressed"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(1, 0.905882, 0.737255, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.478431, 0.294118, 0.164706, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+shadow_color = Color(0.172549, 0.101961, 0.0627451, 0.2)
+shadow_size = 3
+shadow_offset = Vector2(0, 2)
+
 [sub_resource type="StyleBoxFlat" id="sb_btn_pressed"]
 content_margin_left = 14.0
 content_margin_top = 10.0
@@ -123,6 +142,42 @@ corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
+
+[sub_resource type="Gradient" id="grad_slider_grabber"]
+offsets = PackedFloat32Array(0, 0.54, 0.64, 0.85, 0.93, 1)
+colors = PackedColorArray(1, 0.992157, 0.968627, 1, 1, 0.952941, 0.862745, 1, 0.478431, 0.294118, 0.164706, 1, 0.262745, 0.14902, 0.0862745, 1, 0.172549, 0.101961, 0.0627451, 0.28, 0.172549, 0.101961, 0.0627451, 0)
+
+[sub_resource type="GradientTexture2D" id="tex_slider_grabber"]
+gradient = SubResource("grad_slider_grabber")
+width = 24
+height = 24
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="Gradient" id="grad_slider_grabber_hl"]
+offsets = PackedFloat32Array(0, 0.54, 0.64, 0.86, 0.94, 1)
+colors = PackedColorArray(1, 0.992157, 0.921569, 1, 1, 0.878431, 0.4, 1, 0.486275, 0.278431, 0.0156863, 1, 0.262745, 0.14902, 0.0862745, 1, 0.172549, 0.101961, 0.0627451, 0.34, 0.172549, 0.101961, 0.0627451, 0)
+
+[sub_resource type="GradientTexture2D" id="tex_slider_grabber_hl"]
+gradient = SubResource("grad_slider_grabber_hl")
+width = 26
+height = 26
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="Gradient" id="grad_slider_grabber_dis"]
+offsets = PackedFloat32Array(0, 0.56, 0.66, 0.85, 0.94, 1)
+colors = PackedColorArray(0.901961, 0.866667, 0.823529, 1, 0.811765, 0.768627, 0.721569, 1, 0.556863, 0.505882, 0.458824, 1, 0.45, 0.4, 0.36, 1, 0.2, 0.16, 0.12, 0.18, 0.2, 0.16, 0.12, 0)
+
+[sub_resource type="GradientTexture2D" id="tex_slider_grabber_dis"]
+gradient = SubResource("grad_slider_grabber_dis")
+width = 22
+height = 22
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
 
 [sub_resource type="StyleBoxFlat" id="sb_slider_fill"]
 content_margin_top = 5.0
@@ -253,17 +308,22 @@ Button/colors/font_color = Color(0.262745, 0.14902, 0.0862745, 1)
 Button/colors/font_disabled_color = Color(0.352941, 0.305882, 0.266667, 1)
 Button/colors/font_focus_color = Color(0.262745, 0.14902, 0.0862745, 1)
 Button/colors/font_hover_color = Color(0.262745, 0.14902, 0.0862745, 1)
+Button/colors/font_hover_pressed_color = Color(0.262745, 0.14902, 0.0862745, 1)
 Button/colors/font_pressed_color = Color(0.262745, 0.14902, 0.0862745, 1)
 Button/constants/outline_size = 0
 Button/styles/disabled = SubResource("sb_btn_disabled")
 Button/styles/focus = SubResource("sb_btn_focus")
 Button/styles/hover = SubResource("sb_btn_hover")
+Button/styles/hover_pressed = SubResource("sb_btn_hover_pressed")
 Button/styles/normal = SubResource("sb_btn_normal")
 Button/styles/pressed = SubResource("sb_btn_pressed")
 HScrollBar/styles/grabber = SubResource("sb_scroll_grabber")
 HScrollBar/styles/grabber_highlight = SubResource("sb_scroll_grabber_hl")
 HScrollBar/styles/grabber_pressed = SubResource("sb_scroll_grabber_pr")
 HScrollBar/styles/scroll = SubResource("sb_scroll_track")
+HSlider/icons/grabber = SubResource("tex_slider_grabber")
+HSlider/icons/grabber_disabled = SubResource("tex_slider_grabber_dis")
+HSlider/icons/grabber_highlight = SubResource("tex_slider_grabber_hl")
 HSlider/styles/grabber_area = SubResource("sb_slider_fill")
 HSlider/styles/grabber_area_highlight = SubResource("sb_slider_fill_hl")
 HSlider/styles/slider = SubResource("sb_slider_track")
@@ -278,6 +338,8 @@ Panel/styles/panel = SubResource("sb_panel")
 PanelContainer/styles/panel = SubResource("sb_panel")
 RichTextLabel/colors/default_color = Color(0.172549, 0.101961, 0.0627451, 1)
 RichTextLabel/fonts/bold_font = ExtResource("1_font")
+RichTextLabel/fonts/bold_italics_font = ExtResource("1_font")
+RichTextLabel/fonts/italics_font = ExtResource("2_body_font")
 RichTextLabel/fonts/normal_font = ExtResource("2_body_font")
 TextEdit/colors/caret_color = Color(0.262745, 0.14902, 0.0862745, 1)
 TextEdit/colors/font_color = Color(0.172549, 0.101961, 0.0627451, 1)

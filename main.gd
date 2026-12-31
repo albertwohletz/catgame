@@ -207,8 +207,11 @@ func win_game():
 			run_stats.winning_board_cats = win_star_cats
 		if "trouble" in current_scene:
 			win_noise = int(current_scene.trouble)
-		current_scene.queue_free()
+		var old_win_scene = current_scene
 		current_scene = null
+		if old_win_scene.get_parent() == self:
+			remove_child(old_win_scene)
+		old_win_scene.queue_free()
 	run_stats.record_day_house(day, win_pop, win_cash, false, true, "")
 	run_stats.total_popularity += win_pop
 	run_stats.total_cash += win_cash
@@ -287,6 +290,7 @@ func _on_house_switch_scene(lost: bool):
 	var day_scored_cash: int = current_scene.scored_cash
 	var house_overflow: bool = bool(current_scene.house_full) if ("house_full" in current_scene) else false
 	var house_bamboozled: bool = bool(current_scene.bamboozled_bust) if ("bamboozled_bust" in current_scene) else false
+	var house_salvaged_cat: Cat = current_scene.salvaged_cat if ("salvaged_cat" in current_scene and current_scene.salvaged_cat is Cat) else null
 	var house_noise: int = int(current_scene.trouble) if ("trouble" in current_scene) else 0
 	var house_admitted: int = current_scene.cats_inside.size() if ("cats_inside" in current_scene) else 0
 	var house_stars: int = 0
@@ -309,7 +313,7 @@ func _on_house_switch_scene(lost: bool):
 	elif popularity < 0:
 		iou_type = "pop"
 		iou_penalty = GameConstants.IOU_PENALTY
-	run_stats.record_day_house(day, day_scored_pop, day_scored_cash, lost, false, iou_type, iou_penalty, bust_reason)
+	run_stats.record_day_house(day, day_scored_pop, day_scored_cash, lost, false, iou_type, iou_penalty, bust_reason, house_salvaged_cat)
 
 	var bc = _get_backend()
 	if bc != null:
@@ -322,6 +326,7 @@ func _on_house_switch_scene(lost: bool):
 			"cash_earned": day_scored_cash,
 			"busted": lost,
 			"bust_reason": backend_bust_reason,
+			"salvaged_cat": RunStats.get_canonical_cat_name(house_salvaged_cat) if house_salvaged_cat != null else "",
 			"won": false,
 			"stars_in_house": house_stars,
 			"cats_admitted": house_admitted,
@@ -332,8 +337,12 @@ func _on_house_switch_scene(lost: bool):
 		})
 	
 	if cash < 0:
-		current_scene.queue_free()
+		var old_cash_scene = current_scene
 		current_scene = null
+		if old_cash_scene and is_instance_valid(old_cash_scene):
+			if old_cash_scene.get_parent() == self:
+				remove_child(old_cash_scene)
+			old_cash_scene.queue_free()
 		$IOUScene.set_penalty(true, popularity, cash, iou_penalty, day, day >= max_days)
 		$IOUScene.show()
 		await _wait_for_iou_or_timeout(5.0)
@@ -343,8 +352,12 @@ func _on_house_switch_scene(lost: bool):
 		popularity = max(popularity - iou_penalty, 0)
 		cash = 0
 	elif popularity < 0:
-		current_scene.queue_free()
+		var old_pop_scene = current_scene
 		current_scene = null
+		if old_pop_scene and is_instance_valid(old_pop_scene):
+			if old_pop_scene.get_parent() == self:
+				remove_child(old_pop_scene)
+			old_pop_scene.queue_free()
 		$IOUScene.set_penalty(false, popularity, cash, iou_penalty, day, day >= max_days)
 		$IOUScene.show()
 		await _wait_for_iou_or_timeout(5.0)
@@ -358,8 +371,11 @@ func _on_house_switch_scene(lost: bool):
 		load_shop()
 	else:
 		if current_scene and is_instance_valid(current_scene):
-			current_scene.queue_free()
+			var old_go_scene = current_scene
 			current_scene = null
+			if old_go_scene.get_parent() == self:
+				remove_child(old_go_scene)
+			old_go_scene.queue_free()
 		run_stats.days = day
 		run_stats.cats = cats
 		run_stats.cat_tower_size = tree_size
@@ -439,6 +455,7 @@ func _wait_for_iou_or_timeout(seconds: float = 5.0) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _waiting_for_iou and (event.is_action_pressed("open_door") or event.is_action_pressed("end_day")):
 		_dismiss_iou()
+		get_viewport().set_input_as_handled()
 
 func _on_win_game_new_game() -> void:
 	get_tree().reload_current_scene()

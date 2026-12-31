@@ -28,12 +28,17 @@ const PLOT_BOTTOM := 58.0
 
 class LegendSwatch extends Control:
 	var kind: String = "pop"
+	var _iou_sb: StyleBoxFlat = null
 
 	func _init(p_kind: String = "pop") -> void:
 		kind = p_kind
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		custom_minimum_size = Vector2(26, 14) if kind in ["pop", "cash"] else Vector2(16, 16)
+		if kind == "iou":
+			_iou_sb = StyleBoxFlat.new()
+			_iou_sb.bg_color = IOU_BADGE_BG
+			_iou_sb.set_corner_radius_all(4)
 
 	func _draw() -> void:
 		var cy: float = size.y * 0.5
@@ -54,14 +59,14 @@ class LegendSwatch extends Control:
 			draw_colored_polygon(pts, UIStyle.CASH_COLOR)
 		elif kind == "iou":
 			var rect := Rect2(1.0, 1.0, size.x - 2.0, size.y - 2.0)
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = IOU_BADGE_BG
-			sb.set_corner_radius_all(4)
-			sb.draw(get_canvas_item(), rect)
+			if _iou_sb != null:
+				_iou_sb.draw(get_canvas_item(), rect)
 			var f: Font = UIStyle.get_font()
 			if f == null:
 				f = ThemeDB.fallback_font
 			draw_string(f, Vector2(0.0, size.y - 3.0), "!", HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, IOU_BADGE_INK)
+
+signal tooltip_opened
 
 static var _cat_texture_cache: Dictionary = {}
 
@@ -74,6 +79,9 @@ var _pinned_day_idx: int = -1
 var _pinned_badge_id: String = ""
 var _hovering_purchase_item: bool = false
 var _last_layout_size: Vector2 = Vector2.ZERO
+var _chalkboard_sb: StyleBoxFlat = null
+var _iou_badge_sb: StyleBoxFlat = null
+var _salvage_badge_sb: StyleBoxFlat = null
 
 var _header_bar: Control = null
 var _title_row: VBoxContainer = null
@@ -92,17 +100,45 @@ var _purchases_scroll: ScrollContainer = null
 var _purchases_content: Control = null
 var _purchases_bg: Control = null
 var _purchases_caption: Label = null
+var _purchases_scroll_hint: Label = null
 var _badges_bar: HBoxContainer = null
 var _end_badges: Array[Dictionary] = []
 var _tooltip: PanelContainer = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	_chalkboard_sb = UIStyle.make_panel_style(CHALKBOARD_BG, CHALKBOARD_BORDER, 16, 3, 4, 0, 0)
+	_iou_badge_sb = StyleBoxFlat.new()
+	_iou_badge_sb.bg_color = IOU_BADGE_BG
+	_iou_badge_sb.set_corner_radius_all(4)
+	_salvage_badge_sb = StyleBoxFlat.new()
+	_salvage_badge_sb.bg_color = UIStyle.POP_PILL_BG
+	_salvage_badge_sb.border_color = UIStyle.POP_PILL_BORDER
+	_salvage_badge_sb.set_border_width_all(1)
+	_salvage_badge_sb.set_corner_radius_all(4)
 	_build_ui()
 	resized.connect(_on_resized)
 	_apply_layout()
 	if _run_stats != null:
 		_rebuild_all()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if _pinned_day_idx == -1 and _pinned_badge_id.is_empty():
+		return
+	if event.is_action_pressed("ui_cancel"):
+		dismiss_tooltip()
+		_set_hovered_day(-1, false)
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var gp: Vector2 = event.position
+		var inside_badges: bool = is_instance_valid(_badges_bar) and _badges_bar.visible and _badges_bar.get_global_rect().has_point(gp)
+		var inside_chart: bool = is_instance_valid(_chart_canvas) and _chart_canvas.get_global_rect().has_point(gp)
+		var inside_purch: bool = is_instance_valid(_purchases_frame) and _purchases_frame.visible and _purchases_frame.get_global_rect().has_point(gp)
+		if not inside_badges and not inside_chart and not inside_purch:
+			dismiss_tooltip()
+			_set_hovered_day(-1, false)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
@@ -317,6 +353,7 @@ func _build_ui() -> void:
 	_subtitle_lbl.name = "SubtitleLabel"
 	_subtitle_lbl.text = ""
 	_subtitle_lbl.clip_text = true
+	_subtitle_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_subtitle_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_subtitle_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_subtitle_lbl.add_theme_color_override("font_color", UIStyle.INK_MUTED)
@@ -411,6 +448,19 @@ func _build_ui() -> void:
 	_purchases_caption.add_theme_font_size_override("font_size", 13)
 	_purchases_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_purchases_frame.add_child(_purchases_caption)
+
+	_purchases_scroll_hint = Label.new()
+	_purchases_scroll_hint.name = "PurchasesScrollHint"
+	_purchases_scroll_hint.text = "Scroll"
+	_purchases_scroll_hint.visible = false
+	_purchases_scroll_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_purchases_scroll_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_purchases_scroll_hint.add_theme_color_override("font_color", UIStyle.POP_TEXT_ON_CREAM)
+	_purchases_scroll_hint.add_theme_font_size_override("font_size", 12)
+	_purchases_scroll_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_purchases_frame.add_child(_purchases_scroll_hint)
+	if p_sb != null:
+		p_sb.value_changed.connect(func(_v: float): _update_purchases_scroll_hint())
 
 	# Optional end-of-run badge strip (shown on Game Over when funny/novel badges trigger)
 	_badges_bar = HBoxContainer.new()
@@ -520,9 +570,9 @@ func _apply_layout() -> void:
 	_header_bar.size = Vector2(inner_w, header_h)
 
 	var legend_min_w: float = _legend_box.get_combined_minimum_size().x
-	var legend_w: float = clampf(maxf(legend_min_w + 8.0, 200.0), 200.0, inner_w * 0.44)
+	var legend_w: float = clampf(maxf(legend_min_w + 8.0, 200.0), 200.0, inner_w * 0.54)
 	_title_row.position = Vector2(2, 0)
-	_title_row.size = Vector2(maxf(200.0, inner_w - legend_w - 16.0), header_h)
+	_title_row.size = Vector2(maxf(180.0, inner_w - legend_w - 14.0), header_h)
 	_title_lbl.add_theme_font_size_override("font_size", 24 if compact else 28)
 	_subtitle_lbl.add_theme_font_size_override("font_size", 15 if compact else 16)
 
@@ -545,6 +595,7 @@ func _apply_layout() -> void:
 			_empty_icon.visible = true
 			_empty_icon.size = Vector2(96, 96)
 			_empty_icon.position = Vector2((inner_w - 96.0) * 0.5, _chart_canvas.size.y * 0.5 - 82.0)
+		_empty_label.visible = true
 		_empty_label.position = Vector2(24, _chart_canvas.size.y * 0.5 + 24.0)
 		_empty_label.size = Vector2(inner_w - 48.0, 44.0)
 		if is_instance_valid(_badges_bar):
@@ -555,6 +606,7 @@ func _apply_layout() -> void:
 	_purchases_frame.visible = true
 	if is_instance_valid(_empty_icon):
 		_empty_icon.visible = false
+	_empty_label.visible = false
 	var chart_ratio: float = 0.62 if compact else 0.63
 	var chart_h: float = clampf((remaining_h - gap_y) * chart_ratio, 210.0, 580.0)
 	var purch_h: float = maxf(120.0, remaining_h - chart_h - gap_y)
@@ -577,6 +629,9 @@ func _apply_layout() -> void:
 
 	_purchases_caption.position = Vector2(4, 6)
 	_purchases_caption.size = Vector2(PLOT_LEFT - 8.0, 26.0)
+	if is_instance_valid(_purchases_scroll_hint):
+		_purchases_scroll_hint.position = Vector2(4, 30)
+		_purchases_scroll_hint.size = Vector2(PLOT_LEFT - 8.0, 20.0)
 
 	if is_instance_valid(_badges_bar):
 		_badges_bar.position = Vector2(pad_x, purch_y + purch_h + badges_gap)
@@ -914,9 +969,10 @@ func _draw_chart() -> void:
 	var ch = _chart_canvas.size.y
 	var bg_rect = Rect2(Vector2.ZERO, Vector2(cw, ch))
 
-	# Dark warm chalkboard panel with rounded wood frame
-	var sb = UIStyle.make_panel_style(CHALKBOARD_BG, CHALKBOARD_BORDER, 16, 3, 4, 0, 0)
-	sb.draw(_chart_canvas.get_canvas_item(), bg_rect)
+	# Dark warm chalkboard panel with rounded wood frame (cached StyleBox)
+	if _chalkboard_sb == null:
+		_chalkboard_sb = UIStyle.make_panel_style(CHALKBOARD_BG, CHALKBOARD_BORDER, 16, 3, 4, 0, 0)
+	_chalkboard_sb.draw(_chart_canvas.get_canvas_item(), bg_rect)
 
 	if _days.is_empty():
 		return
@@ -1013,7 +1069,7 @@ func _draw_chart() -> void:
 		pop_pts.append(Vector2(cx, py))
 		cash_pts.append(Vector2(cx, cy))
 
-	# 4. Dual-encoded polylines: Pop = soft area wash + solid gold; Cash = dashed emerald
+	# 4. Dual-encoded polylines: Pop = soft area wash (zero-clipped on neg crossings) + solid gold; Cash = dashed emerald
 	if n >= 2:
 		var zero_y: float = _value_to_y(0.0, pop_min, pop_max, plot)
 		var wash_col := Color(UIStyle.POP_COLOR.r, UIStyle.POP_COLOR.g, UIStyle.POP_COLOR.b, 0.11)
@@ -1028,6 +1084,14 @@ func _draw_chart() -> void:
 					Vector2(p1.x, zero_y),
 				])
 				_chart_canvas.draw_colored_polygon(quad, wash_col)
+			elif p0.y < zero_y and p1.y > zero_y:
+				var t0: float = clampf((zero_y - p0.y) / maxf(0.001, p1.y - p0.y), 0.0, 1.0)
+				var zx0: float = lerpf(p0.x, p1.x, t0)
+				_chart_canvas.draw_colored_polygon(PackedVector2Array([Vector2(p0.x, zero_y), p0, Vector2(zx0, zero_y)]), wash_col)
+			elif p0.y > zero_y and p1.y < zero_y:
+				var t1: float = clampf((zero_y - p0.y) / minf(-0.001, p1.y - p0.y), 0.0, 1.0)
+				var zx1: float = lerpf(p0.x, p1.x, t1)
+				_chart_canvas.draw_colored_polygon(PackedVector2Array([Vector2(zx1, zero_y), p1, Vector2(p1.x, zero_y)]), wash_col)
 
 		var shadow_off = Vector2(0, 2.0)
 		var pop_shadow := PackedVector2Array()
@@ -1102,14 +1166,19 @@ func _draw_chart() -> void:
 		)
 
 		var badge_y: float = plot.end.y + 44.0
+		var has_salvage: bool = is_busted and (not str(d.get("salvaged_cat_name", "")).strip_edges().is_empty() or int(d.get("pop_earned", 0)) != 0 or int(d.get("cash_earned", 0)) != 0)
 		if is_busted and has_iou:
 			_chart_canvas.draw_string(font, Vector2(col_x - 8.0, badge_y), "×", HORIZONTAL_ALIGNMENT_CENTER, col_w, 17, BUST_BADGE_COLOR)
 			var pill_r := Rect2(cx + 2.0, plot.end.y + 29.0, 16.0, 17.0)
-			var psb := StyleBoxFlat.new()
-			psb.bg_color = IOU_BADGE_BG
-			psb.set_corner_radius_all(4)
-			psb.draw(_chart_canvas.get_canvas_item(), pill_r)
+			if _iou_badge_sb != null:
+				_iou_badge_sb.draw(_chart_canvas.get_canvas_item(), pill_r)
 			_chart_canvas.draw_string(font, Vector2(pill_r.position.x, pill_r.end.y - 3.0), "!", HORIZONTAL_ALIGNMENT_CENTER, pill_r.size.x, 13, IOU_BADGE_INK)
+		elif is_busted and has_salvage:
+			_chart_canvas.draw_string(font, Vector2(col_x - 10.0, badge_y), "×", HORIZONTAL_ALIGNMENT_CENTER, col_w, 17, BUST_BADGE_COLOR)
+			var s_pill := Rect2(cx + 1.0, plot.end.y + 29.0, 20.0, 17.0)
+			if _salvage_badge_sb != null:
+				_salvage_badge_sb.draw(_chart_canvas.get_canvas_item(), s_pill)
+			_chart_canvas.draw_string(font, Vector2(s_pill.position.x, s_pill.end.y - 3.0), "+1", HORIZONTAL_ALIGNMENT_CENTER, s_pill.size.x, 11, UIStyle.POP_PILL_INK)
 		elif is_busted:
 			_chart_canvas.draw_string(
 				font,
@@ -1132,10 +1201,8 @@ func _draw_chart() -> void:
 			)
 		elif has_iou:
 			var pill_r := Rect2(cx - 10.0, plot.end.y + 29.0, 20.0, 17.0)
-			var psb := StyleBoxFlat.new()
-			psb.bg_color = IOU_BADGE_BG
-			psb.set_corner_radius_all(5)
-			psb.draw(_chart_canvas.get_canvas_item(), pill_r)
+			if _iou_badge_sb != null:
+				_iou_badge_sb.draw(_chart_canvas.get_canvas_item(), pill_r)
 			_chart_canvas.draw_string(font, Vector2(pill_r.position.x, pill_r.end.y - 3.0), "!", HORIZONTAL_ALIGNMENT_CENTER, pill_r.size.x, 13, IOU_BADGE_INK)
 
 func _draw_purchases_backdrop() -> void:
@@ -1148,8 +1215,10 @@ func _draw_purchases_backdrop() -> void:
 
 	for i in range(n):
 		var d = _days[i]
-		var col_x = plot.position.x + float(i) * col_w
-		var col_rect = Rect2(col_x + 1.0, 0.0, maxf(2.0, col_w - 2.0), bh)
+		var cx = _get_day_center_x(i, plot)
+		var tint_w: float = minf(maxf(2.0, col_w - 2.0), 96.0) if n <= 4 else maxf(2.0, col_w - 2.0)
+		var tint_x: float = (cx - tint_w * 0.5) if n <= 4 else (plot.position.x + float(i) * col_w + 1.0)
+		var col_rect = Rect2(tint_x, 0.0, tint_w, bh)
 		if bool(d.get("busted", false)):
 			_purchases_bg.draw_rect(col_rect, Color(0.88, 0.24, 0.22, 0.09), true)
 		elif bool(d.get("won", false)):
@@ -1228,6 +1297,16 @@ func _rebuild_purchases_grid() -> void:
 	_purchases_bg.position = Vector2.ZERO
 	_purchases_bg.size = Vector2(scroll_w, max_col_h)
 	_purchases_bg.queue_redraw()
+	call_deferred("_update_purchases_scroll_hint")
+
+func _update_purchases_scroll_hint() -> void:
+	if not is_instance_valid(_purchases_scroll_hint) or not is_instance_valid(_purchases_scroll):
+		return
+	var sb: VScrollBar = _purchases_scroll.get_v_scroll_bar()
+	if sb == null:
+		_purchases_scroll_hint.visible = false
+		return
+	_purchases_scroll_hint.visible = sb.max_value > sb.page + 4.0 and (sb.value + sb.page < sb.max_value - 4.0)
 
 func _make_cat_purchase_tile(cat: Cat, count: int, day_num: int, day_idx: int, tile_size: float) -> Button:
 	var btn = Button.new()
@@ -1452,7 +1531,7 @@ func build_day_tooltip_text(day_idx: int) -> String:
 		var bust_label = "CRASHED" if bust_reason == "overflow" else ("BAMBOOZLED" if bust_reason == "bamboozled" else "BUSTED")
 		header += "  [color=%s]× %s[/color]" % [UIStyle.NOISE_HEX, bust_label]
 
-	var pop_str = ("%+d" % pop_val) if pop_val != 0 else "0"
+	var pop_str = ("%+d P" % pop_val) if pop_val != 0 else "0 P"
 	var cash_str = ("+$%d" % cash_val) if cash_val > 0 else (("-$%d" % abs(cash_val)) if cash_val < 0 else "$0")
 	var score_line = "[color=%s]Pop: %s[/color]  ·  [color=%s]Cash: %s[/color]" % [
 		UIStyle.POP_HEX_ON_CREAM, pop_str,
@@ -1462,6 +1541,12 @@ func build_day_tooltip_text(day_idx: int) -> String:
 		score_line += "  [font_size=17][color=#6E5442](winning board)[/color][/font_size]"
 
 	var lines: Array[String] = [header, score_line]
+	if is_busted:
+		var salvaged_name: String = str(d.get("salvaged_cat_name", "")).strip_edges()
+		if not salvaged_name.is_empty():
+			lines.append("[font_size=18][color=%s]Salvaged: %s[/color][/font_size]" % [UIStyle.POP_HEX_ON_CREAM, salvaged_name])
+		elif pop_val != 0 or cash_val != 0:
+			lines.append("[font_size=18][color=%s]Bust Salvage scored[/color][/font_size]" % UIStyle.POP_HEX_ON_CREAM)
 	var iou_pen = int(d.get("iou_penalty", 0))
 	if iou_type == "cash":
 		var pen_val = iou_pen if iou_pen > 0 else GameConstants.get_cash_iou_penalty(cash_val)
@@ -1527,6 +1612,7 @@ func build_cat_tooltip_text(cat: Cat, count: int, day_num: int) -> String:
 func _show_day_tooltip(day_idx: int) -> void:
 	if not is_instance_valid(_tooltip) or day_idx < 0 or day_idx >= _days.size():
 		return
+	tooltip_opened.emit()
 	var text = build_day_tooltip_text(day_idx)
 	var plot = _get_plot_rect()
 	var cx = _get_day_center_x(day_idx, plot)
@@ -1538,12 +1624,14 @@ func _show_day_tooltip(day_idx: int) -> void:
 func _show_cat_tooltip(cat: Cat, count: int, day_num: int, tile: Control) -> void:
 	if not is_instance_valid(_tooltip) or cat == null:
 		return
+	tooltip_opened.emit()
 	var text = build_cat_tooltip_text(cat, count, day_num)
 	_tooltip.show_tooltip_for_control(text, tile, true, "right")
 
 func _show_tower_tooltip(upgrades: int, day_num: int, tile: Control) -> void:
 	if not is_instance_valid(_tooltip):
 		return
+	tooltip_opened.emit()
 	var slot_word = "slot" if upgrades == 1 else "slots"
 	var text = "[b]Cat Tower Upgrade[/b]\n[color=%s]+%d %s bought on Day %d[/color]\nLets %d more cat%s safely sit on your tower." % [
 		UIStyle.CASH_HEX_ON_CREAM,
@@ -1558,4 +1646,5 @@ func _show_tower_tooltip(upgrades: int, day_num: int, tile: Control) -> void:
 func _show_badge_tooltip(text: String, card: Control) -> void:
 	if not is_instance_valid(_tooltip) or text.is_empty():
 		return
+	tooltip_opened.emit()
 	_tooltip.show_tooltip_for_control(text, card, true, "top")

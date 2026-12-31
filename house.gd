@@ -61,6 +61,8 @@ var _hovered_target_sprite : Node = null
 var _last_input_was_touch : bool = false
 var _targeting_overlay : Node2D = null
 var _peek_card : Panel = null
+var _peek_well : Panel = null
+var _peek_well_bottom : float = 262.0
 var _peek_tween : Tween = null
 var _peek_deck_label : Label = null
 var _peek_name_label : Label = null
@@ -84,13 +86,26 @@ var _bust_summary_label : Label = null
 var _overflow_summary_label : Label = null
 var _bust_banner_badge : PanelContainer = null
 var _bust_banner_badge_label : Label = null
+var _bust_badge_dash_overlay : Control = null
 var _overflow_banner_badge : PanelContainer = null
 var _overflow_banner_badge_label : Label = null
+var _overflow_badge_dash_overlay : Control = null
+var _salvage_card : Panel = null
+var _salvage_kicker_pill : PanelContainer = null
+var _salvage_kicker_label : Label = null
+var _salvage_count_label : Label = null
+var _salvage_portrait : TextureRect = null
+var _salvage_name_label : Label = null
+var _salvage_chips_box : HFlowContainer = null
+var _salvage_synergy_label : RichTextLabel = null
+var _salvage_confirm_btn : Button = null
 var bust_salvage_active : bool = false
 var bust_salvage_resolving : bool = false
 var salvaged_cat : Cat = null
 var _bust_is_noise : bool = false
 var _hovered_salvage_sprite : Node = null
+var _selected_salvage_sprite : Node = null
+var _touch_salvage_preview_sprite : Node = null
 var _crash_sound_player : AudioStreamPlayer = null
 var _end_day_win_styled : bool = false
 var _restart_armed : bool = false
@@ -399,6 +414,8 @@ func score_and_return_cat(source_cat: Cat, target: Cat) -> Dictionary:
 	
 func show_next_cat(source_node: Node = null):
 	if next_cat == null and not cats_outside.is_empty():
+		if has_node("UI") and $UI.has_method("hide_stat_tooltip"):
+			$UI.hide_stat_tooltip()
 		next_cat = get_next_cat()
 		var cat_in_house_instance = cat_in_house.instantiate()
 		cat_in_house_instance.cat = next_cat
@@ -921,6 +938,10 @@ func _play_synergy_accent_for(cat_node: Variant, is_cash_phase: bool) -> void:
 func _on_click_cat(cat: Cat, cat_object):
 	if bust_salvage_active and not bust_salvage_resolving:
 		if is_instance_valid(cat_object) and cat_object.is_valid_target() and cat != null:
+			if _is_salvage_touch_mode():
+				if _touch_salvage_preview_sprite != cat_object:
+					_select_touch_salvage_preview(cat_object)
+					return
 			_resolve_bust_salvage_pick(cat, cat_object)
 		return
 	if teleporting or ending_day or day_over:
@@ -1259,7 +1280,7 @@ func update_stats():
 	$UI.update_trouble_chance(calculate_trouble_chance(), len(cats_outside))
 	_refresh_scenario_breadcrumb()
 	if has_node("ViewShop") and $ViewShop.visible and $ViewShop.has_method("update_budget_summary"):
-		$ViewShop.update_budget_summary(total_pop, earned_pop, total_cash, earned_cash, false)
+		$ViewShop.update_budget_summary(total_pop, earned_pop, total_cash, earned_cash, false, day < GameConstants.MAX_DAYS)
 	_update_end_day_button(stars, earned_pop, earned_cash)
 	
 	if trouble >= GameConstants.MAX_NOISE:
@@ -1269,32 +1290,234 @@ func update_stats():
 
 func _format_cat_salvage_stats(cat: Cat) -> String:
 	if cat == null:
-		return "+0 Pop"
+		return "0 P"
 	var p: int = cat.get_popularity(cats_inside, cat_tower_size)
 	var c: int = cat.get_cash(cats_inside)
 	var parts: Array[String] = []
 	if p != 0:
-		parts.append(("+%d Pop" % p) if p > 0 else ("%d Pop" % p))
+		parts.append(("+%d P" % p) if p > 0 else ("%d P" % p))
 	if c != 0:
 		parts.append(("+$%d Cash" % c) if c > 0 else ("-$%d Cash" % abs(c)))
 	if parts.is_empty():
-		return "+0 Pop · $0 Cash"
+		return "0 P · $0 Cash"
 	return " · ".join(parts)
+
+func _is_salvage_touch_mode() -> bool:
+	return _last_input_was_touch or UIStyle.is_mobile_web()
+
+func _make_dashed_pill_overlay(line_color: Color, radius: float = 18.0) -> Control:
+	var overlay := Control.new()
+	overlay.name = "DashedBorderOverlay"
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.draw.connect(func():
+		var sz := overlay.size
+		if sz.x < 8.0 or sz.y < 8.0:
+			return
+		var r := minf(radius, minf(sz.x, sz.y) * 0.5 - 1.5)
+		var inset := 1.5
+		var pts: PackedVector2Array = PackedVector2Array()
+		var segs_per_corner := 6
+		var corners := [
+			[Vector2(sz.x - inset - r, inset + r), -PI * 0.5, 0.0],
+			[Vector2(sz.x - inset - r, sz.y - inset - r), 0.0, PI * 0.5],
+			[Vector2(inset + r, sz.y - inset - r), PI * 0.5, PI],
+			[Vector2(inset + r, inset + r), PI, PI * 1.5],
+		]
+		for c_info in corners:
+			var center: Vector2 = c_info[0]
+			var a0: float = c_info[1]
+			var a1: float = c_info[2]
+			for s in range(segs_per_corner + 1):
+				var ang := lerpf(a0, a1, float(s) / float(segs_per_corner))
+				pts.append(center + Vector2(cos(ang), sin(ang)) * r)
+		if pts.size() < 2:
+			return
+		pts.append(pts[0])
+		var dash_len := 7.0
+		var gap_len := 5.0
+		var drawing := true
+		var rem := dash_len
+		for i in range(pts.size() - 1):
+			var p0 := pts[i]
+			var p1 := pts[i + 1]
+			var seg_vec := p1 - p0
+			var seg_len := seg_vec.length()
+			if seg_len <= 0.001:
+				continue
+			var dir := seg_vec / seg_len
+			var pos := 0.0
+			while pos < seg_len:
+				var step := minf(rem, seg_len - pos)
+				if drawing:
+					overlay.draw_line(p0 + dir * pos, p0 + dir * (pos + step), line_color, 2.0, true)
+				pos += step
+				rem -= step
+				if rem <= 0.001:
+					drawing = not drawing
+					rem = dash_len if drawing else gap_len
+	)
+	overlay.resized.connect(overlay.queue_redraw)
+	return overlay
 
 func _style_bust_badge(badge: PanelContainer, lbl: Label, text: String, kind: String) -> void:
 	if not is_instance_valid(badge) or not is_instance_valid(lbl):
 		return
 	lbl.text = text
+	var dash: Control = badge.get_node_or_null("DashedBorderOverlay")
+	var card: Panel = badge.get_parent() as Panel
 	match kind:
 		"saved":
-			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CASH_PILL_BG, UIStyle.CASH_PILL_BORDER, 14, 2, 0, 12, 6))
+			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CASH_PILL_BG, UIStyle.CASH_PILL_BORDER, 18, 2, 0, 14, 6))
 			lbl.add_theme_color_override("font_color", UIStyle.CASH_PILL_INK)
+			lbl.add_theme_font_size_override("font_size", 16)
+			if is_instance_valid(dash):
+				dash.visible = false
+			if is_instance_valid(card):
+				card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.CASH_PILL_BORDER, 18, 3, 12, 0, 0))
 		"gameover":
-			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.SURFACE_COCOA, UIStyle.NOISE_COLOR, 14, 2, 0, 12, 6))
+			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.SURFACE_COCOA, UIStyle.NOISE_COLOR, 18, 2, 0, 14, 6))
 			lbl.add_theme_color_override("font_color", UIStyle.CREAM_BG)
+			lbl.add_theme_font_size_override("font_size", 16)
+			if is_instance_valid(dash):
+				dash.visible = false
+			if is_instance_valid(card):
+				card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, UIStyle.NOISE_COLOR, 18, 3, 12, 0, 0))
 		_:
-			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.NOISE_PILL_BG, UIStyle.NOISE_NEG_BORDER, 14, 2, 0, 12, 6))
-			lbl.add_theme_color_override("font_color", Color.WHITE)
+			# Calm non-button dashed amber status tag (never mimics clickable TargetingBanner Cancel button)
+			badge.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#FEF3C7"), Color(0.788, 0.510, 0.0, 0.0), 18, 0, 0, 14, 6))
+			lbl.add_theme_color_override("font_color", Color("#7A4A00"))
+			lbl.add_theme_font_size_override("font_size", 15)
+			if is_instance_valid(dash):
+				dash.visible = true
+				dash.queue_redraw()
+			if is_instance_valid(card):
+				card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, Color("#C98200"), 18, 3, 12, 0, 0))
+
+func _find_best_salvage_sprite() -> Node:
+	var best_sp: Node = null
+	var best_score: float = -INF
+	for sp in cat_sprites:
+		if not is_instance_valid(sp) or sp.cat == null:
+			continue
+		var p: int = sp.cat.get_popularity(cats_inside, cat_tower_size)
+		var c: int = sp.cat.get_cash(cats_inside)
+		var val: float = float(p) + float(c) * 1.35
+		if best_sp == null or val > best_score:
+			best_score = val
+			best_sp = sp
+	return best_sp
+
+func _build_salvage_synergy_text(cat: Cat, live_pop: int, live_cash: int) -> String:
+	if cat == null:
+		return ""
+	if live_pop == 0 and live_cash == 0:
+		if cat.star:
+			return "[color=#7A4A00]★ Star Cat scores 0 P · $0 Cash on bust — consider picking a higher-scoring cat![/color]"
+		return "[color=%s]0 P · $0 Cash — consider picking a higher-scoring cat on the tower.[/color]" % UIStyle.NOISE_HEX
+	var parts: Array[String] = []
+	var pop_diff: int = live_pop - cat.popularity
+	if pop_diff != 0 and cat.ability_type != Cat.AbilityType.QUANTUM_CAT:
+		var pd_str := ("+%d bonus" % pop_diff) if pop_diff > 0 else ("%d penalty" % pop_diff)
+		parts.append("Pop: base %d (%s)" % [cat.popularity, pd_str])
+	var cash_diff: int = live_cash - cat.cash
+	if cash_diff != 0 and cat.ability_type != Cat.AbilityType.QUANTUM_CAT:
+		var cd_str := ("+$%d bonus" % cash_diff) if cash_diff > 0 else ("-$%d penalty" % abs(cash_diff))
+		parts.append("Cash: base $%d (%s)" % [cat.cash, cd_str])
+	if not parts.is_empty():
+		var col := UIStyle.CASH_HEX_ON_CREAM if (pop_diff + cash_diff) >= 0 else UIStyle.NOISE_HEX
+		return "[b][color=%s]Live Synergy:[/color][/b] %s" % [col, " · ".join(parts)]
+	if live_pop < 0 or live_cash < 0:
+		return "[color=%s]Net negative yield — double-check before rescuing.[/color]" % UIStyle.NOISE_HEX
+	if cat.has_active_ability():
+		return "Active abilities are disabled on bust; only base & synergy stats score."
+	var raw_desc := cat.ability_description.strip_edges()
+	if not raw_desc.is_empty():
+		return UIStyle.remap_bbcode_for_cream(raw_desc)
+	return "Steady score rescue toward Shop upgrades."
+
+func _refresh_salvage_card() -> void:
+	if not is_instance_valid(_salvage_card):
+		return
+	var active_sp: Node = _hovered_salvage_sprite if is_instance_valid(_hovered_salvage_sprite) else (_touch_salvage_preview_sprite if is_instance_valid(_touch_salvage_preview_sprite) else _selected_salvage_sprite)
+	if not is_instance_valid(active_sp) or active_sp.cat == null:
+		active_sp = _find_best_salvage_sprite()
+	if is_instance_valid(_salvage_count_label):
+		_salvage_count_label.text = "%d cat%s on tower" % [cats_inside.size(), "" if cats_inside.size() == 1 else "s"]
+
+	if bust_salvage_resolving and salvaged_cat != null:
+		if is_instance_valid(_salvage_kicker_pill) and is_instance_valid(_salvage_kicker_label):
+			_salvage_kicker_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CASH_PILL_BG, UIStyle.CASH_PILL_BORDER, 14, 2, 0, 12, 3))
+			_salvage_kicker_label.text = "✓ SALVAGE CONFIRMED"
+			_salvage_kicker_label.add_theme_color_override("font_color", UIStyle.CASH_PILL_INK)
+		if is_instance_valid(_salvage_confirm_btn):
+			_salvage_confirm_btn.text = "Scoring %s..." % salvaged_cat.name
+			_salvage_confirm_btn.disabled = true
+			UIStyle.style_button(_salvage_confirm_btn, "cream", 22, 14)
+		return
+
+	var touch_mode := _is_salvage_touch_mode()
+	if is_instance_valid(_salvage_kicker_pill) and is_instance_valid(_salvage_kicker_label):
+		_salvage_kicker_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#FEF3C7"), Color("#C98200"), 14, 2, 0, 14, 4))
+		_salvage_kicker_label.text = "SALVAGE PREVIEW · TAP A CAT" if touch_mode else "SALVAGE PREVIEW · HOVER OR CLICK"
+		_salvage_kicker_label.add_theme_color_override("font_color", Color("#7A4A00"))
+
+	if not is_instance_valid(active_sp) or active_sp.cat == null:
+		return
+
+	var c: Cat = active_sp.cat
+	var lp: int = c.get_popularity(cats_inside, cat_tower_size)
+	var lc: int = c.get_cash(cats_inside)
+	if is_instance_valid(_salvage_portrait) and active_sp.has_method("get_current_frame_texture"):
+		_salvage_portrait.texture = active_sp.get_current_frame_texture()
+	if is_instance_valid(_salvage_name_label):
+		_salvage_name_label.text = c.name
+	if is_instance_valid(_salvage_chips_box):
+		for ch in _salvage_chips_box.get_children():
+			_salvage_chips_box.remove_child(ch)
+			ch.queue_free()
+		if c.star:
+			_salvage_chips_box.add_child(_make_peek_chip("★ Star", Color("#FFE17D"), Color("#C98200"), Color("#7A4A00")))
+		if lp != 0:
+			var neg_p := lp < 0
+			var pt := ("+%d P" % lp) if lp > 0 else ("%d P" % lp)
+			_salvage_chips_box.add_child(_make_peek_chip(pt, UIStyle.NOISE_NEG_BG if neg_p else UIStyle.POP_PILL_BG, UIStyle.NOISE_NEG_BORDER if neg_p else UIStyle.POP_PILL_BORDER, UIStyle.NOISE_NEG_INK if neg_p else UIStyle.POP_PILL_INK))
+		if lc != 0:
+			var neg_c := lc < 0
+			var ct := ("+$%d Cash" % lc) if lc > 0 else ("-$%d Cash" % abs(lc))
+			_salvage_chips_box.add_child(_make_peek_chip(ct, UIStyle.NOISE_NEG_BG if neg_c else UIStyle.CASH_PILL_BG, UIStyle.NOISE_NEG_BORDER if neg_c else UIStyle.CASH_PILL_BORDER, UIStyle.NOISE_NEG_INK if neg_c else UIStyle.CASH_PILL_INK))
+		if lp == 0 and lc == 0:
+			_salvage_chips_box.add_child(_make_peek_chip("0 Yield", UIStyle.NOISE_NEG_BG, UIStyle.NOISE_NEG_BORDER, UIStyle.NOISE_NEG_INK))
+	if is_instance_valid(_salvage_synergy_label):
+		_salvage_synergy_label.text = _build_salvage_synergy_text(c, lp, lc)
+	if is_instance_valid(_salvage_confirm_btn):
+		var yield_str := _format_cat_salvage_stats(c)
+		var is_warn := (lp + lc) <= 0
+		_salvage_confirm_btn.disabled = false
+		_salvage_confirm_btn.clip_text = true
+		_salvage_confirm_btn.text = ("! Rescue %s (%s)" if is_warn else "✓ Rescue %s (%s)") % [c.name, yield_str]
+		var btn_font := 20 if _salvage_confirm_btn.text.length() > 28 else 22
+		UIStyle.style_button(_salvage_confirm_btn, "amber" if is_warn else "green", btn_font, 14)
+
+func _select_touch_salvage_preview(cat_object: Node) -> void:
+	_touch_salvage_preview_sprite = cat_object
+	_selected_salvage_sprite = cat_object
+	for sp in cat_sprites:
+		if is_instance_valid(sp) and sp.cat != null:
+			var lp: int = sp.cat.get_popularity(cats_inside, cat_tower_size)
+			var lc: int = sp.cat.get_cash(cats_inside)
+			if sp.has_method("set_bust_salvage_state"):
+				sp.set_bust_salvage_state(true, lp == 0 and lc == 0, sp == cat_object)
+	_update_bust_banner_prompt()
+
+func _on_salvage_confirm_pressed() -> void:
+	if not bust_salvage_active or bust_salvage_resolving:
+		return
+	var target_sp: Node = _touch_salvage_preview_sprite if is_instance_valid(_touch_salvage_preview_sprite) else (_hovered_salvage_sprite if is_instance_valid(_hovered_salvage_sprite) else _selected_salvage_sprite)
+	if not is_instance_valid(target_sp) or target_sp.cat == null:
+		target_sp = _find_best_salvage_sprite()
+	if is_instance_valid(target_sp) and target_sp.cat != null:
+		_resolve_bust_salvage_pick(target_sp.cat, target_sp)
 
 func _update_bust_banner_prompt() -> void:
 	var sub_lbl: Label = null
@@ -1312,37 +1535,47 @@ func _update_bust_banner_prompt() -> void:
 	if bust_salvage_resolving and salvaged_cat != null:
 		if is_instance_valid(sub_lbl):
 			sub_lbl.text = "Saved %s (%s)!" % [salvaged_cat.name, _format_cat_salvage_stats(salvaged_cat)]
-		_style_bust_badge(badge, badge_lbl, "RESCUED!", "saved")
+		_style_bust_badge(badge, badge_lbl, "✓ RESCUED!", "saved")
+		_refresh_salvage_card()
 		return
 
-	if bust_salvage_active and is_instance_valid(_hovered_salvage_sprite) and _hovered_salvage_sprite.cat != null:
-		var hc: Cat = _hovered_salvage_sprite.cat
+	var preview_sp: Node = _hovered_salvage_sprite if is_instance_valid(_hovered_salvage_sprite) else _touch_salvage_preview_sprite
+	if bust_salvage_active and is_instance_valid(preview_sp) and preview_sp.cat != null:
+		var hc: Cat = preview_sp.cat
 		var hp: int = hc.get_popularity(cats_inside, cat_tower_size)
 		var hc_cash: int = hc.get_cash(cats_inside)
 		if is_instance_valid(sub_lbl):
-			sub_lbl.text = "Click %s to still score: %s" % [hc.name, _format_cat_salvage_stats(hc)]
-		_style_bust_badge(badge, badge_lbl, "PICK 1 CAT", "pick")
+			if _is_salvage_touch_mode() and preview_sp == _touch_salvage_preview_sprite:
+				sub_lbl.text = "Tap %s again or Rescue below: %s" % [hc.name, _format_cat_salvage_stats(hc)]
+			else:
+				sub_lbl.text = "Click %s to still score: %s" % [hc.name, _format_cat_salvage_stats(hc)]
+		_style_bust_badge(badge, badge_lbl, "SALVAGE · 1 PICK", "pick")
 		$UI.update_stats(total_pop, total_cash, hp, hc_cash, day)
+		_refresh_salvage_card()
 		return
 
 	if bust_salvage_active:
 		if is_instance_valid(sub_lbl):
+			var verb := "Tap" if _is_salvage_touch_mode() else "Click"
 			if _bust_is_noise and bamboozled_bust:
-				sub_lbl.text = "BamboozleCat struck at 2/3 Noise! Click any 1 cat on the tower to still score."
+				sub_lbl.text = "BamboozleCat struck at 2/3 Noise! %s any 1 cat on the tower to still score." % verb
 			elif _bust_is_noise:
-				sub_lbl.text = "Too much Noise (3 / 3)! Click any 1 cat on the tower to still score."
+				sub_lbl.text = "Too much Noise (3 / 3)! %s any 1 cat on the tower to still score." % verb
 			else:
-				sub_lbl.text = "Tower capacity exceeded! Click any 1 cat on the tower to rescue before it topples."
-		_style_bust_badge(badge, badge_lbl, "PICK 1 CAT", "pick")
+				sub_lbl.text = "Tower capacity exceeded! %s any 1 cat to rescue before it topples." % verb
+		_style_bust_badge(badge, badge_lbl, "SALVAGE · 1 PICK", "pick")
 		$UI.set_popularity(total_pop)
 		$UI.set_cash(total_cash)
 		$UI.set_busted(true)
+		_refresh_salvage_card()
 
 func _enter_bust_salvage_mode() -> void:
 	bust_salvage_active = true
 	bust_salvage_resolving = false
 	salvaged_cat = null
 	_hovered_salvage_sprite = null
+	_touch_salvage_preview_sprite = null
+	_selected_salvage_sprite = _find_best_salvage_sprite()
 	for sp in cat_sprites:
 		if is_instance_valid(sp) and sp.cat != null:
 			var live_pop: int = sp.cat.get_popularity(cats_inside, cat_tower_size)
@@ -1352,11 +1585,19 @@ func _enter_bust_salvage_mode() -> void:
 			if sp.has_method("set_live_stats"):
 				sp.set_live_stats(live_pop, live_cash)
 			sp.interactive_in_house = false
-			sp.set_target_state(CatInHouseScript.TargetState.VALID)
+			if sp.has_method("set_bust_salvage_state"):
+				sp.set_bust_salvage_state(true, live_pop == 0 and live_cash == 0, false)
+			else:
+				sp.set_target_state(CatInHouseScript.TargetState.VALID)
 			sp.refresh_display()
 	$EndDayButton.text = "Pick 1 Cat"
 	UIStyle.style_button($EndDayButton, "coral", _get_end_day_font_size(26), _get_end_day_radius())
 	$EndDayButton.disabled = true
+	# Replace the two stacked disabled grey rail bars with the live Salvage Preview Card
+	$EndDayButton.visible = false
+	$NextCatButton.visible = false
+	if is_instance_valid(_salvage_card):
+		_salvage_card.visible = true
 	_update_bust_banner_prompt()
 
 func _play_noise_scatter_animation(rescued_sprite: Node, duration: float) -> void:
@@ -1399,6 +1640,8 @@ func _resolve_bust_salvage_pick(chosen_cat: Cat, chosen_sprite: Node) -> void:
 	bust_salvage_resolving = true
 	salvaged_cat = chosen_cat
 	_hovered_salvage_sprite = null
+	_touch_salvage_preview_sprite = null
+	_selected_salvage_sprite = chosen_sprite
 
 	if has_node("ViewDeckButton"):
 		$ViewDeckButton.disabled = true
@@ -1486,8 +1729,16 @@ func lose_day(trouble: bool):
 	if day_over:
 		return
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	if has_node("UI") and $UI.has_method("hide_stat_tooltip"):
+		$UI.hide_stat_tooltip()
 	day_over = true
 	_bust_is_noise = trouble
+	# If the player busted mid-peek (e.g., via Maracas or CopyCat/Kirby), return next_cat cleanly and hide PeekCard
+	if next_cat != null:
+		var returned_peek := next_cat
+		if not cats_outside.has(returned_peek) and not cats_inside.has(returned_peek):
+			cats_outside.append(returned_peek)
+		clear_next_cat()
 	_update_next_cat_button()
 	if targeting_ability:
 		cancel_targeting()
@@ -1502,7 +1753,7 @@ func lose_day(trouble: bool):
 	$UI.set_busted(true)
 	$UI.set_tower_capacity(cats_inside.size(), cat_tower_size)
 	if has_node("ViewShop") and $ViewShop.visible and $ViewShop.has_method("update_budget_summary"):
-		$ViewShop.update_budget_summary(total_pop, 0, total_cash, 0, true)
+		$ViewShop.update_budget_summary(total_pop, 0, total_cash, 0, true, day < GameConstants.MAX_DAYS)
 	$EndDayButton.text = "Day Ended"
 	UIStyle.style_button($EndDayButton, "coral", _get_end_day_font_size(26), _get_end_day_radius())
 	$EndDayButton.disabled = true
@@ -1550,7 +1801,7 @@ func lose_day(trouble: bool):
 		if is_instance_valid(_overflow_card):
 			var o_sub = _overflow_card.get_node_or_null("OverflowSubtitle")
 			if o_sub is Label:
-				o_sub.text = "Tower capacity exceeded on the final day!" if is_final_day_bust else "Tower capacity exceeded! Click any 1 cat on the tower to rescue before it topples."
+				o_sub.text = "Tower capacity exceeded on the final day!" if is_final_day_bust else "Tower capacity exceeded! Click any 1 cat to rescue before it topples."
 			_overflow_card.visible = true
 		if is_final_day_bust:
 			_style_bust_badge(_overflow_banner_badge, _overflow_banner_badge_label, "GAME OVER", "gameover")
@@ -1606,10 +1857,15 @@ func _ready():
 	_setup_scenario_breadcrumb()
 	_setup_scoring_banner()
 	_setup_bust_banners()
+	_setup_salvage_card()
 	_setup_peek_card()
 	_setup_targeting_overlay()
 	_setup_cancel_targeting_button()
 	_setup_settings_controls()
+	if has_node("ViewDeck"):
+		$ViewDeck.z_index = UIStyle.Z_MODAL - 10
+	if has_node("ViewShop"):
+		$ViewShop.z_index = UIStyle.Z_MODAL - 10
 	_apply_speed_mode(_load_speed_mode(), false)
 	_setup_house_background()
 	refresh_ui()
@@ -1698,6 +1954,7 @@ func _setup_scenario_breadcrumb() -> void:
 	_scenario_name_label.text = "1. Classic Cat House"
 	_scenario_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scenario_name_label.clip_text = true
+	_scenario_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_scenario_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_scenario_name_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	_scenario_name_label.add_theme_font_size_override("font_size", 16 if mobile else 17)
@@ -1818,7 +2075,7 @@ func _style_house_controls() -> void:
 	$ViewDeckButton.clip_text = true
 	$ViewDeckButton.scale = Vector2.ONE
 	if mobile:
-		$ViewDeckButton.position = Vector2(1328, 944)
+		$ViewDeckButton.position = Vector2(1328, 940)
 		$ViewDeckButton.size = Vector2(214, 96)
 	else:
 		$ViewDeckButton.position = Vector2(1328, 964)
@@ -1829,7 +2086,7 @@ func _style_house_controls() -> void:
 		$ViewShopButton.clip_text = true
 		$ViewShopButton.scale = Vector2.ONE
 		if mobile:
-			$ViewShopButton.position = Vector2(1550, 944)
+			$ViewShopButton.position = Vector2(1550, 940)
 			$ViewShopButton.size = Vector2(178, 96)
 		else:
 			$ViewShopButton.position = Vector2(1534, 964)
@@ -1853,7 +2110,7 @@ func _style_house_controls() -> void:
 	$SettingsButton.add_theme_color_override("icon_hover_color", UIStyle.WOOD_BORDER)
 	$SettingsButton.add_theme_color_override("icon_pressed_color", UIStyle.WOOD_DARK)
 	if mobile:
-		$SettingsButton.position = Vector2(1820, 944)
+		$SettingsButton.position = Vector2(1820, 940)
 		$SettingsButton.size = Vector2(76, 96)
 	else:
 		$SettingsButton.position = Vector2(1824, 964)
@@ -1868,15 +2125,17 @@ func _style_speed_toggle_button(mode: String) -> void:
 	_speed_toggle_btn.text = "Fast" if is_fast else ("2×" if mode == "2x" else "1×")
 	_speed_toggle_btn.clip_text = true
 	UIStyle.style_button(_speed_toggle_btn, "amber" if mode != "1x" else "cream", font_sz, 20 if mobile else 16)
-	for st in ["normal", "hover", "pressed", "disabled"]:
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var sb = _speed_toggle_btn.get_theme_stylebox(st)
 		if sb is StyleBoxFlat:
-			sb.content_margin_left = 6.0
-			sb.content_margin_right = 6.0
+			var dup: StyleBoxFlat = sb.duplicate()
+			dup.content_margin_left = 6.0
+			dup.content_margin_right = 6.0
+			_speed_toggle_btn.add_theme_stylebox_override(st, dup)
 	_speed_toggle_btn.custom_minimum_size = Vector2.ZERO
 	_speed_toggle_btn.scale = Vector2.ONE
 	if mobile:
-		_speed_toggle_btn.position = Vector2(1736, 944)
+		_speed_toggle_btn.position = Vector2(1736, 940)
 		_speed_toggle_btn.size = Vector2(76, 96)
 	else:
 		_speed_toggle_btn.position = Vector2(1740, 964)
@@ -1941,7 +2200,7 @@ func _setup_bust_banners() -> void:
 		t_title.name = "BustTitle"
 		t_title.text = "You woke me up!!"
 		t_title.position = Vector2(98, 10)
-		t_title.size = Vector2(752, 36)
+		t_title.size = Vector2(736, 36)
 		t_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		t_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		t_title.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
@@ -1955,7 +2214,7 @@ func _setup_bust_banners() -> void:
 		t_sub.name = "BustSubtitle"
 		t_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t_sub.position = Vector2(98, 48)
-		t_sub.size = Vector2(756, 40)
+		t_sub.size = Vector2(738, 40)
 		t_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		t_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		t_sub.add_theme_color_override("font_color", UIStyle.INK_DARK)
@@ -1967,21 +2226,24 @@ func _setup_bust_banners() -> void:
 
 		_bust_banner_badge = PanelContainer.new()
 		_bust_banner_badge.name = "BustPickPill"
-		_bust_banner_badge.position = Vector2(868, 25)
-		_bust_banner_badge.custom_minimum_size = Vector2(174, 46)
-		_bust_banner_badge.size = Vector2(174, 46)
+		_bust_banner_badge.position = Vector2(850, 27)
+		_bust_banner_badge.custom_minimum_size = Vector2(194, 42)
+		_bust_banner_badge.size = Vector2(194, 42)
 		_bust_banner_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		t_card.add_child(_bust_banner_badge)
+
+		_bust_badge_dash_overlay = _make_dashed_pill_overlay(Color("#C98200"), 18.0)
+		_bust_banner_badge.add_child(_bust_badge_dash_overlay)
 
 		_bust_banner_badge_label = Label.new()
 		_bust_banner_badge_label.name = "BustPickPillLabel"
 		_bust_banner_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_bust_banner_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_bust_banner_badge_label.add_theme_font_size_override("font_size", 18)
+		_bust_banner_badge_label.add_theme_font_size_override("font_size", 15)
 		if bold_f != null:
 			_bust_banner_badge_label.add_theme_font_override("font", bold_f)
 		_bust_banner_badge.add_child(_bust_banner_badge_label)
-		_style_bust_badge(_bust_banner_badge, _bust_banner_badge_label, "PICK 1 CAT", "pick")
+		_style_bust_badge(_bust_banner_badge, _bust_banner_badge_label, "SALVAGE · 1 PICK", "pick")
 
 	# 2. Compact Stack Overflow top banner (identical unobscuring geometry)
 	_overflow_scrim = ColorRect.new()
@@ -2024,7 +2286,7 @@ func _setup_bust_banners() -> void:
 	o_title.name = "OverflowTitle"
 	o_title.text = "Cat Stack Overflow!"
 	o_title.position = Vector2(98, 10)
-	o_title.size = Vector2(752, 36)
+	o_title.size = Vector2(736, 36)
 	o_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	o_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	o_title.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
@@ -2038,43 +2300,167 @@ func _setup_bust_banners() -> void:
 	o_sub.name = "OverflowSubtitle"
 	o_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	o_sub.position = Vector2(98, 48)
-	o_sub.size = Vector2(756, 40)
+	o_sub.size = Vector2(738, 40)
 	o_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	o_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	o_sub.add_theme_color_override("font_color", UIStyle.INK_DARK)
 	o_sub.add_theme_font_size_override("font_size", 18)
 	if body_f != null:
 		o_sub.add_theme_font_override("font", body_f)
-	o_sub.text = "Tower capacity exceeded! Click any 1 cat on the tower to rescue before it topples."
+	o_sub.text = "Tower capacity exceeded! Click any 1 cat to rescue before it topples."
 	_overflow_card.add_child(o_sub)
 
 	_overflow_banner_badge = PanelContainer.new()
 	_overflow_banner_badge.name = "OverflowPickPill"
-	_overflow_banner_badge.position = Vector2(868, 25)
-	_overflow_banner_badge.custom_minimum_size = Vector2(174, 46)
-	_overflow_banner_badge.size = Vector2(174, 46)
+	_overflow_banner_badge.position = Vector2(850, 27)
+	_overflow_banner_badge.custom_minimum_size = Vector2(194, 42)
+	_overflow_banner_badge.size = Vector2(194, 42)
 	_overflow_banner_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overflow_card.add_child(_overflow_banner_badge)
+
+	_overflow_badge_dash_overlay = _make_dashed_pill_overlay(Color("#C98200"), 18.0)
+	_overflow_banner_badge.add_child(_overflow_badge_dash_overlay)
 
 	_overflow_banner_badge_label = Label.new()
 	_overflow_banner_badge_label.name = "OverflowPickPillLabel"
 	_overflow_banner_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_overflow_banner_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_overflow_banner_badge_label.add_theme_font_size_override("font_size", 18)
+	_overflow_banner_badge_label.add_theme_font_size_override("font_size", 15)
 	if bold_f != null:
 		_overflow_banner_badge_label.add_theme_font_override("font", bold_f)
 	_overflow_banner_badge.add_child(_overflow_banner_badge_label)
-	_style_bust_badge(_overflow_banner_badge, _overflow_banner_badge_label, "PICK 1 CAT", "pick")
+	_style_bust_badge(_overflow_banner_badge, _overflow_banner_badge_label, "SALVAGE · 1 PICK", "pick")
 
 	if has_node("OverflowLabel"):
 		$OverflowLabel.modulate = Color(1, 1, 1, 0)
 
+func _setup_salvage_card() -> void:
+	var mobile := UIStyle.is_mobile_web()
+	var bold_font := UIStyle.get_font()
+	var body_font := UIStyle.get_body_font()
+	var card_h: float = 368.0 if mobile else 348.0
+	var card_y: float = 396.0 if mobile else 426.0
+	var well_h: float = 192.0 if mobile else 184.0
+	var btn_y: float = 268.0 if mobile else 264.0
+	var btn_h: float = 78.0 if mobile else 64.0
+
+	_salvage_card = Panel.new()
+	_salvage_card.name = "SalvagePreviewCard"
+	_salvage_card.visible = false
+	_salvage_card.z_index = 40
+	_salvage_card.position = Vector2(1328.0, card_y)
+	_salvage_card.size = Vector2(568.0, card_h)
+	_salvage_card.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.CREAM_BG, Color("#C98200"), 20, 4, 12, 0, 0))
+	add_child(_salvage_card)
+
+	_salvage_kicker_pill = PanelContainer.new()
+	_salvage_kicker_pill.name = "SalvageKickerPill"
+	_salvage_kicker_pill.position = Vector2(20, 16)
+	_salvage_kicker_pill.custom_minimum_size = Vector2(0, 32)
+	_salvage_kicker_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_salvage_kicker_pill.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color("#FEF3C7"), Color("#C98200"), 14, 2, 0, 14, 4))
+	_salvage_card.add_child(_salvage_kicker_pill)
+
+	_salvage_kicker_label = Label.new()
+	_salvage_kicker_label.name = "SalvageKickerLabel"
+	_salvage_kicker_label.text = "SALVAGE PREVIEW · HOVER OR CLICK"
+	_salvage_kicker_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_salvage_kicker_label.add_theme_color_override("font_color", Color("#7A4A00"))
+	_salvage_kicker_label.add_theme_font_size_override("font_size", 13)
+	if bold_font != null:
+		_salvage_kicker_label.add_theme_font_override("font", bold_font)
+	_salvage_kicker_pill.add_child(_salvage_kicker_label)
+
+	_salvage_count_label = Label.new()
+	_salvage_count_label.name = "SalvageCountLabel"
+	_salvage_count_label.text = "0 cats on tower"
+	_salvage_count_label.position = Vector2(360, 16)
+	_salvage_count_label.size = Vector2(188, 32)
+	_salvage_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_salvage_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_salvage_count_label.add_theme_color_override("font_color", UIStyle.INK_MUTED)
+	_salvage_count_label.add_theme_font_size_override("font_size", 14)
+	if bold_font != null:
+		_salvage_count_label.add_theme_font_override("font", bold_font)
+	_salvage_card.add_child(_salvage_count_label)
+
+	var well := Panel.new()
+	well.name = "SalvageWell"
+	well.position = Vector2(20, 60)
+	well.size = Vector2(528, well_h)
+	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	well.add_theme_stylebox_override("panel", UIStyle.make_well_style(14, 0, 0))
+	_salvage_card.add_child(well)
+
+	_salvage_portrait = TextureRect.new()
+	_salvage_portrait.name = "SalvagePortrait"
+	_salvage_portrait.position = Vector2(18, (well_h - 96.0) * 0.5)
+	_salvage_portrait.size = Vector2(96, 96)
+	_salvage_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_salvage_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_salvage_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	well.add_child(_salvage_portrait)
+
+	_salvage_name_label = Label.new()
+	_salvage_name_label.name = "SalvageCatName"
+	_salvage_name_label.text = ""
+	_salvage_name_label.position = Vector2(130, 14)
+	_salvage_name_label.size = Vector2(382, 34)
+	_salvage_name_label.clip_text = true
+	_salvage_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_salvage_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_salvage_name_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
+	_salvage_name_label.add_theme_font_size_override("font_size", 25)
+	if bold_font != null:
+		_salvage_name_label.add_theme_font_override("font", bold_font)
+	well.add_child(_salvage_name_label)
+
+	_salvage_chips_box = HFlowContainer.new()
+	_salvage_chips_box.name = "SalvageChips"
+	_salvage_chips_box.position = Vector2(130, 52)
+	_salvage_chips_box.size = Vector2(382, 34)
+	_salvage_chips_box.add_theme_constant_override("h_separation", 8)
+	_salvage_chips_box.add_theme_constant_override("v_separation", 6)
+	_salvage_chips_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	well.add_child(_salvage_chips_box)
+
+	_salvage_synergy_label = RichTextLabel.new()
+	_salvage_synergy_label.name = "SalvageSynergy"
+	_salvage_synergy_label.position = Vector2(130, 92)
+	_salvage_synergy_label.size = Vector2(382, well_h - 100.0)
+	_salvage_synergy_label.bbcode_enabled = true
+	_salvage_synergy_label.scroll_active = false
+	_salvage_synergy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_salvage_synergy_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_salvage_synergy_label.add_theme_color_override("default_color", UIStyle.INK_DARK)
+	UIStyle.apply_rich_text_fonts(_salvage_synergy_label, 15, 15)
+	if body_font != null:
+		_salvage_synergy_label.add_theme_font_override("normal_font", body_font)
+	well.add_child(_salvage_synergy_label)
+
+	_salvage_confirm_btn = Button.new()
+	_salvage_confirm_btn.name = "SalvageConfirmButton"
+	_salvage_confirm_btn.text = "✓ Rescue Cat"
+	_salvage_confirm_btn.clip_text = true
+	_salvage_confirm_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UIStyle.style_button(_salvage_confirm_btn, "green", 22, 14)
+	_salvage_confirm_btn.custom_minimum_size = Vector2.ZERO
+	_salvage_confirm_btn.position = Vector2(20.0, btn_y)
+	_salvage_confirm_btn.size = Vector2(528.0, btn_h)
+	_salvage_confirm_btn.pressed.connect(_on_salvage_confirm_pressed)
+	_salvage_card.add_child(_salvage_confirm_btn)
+
 func _setup_peek_card() -> void:
 	var mobile := UIStyle.is_mobile_web()
 	# Center PeekCard vertically in the gap between EndDayButton and NextCatButton ($Door is at y=375):
-	# Mobile gap y=436..802 (366px) -> y=450..788 (14px margins); Desktop gap y=426..860 (434px) -> y=474..812 (48px margins)
-	var card_pos := Vector2(208, 75 if mobile else 99)
-	var card_size := Vector2(568, 338)
+	# Mobile gap y=436..802 (366px) -> card_h=354 at y=442..796 (6px margins);
+	# Desktop gap y=426..860 (434px) -> card_h=358 at y=464..822 (38px margins) — +20px well eliminates Mew/Librarian/Kirby/Roomba clipping!
+	var card_h: float = 354.0 if mobile else 358.0
+	var well_h: float = 194.0 if mobile else 198.0
+	var peek_btn_y: float = 274.0 if mobile else 278.0
+	var card_pos := Vector2(208, 67 if mobile else 89)
+	var card_size := Vector2(568, card_h)
+	_peek_well_bottom = 64.0 + well_h
 	var bold_font := UIStyle.get_font()
 	var body_font := UIStyle.get_body_font()
 
@@ -2140,20 +2526,22 @@ func _setup_peek_card() -> void:
 	var body_well := Panel.new()
 	body_well.name = "PeekWell"
 	body_well.position = Vector2(20, 64)
-	body_well.size = Vector2(528, 178)
+	body_well.size = Vector2(528, well_h)
 	body_well.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body_well.add_theme_stylebox_override("panel", UIStyle.make_well_style(14, 0, 0))
 	_peek_card.add_child(body_well)
+	_peek_well = body_well
 
 	# Center clean badge-free DoorCat sprite in the left portrait bay (sprite center is local (104, 71))
-	$Door/DoorCat.position = card_pos + Vector2(6, 82)
+	$Door/DoorCat.position = card_pos + Vector2(6, 90 if mobile else 92)
 
 	_peek_name_label = Label.new()
 	_peek_name_label.name = "PeekCatName"
 	_peek_name_label.text = ""
-	_peek_name_label.position = Vector2(198, 78)
+	_peek_name_label.position = Vector2(198, 76)
 	_peek_name_label.size = Vector2(338, 34)
 	_peek_name_label.clip_text = true
+	_peek_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_peek_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_peek_name_label.add_theme_color_override("font_color", UIStyle.WOOD_DARK)
 	_peek_name_label.add_theme_font_size_override("font_size", 26)
@@ -2163,7 +2551,7 @@ func _setup_peek_card() -> void:
 
 	_peek_chips_box = HFlowContainer.new()
 	_peek_chips_box.name = "PeekChips"
-	_peek_chips_box.position = Vector2(198, 118)
+	_peek_chips_box.position = Vector2(198, 114)
 	_peek_chips_box.size = Vector2(338, 66)
 	_peek_chips_box.add_theme_constant_override("h_separation", 8)
 	_peek_chips_box.add_theme_constant_override("v_separation", 6)
@@ -2172,21 +2560,20 @@ func _setup_peek_card() -> void:
 
 	_peek_desc_label = RichTextLabel.new()
 	_peek_desc_label.name = "PeekDesc"
-	_peek_desc_label.position = Vector2(198, 158)
-	_peek_desc_label.size = Vector2(338, 76)
+	_peek_desc_label.position = Vector2(198, 152)
+	_peek_desc_label.size = Vector2(338, 104)
 	_peek_desc_label.bbcode_enabled = true
 	_peek_desc_label.scroll_active = false
 	_peek_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_peek_desc_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_peek_desc_label.add_theme_color_override("default_color", UIStyle.INK_DARK)
-	UIStyle.apply_rich_text_fonts(_peek_desc_label, 16, 16)
+	UIStyle.apply_rich_text_fonts(_peek_desc_label, 15, 15)
 	if body_font != null:
 		_peek_desc_label.add_theme_font_override("normal_font", body_font)
 	_peek_card.add_child(_peek_desc_label)
 
 	# Unified bottom action bar inside PeekCard: [✓ Admit [Space]] + [× Kick]
-	# Flush with PeekWell edges (x=20..548, total 528px): 316px + 14px gap + 198px, both 60px tall at y=258
-	const PEEK_BTN_Y := 258.0
+	# Flush with PeekWell edges (x=20..548, total 528px): 316px + 14px gap + 198px, both 60px tall
 	const PEEK_BTN_H := 60.0
 	const PEEK_ADMIT_W := 316.0
 	const PEEK_BTN_GAP := 14.0
@@ -2202,7 +2589,7 @@ func _setup_peek_card() -> void:
 	_peek_admit_btn.pressed.connect(_on_next_cat_button_pressed)
 	_peek_card.add_child(_peek_admit_btn)
 	_peek_admit_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_peek_admit_btn.position = Vector2(20.0, PEEK_BTN_Y)
+	_peek_admit_btn.position = Vector2(20.0, peek_btn_y)
 	_peek_admit_btn.size = Vector2(PEEK_ADMIT_W, PEEK_BTN_H)
 
 	if not mobile:
@@ -2219,7 +2606,7 @@ func _setup_peek_card() -> void:
 	UIStyle.style_button(kick_btn, "coral", 24, 14)
 	kick_btn.custom_minimum_size = Vector2.ZERO
 	kick_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	kick_btn.position = card_pos + Vector2(20.0 + PEEK_ADMIT_W + PEEK_BTN_GAP, PEEK_BTN_Y)
+	kick_btn.position = card_pos + Vector2(20.0 + PEEK_ADMIT_W + PEEK_BTN_GAP, peek_btn_y)
 	kick_btn.size = Vector2(PEEK_KICK_W, PEEK_BTN_H)
 
 func _make_peek_chip(txt: String, bg: Color, border: Color, ink: Color) -> PanelContainer:
@@ -2246,28 +2633,63 @@ func _format_peek_outside_text() -> String:
 		return "1 more cat outside"
 	return "%d more cats outside" % rem
 
+func _layout_peek_desc() -> void:
+	if not is_instance_valid(_peek_desc_label) or not is_instance_valid(_peek_chips_box):
+		return
+	var chips_h := 0.0
+	var children := _peek_chips_box.get_children()
+	if not children.is_empty():
+		var max_w := _peek_chips_box.size.x
+		var h_sep := 8.0
+		var v_sep := 6.0
+		var row_x := 0.0
+		var row_h := 0.0
+		var total_h := 0.0
+		for ch in children:
+			if not (ch is Control) or not ch.visible:
+				continue
+			var csz: Vector2 = ch.get_combined_minimum_size()
+			if csz.x <= 1.0:
+				csz = ch.size
+			if row_x > 0.0 and row_x + csz.x > max_w + 0.5:
+				total_h += row_h + v_sep
+				row_x = 0.0
+				row_h = 0.0
+			row_x += csz.x + h_sep
+			row_h = maxf(row_h, maxf(csz.y, 26.0))
+		total_h += row_h
+		chips_h = total_h
+	_peek_chips_box.size.y = maxf(chips_h, 0.0)
+	var desc_y: float = 114.0 if chips_h <= 0.5 else (_peek_chips_box.position.y + chips_h + 6.0)
+	var avail_h: float = maxf(48.0, (_peek_well_bottom - 6.0) - desc_y)
+	_peek_desc_label.position.y = desc_y
+	_peek_desc_label.size.y = avail_h
+	# Auto-step font size down cleanly if a very wordy cat + 2-row chips needs tighter fit
+	for sz in [15, 14, 13]:
+		UIStyle.apply_rich_text_fonts(_peek_desc_label, sz, sz)
+		if float(_peek_desc_label.get_content_height()) <= avail_h + 1.0:
+			break
+
 func _refresh_peek_card_details(peeked: Cat) -> void:
 	if peeked == null:
 		return
 	if is_instance_valid(_peek_name_label):
 		_peek_name_label.text = peeked.name
+		_peek_name_label.add_theme_font_size_override("font_size", 22 if peeked.name.length() > 17 else 26)
 	if is_instance_valid(_peek_deck_label):
 		_peek_deck_label.text = _format_peek_outside_text()
-	var chip_count := 0
 	if is_instance_valid(_peek_chips_box):
 		for ch in _peek_chips_box.get_children():
 			_peek_chips_box.remove_child(ch)
 			ch.queue_free()
 		if peeked.star:
 			_peek_chips_box.add_child(_make_peek_chip("★ Star", Color("#FFE17D"), Color("#C98200"), Color("#7A4A00")))
-			chip_count += 1
 		if peeked.popularity != 0 or peeked.ability_type == Cat.AbilityType.SCORE_POP:
 			var pt := ("+%d" % peeked.popularity) if peeked.popularity > 0 else str(peeked.popularity)
 			if peeked.ability_type == Cat.AbilityType.SCORE_POP:
 				pt += "+"
 			var neg_p := peeked.popularity < 0
 			_peek_chips_box.add_child(_make_peek_chip("%s P" % pt, UIStyle.NOISE_NEG_BG if neg_p else UIStyle.POP_PILL_BG, UIStyle.NOISE_NEG_BORDER if neg_p else UIStyle.POP_PILL_BORDER, UIStyle.NOISE_NEG_INK if neg_p else UIStyle.POP_PILL_INK))
-			chip_count += 1
 		var cash_plus := peeked.ability_type == Cat.AbilityType.SCORE_CASH or peeked.ability_type == Cat.AbilityType.SHAKE_MARACAS
 		if peeked.cash != 0 or cash_plus:
 			var ct := ("+$%d Cash" % peeked.cash) if peeked.cash > 0 else ("-$%d Cash" % abs(peeked.cash) if peeked.cash < 0 else "$0+ Cash")
@@ -2275,32 +2697,26 @@ func _refresh_peek_card_details(peeked: Cat) -> void:
 				ct = ct.replace(" Cash", "+ Cash")
 			var neg_c := peeked.cash < 0
 			_peek_chips_box.add_child(_make_peek_chip(ct, UIStyle.NOISE_NEG_BG if neg_c else UIStyle.CASH_PILL_BG, UIStyle.NOISE_NEG_BORDER if neg_c else UIStyle.CASH_PILL_BORDER, UIStyle.NOISE_NEG_INK if neg_c else UIStyle.CASH_PILL_INK))
-			chip_count += 1
 		if peeked.trouble > 0:
 			var busts: bool = (int(trouble) + peeked.trouble) >= GameConstants.MAX_NOISE
 			var nt := "! +%d Noise (Busts at 3/3!)" % peeked.trouble if busts else "! +%d Noise" % peeked.trouble
 			_peek_chips_box.add_child(_make_peek_chip(nt, UIStyle.NOISE_PILL_BG, Color("#781717"), Color.WHITE))
-			chip_count += 1
 		elif peeked.trouble < 0:
 			_peek_chips_box.add_child(_make_peek_chip("Quiet (-1 Noise)", UIStyle.BTN_GREEN, UIStyle.BTN_GREEN_BORDER, Color.WHITE))
-			chip_count += 1
 		elif peeked.ability_type == Cat.AbilityType.SET_NOISE_TWO:
 			_peek_chips_box.add_child(_make_peek_chip("! Sets Noise to 2", UIStyle.NOISE_PILL_BG, Color("#781717"), Color.WHITE))
-			chip_count += 1
 		elif peeked.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE:
 			var b_busts: bool = int(trouble) >= 2
 			var bt := "! Busts at 2/3!" if b_busts else "! +1 Noise at 2/3"
 			_peek_chips_box.add_child(_make_peek_chip(bt, UIStyle.NOISE_PILL_BG, Color("#781717"), Color.WHITE))
-			chip_count += 1
 	if is_instance_valid(_peek_desc_label):
 		var raw_desc := peeked.ability_description.strip_edges()
-		var desc_y := 190.0 if chip_count >= 3 else 158.0
-		_peek_desc_label.position.y = desc_y
-		_peek_desc_label.size.y = maxf(42.0, 236.0 - desc_y)
 		if raw_desc.is_empty():
 			_peek_desc_label.text = ""
 		else:
 			_peek_desc_label.text = UIStyle.remap_bbcode_for_cream(raw_desc)
+		_layout_peek_desc()
+		call_deferred("_layout_peek_desc")
 
 func _update_end_day_button(stars: int, earned_pop: int = 0, earned_cash: int = 0) -> void:
 	if day_over:
@@ -2544,7 +2960,9 @@ func _set_settings_wheel_open(open: bool) -> void:
 		_wall_color_wheel_panel.position = Vector2(target_x + 904.0, 148.0 + 110.0)
 		_wall_color_wheel_panel.size = Vector2(328.0, 474.0)
 		_wall_color_wheel_panel.visible = open
-	if not open:
+	if open:
+		_raise_settings_modal()
+	else:
 		_flush_wall_color_to_backend()
 
 func _refresh_settings_subtitle() -> void:
@@ -2556,16 +2974,31 @@ func _refresh_settings_subtitle() -> void:
 	var diff_part := (" (%s)" % scen_diff) if not scen_diff.is_empty() else ""
 	_settings_subtitle.text = "%s%s  ·  Day %d / %d" % [scen_name, diff_part, max(1, day), GameConstants.MAX_DAYS]
 
+func _raise_settings_modal() -> void:
+	var settings_panel: Control = get_node_or_null("Settings")
+	if settings_panel == null:
+		return
+	var extras: Array = []
+	if is_instance_valid(_wall_color_wheel_panel):
+		extras.append(_wall_color_wheel_panel)
+	UIStyle.raise_modal(self, settings_panel, _settings_scrim, extras)
+	if settings_panel.visible:
+		UIStyle.trap_modal_focus(settings_panel, _settings_close_x)
+
 func _on_settings_visibility_changed() -> void:
 	var settings_panel: Control = get_node_or_null("Settings")
 	if settings_panel == null:
 		return
 	var is_open: bool = settings_panel.visible
+	if is_open:
+		_raise_settings_modal()
 	if is_instance_valid(_settings_scrim):
 		_settings_scrim.visible = is_open
 	UIStyle.set_modal_active(settings_panel, is_open)
 	if is_open:
 		CatInHouseScript.dismiss_all_pinned_tooltips()
+		if has_node("UI") and $UI.has_method("hide_stat_tooltip"):
+			$UI.hide_stat_tooltip()
 		_refresh_settings_subtitle()
 		_refresh_audio_readouts()
 	else:
@@ -2963,6 +3396,9 @@ func _setup_settings_controls() -> void:
 		exit_btn.position = Vector2(636, 672)
 		exit_btn.size = Vector2(252, 66)
 
+	# Guarantee SettingsScrim < Settings < WallColorWheelPanel in reverse-tree GUI hit-test order (P0-1)
+	_raise_settings_modal()
+
 func _setup_targeting_overlay() -> void:
 	_targeting_overlay = Node2D.new()
 	_targeting_overlay.name = "TargetingOverlay"
@@ -2983,7 +3419,7 @@ func _get_targeting_action_verb(cat: Cat) -> String:
 		Cat.AbilityType.SCORE_CAT:
 			return "Score"
 		Cat.AbilityType.BUFF_CAT:
-			return "Buff (+1 Pop)"
+			return "Buff (+1 P)"
 		Cat.AbilityType.STAR_SWAP:
 			return "Star Swap"
 		Cat.AbilityType.COPY_CAT:
@@ -3201,8 +3637,9 @@ func _update_next_cat_button() -> void:
 	var is_disabled = not can_open_door()
 	var mobile := UIStyle.is_mobile_web()
 	var peeking_visible := (next_cat != null) and is_instance_valid(_peek_card) and _peek_card.visible
-	# Hide separate bottom NextCatButton while PeekCard is active so there is zero duplicate Admit CTA!
-	$NextCatButton.visible = not peeking_visible
+	var salvage_visible := is_instance_valid(_salvage_card) and _salvage_card.visible
+	# Hide separate bottom NextCatButton while PeekCard or Bust Salvage Card is active!
+	$NextCatButton.visible = (not peeking_visible) and (not salvage_visible)
 	$NextCatButton.disabled = is_disabled
 	$NextCatButton.mouse_default_cursor_shape = Control.CURSOR_ARROW if is_disabled else Control.CURSOR_POINTING_HAND
 	if next_cat != null:
@@ -3334,7 +3771,7 @@ func get_targeting_arrow_endpoint() -> Vector2:
 	return mouse_position
 
 func should_draw_targeting_arrow() -> bool:
-	return targeting_ability and not _last_input_was_touch
+	return targeting_ability and not _last_input_was_touch and not is_modal_open()
 
 func _draw_targeting_overlay() -> void:
 	if not should_draw_targeting_arrow() or not is_instance_valid(_targeting_overlay):
@@ -3385,7 +3822,7 @@ func score_cats():
 	var total_day_cash: int = int(board_totals.get("cash", 0))
 	if is_instance_valid(_scoring_banner) and is_instance_valid(_scoring_banner_label):
 		var p_sign := "+" if total_day_pop >= 0 else ""
-		_scoring_banner_label.text = "Scoring Day %d  ·  Popularity (%s%d)" % [day, p_sign, total_day_pop]
+		_scoring_banner_label.text = "Scoring Day %d  ·  Popularity (%s%d P)" % [day, p_sign, total_day_pop]
 		_scoring_banner.add_theme_stylebox_override("panel", UIStyle.make_panel_style(UIStyle.SURFACE_COCOA, UIStyle.POP_COLOR, 28, 3, 10, 24, 8))
 		_scoring_banner.visible = true
 		_refresh_scenario_breadcrumb()
@@ -3516,6 +3953,10 @@ func end_day() -> void:
 	bust_salvage_active = false
 	bust_salvage_resolving = false
 	_hovered_salvage_sprite = null
+	_touch_salvage_preview_sprite = null
+	_selected_salvage_sprite = null
+	if is_instance_valid(_salvage_card):
+		_salvage_card.visible = false
 	ending_day = true
 	$EndDayButton.disabled = true
 	door_can_be_opened = false
@@ -3584,10 +4025,14 @@ func end_day() -> void:
 	
 func view_deck(pick_cat : bool):
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	if has_node("UI") and $UI.has_method("hide_stat_tooltip"):
+		$UI.hide_stat_tooltip()
+	$ViewDeck.z_index = UIStyle.Z_MODAL - 10
 	$ViewDeck.visible = true
 	var title = ("Pick a Cat to Fetch (%d)" % cats_outside.size()) if pick_cat else ("Cats Outside (%d)" % cats_outside.size())
-	$ViewDeck.draw_cats(cats_outside, pick_cat, title)
+	$ViewDeck.draw_cats(cats_outside, pick_cat, title, trouble)
 	$UI.hide()
+	_redraw_targeting_overlay()
 
 func _canonical_shop_cat_name(cat: Cat) -> String:
 	if cat == null:
@@ -3617,6 +4062,8 @@ func view_shop() -> void:
 	if not has_node("ViewShop"):
 		return
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	if has_node("UI") and $UI.has_method("hide_stat_tooltip"):
+		$UI.hide_stat_tooltip()
 	var is_busted: bool = day_over or trouble >= GameConstants.MAX_NOISE or house_full
 	var earned_pop: int = 0
 	var earned_cash: int = 0
@@ -3627,6 +4074,7 @@ func view_shop() -> void:
 				earned_cash += c.get_cash(cats_inside)
 	_ui_was_visible_before_shop = $UI.visible
 	$UI.hide()
+	$ViewShop.z_index = UIStyle.Z_MODAL - 10
 	$ViewShop.visible = true
 	$ViewShop.open_shop_preview(
 		available_shop_cats,
@@ -3636,14 +4084,17 @@ func view_shop() -> void:
 		earned_pop,
 		total_cash,
 		earned_cash,
-		is_busted
+		is_busted,
+		day < GameConstants.MAX_DAYS
 	)
+	_redraw_targeting_overlay()
 
 func _on_view_shop_button_pressed() -> void:
 	view_shop()
 
 func _on_view_shop_closed() -> void:
 	$UI.visible = _ui_was_visible_before_shop
+	_redraw_targeting_overlay()
 		
 func _on_door_button_pressed() -> void:
 	var kicked_name: String = next_cat.name if next_cat != null else ""
@@ -3666,6 +4117,7 @@ func _on_view_deck_button_pressed() -> void:
 
 func _on_view_deck_picked_cat(cat: Cat) -> void:
 	$UI.show()
+	_redraw_targeting_overlay()
 	print("_on_view_deck_picked_cat")
 	var fetch_cat = _fetching_source_cat
 	var fetch_sprite = _fetching_source_sprite
@@ -3711,9 +4163,12 @@ func _on_next_cat_button_pressed() -> void:
 
 func _on_settings_button_pressed() -> void:
 	CatInHouseScript.dismiss_all_pinned_tooltips()
+	if has_node("UI") and $UI.has_method("hide_stat_tooltip"):
+		$UI.hide_stat_tooltip()
 	_reset_run_control_confirmations()
 	_refresh_settings_subtitle()
 	_refresh_audio_readouts()
+	_raise_settings_modal()
 	$Settings.show()
 
 

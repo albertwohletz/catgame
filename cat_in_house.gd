@@ -30,6 +30,9 @@ var _outline_materials: Dictionary = {} # AnimatedSprite2D -> ShaderMaterial
 var _base_sprite_scale: Vector2 = Vector2.ONE
 var _base_sprite_pos: Vector2 = Vector2(104, 71)
 var _target_state: int = TargetState.NORMAL
+var _salvage_mode: bool = false
+var _salvage_selected: bool = false
+var _salvage_zero_yield: bool = false
 var _is_hovered: bool = false
 var _is_teleporting: bool = false
 var _is_flashing: bool = false
@@ -47,6 +50,7 @@ var _ability_badge: Panel
 var _spent_ability_badge: Panel
 var _spent_ability_icon: TextureRect
 var _silenced_badge: Panel
+var _zero_yield_tag: PanelContainer
 var _pop_pill: Panel
 var _cash_pill: Panel
 var _noise_badge: Panel
@@ -191,11 +195,22 @@ func _update_visual_highlight() -> void:
 		modulate = Color(1, 1, 1, 1)
 		_apply_outline(Color(1.0, 0.88, 0.15, 1.0), 8.0, 5.0, 0.6, Color(1.0, 0.98, 0.82, 0.22))
 	elif _target_state == TargetState.VALID:
-		modulate = Color(1, 1, 1, 1)
-		if _is_hovered:
-			_apply_outline(Color(0.25, 1.0, 0.35, 1.0), 9.0, 0.0, 1.0, Color(0.8, 1.0, 0.82, 0.22))
+		if _salvage_mode:
+			if _is_hovered or _salvage_selected:
+				modulate = Color(1, 1, 1, 1)
+				_apply_outline(Color(0.24, 0.90, 0.48, 1.0), 9.0, 0.0, 1.0, Color(0.82, 1.0, 0.86, 0.22))
+			elif _salvage_zero_yield:
+				modulate = Color(0.92, 0.90, 0.88, 0.90)
+				_apply_outline(Color(0.96, 0.65, 0.12, 0.62), 4.5, 0.0, 1.0)
+			else:
+				modulate = Color(1, 1, 1, 1)
+				_apply_outline(Color(0.98, 0.72, 0.14, 1.0), 7.5, 3.6, 0.50, Color(1.0, 0.92, 0.58, 0.10))
 		else:
-			_apply_outline(Color(0.05, 0.95, 1.0, 1.0), 7.0, 4.5, 0.45)
+			modulate = Color(1, 1, 1, 1)
+			if _is_hovered:
+				_apply_outline(Color(0.25, 1.0, 0.35, 1.0), 9.0, 0.0, 1.0, Color(0.8, 1.0, 0.82, 0.22))
+			else:
+				_apply_outline(Color(0.05, 0.95, 1.0, 1.0), 7.0, 4.5, 0.45)
 	elif _target_state == TargetState.INVALID:
 		modulate = Color(0.58, 0.58, 0.58, 0.82)
 		_clear_outline()
@@ -671,6 +686,8 @@ func apply_ditto_form(target_scene: PackedScene) -> void:
 	_ditto_amount = 1.0
 	_refresh_idle_animation_state()
 	refresh_dbz_aura()
+	_sync_salvage_badges()
+	_refresh_live_tooltip()
 
 func play_ditto_transform(target_scene: PackedScene, morph_duration: float = 0.28) -> void:
 	var sprite_node = get_node_or_null("AnimatedSprite")
@@ -759,12 +776,44 @@ func flash_highlight(color: Color = Color(0.4, 0.95, 1.0, 1.0), duration: float 
 func set_target_state(state: int) -> void:
 	# state: CASTING (2), VALID (1), NORMAL (0), INVALID (-1)
 	_target_state = state
-	if state != TargetState.NORMAL and _tooltip_pinned:
+	if state != TargetState.VALID:
+		_salvage_mode = false
+		_salvage_selected = false
+		_salvage_zero_yield = false
+		_sync_salvage_badges()
+	if state != TargetState.NORMAL and not _salvage_mode and _tooltip_pinned:
 		unpin_tap_tooltip()
 	if state != TargetState.VALID:
 		_animate_hover_scale(false)
-	elif _is_hovered:
+	elif _is_hovered or _salvage_selected:
 		_animate_hover_scale(true)
+	_update_visual_highlight()
+
+func _sync_salvage_badges() -> void:
+	if is_instance_valid(_zero_yield_tag):
+		_zero_yield_tag.visible = _salvage_mode and _salvage_zero_yield and not hide_overlay_badges
+	if is_instance_valid(_ability_badge):
+		if _salvage_mode:
+			_ability_badge.add_theme_stylebox_override("panel", _sb_spent_orb)
+			_ability_badge.modulate = Color(1, 1, 1, 0.62)
+		else:
+			_ability_badge.add_theme_stylebox_override("panel", _sb_ability_orb)
+			_ability_badge.modulate = Color.WHITE
+	if has_node("AbilityIcon"):
+		if _salvage_mode:
+			$AbilityIcon.modulate = Color(0.82, 0.78, 0.74, 0.55)
+		elif cat != null:
+			update_ability_icon()
+
+func set_bust_salvage_state(active: bool, is_zero_yield: bool = false, is_selected: bool = false) -> void:
+	_salvage_mode = active
+	_salvage_zero_yield = active and is_zero_yield
+	_salvage_selected = active and is_selected
+	_target_state = TargetState.VALID if active else TargetState.NORMAL
+	if not active and _tooltip_pinned:
+		unpin_tap_tooltip()
+	_sync_salvage_badges()
+	_animate_hover_scale(active and (_is_hovered or _salvage_selected))
 	_update_visual_highlight()
 
 func is_valid_target() -> bool:
@@ -887,10 +936,20 @@ func _apply_split_pills_visuals() -> void:
 		var cash_sz: int = 16 if cash_txt.length() >= 4 else (18 if cash_txt.length() == 3 else 20)
 		$CashLabel.add_theme_font_size_override("font_size", cash_sz)
 
+func _refresh_live_tooltip() -> void:
+	if cat == null or not has_node("CatTooltip"):
+		return
+	if not (_is_hovered or _tooltip_pinned):
+		return
+	var tt = $CatTooltip
+	if tt.visible or (tt.tooltip_timer != null and not tt.tooltip_timer.is_stopped()):
+		tt._apply_text(_build_tooltip_text())
+
 func set_live_stats(live_pop: int, live_cash: int) -> void:
 	_has_live_stats = true
 	_live_pop = live_pop
 	_live_cash = live_cash
+	_refresh_live_tooltip()
 
 func _has_clickable_active_ability_type() -> bool:
 	if cat == null:
@@ -1390,6 +1449,25 @@ func _ready():
 	if badge_font:
 		_noise_count_label.add_theme_font_override("font", badge_font)
 	add_child(_noise_count_label)
+
+	_zero_yield_tag = PanelContainer.new()
+	_zero_yield_tag.name = "ZeroYieldTag"
+	_zero_yield_tag.visible = false
+	_zero_yield_tag.z_index = 32
+	_zero_yield_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_zero_yield_tag.position = Vector2(56, 118)
+	_zero_yield_tag.add_theme_stylebox_override("panel", UIStyle.make_panel_style(Color(0.184, 0.110, 0.071, 0.88), Color(1.0, 0.973, 0.925, 0.35), 10, 1, 0, 8, 2))
+	var zero_lbl := Label.new()
+	zero_lbl.name = "Label"
+	zero_lbl.text = "0 Yield"
+	zero_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zero_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	zero_lbl.add_theme_color_override("font_color", Color("#D4C3B0"))
+	zero_lbl.add_theme_font_size_override("font_size", 12)
+	if badge_font:
+		zero_lbl.add_theme_font_override("font", badge_font)
+	_zero_yield_tag.add_child(zero_lbl)
+	add_child(_zero_yield_tag)
 		
 	if cat != null:
 		animate_cat()
@@ -1685,6 +1763,8 @@ func refresh_display() -> void:
 
 	_refresh_idle_animation_state()
 	refresh_dbz_aura()
+	_sync_salvage_badges()
+	_refresh_live_tooltip()
 
 static func dismiss_all_pinned_tooltips(except_node: Node = null) -> void:
 	if _pinned_tooltip_ref == null:
@@ -1749,7 +1829,7 @@ func _on_button_down() -> void:
 	_is_pointer_down = true
 	_long_press_triggered = false
 	_press_origin_global = get_viewport().get_mouse_position() if get_viewport() != null else Vector2.ZERO
-	if _is_actionable_click() and _target_state == TargetState.NORMAL and is_instance_valid(_long_press_timer):
+	if _is_actionable_click() and (_target_state == TargetState.NORMAL or _salvage_mode) and is_instance_valid(_long_press_timer):
 		_long_press_timer.wait_time = LONG_PRESS_DURATION
 		_long_press_timer.start()
 
@@ -1832,7 +1912,7 @@ func _build_tooltip_text() -> String:
 		var pop_txt = ("+%d" % pop_val) if pop_val > 0 else str(pop_val)
 		if cat.ability_type == Cat.AbilityType.SCORE_POP:
 			pop_txt += "+"
-		chips.append("[color=%s]%s Pop[/color]" % [UIStyle.POP_HEX_ON_CREAM if pop_val >= 0 else UIStyle.NOISE_HEX, pop_txt])
+		chips.append("[color=%s]%s P[/color]" % [UIStyle.POP_HEX_ON_CREAM if pop_val >= 0 else UIStyle.NOISE_HEX, pop_txt])
 	var can_gain_cash_plus = cat.ability_type == Cat.AbilityType.SCORE_CASH or (cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and not cat.ability_used and not cat.silenced)
 	if cash_val != 0 or can_gain_cash_plus:
 		var cash_txt = ("+$%d" % cash_val) if cash_val > 0 else ("-$%d" % abs(cash_val) if cash_val < 0 else "$0")
@@ -1865,7 +1945,7 @@ func _build_tooltip_text() -> String:
 			var b_str := ("+%d" % base_pop) if base_pop > 0 else str(base_pop)
 			var d_str := ("+%d bonus" % pop_diff) if pop_diff > 0 else ("%d penalty" % pop_diff)
 			var p_str := ("+%d" % pop_val) if pop_val > 0 else str(pop_val)
-			live_parts.append("%s Pop (base %s, %s)" % [p_str, b_str, d_str])
+			live_parts.append("%s P (base %s, %s)" % [p_str, b_str, d_str])
 		var cash_diff: int = cash_val - base_cash
 		if cash_diff != 0:
 			var bc_str := ("+$%d" % base_cash) if base_cash > 0 else ("-$%d" % abs(base_cash) if base_cash < 0 else "$0")
@@ -1897,7 +1977,7 @@ func _on_mouse_entered():
 		_update_visual_highlight()
 	emit_signal("hover_changed", self, true)
 	dismiss_all_pinned_tooltips(self)
-	if not _tooltip_pinned and cat != null and _target_state == TargetState.NORMAL:
+	if not _tooltip_pinned and cat != null and (_target_state == TargetState.NORMAL or _salvage_mode):
 		var cat_rect = _get_canvas_rect()
 		var anchor = Vector2(cat_rect.end.x + 8.0, cat_rect.position.y + 4.0)
 		var avoid_rect = Rect2(cat_rect.position.x - 26.0, cat_rect.position.y, cat_rect.size.x + 36.0, cat_rect.size.y)
@@ -1908,7 +1988,7 @@ func _on_mouse_exited():
 	if is_instance_valid(_long_press_timer):
 		_long_press_timer.stop()
 	if _target_state == TargetState.VALID:
-		_animate_hover_scale(false)
+		_animate_hover_scale(_salvage_selected)
 		_update_visual_highlight()
 	elif interactive_in_house and cat != null and cat.has_active_ability():
 		_update_visual_highlight()
