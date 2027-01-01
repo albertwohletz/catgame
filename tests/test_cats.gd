@@ -608,54 +608,70 @@ func test_hangry_cat_stats_and_adjacent_targeting() -> void:
 func test_gambler_cat_stats_and_repeatable_gamble() -> void:
 	var g = load_cat_copy("gambler_cat")
 	assert_eq(g.name, "Gambler Cat")
-	assert_eq(g.cost, 5)
+	assert_eq(g.cost, 4)
 	assert_eq(g.popularity, 0)
 	assert_eq(g.cash, 0)
 	assert_eq(g.trouble, 0)
 	assert_eq(g.ability_type, Cat.AbilityType.GAMBLE)
 	assert_true(g.has_active_ability(), "Gambler Cat has an active ability")
-	assert_false(g.targeted_ability(), "Gambler Cat ability is untargeted")
-	assert_false(g.can_be_refreshed(), "Gambler Cat is repeatable so does not need refresh")
+	assert_true(g.targeted_ability(), "Gambler Cat ability targets another cash cat")
+	assert_true(g.can_be_refreshed(), "Gambler Cat can be refreshed by Coffee Cat")
 	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.GAMBLE), "CopyCat can copy GAMBLE")
 	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.GAMBLE), "Kirby Cat can copy GAMBLE")
 
-	# Deterministic wins and losses stack and remain repeatable
-	var r1: Dictionary = g.apply_gamble(0.10)
-	assert_true(bool(r1["applied"]) and bool(r1["won"]), "Roll < 0.65 wins cash")
-	assert_eq(g.cash, 4)
-	assert_eq(g.trouble, 0)
-	assert_false(g.ability_used, "Gambler Cat stays usable after winning")
+	var chill = load_cat_copy("chill_cat")
+	var fat = load_cat_copy("fat_cat")
+	assert_false(Cat.is_gamble_target(g, g), "Cannot target self")
+	assert_false(Cat.is_gamble_target(g, chill), "Cannot target 0-cash cat")
+	assert_true(Cat.is_gamble_target(g, fat), "Can target starter Fat Cat (+1 cash)")
 
-	var r2: Dictionary = g.apply_gamble(0.64)
-	assert_true(bool(r2["applied"]) and bool(r2["won"]), "Roll 0.64 still wins cash")
-	assert_eq(g.cash, 8)
-	assert_eq(g.trouble, 0)
+	# Roll 3 & 4: +$1 permanent cash
+	var r3: Dictionary = g.apply_gamble_to_target(fat, 3)
+	assert_true(bool(r3["applied"]) and str(r3["outcome"]) == "cash_1")
+	assert_eq(fat.cash, 2)
+	var r4: Dictionary = g.apply_gamble_to_target(fat, 4)
+	assert_true(bool(r4["applied"]) and str(r4["outcome"]) == "cash_1")
+	assert_eq(fat.cash, 3)
 
-	var r3: Dictionary = g.apply_gamble(0.65)
-	assert_true(bool(r3["applied"]) and not bool(r3["won"]), "Roll >= 0.65 adds +1 noise")
-	assert_eq(g.cash, 8)
+	# Roll 5: +$2 permanent cash
+	var r5: Dictionary = g.apply_gamble_to_target(fat, 5)
+	assert_true(bool(r5["applied"]) and str(r5["outcome"]) == "cash_2")
+	assert_eq(fat.cash, 5)
+
+	# Roll 6: double permanent cash
+	var r6: Dictionary = g.apply_gamble_to_target(fat, 6)
+	assert_true(bool(r6["applied"]) and str(r6["outcome"]) == "double")
+	assert_eq(fat.cash, 10)
+	assert_eq(int(r6["cash_delta"]), 5)
+
+	# Roll 2: +1 permanent noise on Gambler Cat
+	var r2: Dictionary = g.apply_gamble_to_target(fat, 2)
+	assert_true(bool(r2["applied"]) and str(r2["outcome"]) == "noise")
 	assert_eq(g.trouble, 1)
-	assert_false(g.ability_used, "Gambler Cat stays usable after adding noise")
 
-	# Silenced blocks further gambling
-	g.silenced = true
-	assert_false(g.has_active_ability(), "Silenced Gambler Cat cannot gamble")
-	var r4: Dictionary = g.apply_gamble(0.10)
-	assert_false(bool(r4["applied"]), "Silenced apply_gamble is rejected")
+	# Roll 1: signals permanent deletion of target
+	var r1: Dictionary = g.apply_gamble_to_target(fat, 1)
+	assert_true(bool(r1["applied"]) and bool(r1["removed"]) and str(r1["outcome"]) == "delete")
 
-	# CopyCat & Kirby strip temporary bonus cash/noise
+	# CopyCat & Kirby copy Gambler Cat (including any permanent noise)
 	var cc = load_cat_copy("copy_cat")
 	assert_true(cc.copy_from(g), "CopyCat copies Gambler Cat")
 	assert_eq(cc.ability_type, Cat.AbilityType.GAMBLE)
-	assert_eq(cc.trouble, 0, "CopyCat does not inherit temporary gamble noise")
+	assert_eq(cc.trouble, 1, "CopyCat inherits Gambler Cat's permanent noise")
 	var kirby = load_cat_copy("kirby_cat")
 	assert_true(kirby.copy_from(g), "Kirby copies Gambler Cat")
 	assert_eq(kirby.ability_type, Cat.AbilityType.GAMBLE)
-	assert_eq(kirby.cash, 0, "Kirby does not inherit temporary gamble cash")
-	assert_eq(kirby.trouble, 0, "Kirby does not inherit temporary gamble noise")
+	assert_eq(kirby.trouble, 1, "Kirby inherits Gambler Cat's permanent noise")
 
-	# clean_up resets both temporary cash and noise
-	g.silenced = false
+	# clean_up preserves both Gambler's permanent noise and target's permanent cash buffs
 	g.clean_up()
-	assert_eq(g.cash, 0, "clean_up resets gamble cash bonus")
-	assert_eq(g.trouble, 0, "clean_up resets gamble noise bonus")
+	fat.clean_up()
+	assert_eq(g.trouble, 1, "Permanent gamble noise persists across clean_up")
+	assert_eq(fat.cash, 10, "Target cash buffs persist across clean_up")
+
+	# Verify dice throw animation node instantiates cleanly
+	var fx_script = load("res://cat_ability_effects.gd")
+	var fx = fx_script.create_gamble_die(Vector2(400, 500), Vector2(400, 620), 6, "double", 5)
+	assert_not_null(fx, "create_gamble_die returns an effect node")
+	assert_eq(int(fx.gamble_die_roll), 6)
+	fx.free()

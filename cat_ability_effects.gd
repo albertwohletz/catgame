@@ -2,7 +2,7 @@ extends Node2D
 
 const UIStyle = preload("res://ui_style.gd")
 
-enum EffectKind { WITCH_SPELL, PHOTO_FLASH, COFFEE_CUP, COFFEE_STEAM, MARACAS_SHAKE }
+enum EffectKind { WITCH_SPELL, PHOTO_FLASH, COFFEE_CUP, COFFEE_STEAM, MARACAS_SHAKE, GAMBLE_DIE }
 
 signal impact
 
@@ -18,6 +18,10 @@ var polaroid_side: float = 1.0 # +1 right, -1 left
 var polaroid_pop: int = 0
 var polaroid_cash: int = 0
 var has_polaroid_scores: bool = false
+var gamble_die_roll: int = 1
+var gamble_outcome: String = ""
+var gamble_cash_delta: int = 0
+var gamble_ghost_tex: Texture2D = null
 
 var _elapsed: float = 0.0
 var _active_time: float = 0.0
@@ -27,6 +31,12 @@ var _trail_points: Array[Vector2] = []
 var _particles: Array[Dictionary] = []
 var _float_label: Label = null
 var _polaroid_font: Font = null
+var _die_floor_y: float = 840.0
+var _die_hit_x: float = 860.0
+var _die_land_x: float = 1020.0
+var _die_dir: float = 1.0
+var _die_bounce1_emitted: bool = false
+var _die_bounce2_emitted: bool = false
 
 static func create_witch_spell(p_from: Vector2, p_to: Vector2, p_travel: float = 0.34, p_hold: float = 0.85) -> Node2D:
 	var fx = new()
@@ -119,6 +129,34 @@ static func create_maracas_shake(p_pos: Vector2, p_hold: float = 0.78) -> Node2D
 	fx.travel_duration = 0.01
 	fx.hold_duration = maxf(0.18, p_hold)
 	fx.z_index = 965
+	fx.add_to_group("cat_ability_effects")
+	return fx
+
+static func create_gamble_die(
+	p_from: Vector2,
+	p_to: Vector2,
+	p_die_roll: int,
+	p_outcome: String,
+	p_cash_delta: int = 0,
+	p_ghost_tex: Texture2D = null,
+	p_roll_dur: float = 0.96,
+	p_hold: float = 0.95
+) -> Node2D:
+	var fx = new()
+	fx.kind = EffectKind.GAMBLE_DIE
+	fx.from_pos = p_from
+	fx.to_pos = p_to
+	fx.gamble_die_roll = clampi(p_die_roll, 1, 6)
+	fx.gamble_outcome = p_outcome
+	fx.gamble_cash_delta = p_cash_delta
+	fx.gamble_ghost_tex = p_ghost_tex
+	fx.travel_duration = maxf(0.16, p_roll_dur)
+	fx.hold_duration = maxf(0.28, p_hold)
+	fx._die_floor_y = clampf(maxf(p_from.y, p_to.y) + 145.0, 740.0, 910.0)
+	fx._die_dir = 1.0 if p_from.x < 960.0 else -1.0
+	fx._die_hit_x = clampf(p_from.x + fx._die_dir * 195.0, 280.0, 1640.0)
+	fx._die_land_x = clampf(fx._die_hit_x + fx._die_dir * 160.0, 240.0, 1680.0)
+	fx.z_index = 972
 	fx.add_to_group("cat_ability_effects")
 	return fx
 
@@ -333,6 +371,20 @@ func _process(delta: float) -> void:
 				"phase": randf_range(0.0, TAU),
 				"color": Color("#FFF7E8"),
 			})
+	elif kind == EffectKind.GAMBLE_DIE and _active_time < travel_duration:
+		var t = clampf(_active_time / travel_duration, 0.0, 1.0)
+		var ds: Dictionary = _get_gamble_die_state(t)
+		if t < 0.42:
+			_trail_points.append(ds["pos"])
+			if _trail_points.size() > 14:
+				_trail_points.pop_front()
+		if not _die_bounce1_emitted and t >= 0.42:
+			_die_bounce1_emitted = true
+			_spawn_die_bounce_puff(Vector2(_die_hit_x, _die_floor_y + 20.0), 6)
+		if not _die_bounce2_emitted and t >= 0.64:
+			_die_bounce2_emitted = true
+			var mid_x: float = lerpf(_die_hit_x, _die_land_x, 0.52)
+			_spawn_die_bounce_puff(Vector2(mid_x, _die_floor_y + 20.0), 4)
 
 	# Impact trigger
 	if not _impact_emitted and _active_time >= travel_duration:
@@ -344,6 +396,8 @@ func _process(delta: float) -> void:
 				_spawn_photo_sparkles()
 			EffectKind.COFFEE_CUP:
 				_spawn_coffee_impact_burst()
+			EffectKind.GAMBLE_DIE:
+				_spawn_gamble_die_result_burst()
 		impact.emit()
 
 	# Update particles
@@ -682,6 +736,8 @@ func _draw() -> void:
 			_draw_coffee_cup()
 		EffectKind.MARACAS_SHAKE:
 			_draw_maracas_shake()
+		EffectKind.GAMBLE_DIE:
+			_draw_gamble_die()
 
 	# Draw shared particles (stars, musical notes & steam wisps)
 	for p in _particles:
@@ -700,3 +756,269 @@ func _draw() -> void:
 			var out_c = Color("#4A2C1A") if kind != EffectKind.WITCH_SPELL else Color("#4C1D95")
 			var sz = p["size"] * (1.0 - 0.25 * lt)
 			_draw_star(p["pos"], sz, c, out_c, alpha, p["rot"])
+
+func _get_gamble_die_state(t: float) -> Dictionary:
+	# 3-stage trajectory:
+	#   [0.00..0.42] Toss high into the air from from_pos and fall to floor at (_die_hit_x, _die_floor_y)
+	#   [0.42..0.64] First bounce along floor
+	#   [0.64..1.00] Small second hop + rolling deceleration to rest at (_die_land_x, _die_floor_y)
+	var mid_x: float = lerpf(_die_hit_x, _die_land_x, 0.52)
+	var pos: Vector2
+	var rot: float = 0.0
+	var sx: float = 1.0
+	var sy: float = 1.0
+	var face: int = gamble_die_roll
+	var height: float = 0.0
+
+	if t < 0.42:
+		var u: float = clampf(t / 0.42, 0.0, 1.0)
+		var x: float = lerpf(from_pos.x, _die_hit_x, u)
+		# Quadratic bezier Y for a lofty upward toss that accelerates down to the floor
+		var peak_y: float = minf(from_pos.y, _die_floor_y - 160.0) - 235.0
+		var inv: float = 1.0 - u
+		var y: float = inv * inv * from_pos.y + 2.0 * inv * u * peak_y + u * u * _die_floor_y
+		pos = Vector2(x, y)
+		height = maxf(0.0, _die_floor_y - y)
+		rot = _die_dir * u * TAU * 2.15
+		face = ((int(floor(u * 11.0)) + gamble_die_roll) % 6) + 1
+	elif t < 0.64:
+		var u: float = clampf((t - 0.42) / 0.22, 0.0, 1.0)
+		var x: float = lerpf(_die_hit_x, mid_x, u)
+		var arc: float = sin(u * PI) * 76.0
+		pos = Vector2(x, _die_floor_y - arc)
+		height = arc
+		rot = _die_dir * (TAU * 2.15 + u * TAU * 0.95)
+		if u < 0.16:
+			var sq: float = 1.0 - (u / 0.16)
+			sx = 1.0 + 0.18 * sq
+			sy = 1.0 - 0.16 * sq
+		face = ((int(floor(u * 5.0)) + gamble_die_roll + 2) % 6) + 1
+	else:
+		var u: float = clampf((t - 0.64) / 0.36, 0.0, 1.0)
+		var eased_x: float = 1.0 - pow(1.0 - u, 2.0)
+		var x: float = lerpf(mid_x, _die_land_x, eased_x)
+		var hop: float = sin((u / 0.44) * PI) * 24.0 if u < 0.44 else 0.0
+		pos = Vector2(x, _die_floor_y - hop)
+		height = hop
+		# Roll smoothly into an exact upright landing (multiple of TAU)
+		var start_rot: float = _die_dir * TAU * 3.10
+		var end_rot: float = _die_dir * TAU * 4.00
+		var rot_ease: float = 1.0 - pow(1.0 - u, 2.4)
+		rot = lerpf(start_rot, end_rot, rot_ease)
+		if u < 0.12:
+			var sq: float = 1.0 - (u / 0.12)
+			sx = 1.0 + 0.10 * sq
+			sy = 1.0 - 0.10 * sq
+		if u < 0.68:
+			face = ((int(floor(u * 4.5)) + gamble_die_roll + 4) % 6) + 1
+		else:
+			face = gamble_die_roll
+
+	return {"pos": pos, "rot": rot, "sx": sx, "sy": sy, "face": face, "height": height}
+
+func _spawn_die_bounce_puff(origin: Vector2, count: int = 5) -> void:
+	for i in range(count):
+		var spread: float = randf_range(-24.0, 24.0)
+		_particles.append({
+			"kind": "steam",
+			"pos": origin + Vector2(spread, randf_range(-4.0, 4.0)),
+			"vel": Vector2(spread * 2.2, randf_range(-52.0, -22.0)),
+			"age": 0.0,
+			"life": randf_range(0.24, 0.42),
+			"size": randf_range(6.0, 11.0),
+			"phase": randf_range(0.0, TAU),
+			"color": Color("#FFF3D6"),
+		})
+
+func _spawn_gamble_die_result_burst() -> void:
+	var land_pos := Vector2(_die_land_x, _die_floor_y)
+	var badge_text := ""
+	var is_bad: bool = gamble_outcome == "delete" or gamble_outcome == "noise"
+
+	match gamble_outcome:
+		"delete":
+			badge_text = "%d · REMOVED!" % gamble_die_roll
+			for i in range(10):
+				var angle: float = (TAU * float(i) / 10.0) + randf_range(-0.2, 0.2)
+				var speed: float = randf_range(65.0, 145.0)
+				_particles.append({
+					"kind": "steam" if i % 2 == 0 else "star",
+					"pos": to_pos + Vector2(cos(angle), sin(angle)) * 18.0,
+					"vel": Vector2(cos(angle), sin(angle)) * speed + Vector2(0.0, -28.0),
+					"age": 0.0,
+					"life": randf_range(0.48, 0.78),
+					"size": randf_range(10.0, 16.0),
+					"rot": randf_range(0.0, TAU),
+					"spin": randf_range(-4.0, 4.0),
+					"phase": randf_range(0.0, TAU),
+					"color": Color("#EF4444") if i % 2 == 1 else Color("#FCA5A5"),
+				})
+		"noise":
+			badge_text = "%d · +1 ♫ Perm" % gamble_die_roll
+			for i in range(7):
+				var angle: float = -PI * 0.9 + (PI * 0.8) * (float(i) / 6.0)
+				_particles.append({
+					"kind": "note",
+					"pos": land_pos + Vector2(cos(angle), sin(angle)) * 18.0,
+					"vel": Vector2(cos(angle), sin(angle)) * randf_range(75.0, 140.0) + Vector2(0.0, -32.0),
+					"age": 0.0,
+					"life": randf_range(0.50, 0.80),
+					"size": randf_range(10.0, 15.0),
+					"rot": randf_range(-0.25, 0.25),
+					"spin": randf_range(-2.2, 2.2),
+					"color": Color("#EF4444") if i % 2 == 0 else Color("#F97316"),
+				})
+		"double":
+			badge_text = "%d · 2× CASH! (+$%d)" % [gamble_die_roll, gamble_cash_delta]
+			var gold_cols = [Color("#FACC15"), Color("#FFE066"), Color("#2ECC71"), Color("#FFF7E8")]
+			for i in range(14):
+				var angle: float = (TAU * float(i) / 14.0) + randf_range(-0.15, 0.15)
+				var origin: Vector2 = land_pos if i < 8 else to_pos
+				_particles.append({
+					"kind": "star",
+					"pos": origin + Vector2(cos(angle), sin(angle)) * 16.0,
+					"vel": Vector2(cos(angle), sin(angle)) * randf_range(85.0, 175.0) + Vector2(0.0, -28.0),
+					"age": 0.0,
+					"life": randf_range(0.55, 0.88),
+					"size": randf_range(10.0, 16.0),
+					"rot": randf_range(0.0, TAU),
+					"spin": randf_range(-5.5, 5.5),
+					"color": gold_cols[i % gold_cols.size()],
+				})
+		_:
+			var gain: int = maxi(1, gamble_cash_delta)
+			badge_text = "%d · +$%d Perm" % [gamble_die_roll, gain]
+			var win_cols = [Color("#2ECC71"), Color("#86EFAC"), Color("#FACC15"), Color("#FFF7E8")]
+			for i in range(9):
+				var angle: float = (TAU * float(i) / 9.0) + randf_range(-0.2, 0.2)
+				var origin: Vector2 = land_pos if i < 5 else to_pos
+				_particles.append({
+					"kind": "star",
+					"pos": origin + Vector2(cos(angle), sin(angle)) * 14.0,
+					"vel": Vector2(cos(angle), sin(angle)) * randf_range(70.0, 145.0) + Vector2(0.0, -22.0),
+					"age": 0.0,
+					"life": randf_range(0.45, 0.74),
+					"size": randf_range(8.0, 14.0),
+					"rot": randf_range(0.0, TAU),
+					"spin": randf_range(-4.5, 4.5),
+					"color": win_cols[i % win_cols.size()],
+				})
+
+	_float_label = Label.new()
+	_float_label.text = badge_text
+	_float_label.z_index = 982
+	_float_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_float_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIStyle.style_cash_label(_float_label, 30 if gamble_outcome == "double" else 28, 5)
+	if is_bad:
+		_float_label.add_theme_color_override("font_color", UIStyle.NOISE_COLOR)
+		_float_label.add_theme_color_override("font_outline_color", Color("#3B0A0A"))
+	elif gamble_outcome == "double":
+		_float_label.add_theme_color_override("font_color", Color("#FDE047"))
+		_float_label.add_theme_color_override("font_outline_color", Color("#4A2C1A"))
+	_float_label.position = land_pos + Vector2(-130.0, -78.0)
+	_float_label.size = Vector2(260.0, 44.0)
+	add_child(_float_label)
+
+	var float_dur: float = maxf(0.32, hold_duration)
+	var tw = create_tween().set_parallel(true)
+	tw.tween_property(_float_label, "position:y", land_pos.y - 142.0, float_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_float_label, "modulate:a", 0.0, float_dur * 0.35).set_delay(float_dur * 0.65)
+
+func _draw_die_body(center: Vector2, half: float, rot: float, sx: float, sy: float, face: int, alpha: float, highlight_col: Color = Color(0, 0, 0, 0)) -> void:
+	if alpha <= 0.01:
+		return
+	var xform = Transform2D(rot, Vector2(sx, sy), 0.0, center)
+	draw_set_transform_matrix(xform)
+
+	# Optional outcome glow halo behind the settled die
+	if highlight_col.a > 0.01:
+		var glow_r := Rect2(-half - 7.0, -half - 7.0, (half + 7.0) * 2.0, (half + 7.0) * 2.0)
+		draw_rect(glow_r, Color(highlight_col.r, highlight_col.g, highlight_col.b, highlight_col.a * alpha), true)
+
+	# Warm dark outline + 3D bottom lip bevel + creamy ivory face
+	var out_rect := Rect2(-half - 3.0, -half - 3.0, (half + 3.0) * 2.0, (half + 3.0) * 2.0)
+	var lip_rect := Rect2(-half, -half + 3.0, half * 2.0, half * 2.0)
+	var face_rect := Rect2(-half, -half, half * 2.0, half * 2.0 - 3.0)
+	draw_rect(out_rect, Color(0.24, 0.15, 0.10, alpha), true)
+	draw_rect(lip_rect, Color(0.84, 0.78, 0.66, alpha), true)
+	draw_rect(face_rect, Color(1.0, 0.99, 0.95, alpha), true)
+
+	# Authentic d6 pip layout
+	var off: float = half * 0.50
+	var pip_r: float = half * 0.19
+	var pip_col: Color = Color(0.86, 0.15, 0.15, alpha) if face == 1 else (Color(0.82, 0.48, 0.02, alpha) if face == 6 and highlight_col.a > 0.01 else Color(0.14, 0.15, 0.18, alpha))
+	var pips: Array[Vector2] = []
+	match face:
+		1:
+			pips = [Vector2(0, 0)]
+			pip_r = half * 0.25
+		2:
+			pips = [Vector2(-off, -off), Vector2(off, off)]
+		3:
+			pips = [Vector2(-off, -off), Vector2(0, 0), Vector2(off, off)]
+		4:
+			pips = [Vector2(-off, -off), Vector2(off, -off), Vector2(-off, off), Vector2(off, off)]
+		5:
+			pips = [Vector2(-off, -off), Vector2(off, -off), Vector2(0, 0), Vector2(-off, off), Vector2(off, off)]
+		_:
+			pips = [Vector2(-off, -off), Vector2(off, -off), Vector2(-off, 0), Vector2(off, 0), Vector2(-off, off), Vector2(off, off)]
+	for pt in pips:
+		draw_circle(pt + Vector2(0.0, -1.5), pip_r, pip_col)
+
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _draw_gamble_die() -> void:
+	var half: float = 28.0
+	if _active_time < travel_duration:
+		var t: float = clampf(_active_time / travel_duration, 0.0, 1.0)
+		var ds: Dictionary = _get_gamble_die_state(t)
+		var pos: Vector2 = ds["pos"]
+		var height: float = float(ds["height"])
+
+		# Soft toss arc trail during the airborne throw
+		if _trail_points.size() > 1 and t < 0.55:
+			var trail_fade: float = clampf(1.0 - (t - 0.35) / 0.20, 0.0, 1.0)
+			for i in range(_trail_points.size()):
+				var frac: float = float(i + 1) / float(_trail_points.size())
+				draw_circle(_trail_points[i], 3.2 * frac, Color(0.98, 0.80, 0.10, 0.55 * frac * trail_fade))
+
+		# Ground drop shadow on the floor directly beneath the die
+		var sh_scale: float = clampf(1.0 - height / 420.0, 0.28, 1.0)
+		var sh_xform = Transform2D(0.0, Vector2(sh_scale * 1.15, sh_scale * 0.34), 0.0, Vector2(pos.x, _die_floor_y + half + 4.0))
+		draw_set_transform_matrix(sh_xform)
+		draw_circle(Vector2.ZERO, half, Color(0.10, 0.06, 0.03, 0.36 * sh_scale))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+		_draw_die_body(pos, half, float(ds["rot"]), float(ds["sx"]), float(ds["sy"]), int(ds["face"]), 1.0)
+	else:
+		var after: float = _active_time - travel_duration
+		var ht: float = clampf(after / maxf(0.18, hold_duration), 0.0, 1.0)
+		var land_pos := Vector2(_die_land_x, _die_floor_y)
+		var fade_alpha: float = clampf((1.0 - ht) / 0.28, 0.0, 1.0) if ht > 0.72 else 1.0
+
+		# Crisp settle pop (1.0 -> 1.22 -> 1.06)
+		var pop_s: float = 1.06 + 0.18 * sin(minf(1.0, after / 0.22) * PI)
+
+		# Ground shadow under settled die
+		var sh_xform = Transform2D(0.0, Vector2(1.15 * pop_s, 0.34), 0.0, Vector2(land_pos.x, _die_floor_y + half + 4.0))
+		draw_set_transform_matrix(sh_xform)
+		draw_circle(Vector2.ZERO, half, Color(0.10, 0.06, 0.03, 0.38 * fade_alpha))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+		# Outcome glow ring expanding around the landed die
+		var ring_col: Color = Color("#EF4444") if gamble_outcome == "delete" else (Color("#F97316") if gamble_outcome == "noise" else (Color("#FACC15") if gamble_outcome == "double" else Color("#2ECC71")))
+		var ring_dur: float = minf(0.45, hold_duration)
+		if after < ring_dur:
+			var rt: float = clampf(after / ring_dur, 0.0, 1.0)
+			var rad: float = lerpf(24.0, 88.0 if gamble_outcome == "double" else 70.0, 1.0 - pow(1.0 - rt, 2.2))
+			draw_arc(land_pos, rad, 0.0, TAU, 28, Color(ring_col.r, ring_col.g, ring_col.b, (1.0 - rt) * 0.90), 5.0 * (1.0 - rt * 0.4), true)
+
+		# Ghost vanish at target cat if roll == 1 deleted it
+		if gamble_outcome == "delete" and gamble_ghost_tex != null and after < 0.55:
+			var gt: float = clampf(after / 0.55, 0.0, 1.0)
+			var g_pos := to_pos + Vector2(0.0, -gt * 48.0)
+			var g_sz: float = 96.0 * (1.0 - gt * 0.25)
+			draw_texture_rect(gamble_ghost_tex, Rect2(g_pos - Vector2(g_sz * 0.5, g_sz * 0.5), Vector2(g_sz, g_sz)), false, Color(1.0, 0.45, 0.45, (1.0 - gt) * 0.80))
+
+		_draw_die_body(land_pos, half, 0.0, pop_s, pop_s, gamble_die_roll, fade_alpha, Color(ring_col.r, ring_col.g, ring_col.b, 0.42))

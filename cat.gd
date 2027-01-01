@@ -18,8 +18,13 @@ enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, S
 
 const MARACAS_SHAKE_CASH: int = 3
 const MARACAS_SHAKE_NOISE: int = 1
-const GAMBLE_CASH_GAIN: int = 4
-const GAMBLE_SUCCESS_CHANCE: float = 0.65
+const GAMBLE_DIE_SIDES: int = 6
+const GAMBLE_DELETE_ROLL: int = 1
+const GAMBLE_NOISE_ROLL: int = 2
+const GAMBLE_CASH_1_MIN: int = 3
+const GAMBLE_CASH_1_MAX: int = 4
+const GAMBLE_CASH_2_ROLL: int = 5
+const GAMBLE_DOUBLE_ROLL: int = 6
 const GAMBLE_NOISE_PENALTY: int = 1
 const BONGO_TARGET_NOISE: int = 2
 const BONGO_MAX_ENTER_NOISE: int = 2
@@ -79,8 +84,6 @@ func has_active_ability():
 		return false
 	if ability_type == AbilityType.SHAKE_MARACAS and silenced:
 		return false
-	if ability_type == AbilityType.GAMBLE and silenced:
-		return false
 	return ability_type in [
 		AbilityType.STAR_SWAP,
 		AbilityType.SCORE_NEXT_CAT,
@@ -101,7 +104,7 @@ func has_active_ability():
 		AbilityType.GAMBLE]
 
 func can_be_refreshed() -> bool:
-	return ability_type != AbilityType.REFRESH_CATS and ability_type != AbilityType.SHAKE_MARACAS and ability_type != AbilityType.BOOT_RANDOM_ADJACENT and ability_type != AbilityType.GAMBLE
+	return ability_type != AbilityType.REFRESH_CATS and ability_type != AbilityType.SHAKE_MARACAS and ability_type != AbilityType.BOOT_RANDOM_ADJACENT
 
 static func get_adjacent_cats(source_cat: Cat, cats_list: Array) -> Array[Cat]:
 	var result: Array[Cat] = []
@@ -129,17 +132,29 @@ func apply_maracas_shake() -> bool:
 	ability_used = true
 	return true
 
-func apply_gamble(roll: float = -1.0) -> Dictionary:
-	if ability_type != AbilityType.GAMBLE or silenced:
-		return {"applied": false, "won": false, "cash_delta": 0, "noise_delta": 0}
-	var r: float = randf() if roll < 0.0 else roll
-	if r < GAMBLE_SUCCESS_CHANCE:
-		cash += GAMBLE_CASH_GAIN
-		_gambler_cash_bonus += GAMBLE_CASH_GAIN
-		return {"applied": true, "won": true, "cash_delta": GAMBLE_CASH_GAIN, "noise_delta": 0}
-	trouble += GAMBLE_NOISE_PENALTY
-	_gambler_trouble_bonus += GAMBLE_NOISE_PENALTY
-	return {"applied": true, "won": false, "cash_delta": 0, "noise_delta": GAMBLE_NOISE_PENALTY}
+static func is_gamble_target(source_cat: Cat, candidate: Cat) -> bool:
+	if candidate == null or candidate == source_cat:
+		return false
+	return candidate.cash > 0
+
+func apply_gamble_to_target(target: Cat, die_roll: int = -1) -> Dictionary:
+	if ability_type != AbilityType.GAMBLE or not is_gamble_target(self, target):
+		return {"applied": false, "die_roll": 0, "outcome": "", "removed": false, "cash_delta": 0, "noise_delta": 0}
+	var d: int = (randi() % GAMBLE_DIE_SIDES) + 1 if die_roll < 1 else clampi(die_roll, 1, GAMBLE_DIE_SIDES)
+	if d == GAMBLE_DELETE_ROLL:
+		return {"applied": true, "die_roll": d, "outcome": "delete", "removed": true, "cash_delta": -target.cash, "noise_delta": 0}
+	if d == GAMBLE_NOISE_ROLL:
+		trouble += GAMBLE_NOISE_PENALTY
+		return {"applied": true, "die_roll": d, "outcome": "noise", "removed": false, "cash_delta": 0, "noise_delta": GAMBLE_NOISE_PENALTY}
+	if d >= GAMBLE_CASH_1_MIN and d <= GAMBLE_CASH_1_MAX:
+		target.cash += 1
+		return {"applied": true, "die_roll": d, "outcome": "cash_1", "removed": false, "cash_delta": 1, "noise_delta": 0}
+	if d == GAMBLE_CASH_2_ROLL:
+		target.cash += 2
+		return {"applied": true, "die_roll": d, "outcome": "cash_2", "removed": false, "cash_delta": 2, "noise_delta": 0}
+	var doubled_gain: int = target.cash
+	target.cash *= 2
+	return {"applied": true, "die_roll": d, "outcome": "double", "removed": false, "cash_delta": doubled_gain, "noise_delta": 0}
 
 func reset_gamble_effects() -> void:
 	if _gambler_cash_bonus != 0:
@@ -222,7 +237,8 @@ func targeted_ability():
 		AbilityType.STAR_SWAP,
 		AbilityType.COPY_CAT,
 		AbilityType.REMOVE_CAT,
-		AbilityType.SCORE_AND_RETURN]
+		AbilityType.SCORE_AND_RETURN,
+		AbilityType.GAMBLE]
 
 static func is_removable_quiet_target(source_cat: Cat, candidate: Cat) -> bool:
 	if candidate == null or candidate == source_cat:

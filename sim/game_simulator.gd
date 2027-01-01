@@ -381,7 +381,7 @@ func _cat_marginal_value(cat: Cat, cats_inside: Array[Cat], tower_size: int, day
 		if x.ability_type == Cat.AbilityType.REFRESH_CATS and x.has_active_ability():
 			has_barista_in = true
 		if x.can_be_refreshed() and (x.ability_used or x.has_active_ability()):
-			if x.ability_type in [Cat.AbilityType.SCORE_CAT, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.SCORE_AND_RETURN, Cat.AbilityType.BOOT, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.REMOVE_CAT, Cat.AbilityType.TELEPORT]:
+			if x.ability_type in [Cat.AbilityType.SCORE_CAT, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.GAMBLE, Cat.AbilityType.SCORE_AND_RETURN, Cat.AbilityType.BOOT, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.REMOVE_CAT, Cat.AbilityType.TELEPORT]:
 				refreshable_any_slot += 1
 			elif x.ability_type in [Cat.AbilityType.FETCH, Cat.AbilityType.PEEK, Cat.AbilityType.SUMMON_POKEMON, Cat.AbilityType.SILENCE_CATS]:
 				refreshable_needs_slot += 1
@@ -424,7 +424,7 @@ func _cat_marginal_value(cat: Cat, cats_inside: Array[Cat], tower_size: int, day
 					val += float(Cat.MARACAS_SHAKE_CASH) * cash_w * 0.9 + (float(2 * rave_cnt) + float(2 * dj_cnt) * cash_w) * 0.7
 			Cat.AbilityType.GAMBLE:
 				if trouble_now < GameConstants.MAX_NOISE - 1:
-					val += float(Cat.GAMBLE_CASH_GAIN) * Cat.GAMBLE_SUCCESS_CHANCE * cash_w * 0.9 + (1.0 - Cat.GAMBLE_SUCCESS_CHANCE) * (float(2 * rave_cnt) + float(2 * dj_cnt) * cash_w) * 0.7
+					val += (1.5 + minf(float(maxi(0, days_left)), 10.0) * 0.35) * cash_w
 			Cat.AbilityType.SILENCE_CATS:
 				if slots_after > 0:
 					var sil_v: float = 40.0 if (trouble_now >= 2 and noisy_inside > 0) else (14.0 if noisy_inside > 0 else 3.0)
@@ -2032,15 +2032,39 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				day_state["trouble"] = _calc_noise(cats_inside)
 				return true
 
-	# 7c. GAMBLE (Gambler Cat): repeatable push-your-luck ($4 @ 65% / +1 noise @ 35%) until noise reaches 2 or cash caps
+	# 7c. GAMBLE (Gambler Cat): once per day (refreshable by Coffee), roll d6 on a cash cat:
+	# 1 Delete perm · 2 +1 noise · 3-4 +$1 perm · 5 +$2 perm · 6 Double cash perm
 	if tower_full_or_done and trouble < GameConstants.MAX_NOISE - 1:
-		var gamble_proj_cash: int = int(day_state["total_cash"])
-		for x in cats_inside:
-			gamble_proj_cash += x.get_cash(cats_inside)
-		if gamble_proj_cash < GameConstants.MAX_CASH:
-			for c in cats_inside:
-				if c.ability_type == Cat.AbilityType.GAMBLE and c.has_active_ability():
-					c.apply_gamble(rng.randf())
+		for c in cats_inside:
+			if c.ability_type == Cat.AbilityType.GAMBLE and c.has_active_ability():
+				var deck_ref: Array[Cat] = day_state["deck"]
+				var cash_cats_in_deck: int = 0
+				for dc in deck_ref:
+					if dc.cash > 0:
+						cash_cats_in_deck += 1
+				var best_target: Cat = null
+				var best_tscore: float = -9999.0
+				for cand in cats_inside:
+					if not Cat.is_gamble_target(c, cand) or cand.cash >= 16:
+						continue
+					var sc: float = float(cand.cash) * 1.1
+					if cand.name == "Fat Cat" and cand.cash <= 3:
+						sc += 6.0
+					elif cand.popularity < 0:
+						sc += 7.0
+					if cand.popularity >= 4:
+						sc -= 4.0
+					if cash_cats_in_deck <= 1 and cand.cash >= 4:
+						sc -= 10.0
+					if sc > best_tscore:
+						best_tscore = sc
+						best_target = cand
+				if best_target != null and best_tscore >= -2.0:
+					var g_res: Dictionary = c.apply_gamble_to_target(best_target, rng.randi_range(1, Cat.GAMBLE_DIE_SIDES))
+					c.ability_used = true
+					if bool(g_res.get("removed", false)):
+						cats_inside.erase(best_target)
+						deck_ref.erase(best_target)
 					day_state["trouble"] = _calc_noise(cats_inside)
 					return true
 

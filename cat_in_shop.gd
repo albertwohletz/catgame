@@ -9,6 +9,7 @@ const SwapIconTexture = preload("res://sprites/icons/swap.png")
 const CameraIconTexture = preload("res://sprites/icons/photo-camera.png")
 const BugNetIconTexture = preload("res://sprites/icons/bug-net.png")
 const UpgradeIconTexture = preload("res://sprites/icons/upgrade.png")
+const DiceIconTexture = preload("res://sprites/icons/dice.png")
 const CoffeeIconTexture = preload("res://sprites/icons/coffee-cup.png")
 const TeleportIconTexture = preload("res://sprites/icons/transportation-rings.png")
 const ExtraCatIconTexture = preload("res://sprites/icons/cat.png")
@@ -156,7 +157,7 @@ static func get_role_badge_info(c: Cat) -> Dictionary:
 		Cat.AbilityType.SHAKE_MARACAS:
 			return {"text": "Active · Shake", "kind": "active", "icon": null}
 		Cat.AbilityType.GAMBLE:
-			return {"text": "Repeat · Gamble", "kind": "active", "icon": UpgradeIconTexture}
+			return {"text": "Active · Gamble", "kind": "active", "icon": DiceIconTexture}
 		Cat.AbilityType.REMOVE_CAT:
 			return {"text": "Active · Remove", "kind": "active", "icon": null}
 		Cat.AbilityType.QUANTUM_CAT:

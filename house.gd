@@ -149,6 +149,7 @@ var teleport_duration = 3.0
 var _extra_cat_delay: float = 0.45
 var _link_travel_duration: float = 0.35
 var _active_extra_chains: int = 0
+var _active_gamble_rolls: int = 0
 var _link_chime_player: AudioStreamPlayer = null
 var _maracas_sound_player: AudioStreamPlayer = null
 
@@ -216,7 +217,7 @@ func extra_cat(num_cat : int, source_cat_node: Node = null):
 			score_next_cat(live_source, curve_bias)
 
 	_active_extra_chains = max(0, _active_extra_chains - 1)
-	if _active_extra_chains == 0 and not teleporting and not ending_day:
+	if _active_extra_chains == 0 and _active_gamble_rolls == 0 and not teleporting and not ending_day:
 		door_can_be_opened = true
 		timer_cancelled = false
 	refresh_ui()
@@ -229,7 +230,7 @@ func _log_house_action(action_type: String, payload: Dictionary = {}) -> void:
 func open_door(forced_cat: Cat = null):
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	var starting_trouble = trouble
-	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting:
+	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting or _active_gamble_rolls > 0:
 		return
 	var is_forced: bool = (forced_cat != null)
 	if not is_forced and next_cat == null and cats_outside.is_empty():
@@ -385,6 +386,74 @@ func remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
 	display_cats(cats_inside)
 	refresh_ui()
 	return true
+
+func can_gamble_target(source_cat: Cat, target: Cat) -> bool:
+	return Cat.is_gamble_target(source_cat, target) and cats_inside.has(target)
+
+func gamble_delete_cat(target: Cat) -> bool:
+	if target == null or not cats_inside.has(target):
+		return false
+	target.reset_bongo_noise()
+	target.reset_bamboozle_noise()
+	cats_inside.erase(target)
+	cat_resources.erase(target)
+	if not permanently_removed_cats.has(target):
+		permanently_removed_cats.append(target)
+	display_cats(cats_inside)
+	refresh_ui()
+	return true
+
+func _play_gamble_die_animation(
+	source_cat: Cat,
+	target_cat: Cat,
+	source_node: Node,
+	target_node: Node,
+	from_pt: Vector2,
+	to_pt: Vector2,
+	ghost_tex: Texture2D,
+	pre_roll: int,
+	pre_outcome: String,
+	pre_cash_delta: int
+) -> void:
+	var speed_scale: float = clampf(score_animation_delay / 0.50, 0.25, 1.35) if score_animation_delay > 0.0 else 0.22
+	var roll_dur: float = 0.96 * speed_scale
+	var hold_dur: float = 0.95 * speed_scale
+	_active_gamble_rolls += 1
+	$EndDayButton.disabled = true
+	_update_next_cat_button()
+	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(Color("#FACC15"), 0.35)
+	$Sounds/Fish.play()
+	var fx = CatAbilityEffects.create_gamble_die(from_pt, to_pt, pre_roll, pre_outcome, pre_cash_delta, ghost_tex, roll_dur, hold_dur)
+	add_child(fx)
+	var target_ref = weakref(target_node)
+	fx.impact.connect(func():
+		_active_gamble_rolls = maxi(0, _active_gamble_rolls - 1)
+		if not is_inside_tree():
+			return
+		var starting_trouble: int = trouble
+		var g_res: Dictionary = source_cat.apply_gamble_to_target(target_cat, pre_roll) if (source_cat != null and target_cat != null) else {"applied": false}
+		var outcome: String = str(g_res.get("outcome", pre_outcome))
+		if bool(g_res.get("applied", false)):
+			if outcome == "delete":
+				gamble_delete_cat(target_cat)
+			elif outcome == "noise":
+				if starting_trouble == 1 and not source_cat.silenced:
+					$CatTower.show_trouble_exclamation()
+				if run_stats != null and not source_cat.silenced and starting_trouble + int(g_res.get("noise_delta", 0)) >= GameConstants.MAX_NOISE:
+					run_stats.record_cat_bust(source_cat)
+		if outcome == "delete" or outcome == "noise":
+			$Sounds/Alert.play()
+		else:
+			$Sounds/StarSwap.play()
+		if _active_gamble_rolls == 0 and not ending_day and not day_over and not bust_salvage_active:
+			$EndDayButton.disabled = false
+		refresh_ui()
+		var live_target = target_ref.get_ref()
+		if is_instance_valid(live_target) and live_target.has_method("play_link_pop"):
+			var pop_col: Color = Color("#FACC15") if outcome == "double" else (Color("#2ECC71") if outcome.begins_with("cash") else Color("#EF4444"))
+			live_target.play_link_pop(pop_col, 0.45)
+	)
 
 func can_score_and_return(source_cat: Cat, target: Cat) -> bool:
 	return target != null and target != source_cat and cats_inside.has(target)
@@ -944,7 +1013,7 @@ func _on_click_cat(cat: Cat, cat_object):
 					return
 			_resolve_bust_salvage_pick(cat, cat_object)
 		return
-	if teleporting or ending_day or day_over:
+	if teleporting or ending_day or day_over or _active_gamble_rolls > 0:
 		return
 	# We are actively targeting an ability, use on clicked cat.
 	if targeting_ability:
@@ -1057,6 +1126,20 @@ func _on_click_cat(cat: Cat, cat_object):
 					targeting_cat.ability_used = true
 					ab_succeeded = true
 					_play_tnr_remove_animation(tnr_caster, tnr_from, tnr_to, tnr_tex)
+				else:
+					targeting_cat.ability_used = false
+			Cat.AbilityType.GAMBLE:
+				var g_caster = targeting_cat
+				var g_from = to_local(caster_sprite.get_sprite_center_global()) if is_instance_valid(caster_sprite) else Vector2(200, 500)
+				var g_to = to_local(cat_object.get_sprite_center_global()) if is_instance_valid(cat_object) else g_from + Vector2(100, 0)
+				var g_tex: Texture2D = cat_object.get_current_frame_texture() if (is_instance_valid(cat_object) and cat_object.has_method("get_current_frame_texture")) else null
+				if can_gamble_target(g_caster, cat):
+					targeting_cat.ability_used = true
+					ab_succeeded = true
+					var pre_roll: int = (randi() % Cat.GAMBLE_DIE_SIDES) + 1
+					var pre_outcome: String = "delete" if pre_roll == Cat.GAMBLE_DELETE_ROLL else ("noise" if pre_roll == Cat.GAMBLE_NOISE_ROLL else ("double" if pre_roll == Cat.GAMBLE_DOUBLE_ROLL else ("cash_2" if pre_roll == Cat.GAMBLE_CASH_2_ROLL else "cash_1")))
+					var pre_delta: int = -cat.cash if pre_outcome == "delete" else (cat.cash if pre_outcome == "double" else (2 if pre_outcome == "cash_2" else (1 if pre_outcome == "cash_1" else 0)))
+					_play_gamble_die_animation(g_caster, cat, caster_sprite, cat_object, g_from, g_to, g_tex if pre_outcome == "delete" else null, pre_roll, pre_outcome, pre_delta)
 				else:
 					targeting_cat.ability_used = false
 			Cat.AbilityType.SCORE_AND_RETURN:
@@ -1255,26 +1338,6 @@ func _on_click_cat(cat: Cat, cat_object):
 			boot_cat(victim)
 			$Sounds/Kick.play()
 			_play_boot_animation(cat, boot_from, boot_to, boot_tex)
-		Cat.AbilityType.GAMBLE:
-			var starting_trouble = trouble
-			var res: Dictionary = cat.apply_gamble()
-			if not bool(res.get("applied", false)):
-				_reject_ability_click(cat_object)
-				return
-			var won_gamble: bool = bool(res.get("won", false))
-			untargeted_payload["outcome"] = "cash" if won_gamble else "noise"
-			untargeted_payload["cash_delta"] = int(res.get("cash_delta", 0))
-			untargeted_payload["noise_delta"] = int(res.get("noise_delta", 0))
-			if won_gamble:
-				$Sounds/StarSwap.play()
-			else:
-				if starting_trouble == 1 and not cat.silenced:
-					$Sounds/Alert.play()
-					$CatTower.show_trouble_exclamation()
-				if run_stats != null and not cat.silenced and starting_trouble + int(res.get("noise_delta", 0)) >= GameConstants.MAX_NOISE:
-					run_stats.record_cat_bust(cat)
-			if is_instance_valid(cat_object) and cat_object.has_method("play_link_pop"):
-				cat_object.play_link_pop()
 		_:
 			should_log_untargeted = false
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
@@ -1282,7 +1345,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		if run_stats != null:
 			run_stats.record_ability_use(cat)
 		_log_house_action("use_ability", untargeted_payload)
-	if cat.ability_type != Cat.AbilityType.BOOT_RANDOM_ADJACENT and cat.ability_type != Cat.AbilityType.GAMBLE:
+	if cat.ability_type != Cat.AbilityType.BOOT_RANDOM_ADJACENT:
 		cat.ability_used = true
 	refresh_ui()
 
@@ -3465,6 +3528,8 @@ func _get_targeting_action_verb(cat: Cat) -> String:
 			return "Copy"
 		Cat.AbilityType.REMOVE_CAT:
 			return "Remove"
+		Cat.AbilityType.GAMBLE:
+			return "Gamble (d6)"
 		Cat.AbilityType.SCORE_AND_RETURN:
 			return "Catch & Score"
 		_:
@@ -3586,6 +3651,8 @@ func _is_valid_ability_target(source_cat: Cat, candidate: Cat) -> bool:
 		return candidate != source_cat and KirbyCat.is_copyable_ability(candidate.ability_type)
 	if source_cat.ability_type == Cat.AbilityType.REMOVE_CAT:
 		return can_remove_cat_from_deck(source_cat, candidate)
+	if source_cat.ability_type == Cat.AbilityType.GAMBLE:
+		return can_gamble_target(source_cat, candidate)
 	if source_cat.ability_type == Cat.AbilityType.SCORE_AND_RETURN:
 		return can_score_and_return(source_cat, candidate)
 	return true
@@ -3664,7 +3731,7 @@ func has_cats_to_admit() -> bool:
 	return next_cat != null or not cats_outside.is_empty()
 
 func can_open_door() -> bool:
-	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting or _active_extra_chains > 0:
+	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting or _active_extra_chains > 0 or _active_gamble_rolls > 0:
 		return false
 	if not has_cats_to_admit():
 		return false
@@ -3687,6 +3754,8 @@ func _update_next_cat_button() -> void:
 		$NextCatButton.text = "Teleporting..."
 	elif _active_extra_chains > 0:
 		$NextCatButton.text = "Admitting..."
+	elif _active_gamble_rolls > 0:
+		$NextCatButton.text = "Rolling..."
 	elif not day_over and len(cats_inside) >= cat_tower_size:
 		$NextCatButton.text = "Tower Full (%d / %d)" % [cats_inside.size(), cat_tower_size]
 	elif not cats_outside.is_empty():
@@ -3760,7 +3829,7 @@ func handle_open_door_hotkey() -> bool:
 	door_can_be_opened = false
 	var tempTimer = get_tree().create_timer(0.25)
 	tempTimer.timeout.connect(func():
-		if not timer_cancelled and _active_extra_chains == 0 and not teleporting and not ending_day:
+		if not timer_cancelled and _active_extra_chains == 0 and _active_gamble_rolls == 0 and not teleporting and not ending_day:
 			door_can_be_opened = true
 			timer_cancelled = false
 	)
@@ -3984,7 +4053,7 @@ func get_winning_day_score() -> Dictionary:
 	}
 
 func end_day() -> void:
-	if ending_day or teleporting:
+	if ending_day or teleporting or _active_gamble_rolls > 0:
 		return
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if targeting_ability:
@@ -4188,7 +4257,7 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 		refresh_ui()
 
 func _on_end_day_button_pressed() -> void:
-	if bust_salvage_active or bust_salvage_resolving:
+	if bust_salvage_active or bust_salvage_resolving or _active_gamble_rolls > 0:
 		return
 	print("_on_end_day_button_pressed")
 	end_day()

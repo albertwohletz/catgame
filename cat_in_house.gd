@@ -969,6 +969,7 @@ func _has_clickable_active_ability_type() -> bool:
 		Cat.AbilityType.COPY_CAT,
 		Cat.AbilityType.SUMMON_POKEMON,
 		Cat.AbilityType.REMOVE_CAT,
+		Cat.AbilityType.GAMBLE,
 	]
 
 func _layout_noise_pill(show_noisy: bool, show_quiet: bool, count_text: String) -> void:
@@ -986,9 +987,9 @@ func _layout_noise_pill(show_noisy: bool, show_quiet: bool, count_text: String) 
 			_silenced_badge.visible = false
 		return
 	var is_in_house: bool = placed_in_house or interactive_in_house
-	var ability_shown: bool = cat != null and cat.has_active_ability() and not cat.ability_used and not ((cat.ability_type == Cat.AbilityType.SHAKE_MARACAS or cat.ability_type == Cat.AbilityType.GAMBLE) and cat.silenced)
+	var ability_shown: bool = cat != null and cat.has_active_ability() and not cat.ability_used and not (cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced)
 	var show_spent_ability: bool = is_in_house and cat != null and cat.ability_used and _has_clickable_active_ability_type() and not ability_shown
-	var show_silenced: bool = is_in_house and cat != null and cat.silenced and (cat.trouble > 0 or cat.ability_type == Cat.AbilityType.SHAKE_MARACAS or cat.ability_type == Cat.AbilityType.GAMBLE)
+	var show_silenced: bool = is_in_house and cat != null and cat.silenced and (cat.trouble > 0 or cat.ability_type == Cat.AbilityType.SHAKE_MARACAS)
 	var left_slot_taken: bool = ability_shown or show_spent_ability
 	var anchor := Vector2(48.0, 25.0) if left_slot_taken else Vector2(10.0, 25.0)
 
@@ -1652,7 +1653,7 @@ func update_ability_icon() -> void:
 			$AbilityIcon.scale = Vector2(0.38, 0.38)
 			$AbilityIcon.modulate = Color.WHITE
 		Cat.AbilityType.GAMBLE:
-			$AbilityIcon.texture = load("res://sprites/icons/upgrade.png")
+			$AbilityIcon.texture = load("res://sprites/icons/dice.png")
 			$AbilityIcon.modulate = Color("#FACC15")
 		Cat.AbilityType.REMOVE_CAT:
 			$AbilityIcon.texture = _get_tnr_icon_texture()
