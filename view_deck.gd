@@ -592,7 +592,7 @@ func _update_sidebar_stats(cats: Array[Cat]) -> void:
 
 		if c.ability_type == Cat.AbilityType.SCORE_POP or c.is_dbz_cat():
 			has_bonus_pop = true
-		if c.ability_type == Cat.AbilityType.SCORE_CASH or c.ability_type == Cat.AbilityType.SHAKE_MARACAS or c.is_quantum():
+		if c.ability_type == Cat.AbilityType.SCORE_CASH or c.ability_type == Cat.AbilityType.SHAKE_MARACAS or c.ability_type == Cat.AbilityType.GAMBLE or c.is_quantum():
 			has_bonus_cash = true
 		if not c.is_quantum():
 			tot_pop += c.popularity

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cats/gambler_cat.tscn" id="1_gambler"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_cat"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_cat")
+name = "Gambler Cat"
+cost = 5
+popularity = 0
+cash = 0
+trouble = 0
+ability_description = "Repeatable: 65% chance for [color=green]+$4[/color] Cash, 35% chance for [color=red]+1 ♫ Noise[/color]."
+animated_sprite = ExtResource("1_gambler")
+ability_used = false
+star = false
+silenced = false
+targeting_ability = false
+ability_type = 25
+metadata/_custom_type_script = "uid://dak7klr482ix0"

@@ -13,17 +13,22 @@ class_name Cat
 @export var silenced : bool
 @export var targeting_ability : bool
 
-enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS, SET_NOISE_TWO, REMOVE_CAT, BAMBOOZLE_NOISE, SCORE_AND_RETURN, BOOT_RANDOM_ADJACENT}
+enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS, SET_NOISE_TWO, REMOVE_CAT, BAMBOOZLE_NOISE, SCORE_AND_RETURN, BOOT_RANDOM_ADJACENT, GAMBLE}
 @export var ability_type : AbilityType
 
 const MARACAS_SHAKE_CASH: int = 3
 const MARACAS_SHAKE_NOISE: int = 1
+const GAMBLE_CASH_GAIN: int = 4
+const GAMBLE_SUCCESS_CHANCE: float = 0.65
+const GAMBLE_NOISE_PENALTY: int = 1
 const BONGO_TARGET_NOISE: int = 2
 const BONGO_MAX_ENTER_NOISE: int = 2
 const BAMBOOZLE_TRIGGER_NOISE: int = 2
 const LIBRARIAN_SILENCE_POP_PENALTY: int = 1
 var _maracas_shaken_cash: int = 0
 var _maracas_shaken_trouble: int = 0
+var _gambler_cash_bonus: int = 0
+var _gambler_trouble_bonus: int = 0
 var _bongo_entered_trouble: int = 0
 var _bamboozle_entered_trouble: int = 0
 var _librarian_silenced_pop_penalty: int = 0
@@ -74,6 +79,8 @@ func has_active_ability():
 		return false
 	if ability_type == AbilityType.SHAKE_MARACAS and silenced:
 		return false
+	if ability_type == AbilityType.GAMBLE and silenced:
+		return false
 	return ability_type in [
 		AbilityType.STAR_SWAP,
 		AbilityType.SCORE_NEXT_CAT,
@@ -90,10 +97,11 @@ func has_active_ability():
 		AbilityType.SHAKE_MARACAS,
 		AbilityType.REMOVE_CAT,
 		AbilityType.SCORE_AND_RETURN,
-		AbilityType.BOOT_RANDOM_ADJACENT]
+		AbilityType.BOOT_RANDOM_ADJACENT,
+		AbilityType.GAMBLE]
 
 func can_be_refreshed() -> bool:
-	return ability_type != AbilityType.REFRESH_CATS and ability_type != AbilityType.SHAKE_MARACAS and ability_type != AbilityType.BOOT_RANDOM_ADJACENT
+	return ability_type != AbilityType.REFRESH_CATS and ability_type != AbilityType.SHAKE_MARACAS and ability_type != AbilityType.BOOT_RANDOM_ADJACENT and ability_type != AbilityType.GAMBLE
 
 static func get_adjacent_cats(source_cat: Cat, cats_list: Array) -> Array[Cat]:
 	var result: Array[Cat] = []
@@ -120,6 +128,26 @@ func apply_maracas_shake() -> bool:
 	_maracas_shaken_trouble += MARACAS_SHAKE_NOISE
 	ability_used = true
 	return true
+
+func apply_gamble(roll: float = -1.0) -> Dictionary:
+	if ability_type != AbilityType.GAMBLE or silenced:
+		return {"applied": false, "won": false, "cash_delta": 0, "noise_delta": 0}
+	var r: float = randf() if roll < 0.0 else roll
+	if r < GAMBLE_SUCCESS_CHANCE:
+		cash += GAMBLE_CASH_GAIN
+		_gambler_cash_bonus += GAMBLE_CASH_GAIN
+		return {"applied": true, "won": true, "cash_delta": GAMBLE_CASH_GAIN, "noise_delta": 0}
+	trouble += GAMBLE_NOISE_PENALTY
+	_gambler_trouble_bonus += GAMBLE_NOISE_PENALTY
+	return {"applied": true, "won": false, "cash_delta": 0, "noise_delta": GAMBLE_NOISE_PENALTY}
+
+func reset_gamble_effects() -> void:
+	if _gambler_cash_bonus != 0:
+		cash -= _gambler_cash_bonus
+		_gambler_cash_bonus = 0
+	if _gambler_trouble_bonus != 0:
+		trouble -= _gambler_trouble_bonus
+		_gambler_trouble_bonus = 0
 
 func get_enter_noise_delta(current_trouble: int) -> int:
 	if silenced:
@@ -213,6 +241,7 @@ func clean_up():
 	if _maracas_shaken_trouble != 0:
 		trouble -= _maracas_shaken_trouble
 		_maracas_shaken_trouble = 0
+	reset_gamble_effects()
 	reset_bongo_noise()
 	reset_bamboozle_noise()
 	if _librarian_silenced_pop_penalty != 0:

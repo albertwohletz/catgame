@@ -155,6 +155,8 @@ static func get_role_badge_info(c: Cat) -> Dictionary:
 			return {"text": "Active · Summon", "kind": "active", "icon": null}
 		Cat.AbilityType.SHAKE_MARACAS:
 			return {"text": "Active · Shake", "kind": "active", "icon": null}
+		Cat.AbilityType.GAMBLE:
+			return {"text": "Repeat · Gamble", "kind": "active", "icon": UpgradeIconTexture}
 		Cat.AbilityType.REMOVE_CAT:
 			return {"text": "Active · Remove", "kind": "active", "icon": null}
 		Cat.AbilityType.QUANTUM_CAT:

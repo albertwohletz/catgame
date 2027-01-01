@@ -40,6 +40,9 @@ func copy_from(target: Cat) -> bool:
 	if target.ability_type == AbilityType.SHAKE_MARACAS:
 		base_target_cash -= target._maracas_shaken_cash
 		base_target_trouble -= target._maracas_shaken_trouble
+	elif target.ability_type == AbilityType.GAMBLE:
+		base_target_cash -= target._gambler_cash_bonus
+		base_target_trouble -= target._gambler_trouble_bonus
 	elif target.ability_type == AbilityType.SET_NOISE_TWO:
 		base_target_trouble -= target._bongo_entered_trouble
 	elif target.ability_type == AbilityType.BAMBOOZLE_NOISE:
@@ -53,6 +56,8 @@ func copy_from(target: Cat) -> bool:
 	_copied_template.trouble = base_target_trouble
 	_copied_template._maracas_shaken_cash = 0
 	_copied_template._maracas_shaken_trouble = 0
+	_copied_template._gambler_cash_bonus = 0
+	_copied_template._gambler_trouble_bonus = 0
 	_copied_template._bongo_entered_trouble = 0
 	_copied_template._bamboozle_entered_trouble = 0
 	_copied_template.star = effective_star
@@ -70,6 +75,8 @@ func copy_from(target: Cat) -> bool:
 	trouble = base_target_trouble
 	_maracas_shaken_cash = 0
 	_maracas_shaken_trouble = 0
+	_gambler_cash_bonus = 0
+	_gambler_trouble_bonus = 0
 	_bongo_entered_trouble = 0
 	_bamboozle_entered_trouble = 0
 	star = effective_star

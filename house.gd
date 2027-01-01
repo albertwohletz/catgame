@@ -1255,6 +1255,26 @@ func _on_click_cat(cat: Cat, cat_object):
 			boot_cat(victim)
 			$Sounds/Kick.play()
 			_play_boot_animation(cat, boot_from, boot_to, boot_tex)
+		Cat.AbilityType.GAMBLE:
+			var starting_trouble = trouble
+			var res: Dictionary = cat.apply_gamble()
+			if not bool(res.get("applied", false)):
+				_reject_ability_click(cat_object)
+				return
+			var won_gamble: bool = bool(res.get("won", false))
+			untargeted_payload["outcome"] = "cash" if won_gamble else "noise"
+			untargeted_payload["cash_delta"] = int(res.get("cash_delta", 0))
+			untargeted_payload["noise_delta"] = int(res.get("noise_delta", 0))
+			if won_gamble:
+				$Sounds/StarSwap.play()
+			else:
+				if starting_trouble == 1 and not cat.silenced:
+					$Sounds/Alert.play()
+					$CatTower.show_trouble_exclamation()
+				if run_stats != null and not cat.silenced and starting_trouble + int(res.get("noise_delta", 0)) >= GameConstants.MAX_NOISE:
+					run_stats.record_cat_bust(cat)
+			if is_instance_valid(cat_object) and cat_object.has_method("play_link_pop"):
+				cat_object.play_link_pop()
 		_:
 			should_log_untargeted = false
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
@@ -1262,7 +1282,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		if run_stats != null:
 			run_stats.record_ability_use(cat)
 		_log_house_action("use_ability", untargeted_payload)
-	if cat.ability_type != Cat.AbilityType.BOOT_RANDOM_ADJACENT:
+	if cat.ability_type != Cat.AbilityType.BOOT_RANDOM_ADJACENT and cat.ability_type != Cat.AbilityType.GAMBLE:
 		cat.ability_used = true
 	refresh_ui()
 
