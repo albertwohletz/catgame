@@ -289,6 +289,7 @@ func open_door(forced_cat: Cat = null):
 			run_stats.record_triple_roomba_start(cat)
 	if run_stats != null:
 		run_stats.record_cat_base_pop(cat)
+		run_stats.record_cat_base_cash(cat)
 		if cat.is_quantum():
 			run_stats.record_quantum_roll(cat, cat.trouble > 0)
 		if day >= GameConstants.MAX_DAYS:
@@ -392,6 +393,8 @@ func vampire_bite_cat(source_cat: Cat, target: Cat) -> Dictionary:
 	if run_stats != null:
 		run_stats.record_cat_base_pop(source_cat)
 		run_stats.record_cat_base_pop(spawn)
+		run_stats.record_cat_base_cash(spawn)
+		run_stats.record_vampire_bite(source_cat, target)
 	display_cats(cats_inside)
 	refresh_ui()
 	return {"ok": true, "stolen_pop": stolen_pop, "spawn": spawn}
@@ -414,9 +417,11 @@ func remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
 func can_gamble_target(source_cat: Cat, target: Cat) -> bool:
 	return Cat.is_gamble_target(source_cat, target) and cats_inside.has(target)
 
-func gamble_delete_cat(target: Cat) -> bool:
+func gamble_delete_cat(target: Cat, source_cat: Cat = null) -> bool:
 	if target == null or not cats_inside.has(target):
 		return false
+	if run_stats != null:
+		run_stats.record_gamble_delete(target, source_cat)
 	target.reset_bongo_noise()
 	target.reset_bamboozle_noise()
 	cats_inside.erase(target)
@@ -460,12 +465,14 @@ func _play_gamble_die_animation(
 		var outcome: String = str(g_res.get("outcome", pre_outcome))
 		if bool(g_res.get("applied", false)):
 			if outcome == "delete":
-				gamble_delete_cat(target_cat)
+				gamble_delete_cat(target_cat, source_cat)
 			elif outcome == "noise":
 				if starting_trouble == 1 and not source_cat.silenced:
 					$CatTower.show_trouble_exclamation()
 				if run_stats != null and not source_cat.silenced and starting_trouble + int(g_res.get("noise_delta", 0)) >= GameConstants.MAX_NOISE:
 					run_stats.record_cat_bust(source_cat)
+			elif run_stats != null:
+				run_stats.record_cat_base_cash(target_cat)
 		if outcome == "delete" or outcome == "noise":
 			$Sounds/Alert.play()
 		else:
@@ -487,6 +494,7 @@ func score_and_return_cat(source_cat: Cat, target: Cat) -> Dictionary:
 		return {"ok": false}
 	if run_stats != null:
 		run_stats.record_cat_base_pop(target)
+		run_stats.record_cat_base_cash(target)
 	var pop: int = target.get_popularity(cats_inside, cat_tower_size)
 	var cash: int = target.get_cash(cats_inside)
 	if pop != 0:
@@ -1104,6 +1112,7 @@ func _on_click_cat(cat: Cat, cat_object):
 						var copied_src: String = str(targeting_cat.get("copied_from_name")) if ("copied_from_name" in targeting_cat) else cat.name
 						run_stats.record_copy_species(targeting_cat, copied_src)
 						run_stats.record_cat_base_pop(targeting_cat)
+						run_stats.record_cat_base_cash(targeting_cat)
 					$Sounds/BuffCat.play()
 					if targeting_cat.ability_type == Cat.AbilityType.SET_NOISE_TWO and not targeting_cat.silenced:
 						targeting_cat.apply_bongo_enter_noise(trouble_before_copy)
@@ -1368,6 +1377,8 @@ func _on_click_cat(cat: Cat, cat_object):
 			var boot_tex: Texture2D = victim_sprite.get_current_frame_texture() if (is_instance_valid(victim_sprite) and victim_sprite.has_method("get_current_frame_texture")) else null
 			untargeted_payload["target_cat"] = victim.name
 			boot_cat(victim)
+			if run_stats != null:
+				run_stats.record_hangry_boot(cat)
 			$Sounds/Kick.play()
 			_play_boot_animation(cat, boot_from, boot_to, boot_tex)
 		_:
@@ -1792,6 +1803,7 @@ func _resolve_bust_salvage_pick(chosen_cat: Cat, chosen_sprite: Node) -> void:
 
 	if run_stats != null:
 		run_stats.record_cat_base_pop(chosen_cat)
+		run_stats.record_cat_base_cash(chosen_cat)
 	var scored: Dictionary = _apply_cat_score_immediately(chosen_cat)
 	var spop: int = int(scored.get("pop", 0))
 	var scash: int = int(scored.get("cash", 0))
@@ -3975,6 +3987,7 @@ func score_cats():
 			continue
 		if run_stats != null:
 			run_stats.record_cat_base_pop(cat_in_house.cat)
+			run_stats.record_cat_base_cash(cat_in_house.cat)
 		var pop = cat_in_house.cat.get_popularity(cats_inside, cat_tower_size)
 		if pop != 0:
 			total_pop = min(GameConstants.MAX_POPULARITY, total_pop + pop)
@@ -4127,6 +4140,7 @@ func end_day() -> void:
 				for c in cats_inside:
 					if c != null:
 						run_stats.record_cat_base_pop(c)
+						run_stats.record_cat_base_cash(c)
 						if c.name == "Mew Cat":
 							run_stats.record_won_with_mew(c)
 						run_stats.record_cat_score(c, c.get_popularity(cats_inside, cat_tower_size), c.get_cash(cats_inside))

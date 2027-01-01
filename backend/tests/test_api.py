@@ -1081,13 +1081,21 @@ def test_public_single_player_stats_page_and_api(client: TestClient) -> None:
     assert api_res.status_code == 200, api_res.text
     data = api_res.json()
     assert data["total_players"] == 3
-    assert data["total_badges_catalog"] == 33
+    assert data["total_badges_catalog"] == 37
     assert data["total_challenges_catalog"] == 8
-    assert data["total_badges_only_catalog"] == 25
-    assert len(data["badge_catalog"]) == 33
+    assert data["total_badges_only_catalog"] == 29
+    assert len(data["badge_catalog"]) == 37
     by_id = {b["id"]: b for b in data["badge_catalog"]}
     assert by_id["bamboozled"]["name"] == "BAMBOOZLED"
     assert by_id["bamboozled"]["tier"] == "rare"
+    assert by_id["hangriest_cat"]["name"] == "Hangriest Cat"
+    assert by_id["hangriest_cat"]["tier"] == "rare"
+    assert by_id["spawn_camper"]["name"] == "Spawn Camper"
+    assert by_id["spawn_camper"]["tier"] == "rare"
+    assert by_id["know_when_to_hold_em"]["name"] == "Know When to Hold 'Em"
+    assert by_id["know_when_to_hold_em"]["tier"] == "rare"
+    assert by_id["know_when_to_fold_em"]["name"] == "Know When to Fold 'Em"
+    assert by_id["know_when_to_fold_em"]["tier"] == "rare"
     assert by_id["speedrunner"]["tier"] == "rare"
     assert by_id["bouncer"]["tier"] == "rare"
     assert by_id["cat_hoarder"]["tier"] == "rare"
@@ -1585,6 +1593,60 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
     assert top3_sum["badges_earned"][0]["icon_url"] == "/v1/assets/icons/dj_cat.png"
     assert top3_sum["badges_earned"][0]["subtitle"] == "DJ Cat reached 25 base Pop!"
     assert top3_sum["badges_earned"][0]["detail"] == "25 Pop"
+
+    # 7c. Synthesized highlights and static cat icons for Hangriest Cat, Spawn Camper, and Gambler badges
+    new_badges_start = client.post(
+        "/v1/runs",
+        headers=h,
+        json={"scenario_id": 8, "shop_cats": ["Hangry Cat", "Vampire Cat", "Gambler Cat"], "platform": "web_desktop"},
+    )
+    assert new_badges_start.status_code == 201
+    new_badges_run_id = new_badges_start.json()["run_id"]
+    new_badges_share = new_badges_start.json()["share_id"]
+    new_badges_fin = client.post(
+        f"/v1/runs/{new_badges_run_id}/finish",
+        headers=h,
+        json={
+            "status": "won",
+            "days_played": 22,
+            "days_failed": 1,
+            "final_tower_size": 12,
+            "final_deck": ["Hangry Cat", "Vampire Cat", "Gambler Cat"],
+            "badges_earned": [
+                "hangriest_cat",
+                "spawn_camper",
+                "know_when_to_hold_em",
+                "know_when_to_fold_em",
+            ],
+            "winning_stars": 4,
+            "summary_data": {
+                "hangry_boots": 28,
+                "starter_cats_vampired": 10,
+                "max_single_cat_base_cash": 34,
+                "max_single_cat_base_cash_name": "Fat Cat",
+                "gamble_cats_deleted": 3,
+            },
+        },
+    )
+    assert new_badges_fin.status_code == 200, new_badges_fin.text
+    nb_sum = client.get(f"/v1/runs/{new_badges_share}/summary").json()
+    nb_by_id = {b["id"]: b for b in nb_sum["badges_earned"]}
+    assert nb_by_id["hangriest_cat"]["subtitle"] == "Hangry Cat booted 28 cats!"
+    assert nb_by_id["hangriest_cat"]["detail"] == "28 boots"
+    assert nb_by_id["hangriest_cat"]["icon_url"] == "/v1/assets/icons/hangry_cat.png"
+    assert nb_by_id["spawn_camper"]["subtitle"] == "Turned all 10 starter cats into Spawn!"
+    assert nb_by_id["spawn_camper"]["detail"] == "10/10"
+    assert nb_by_id["spawn_camper"]["icon_url"] == "/v1/assets/icons/vampire_cat.png"
+    assert nb_by_id["know_when_to_hold_em"]["subtitle"] == "Fat Cat reached $34 Cash!"
+    assert nb_by_id["know_when_to_hold_em"]["detail"] == "$34"
+    assert nb_by_id["know_when_to_hold_em"]["icon_url"] == "/v1/assets/icons/gambler_cat.png"
+    assert nb_by_id["know_when_to_fold_em"]["subtitle"] == "Gambler deleted 3 cats from deck!"
+    assert nb_by_id["know_when_to_fold_em"]["detail"] == "3 lost"
+    assert nb_by_id["know_when_to_fold_em"]["icon_url"] == "/v1/assets/icons/gambler_cat.png"
+    for icon_path in ("/v1/assets/icons/hangry_cat.png", "/v1/assets/icons/vampire_cat.png", "/v1/assets/icons/gambler_cat.png"):
+        icon_res = client.get(icon_path)
+        assert icon_res.status_code == 200
+        assert icon_res.headers["content-type"].startswith("image/png")
 
     # 8. Hidden runs and unknown keys return 404 on both API and HTML page
     hide_res = client.post(

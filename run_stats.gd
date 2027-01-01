@@ -74,6 +74,14 @@ var cat_templates: Dictionary = {}
 @export var copy_actor_name: String = ""
 @export var max_barista_refresh: int = 0
 @export var barista_actor_name: String = ""
+@export var hangry_boots: int = 0
+@export var starter_cats_vampired: int = 0
+@export var max_single_cat_base_cash: int = 0
+@export var max_single_cat_base_cash_name: String = ""
+@export var gamble_cats_deleted: int = 0
+
+const STARTER_CAT_NAMES: Array[String] = ["Chill Cat", "Roomba Cat", "Fat Cat"]
+const TOTAL_STARTER_CATS: int = 10
 
 static func canonicalize_cat_name(raw_name: String) -> String:
 	var raw: String = raw_name.strip_edges()
@@ -87,6 +95,11 @@ static func get_canonical_cat_name(cat: Cat) -> String:
 	if cat == null:
 		return ""
 	return canonicalize_cat_name(str(cat.name))
+
+static func is_starter_cat(cat: Cat) -> bool:
+	if cat == null or cat.is_vampire_spawn:
+		return false
+	return STARTER_CAT_NAMES.has(get_canonical_cat_name(cat))
 
 func _remember_cat_template(cat: Cat, canonical_name: String) -> void:
 	if cat == null or canonical_name.is_empty():
@@ -238,6 +251,33 @@ func record_barista_refresh(barista_cat: Cat, refreshed_count: int) -> void:
 		_remember_cat_template(barista_cat, key)
 		if barista_actor_name.is_empty():
 			barista_actor_name = key
+
+func record_hangry_boot(caster_cat: Cat = null) -> void:
+	hangry_boots += 1
+	if caster_cat != null:
+		_remember_cat_template(caster_cat, get_canonical_cat_name(caster_cat))
+
+func record_vampire_bite(source_cat: Cat, target_cat: Cat) -> void:
+	if source_cat != null:
+		_remember_cat_template(source_cat, get_canonical_cat_name(source_cat))
+	if is_starter_cat(target_cat):
+		starter_cats_vampired += 1
+
+func record_cat_base_cash(cat: Cat) -> void:
+	if cat == null:
+		return
+	if cat.cash > max_single_cat_base_cash:
+		max_single_cat_base_cash = cat.cash
+		var key = get_canonical_cat_name(cat)
+		max_single_cat_base_cash_name = key
+		_remember_cat_template(cat, key)
+
+func record_gamble_delete(deleted_cat: Cat = null, gambler_cat: Cat = null) -> void:
+	gamble_cats_deleted += 1
+	if deleted_cat != null:
+		_remember_cat_template(deleted_cat, get_canonical_cat_name(deleted_cat))
+	if gambler_cat != null:
+		_remember_cat_template(gambler_cat, get_canonical_cat_name(gambler_cat))
 
 func get_iou_count() -> int:
 	var total: int = 0
@@ -555,6 +595,63 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"rare",
 			null,
 			"[b]Paparazzi[/b]\nUsed Photographer Cat's camera %d times across the run (5+ required)." % photo_uses
+		))
+
+	if hangry_boots > 25:
+		rare.append(_make_badge_item(
+			"hangriest_cat",
+			"Hangriest Cat",
+			"Hangry Cat booted %d cats!" % hangry_boots,
+			"%d boots" % hangry_boots,
+			_get_cat_for_badge("Hangry Cat", "res://cats/hangry_cat.tres"),
+			">25",
+			"coral",
+			"rare",
+			null,
+			"[b]Hangriest Cat[/b]\nBooted %d cats with Hangry Cat across the run (over 25 required)." % hangry_boots
+		))
+
+	if starter_cats_vampired >= TOTAL_STARTER_CATS:
+		rare.append(_make_badge_item(
+			"spawn_camper",
+			"Spawn Camper",
+			"Turned all 10 starter cats into Spawn!",
+			"10/10",
+			_get_cat_for_badge("Vampire Cat", "res://cats/vampire_cat.tres"),
+			"10/10",
+			"purple",
+			"rare",
+			null,
+			"[b]Spawn Camper[/b]\nTurned all 10 starter cats (4 Chill, 4 Roomba, 2 Fat) into Vampire Spawn."
+		))
+
+	if max_single_cat_base_cash >= 30:
+		var rich_cat_name: String = max_single_cat_base_cash_name if not max_single_cat_base_cash_name.is_empty() else "A cat"
+		rare.append(_make_badge_item(
+			"know_when_to_hold_em",
+			"Know When to Hold 'Em",
+			"%s reached $%d Cash!" % [rich_cat_name, max_single_cat_base_cash],
+			"$%d" % max_single_cat_base_cash,
+			_get_cat_for_badge("Gambler Cat", "res://cats/gambler_cat.tres"),
+			"$30+",
+			"green",
+			"rare",
+			null,
+			"[b]Know When to Hold 'Em[/b]\nGambled %s up to $%d base Cash ($30+ required)." % [rich_cat_name, max_single_cat_base_cash]
+		))
+
+	if gamble_cats_deleted >= 2:
+		rare.append(_make_badge_item(
+			"know_when_to_fold_em",
+			"Know When to Fold 'Em",
+			"Gambler deleted %d cats from deck!" % gamble_cats_deleted,
+			"%d lost" % gamble_cats_deleted,
+			_get_cat_for_badge("Gambler Cat", "res://cats/gambler_cat.tres"),
+			"×%d" % gamble_cats_deleted,
+			"red",
+			"rare",
+			null,
+			"[b]Know When to Fold 'Em[/b]\nRolled a 1 with Gambler Cat and permanently deleted %d cats from your deck (2+ required)." % gamble_cats_deleted
 		))
 
 	if best_risky_streak >= 9:
@@ -1019,6 +1116,46 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"tier": "rare",
 		},
 		{
+			"id": "hangriest_cat",
+			"name": "Hangriest Cat",
+			"description": "Booted over 25 cats with Hangry Cat in one run.",
+			"cat_tres": "res://cats/hangry_cat.tres",
+			"icon_path": "",
+			"badge_text": ">25",
+			"accent": "coral",
+			"tier": "rare",
+		},
+		{
+			"id": "spawn_camper",
+			"name": "Spawn Camper",
+			"description": "Turned all 10 starter cats into Vampire Spawn in one run.",
+			"cat_tres": "res://cats/vampire_cat.tres",
+			"icon_path": "",
+			"badge_text": "10/10",
+			"accent": "purple",
+			"tier": "rare",
+		},
+		{
+			"id": "know_when_to_hold_em",
+			"name": "Know When to Hold 'Em",
+			"description": "Made a single cat reach $30 or more Cash with Gambler Cat.",
+			"cat_tres": "res://cats/gambler_cat.tres",
+			"icon_path": "",
+			"badge_text": "$30+",
+			"accent": "green",
+			"tier": "rare",
+		},
+		{
+			"id": "know_when_to_fold_em",
+			"name": "Know When to Fold 'Em",
+			"description": "Permanently deleted 2 or more cats from your deck with Gambler Cat.",
+			"cat_tres": "res://cats/gambler_cat.tres",
+			"icon_path": "",
+			"badge_text": "×2",
+			"accent": "red",
+			"tier": "rare",
+		},
+		{
 			"id": "nine_lives",
 			"name": "Nine Lives",
 			"description": "Survived 9 or more risky 2/3 Noise draws in a row.",
@@ -1358,6 +1495,9 @@ func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
 			"paparazzi":
 				if str(ab_mvp.get("name", "")) == "Photographer Cat":
 					suppress["ability_mvp"] = true
+			"hangriest_cat":
+				if str(ab_mvp.get("name", "")) == "Hangry Cat":
+					suppress["ability_mvp"] = true
 			"bustin_feel_good", "jenga_master", "shook_too_hard", "bamboozled":
 				suppress["troublemaker"] = true
 
@@ -1535,6 +1675,11 @@ func to_backend_summary_dict(won: bool = true) -> Dictionary:
 		"total_abilities_used": int(total_abilities_used),
 		"total_cats_booted": int(total_cats_booted),
 		"total_noise_cancelled": int(total_noise_cancelled),
+		"hangry_boots": int(hangry_boots),
+		"starter_cats_vampired": int(starter_cats_vampired),
+		"max_single_cat_base_cash": int(max_single_cat_base_cash),
+		"max_single_cat_base_cash_name": str(max_single_cat_base_cash_name),
+		"gamble_cats_deleted": int(gamble_cats_deleted),
 		"cat_pop_totals": _serialize_cat_int_map(cat_pop_totals, false),
 		"cat_cash_totals": _serialize_cat_int_map(cat_cash_totals, false),
 		"cat_ability_uses": _serialize_cat_int_map(cat_ability_uses, true),

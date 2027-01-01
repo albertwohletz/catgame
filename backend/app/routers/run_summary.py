@@ -81,6 +81,10 @@ _BADGE_FALLBACK_CATS: Dict[str, str] = {
     "identity_crisis": "CopyCat",
     "overcaffeinated": "Barista Cat",
     "paparazzi": "Photographer Cat",
+    "hangriest_cat": "Hangry Cat",
+    "spawn_camper": "Vampire Cat",
+    "know_when_to_hold_em": "Gambler Cat",
+    "know_when_to_fold_em": "Gambler Cat",
     "bustin_feel_good": "Ghostbuster Cat",
     "scaredy_cat": "",
     "speedrunner": "Cowboy Cat",
@@ -92,6 +96,10 @@ _BADGE_FALLBACK_CATS: Dict[str, str] = {
 
 _BADGE_CUSTOM_ICONS: Dict[str, str] = {
     "scaredy_cat": "/v1/assets/icons/meow_sweats2.png",
+    "hangriest_cat": "/v1/assets/icons/hangry_cat.png",
+    "spawn_camper": "/v1/assets/icons/vampire_cat.png",
+    "know_when_to_hold_em": "/v1/assets/icons/gambler_cat.png",
+    "know_when_to_fold_em": "/v1/assets/icons/gambler_cat.png",
 }
 
 _CHALLENGE_RANK_ORDER: Dict[str, int] = {
@@ -307,6 +315,39 @@ def _synthesize_badge_highlight(
     elif clean == "bamboozled":
         subtitle = "First 3 draws were all Roomba Cats!"
         detail = "3× Roomba"
+    elif clean == "hangriest_cat":
+        hangry_boots = int(summary_raw.get("hangry_boots", 0) or 0)
+        if hangry_boots > 25:
+            subtitle = f"Hangry Cat booted {hangry_boots} cats!"
+            detail = f"{hangry_boots} boots"
+            tooltip = f"{meta['name']}\nBooted {hangry_boots} cats with Hangry Cat across the run (over 25 required)."
+        else:
+            subtitle = "Hangry Cat booted over 25 cats!"
+            detail = ">25 boots"
+    elif clean == "spawn_camper":
+        subtitle = "Turned all 10 starter cats into Spawn!"
+        detail = "10/10"
+        tooltip = f"{meta['name']}\nTurned all 10 starter cats (4 Chill, 4 Roomba, 2 Fat) into Vampire Spawn."
+    elif clean == "know_when_to_hold_em":
+        max_cash = int(summary_raw.get("max_single_cat_base_cash", 0) or 0)
+        cash_cat = str(summary_raw.get("max_single_cat_base_cash_name", "") or "").strip()
+        if max_cash >= 30:
+            subtitle = f"{cash_cat or 'A cat'} reached ${max_cash} Cash!"
+            detail = f"${max_cash}"
+            tooltip = f"{meta['name']}\nGambled {cash_cat or 'a cat'} up to ${max_cash} base Cash ($30+ required)."
+        else:
+            subtitle = "Gambled a cat up to $30+ Cash!"
+            detail = "$30+"
+    elif clean == "know_when_to_fold_em":
+        g_del = int(summary_raw.get("gamble_cats_deleted", 0) or 0)
+        if g_del >= 2:
+            subtitle = f"Gambler deleted {g_del} cats from deck!"
+            detail = f"{g_del} lost"
+            badge_text = f"×{g_del}"
+            tooltip = f"{meta['name']}\nRolled a 1 with Gambler Cat and permanently deleted {g_del} cats from your deck (2+ required)."
+        else:
+            subtitle = "Gambler deleted 2+ cats from deck!"
+            detail = "2+ lost"
     elif clean == "buzzer_beater":
         subtitle = "Clutched the win on Day 25!"
         detail = "Day 25"

@@ -1773,6 +1773,210 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	assert_false(no_bamb_rs.get_all_earned_badge_ids(true).has("bamboozled"))
 	await free_node(h_nobamb)
 
+	# 5c. Live House hook for Hangriest Cat (Hangry Cat & CopyCat(Hangry) boots > 25; Hero/Knife/Door kicks excluded)
+	var hangry_rs = RunStats.new()
+	hangry_rs.days = 22
+	hangry_rs.days_failed = 1
+	var h_han = HouseScene.instantiate()
+	var hangry_c = load_cat_copy("hangry_cat")
+	var copy_han = load_cat_copy("copy_cat")
+	var hero_c = load_cat_copy("hero_cat")
+	var door_victim = load_cat_copy("chill_cat")
+	var han_victims: Array[Cat] = []
+	for i in range(4):
+		han_victims.append(load_cat_copy("chill_cat"))
+	h_han.cat_resources.assign([hangry_c, copy_han, hero_c, door_victim] + han_victims)
+	h_han.cat_tower_size = 10
+	h_han.run_stats = hangry_rs
+	h_han.score_animation_delay = 0.01
+	tree.root.add_child(h_han)
+	await wait_frames(1)
+	for c_in in [han_victims[0], hangry_c, han_victims[1], copy_han, hero_c, han_victims[2], han_victims[3]]:
+		h_han.next_cat = c_in
+		h_han.cats_outside.erase(c_in)
+		h_han.open_door()
+	# Hangry Cat boot -> counts toward hangry_boots
+	var hangry_sp = h_han.cat_sprites[h_han.cats_inside.find(hangry_c)]
+	h_han._on_click_cat(hangry_c, hangry_sp)
+	assert_eq(hangry_rs.hangry_boots, 1, "Hangry Cat adjacent boot increments hangry_boots")
+	assert_eq(hangry_rs.total_cats_booted, 1)
+	# CopyCat copying Hangry Cat -> also counts toward hangry_boots
+	var copy_han_sp = h_han.cat_sprites[h_han.cats_inside.find(copy_han)]
+	hangry_sp = h_han.cat_sprites[h_han.cats_inside.find(hangry_c)]
+	h_han._on_click_cat(copy_han, copy_han_sp)
+	h_han._on_click_cat(hangry_c, hangry_sp)
+	copy_han_sp = h_han.cat_sprites[h_han.cats_inside.find(copy_han)]
+	h_han._on_click_cat(copy_han, copy_han_sp)
+	assert_eq(hangry_rs.hangry_boots, 2, "CopyCat copying Hangry Cat increments hangry_boots")
+	# Hero Cat boot -> increments total_cats_booted but NOT hangry_boots
+	var hero_sp = h_han.cat_sprites[h_han.cats_inside.find(hero_c)]
+	var hero_target = han_victims[3] if h_han.cats_inside.has(han_victims[3]) else h_han.cats_inside[0]
+	var hero_target_sp = h_han.cat_sprites[h_han.cats_inside.find(hero_target)]
+	h_han._on_click_cat(hero_c, hero_sp)
+	h_han._on_click_cat(hero_target, hero_target_sp)
+	assert_eq(hangry_rs.hangry_boots, 2, "Hero Cat boot must NOT increment hangry_boots")
+	assert_eq(hangry_rs.total_cats_booted, 3, "Hero Cat boot still increments total_cats_booted")
+	# Door kick -> increments total_cats_booted but NOT hangry_boots
+	h_han.next_cat = door_victim
+	h_han.cats_outside.erase(door_victim)
+	h_han._on_door_button_pressed()
+	assert_eq(hangry_rs.hangry_boots, 2, "Door-kicking a peeked cat must NOT increment hangry_boots")
+	assert_eq(hangry_rs.total_cats_booted, 4)
+	# Threshold check: 25 is NOT over 25; 26 IS over 25
+	hangry_rs.hangry_boots = 25
+	assert_false(hangry_rs.get_all_earned_badge_ids(true).has("hangriest_cat"), "Exactly 25 Hangry boots must NOT trigger Hangriest Cat (requires > 25)")
+	hangry_rs.hangry_boots = 26
+	assert_true(hangry_rs.get_all_earned_badge_ids(true).has("hangriest_cat"), "26 Hangry boots awards Hangriest Cat on win")
+	assert_true(hangry_rs.get_all_earned_badge_ids(false).has("hangriest_cat"), "26 Hangry boots awards Hangriest Cat on loss")
+	# Deduplication: Hangriest Cat suppresses redundant Hangry Cat Ability MVP highlight
+	hangry_rs.cat_ability_uses["Hangry Cat"] = 26
+	var han_hi = hangry_rs.get_victory_highlights(3)
+	var han_hi_ids: Array[String] = []
+	for item in han_hi:
+		han_hi_ids.append(str(item["id"]))
+	assert_true(han_hi_ids.has("hangriest_cat"), "Hangriest Cat surfaces in Victory highlights")
+	assert_false(han_hi_ids.has("ability_mvp"), "Hangriest Cat suppresses redundant Hangry Cat Ability MVP")
+	await free_node(h_han)
+
+	# 5d. Live House hook for Spawn Camper (turn all 10 starter cats into Vampire Spawn)
+	var spawn_rs = RunStats.new()
+	spawn_rs.days = 22
+	var h_vamp = HouseScene.instantiate()
+	var vamp_c = load_cat_copy("vampire_cat")
+	var copy_vamp = load_cat_copy("copy_cat")
+	var copy_roomba = load_cat_copy("copy_cat")
+	var kirby_chill = load_cat_copy("kirby_cat")
+	var shop_fortune = load_cat_copy("fortune_cat")
+	var starters_list: Array[Cat] = []
+	for i in range(4):
+		starters_list.append(load_cat_copy("chill_cat"))
+	for i in range(4):
+		starters_list.append(load_cat_copy("troublemaker_cat"))
+	for i in range(2):
+		starters_list.append(load_cat_copy("fat_cat"))
+	h_vamp.cat_resources.assign([vamp_c, copy_vamp, copy_roomba, kirby_chill, shop_fortune] + starters_list)
+	h_vamp.cat_tower_size = 20
+	h_vamp.run_stats = spawn_rs
+	h_vamp.score_animation_delay = 0.01
+	tree.root.add_child(h_vamp)
+	await wait_frames(1)
+	# Admit vampire, copy cats, fortune, and non-noisy starters directly into cats_inside to test biting cleanly
+	h_vamp.cats_inside.assign([vamp_c, copy_vamp, copy_roomba, kirby_chill, shop_fortune] + starters_list)
+	h_vamp.cats_outside.clear()
+	# CopyCat copying Roomba Cat and Kirby copying Chill Cat must NOT count as starter cats when bitten!
+	assert_true(copy_roomba.copy_from(starters_list[4]), "CopyCat copies Roomba Cat")
+	assert_true(kirby_chill.copy_from(starters_list[0]), "Kirby copies Chill Cat")
+	assert_true(bool(h_vamp.vampire_bite_cat(vamp_c, shop_fortune).get("ok", false)))
+	assert_true(bool(h_vamp.vampire_bite_cat(vamp_c, copy_roomba).get("ok", false)))
+	assert_true(bool(h_vamp.vampire_bite_cat(vamp_c, kirby_chill).get("ok", false)))
+	assert_eq(spawn_rs.starter_cats_vampired, 0, "Biting shop cats or CopyCat/Kirby copies must NOT increment starter_cats_vampired")
+	# Bite 9 starter cats with Vampire Cat -> still 9/10 (not earned yet)
+	for i in range(9):
+		assert_true(bool(h_vamp.vampire_bite_cat(vamp_c, starters_list[i]).get("ok", false)))
+	assert_eq(spawn_rs.starter_cats_vampired, 9, "9 bitten starter cats recorded")
+	assert_false(spawn_rs.get_all_earned_badge_ids(true).has("spawn_camper"), "9/10 starter cats must NOT trigger Spawn Camper")
+	# Bite the 10th starter cat with CopyCat copying Vampire Cat -> reaches 10/10!
+	assert_true(copy_vamp.copy_from(vamp_c), "CopyCat copies Vampire Cat")
+	assert_true(bool(h_vamp.vampire_bite_cat(copy_vamp, starters_list[9]).get("ok", false)))
+	assert_eq(spawn_rs.starter_cats_vampired, 10, "All 10 starter cats turned into Vampire Spawn")
+	assert_true(spawn_rs.get_all_earned_badge_ids(true).has("spawn_camper"), "Spawn Camper earned on win at 10/10 starter cats")
+	assert_true(spawn_rs.get_all_earned_badge_ids(false).has("spawn_camper"), "Spawn Camper earned on loss at 10/10 starter cats")
+	await free_node(h_vamp)
+
+	# 5e. Live House hook for Gambler: Know When to Hold 'Em (single cat >= $30 cash)
+	var hold_rs = RunStats.new()
+	hold_rs.days = 22
+	var h_hold = HouseScene.instantiate()
+	var g_hold = load_cat_copy("gambler_cat")
+	var fat_rich = load_cat_copy("fat_cat")
+	fat_rich.cash = 15
+	h_hold.cat_resources.assign([g_hold, fat_rich])
+	h_hold.cat_tower_size = 5
+	h_hold.run_stats = hold_rs
+	h_hold.score_animation_delay = 0.01
+	tree.root.add_child(h_hold)
+	await wait_frames(1)
+	for c_in in [g_hold, fat_rich]:
+		h_hold.next_cat = c_in
+		h_hold.cats_outside.erase(c_in)
+		h_hold.open_door()
+	# $29 is below threshold
+	var fat_29 = load_cat_copy("fat_cat")
+	fat_29.cash = 29
+	hold_rs.record_cat_base_cash(fat_29)
+	assert_false(hold_rs.get_all_earned_badge_ids(true).has("know_when_to_hold_em"), "$29 cash must NOT trigger Know When to Hold 'Em")
+	# Live gamble animation doubling Fat Cat from $15 -> $30 triggers Know When to Hold 'Em
+	var g_hold_sp = h_hold.cat_sprites[h_hold.cats_inside.find(g_hold)]
+	var fat_rich_sp = h_hold.cat_sprites[h_hold.cats_inside.find(fat_rich)]
+	h_hold._play_gamble_die_animation(g_hold, fat_rich, g_hold_sp, fat_rich_sp, Vector2(100, 100), Vector2(200, 100), null, Cat.GAMBLE_DOUBLE_ROLL, "double", 15)
+	for _w in range(60):
+		await wait_frames(2)
+		if hold_rs.max_single_cat_base_cash >= 30:
+			break
+	assert_eq(fat_rich.cash, 30, "Gambler d6 roll 6 doubles Fat Cat cash to $30")
+	assert_eq(hold_rs.max_single_cat_base_cash, 30, "House gamble resolution records max_single_cat_base_cash = 30")
+	assert_eq(hold_rs.max_single_cat_base_cash_name, "Fat Cat")
+	assert_true(hold_rs.get_all_earned_badge_ids(true).has("know_when_to_hold_em"), "Know When to Hold 'Em earned on win at $30")
+	assert_true(hold_rs.get_all_earned_badge_ids(false).has("know_when_to_hold_em"), "Know When to Hold 'Em earned on loss at $30")
+	var hold_item: Dictionary = {}
+	for b in hold_rs._evaluate_end_badges(true)["rare"]:
+		if str(b.get("id", "")) == "know_when_to_hold_em":
+			hold_item = b
+			break
+	assert_eq(str(hold_item.get("name", "")), "Know When to Hold 'Em")
+	assert_eq(str(hold_item.get("subtitle", "")), "Fat Cat reached $30 Cash!")
+	assert_eq(RunStats.get_canonical_cat_name(hold_item.get("cat", null)), "Gambler Cat", "Know When to Hold 'Em uses Gambler Cat portrait")
+	await free_node(h_hold)
+
+	# 5f. Live House hook for Gambler: Know When to Fold 'Em (Gambler deletes >= 2 cats; TNR excluded)
+	var fold_rs = RunStats.new()
+	fold_rs.days = 22
+	var h_fold = HouseScene.instantiate()
+	var g_fold = load_cat_copy("gambler_cat")
+	var tnr_c = load_cat_copy("tnr_cat")
+	var q1 = load_cat_copy("chill_cat")
+	var q2 = load_cat_copy("chill_cat")
+	var f1 = load_cat_copy("fat_cat")
+	var f2 = load_cat_copy("fat_cat")
+	h_fold.cat_resources.assign([g_fold, tnr_c, q1, q2, f1, f2])
+	h_fold.cat_tower_size = 8
+	h_fold.run_stats = fold_rs
+	h_fold.score_animation_delay = 0.01
+	tree.root.add_child(h_fold)
+	await wait_frames(1)
+	for c_in in [g_fold, tnr_c, q1, q2, f1, f2]:
+		h_fold.next_cat = c_in
+		h_fold.cats_outside.erase(c_in)
+		h_fold.open_door()
+	# Removing 2 quiet cats with TNR Cat must NOT trigger Know When to Fold 'Em
+	assert_true(h_fold.remove_cat_from_deck(tnr_c, q1))
+	assert_true(h_fold.remove_cat_from_deck(tnr_c, q2))
+	assert_eq(fold_rs.gamble_cats_deleted, 0, "TNR Cat removals must NOT increment gamble_cats_deleted")
+	assert_false(fold_rs.get_all_earned_badge_ids(true).has("know_when_to_fold_em"), "TNR removals must NOT award Know When to Fold 'Em")
+	# Deleting 1 cat via Gambler Cat is not enough yet
+	assert_true(h_fold.gamble_delete_cat(f1, g_fold))
+	assert_eq(fold_rs.gamble_cats_deleted, 1)
+	assert_false(fold_rs.get_all_earned_badge_ids(true).has("know_when_to_fold_em"), "1 Gambler deletion must NOT award Know When to Fold 'Em")
+	# Deleting a 2nd cat via live Gambler d6 roll 1 awards Know When to Fold 'Em
+	var g_fold_sp = h_fold.cat_sprites[h_fold.cats_inside.find(g_fold)]
+	var f2_sp = h_fold.cat_sprites[h_fold.cats_inside.find(f2)]
+	h_fold._play_gamble_die_animation(g_fold, f2, g_fold_sp, f2_sp, Vector2(100, 100), Vector2(200, 100), null, Cat.GAMBLE_DELETE_ROLL, "delete", -1)
+	for _w in range(60):
+		await wait_frames(2)
+		if fold_rs.gamble_cats_deleted >= 2:
+			break
+	assert_eq(fold_rs.gamble_cats_deleted, 2, "2nd Gambler roll-1 deletion increments gamble_cats_deleted to 2")
+	assert_true(fold_rs.get_all_earned_badge_ids(true).has("know_when_to_fold_em"), "Know When to Fold 'Em earned on win")
+	assert_true(fold_rs.get_all_earned_badge_ids(false).has("know_when_to_fold_em"), "Know When to Fold 'Em earned on loss")
+	var fold_item: Dictionary = {}
+	for b in fold_rs._evaluate_end_badges(false)["rare"]:
+		if str(b.get("id", "")) == "know_when_to_fold_em":
+			fold_item = b
+			break
+	assert_eq(str(fold_item.get("name", "")), "Know When to Fold 'Em")
+	assert_eq(RunStats.get_canonical_cat_name(fold_item.get("cat", null)), "Gambler Cat", "Know When to Fold 'Em uses Gambler Cat portrait")
+	await free_node(h_fold)
+
 	# 6. Game Over screen renders earned consolation badges in StatsView/BadgesBar and hides when empty
 	var rs_loss = RunStats.new()
 	rs_loss.scenario = 10
@@ -1894,11 +2098,11 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
 	assert_true(pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").visible)
 	assert_false(pm.get_node("ProfilePanel/FilterAllButton").visible, "Cat-alogue filters hide on Badges tab")
-	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "4 / 33 Unlocked")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "4 / 37 Unlocked")
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "7 Total")
 
 	var bgrid: GridContainer = pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").find_child("BadgesGrid", true, false)
-	assert_eq(bgrid.get_child_count(), 33, "Badges grid renders all 33 catalog badges/challenges (achieved on top, ghostly unachieved below)")
+	assert_eq(bgrid.get_child_count(), 37, "Badges grid renders all 37 catalog badges/challenges (achieved on top, ghostly unachieved below)")
 	assert_eq(bgrid.get_child(0).name, "BadgeCard_bustin_feel_good", "Highest-count achieved badge sorts first")
 	assert_true(bool(bgrid.get_child(0).get_meta("achieved")), "Top badge is marked achieved")
 	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×3")
@@ -1908,6 +2112,10 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_true(bool(bgrid.get_child(3).get_meta("achieved")), "4th badge is still achieved")
 	assert_false(bool(bgrid.get_child(4).get_meta("achieved")), "5th badge is the first ghostly unachieved badge below achieved ones")
 	assert_not_null(bgrid.get_child(4).find_child("LockIcon", true, false), "Locked badge displays padlock icon instead of noisy ×0")
+	assert_eq(bgrid.get_node("BadgeCard_hangriest_cat").find_child("TierLabel", true, false).text, "★ BADGE")
+	assert_eq(bgrid.get_node("BadgeCard_spawn_camper").find_child("TierLabel", true, false).text, "★ BADGE")
+	assert_eq(bgrid.get_node("BadgeCard_know_when_to_hold_em").find_child("TierLabel", true, false).text, "★ BADGE")
+	assert_eq(bgrid.get_node("BadgeCard_know_when_to_fold_em").find_child("TierLabel", true, false).text, "★ BADGE")
 	assert_eq(bgrid.get_node("BadgeCard_speedrunner").find_child("TierLabel", true, false).text, "★ BADGE")
 	assert_eq(bgrid.get_node("BadgeCard_bouncer").find_child("TierLabel", true, false).text, "★ BADGE")
 	assert_eq(bgrid.get_node("BadgeCard_cat_hoarder").find_child("TierLabel", true, false).text, "★ BADGE")
@@ -1925,11 +2133,11 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_true(pm.get_node("ProfilePanel/FilterAllButton").visible)
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Won with 2 /")
 
-	# When 0 badges discovered, all 33 badges render in ghostly state
+	# When 0 badges discovered, all 37 badges render in ghostly state
 	sm.reset()
 	pm.set_active_tab(pm.ProfileTab.BADGES)
 	await wait_frames(1)
-	assert_eq(bgrid.get_child_count(), 33, "All 33 badges still render ghostly when 0 seen")
+	assert_eq(bgrid.get_child_count(), 37, "All 37 badges still render ghostly when 0 seen")
 	assert_false(bool(bgrid.get_child(0).get_meta("achieved")))
 	assert_not_null(bgrid.get_child(0).find_child("LockIcon", true, false), "Locked badge displays padlock icon when 0 seen")
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/EmptyBadgesLabel").visible)
