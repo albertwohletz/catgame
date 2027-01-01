@@ -30,6 +30,7 @@ func get_tests() -> Array[String]:
 		"test_librarian_cat_stats_and_silence_pop_penalty",
 		"test_hangry_cat_stats_and_adjacent_targeting",
 		"test_gambler_cat_stats_and_repeatable_gamble",
+		"test_vampire_cat_stats_bite_and_spawn_scaling",
 	]
 
 func test_all_cat_resources_load_cleanly() -> void:
@@ -675,3 +676,48 @@ func test_gambler_cat_stats_and_repeatable_gamble() -> void:
 	assert_not_null(fx, "create_gamble_die returns an effect node")
 	assert_eq(int(fx.gamble_die_roll), 6)
 	fx.free()
+
+func test_vampire_cat_stats_bite_and_spawn_scaling() -> void:
+	var v1 = load_cat_copy("vampire_cat")
+	var v2 = load_cat_copy("vampire_cat")
+	assert_eq(v1.name, "Vampire Cat")
+	assert_eq(v1.cost, 7)
+	assert_eq(v1.popularity, 0)
+	assert_eq(v1.cash, 0)
+	assert_eq(v1.trouble, 0)
+	assert_eq(v1.ability_type, Cat.AbilityType.VAMPIRE_BITE)
+	assert_true(v1.has_active_ability(), "Vampire Cat has an active ability")
+	assert_true(v1.targeted_ability(), "Vampire Cat ability is targeted")
+	assert_true(v1.can_be_refreshed(), "Vampire Cat can be refreshed by Coffee Cat")
+
+	var chill = load_cat_copy("chill_cat")
+	var roomba = load_cat_copy("troublemaker_cat")
+	var fat = load_cat_copy("fat_cat")
+	var thief = load_cat_copy("thief_cat")
+
+	assert_false(Cat.is_vampire_target(v1, v1), "Cannot target self")
+	assert_false(Cat.is_vampire_target(v1, v2), "Cannot target another Vampire Cat")
+	assert_true(Cat.is_vampire_target(v1, fat), "Can target 0-pop Fat Cat")
+	assert_true(Cat.is_vampire_target(v1, thief), "Can target negative-pop Thief Cat")
+	assert_true(Cat.is_vampire_target(v1, chill), "Can target Chill Cat (1 pop)")
+	assert_true(Cat.is_vampire_target(v1, roomba), "Can target Roomba Cat (2 pop, 1 noise)")
+
+	# Bite Roomba Cat: Vampire gains +2 perm pop, Roomba becomes -1 pop Vampire Spawn keeping noise=1 and no ability
+	v1.popularity += maxi(0, roomba.popularity)
+	var spawn_r: Cat = VampireCat.make_spawn_from(roomba)
+	assert_eq(v1.popularity, 2, "Vampire Cat permanently gained Roomba's 2 pop")
+	assert_true(spawn_r.is_vampire_spawn, "Converted cat is marked as Vampire Spawn")
+	assert_eq(spawn_r.popularity, -1, "Vampire Spawn has -1 pop")
+	assert_eq(spawn_r.trouble, 1, "Vampire Spawn keeps noise")
+	assert_eq(spawn_r.ability_type, Cat.AbilityType.NONE, "Vampire Spawn has no ability")
+	assert_false(Cat.is_vampire_target(v1, spawn_r), "Cannot target Vampire Spawn again")
+	assert_not_null(v1.animated_sprite, "Vampire Cat has Dracula sprite scene")
+	assert_not_null(spawn_r.animated_sprite, "Vampire Spawn has Gothic sprite scene")
+	assert_true(v1.animated_sprite.resource_path.ends_with("vampire_cat.tscn"), "Vampire Cat uses vampire_cat.tscn")
+	assert_true(spawn_r.animated_sprite.resource_path.ends_with("vampire_spawn.tscn"), "Vampire Spawn uses vampire_spawn.tscn")
+
+	# Tribal scaling: each Vampire Cat gets +1 pop per Vampire Spawn in house
+	var spawn_c: Cat = VampireCat.make_spawn_from(chill)
+	var house_cats: Array[Cat] = [v1, v2, spawn_r, spawn_c]
+	assert_eq(v1.get_popularity(house_cats, 5), 4, "v1 has 2 base + 2 from Spawns = 4")
+	assert_eq(v2.get_popularity(house_cats, 5), 2, "v2 has 0 base + 2 from Spawns = 2")

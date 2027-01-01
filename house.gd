@@ -137,6 +137,7 @@ var _ui_was_visible_before_shop : bool = true
 var cats_inside : Array[Cat]
 var cats_outside : Array[Cat]
 var permanently_removed_cats : Array[Cat] = []
+var permanently_replaced_cats : Dictionary = {}
 var cat_sprites : Array[Node] = []
 var next_cat : Cat
 var door_cat : Node
@@ -371,6 +372,29 @@ func boot_cat(cat: Cat):
 
 func can_remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
 	return Cat.is_removable_quiet_target(source_cat, target) and cat_resources.has(target)
+
+func can_vampire_bite(source_cat: Cat, target: Cat) -> bool:
+	return Cat.is_vampire_target(source_cat, target) and cats_inside.has(target)
+
+func vampire_bite_cat(source_cat: Cat, target: Cat) -> Dictionary:
+	if not can_vampire_bite(source_cat, target):
+		return {"ok": false}
+	var stolen_pop: int = maxi(0, target.popularity)
+	source_cat.popularity += stolen_pop
+	var spawn: Cat = VampireCat.make_spawn_from(target)
+	var inside_idx: int = cats_inside.find(target)
+	if inside_idx != -1:
+		cats_inside[inside_idx] = spawn
+	var deck_idx: int = cat_resources.find(target)
+	if deck_idx != -1:
+		cat_resources[deck_idx] = spawn
+	permanently_replaced_cats[target] = spawn
+	if run_stats != null:
+		run_stats.record_cat_base_pop(source_cat)
+		run_stats.record_cat_base_pop(spawn)
+	display_cats(cats_inside)
+	refresh_ui()
+	return {"ok": true, "stolen_pop": stolen_pop, "spawn": spawn}
 
 func remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
 	if not can_remove_cat_from_deck(source_cat, target):
@@ -1052,6 +1076,14 @@ func _on_click_cat(cat: Cat, cat_object):
 					run_stats.record_cat_base_pop(cat)
 				$Sounds/BuffCat.play()
 				_play_witch_buff_animation(caster_sprite, cat_object, dbz_bt, dbz_st)
+			Cat.AbilityType.VAMPIRE_BITE:
+				var vb_res: Dictionary = vampire_bite_cat(targeting_cat, cat)
+				if bool(vb_res.get("ok", false)):
+					targeting_cat.ability_used = true
+					ab_succeeded = true
+					$Sounds/BuffCat.play()
+				else:
+					targeting_cat.ability_used = false
 			Cat.AbilityType.STAR_SWAP:
 				var swap_idx = cats_inside.find(cat)
 				var swap_pos = to_local(cat_object.get_sprite_center_global()) if is_instance_valid(cat_object) else Vector2(400, 400)
@@ -3522,6 +3554,8 @@ func _get_targeting_action_verb(cat: Cat) -> String:
 			return "Score"
 		Cat.AbilityType.BUFF_CAT:
 			return "Buff (+1 P)"
+		Cat.AbilityType.VAMPIRE_BITE:
+			return "Bite"
 		Cat.AbilityType.STAR_SWAP:
 			return "Star Swap"
 		Cat.AbilityType.COPY_CAT:
@@ -3653,6 +3687,8 @@ func _is_valid_ability_target(source_cat: Cat, candidate: Cat) -> bool:
 		return can_remove_cat_from_deck(source_cat, candidate)
 	if source_cat.ability_type == Cat.AbilityType.GAMBLE:
 		return can_gamble_target(source_cat, candidate)
+	if source_cat.ability_type == Cat.AbilityType.VAMPIRE_BITE:
+		return can_vampire_bite(source_cat, candidate)
 	if source_cat.ability_type == Cat.AbilityType.SCORE_AND_RETURN:
 		return can_score_and_return(source_cat, candidate)
 	return true

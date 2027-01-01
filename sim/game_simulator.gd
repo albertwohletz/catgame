@@ -21,7 +21,7 @@ const SCENARIO_MAP: Dictionary = {
 	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "popcorn_cat", "love_cat", "hangry_cat", "party_cat"],
 	3: ["pirate_cat", "princess_donut", "thief_cat", "stonk_cat", "chef_cat", "spy_cat", "police_cat", "laser_pointer_cat", "headphone_cat", "stretch_cat", "bug_catcher", "party_cat", "ghostbuster_cat"],
 	1: ["spy_cat", "maracas_cat", "rave_cat", "dj_cat", "super_saiyan_cat", "bug_catcher", "knife_cat", "spock_cat", "bamboozle_cat", "stretch_cat", "headphone_cat", "alien_cat", "cat_al_gaib"],
-	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "maracas_cat", "nyan_cat", "hero_cat"],
+	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "maracas_cat", "vampire_cat", "nyan_cat", "hero_cat"],
 	7: ["copy_cat", "fisher_cat", "police_cat", "therapist_cat", "coffee_cat", "photographer_cat", "shrodinger_cat", "trampoline_cat", "dj_cat", "witch_cat", "pokemaster_cat", "kirby_cat", "cowboy_cat"],
 	4: ["copy_cat", "tnr_cat", "pokemaster_cat", "trampoline_cat", "bongo_cat", "catjam", "super_saiyan_cat", "knife_cat", "amogus_cat", "fortune_cat", "king_cat", "astronaut_cat", "kirby_cat"],
 	9: ["tnr_cat", "trampoline_cat", "popcorn_cat", "stretch_cat", "clown_cat", "love_cat", "king_cat", "spock_cat", "pirate_cat", "quiet_cat", "pokemaster_cat", "alien_cat", "box_cat"],
@@ -381,7 +381,7 @@ func _cat_marginal_value(cat: Cat, cats_inside: Array[Cat], tower_size: int, day
 		if x.ability_type == Cat.AbilityType.REFRESH_CATS and x.has_active_ability():
 			has_barista_in = true
 		if x.can_be_refreshed() and (x.ability_used or x.has_active_ability()):
-			if x.ability_type in [Cat.AbilityType.SCORE_CAT, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.GAMBLE, Cat.AbilityType.SCORE_AND_RETURN, Cat.AbilityType.BOOT, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.REMOVE_CAT, Cat.AbilityType.TELEPORT]:
+			if x.ability_type in [Cat.AbilityType.SCORE_CAT, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.VAMPIRE_BITE, Cat.AbilityType.GAMBLE, Cat.AbilityType.SCORE_AND_RETURN, Cat.AbilityType.BOOT, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.REMOVE_CAT, Cat.AbilityType.TELEPORT]:
 				refreshable_any_slot += 1
 			elif x.ability_type in [Cat.AbilityType.FETCH, Cat.AbilityType.PEEK, Cat.AbilityType.SUMMON_POKEMON, Cat.AbilityType.SILENCE_CATS]:
 				refreshable_needs_slot += 1
@@ -2021,6 +2021,38 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 					best_buff = cand
 			if best_buff != null:
 				best_buff.popularity += 1
+				c.ability_used = true
+				return true
+
+	# 7a. VAMPIRE_BITE (Vampire Cat): wait until safe draw window ends, then drain highest-pop plain cat into a -1 pop Vampire Spawn
+	for c in cats_inside:
+		if c.ability_type == Cat.AbilityType.VAMPIRE_BITE and c.has_active_ability():
+			if not tower_full_or_done and trouble < GameConstants.MAX_NOISE - 1 and not cats_outside.is_empty():
+				break
+			var best_vamp_target: Cat = null
+			var best_vscore: float = -9999.0
+			for cand in cats_inside:
+				if not Cat.is_vampire_target(c, cand):
+					continue
+				if cand.star or cand.ability_type != Cat.AbilityType.NONE:
+					continue
+				var eff_t = cand.get_effective_cat()
+				if eff_t.name in ["Rave Cat", "Popcorn Cat", "Stretch Cat", "Clown Cat", "CatJam", "DJ Cat", "Super Saiyan Cat", "DBZ Cat", "Stonk Cat", "Fortune Cat", "Thief Cat", "Pirate Cat", "Quiet Cat", "Headphone Cat"]:
+					continue
+				var vs: float = 10.0 + float(maxi(0, cand.popularity)) * 5.0 + (4.0 if cand.cost == 0 else 0.0)
+				if vs > best_vscore:
+					best_vscore = vs
+					best_vamp_target = cand
+			if best_vamp_target != null:
+				c.popularity += maxi(0, best_vamp_target.popularity)
+				var spawn: Cat = VampireCat.make_spawn_from(best_vamp_target)
+				var ti: int = cats_inside.find(best_vamp_target)
+				if ti != -1:
+					cats_inside[ti] = spawn
+				if day_state.has("deck") and day_state["deck"] is Array:
+					var di: int = day_state["deck"].find(best_vamp_target)
+					if di != -1:
+						day_state["deck"][di] = spawn
 				c.ability_used = true
 				return true
 

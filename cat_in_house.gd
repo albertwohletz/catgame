@@ -965,6 +965,7 @@ func _has_clickable_active_ability_type() -> bool:
 		Cat.AbilityType.SCORE_AND_RETURN,
 		Cat.AbilityType.SCORE_CAT,
 		Cat.AbilityType.BUFF_CAT,
+		Cat.AbilityType.VAMPIRE_BITE,
 		Cat.AbilityType.REFRESH_CATS,
 		Cat.AbilityType.COPY_CAT,
 		Cat.AbilityType.SUMMON_POKEMON,
@@ -1639,6 +1640,9 @@ func update_ability_icon() -> void:
 		Cat.AbilityType.BUFF_CAT:
 			$AbilityIcon.texture = load("res://sprites/icons/upgrade.png")
 			$AbilityIcon.modulate = Color.SKY_BLUE
+		Cat.AbilityType.VAMPIRE_BITE:
+			$AbilityIcon.texture = load("res://sprites/icons/upgrade.png")
+			$AbilityIcon.modulate = Color("#DC2626")
 		Cat.AbilityType.REFRESH_CATS:
 			$AbilityIcon.texture = load("res://sprites/icons/coffee-cup.png")
 		Cat.AbilityType.COPY_CAT:

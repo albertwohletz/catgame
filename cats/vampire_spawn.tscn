@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://sprites/cats/vampire_spawn.png" id="1_spawn"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_vampirespawn"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_spawn")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="VampireSpawn" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_vampirespawn")

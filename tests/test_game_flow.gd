@@ -158,7 +158,7 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	var covered_keys: Dictionary = {}
 	for s_id in all_preset_ids:
 		gs.load_scenario(s_id)
-		var expected_count = 14 if (s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID or s_id == 0) else 13
+		var expected_count = 14 if (s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID or s_id == 0 or s_id == 2) else 13
 		assert_eq(gs.cats_out.size(), expected_count, "Scenario %d should contain %d cats" % [s_id, expected_count])
 		var unique_paths: Dictionary = {}
 		for c in gs.cats_out:

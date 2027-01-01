@@ -12,8 +12,9 @@ class_name Cat
 @export var star : bool
 @export var silenced : bool
 @export var targeting_ability : bool
+@export var is_vampire_spawn : bool = false
 
-enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS, SET_NOISE_TWO, REMOVE_CAT, BAMBOOZLE_NOISE, SCORE_AND_RETURN, BOOT_RANDOM_ADJACENT, GAMBLE}
+enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, SCORE_POP, SCORE_CASH, EXTRA, EXTRA_2, TELEPORT, SCORE_CAT, REFRESH_CATS, SILENCE_CATS, BUFF_CAT, COPY_CAT, QUANTUM_CAT, SUMMON_POKEMON, SHAKE_MARACAS, SET_NOISE_TWO, REMOVE_CAT, BAMBOOZLE_NOISE, SCORE_AND_RETURN, BOOT_RANDOM_ADJACENT, GAMBLE, VAMPIRE_BITE}
 @export var ability_type : AbilityType
 
 const MARACAS_SHAKE_CASH: int = 3
@@ -101,7 +102,8 @@ func has_active_ability():
 		AbilityType.REMOVE_CAT,
 		AbilityType.SCORE_AND_RETURN,
 		AbilityType.BOOT_RANDOM_ADJACENT,
-		AbilityType.GAMBLE]
+		AbilityType.GAMBLE,
+		AbilityType.VAMPIRE_BITE]
 
 func can_be_refreshed() -> bool:
 	return ability_type != AbilityType.REFRESH_CATS and ability_type != AbilityType.SHAKE_MARACAS and ability_type != AbilityType.BOOT_RANDOM_ADJACENT
@@ -238,7 +240,17 @@ func targeted_ability():
 		AbilityType.COPY_CAT,
 		AbilityType.REMOVE_CAT,
 		AbilityType.SCORE_AND_RETURN,
-		AbilityType.GAMBLE]
+		AbilityType.GAMBLE,
+		AbilityType.VAMPIRE_BITE]
+
+static func is_vampire_target(source_cat: Cat, candidate: Cat) -> bool:
+	if candidate == null or candidate == source_cat:
+		return false
+	if candidate.is_vampire_spawn:
+		return false
+	if candidate.ability_type == AbilityType.VAMPIRE_BITE:
+		return false
+	return true
 
 static func is_removable_quiet_target(source_cat: Cat, candidate: Cat) -> bool:
 	if candidate == null or candidate == source_cat:

@@ -57,6 +57,7 @@ func get_tests() -> Array[String]:
 		"test_photographer_and_fetch_roomba_update_projected_hud_immediately",
 		"test_schrodinger_cat_counts_as_half_in_noise_chance",
 		"test_bust_salvage_pick_one_any_scoring_overflow_and_final_day",
+		"test_vampire_cat_permanently_replaces_in_main_deck",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -2253,6 +2254,47 @@ func test_tnr_cat_permanently_removes_quiet_cat_and_respects_restrictions() -> v
 	main.restart_current_run()
 	await wait_frames(2)
 	assert_eq(main.cats.size(), 10, "Restarting run restores full 10-cat starting deck")
+
+func test_vampire_cat_permanently_replaces_in_main_deck() -> void:
+	var main = load("res://main.tscn").instantiate()
+	tree.root.add_child(main)
+	await wait_frames(2)
+	var vamp = load_cat_copy("vampire_cat")
+	assert_eq(vamp.cost, 7, "Vampire Cat should cost 7")
+	main.cats.append(vamp)
+	var deck_count: int = main.cats.size()
+	var avail: Array[Cat] = [load_cat_copy("vampire_cat"), load_cat_copy("party_cat")]
+	main._on_start_game_start_game(avail)
+	await wait_frames(2)
+
+	var h = main.current_scene
+	var target_roomba: Cat = null
+	for c in h.cats_outside:
+		if c.name == "Roomba Cat":
+			target_roomba = c
+			break
+	assert_not_null(target_roomba, "Starting deck should contain Roomba Cat")
+	var v_sp = _admit_specific_cat(h, vamp)
+	var r_sp = _admit_specific_cat(h, target_roomba)
+	h._on_click_cat(vamp, v_sp)
+	h._on_click_cat(target_roomba, r_sp)
+
+	assert_eq(vamp.popularity, 2, "Vampire Cat permanently steals Roomba's 2 pop")
+	assert_true(h.permanently_replaced_cats.has(target_roomba), "Replaced target recorded in permanently_replaced_cats")
+	var spawn: Cat = h.permanently_replaced_cats[target_roomba]
+	assert_true(spawn.is_vampire_spawn, "Replacement must be a Vampire Spawn")
+	assert_eq(spawn.popularity, -1, "Vampire Spawn has -1 pop")
+	assert_eq(spawn.trouble, 1, "Vampire Spawn keeps Roomba's noise")
+
+	# End day -> Shop: main.cats must permanently contain the Vampire Spawn instead of Roomba Cat
+	main._on_house_switch_scene(false)
+	await wait_frames(2)
+	assert_eq(main.cats.size(), deck_count, "Deck size stays the same when converting to Vampire Spawn")
+	assert_false(main.cats.has(target_roomba), "Original Roomba Cat must be replaced in main.cats")
+	assert_true(main.cats.has(spawn), "Vampire Spawn must persist in main.cats after day ends")
+	assert_eq(vamp.popularity, 2, "Vampire Cat keeps stolen pop in main.cats")
+	main.queue_free()
+	await wait_frames(2)
 	await free_node(main)
 
 func test_cat_al_gaib_peek_and_bamboozle_cat_mechanics() -> void:

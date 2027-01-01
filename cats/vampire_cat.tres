@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="VampireCat" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cats/vampire_cat.tscn" id="1_vampire_scene"]
+[ext_resource type="Script" path="res://cats/vampire_cat.gd" id="2_vampire_script"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_vampire_script")
+name = "Vampire Cat"
+cost = 7
+popularity = 0
+cash = 0
+trouble = 0
+ability_description = "Bite any non-vampire cat: permanently steal its [color=yellow]popularity[/color] & turn it into a -1 pop Vampire Spawn (keeps noise). [color=yellow]+1 pop[/color] per Spawn in house."
+animated_sprite = ExtResource("1_vampire_scene")
+ability_used = false
+star = false
+silenced = false
+targeting_ability = true
+ability_type = 26
+is_vampire_spawn = false

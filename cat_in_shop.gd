@@ -146,6 +146,8 @@ static func get_role_badge_info(c: Cat) -> Dictionary:
 			return {"text": "Active · Catch", "kind": "active", "icon": BugNetIconTexture}
 		Cat.AbilityType.BUFF_CAT:
 			return {"text": "Active · +1 Perm", "kind": "active", "icon": UpgradeIconTexture}
+		Cat.AbilityType.VAMPIRE_BITE:
+			return {"text": "Active · Bite", "kind": "active", "icon": UpgradeIconTexture}
 		Cat.AbilityType.REFRESH_CATS:
 			return {"text": "Active · Refresh", "kind": "active", "icon": CoffeeIconTexture}
 		Cat.AbilityType.TELEPORT:

@@ -177,6 +177,13 @@ func load_shop():
 	add_child(current_scene)
 
 func _apply_house_permanent_removals() -> void:
+	if current_scene and is_instance_valid(current_scene) and "permanently_replaced_cats" in current_scene:
+		for old_cat in current_scene.permanently_replaced_cats:
+			var new_cat = current_scene.permanently_replaced_cats[old_cat]
+			var idx: int = cats.find(old_cat)
+			if idx != -1 and new_cat is Cat:
+				cats[idx] = new_cat
+		current_scene.permanently_replaced_cats.clear()
 	if current_scene and is_instance_valid(current_scene) and "permanently_removed_cats" in current_scene:
 		for removed_cat in current_scene.permanently_removed_cats:
 			cats.erase(removed_cat)
