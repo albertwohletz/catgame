@@ -2293,8 +2293,6 @@ func test_vampire_cat_permanently_replaces_in_main_deck() -> void:
 	assert_false(main.cats.has(target_roomba), "Original Roomba Cat must be replaced in main.cats")
 	assert_true(main.cats.has(spawn), "Vampire Spawn must persist in main.cats after day ends")
 	assert_eq(vamp.popularity, 2, "Vampire Cat keeps stolen pop in main.cats")
-	main.queue_free()
-	await wait_frames(2)
 	await free_node(main)
 
 func test_cat_al_gaib_peek_and_bamboozle_cat_mechanics() -> void:
