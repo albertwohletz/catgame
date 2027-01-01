@@ -581,9 +581,9 @@ func test_librarian_cat_stats_and_silence_pop_penalty() -> void:
 func test_hangry_cat_stats_and_adjacent_targeting() -> void:
 	var hangry = load_cat_copy("hangry_cat")
 	assert_eq(hangry.name, "Hangry Cat")
-	assert_eq(hangry.cost, 5)
-	assert_eq(hangry.popularity, 5)
-	assert_eq(hangry.cash, 1)
+	assert_eq(hangry.cost, 6)
+	assert_eq(hangry.popularity, 4)
+	assert_eq(hangry.cash, -1)
 	assert_eq(hangry.trouble, 1)
 	assert_eq(hangry.ability_type, Cat.AbilityType.BOOT_RANDOM_ADJACENT)
 	assert_true(hangry.has_active_ability(), "Hangry Cat has an active ability")
