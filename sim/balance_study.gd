@@ -750,7 +750,9 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 						quad_pool.append(rq2)
 						best_overall.append(rq2)
 			# Early 1x and (for top 4 seeds) Early 4x: buy add_k first before core
-			var early_counts: Array[int] = [1, 4] if seed_idx < 4 else [1]
+			var early_counts: Array[int] = [1]
+			if seed_idx < 4:
+				early_counts.append(4)
 			for ecnt in early_counts:
 				var np_start: Array[Dictionary] = [{"cat": add_k, "count": ecnt}]
 				for st in bp:
