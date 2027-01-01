@@ -4,6 +4,7 @@ class_name VampireCat
 const SPAWN_POPULARITY: int = -1
 const POP_PER_SPAWN: int = 1
 const SPAWN_SPRITE_PATH: String = "res://cats/vampire_spawn.tscn"
+const NOISY_SPAWN_SPRITE_PATH: String = "res://cats/roomba_vampire_spawn.tscn"
 
 func get_popularity(cats: Array[Cat], _tree_size: int):
 	var total: int = popularity
@@ -29,7 +30,9 @@ static func make_spawn_from(target: Cat) -> Cat:
 	spawn.trouble = target.trouble
 	spawn.star = target.star
 	spawn.silenced = target.silenced
-	spawn.animated_sprite = load(SPAWN_SPRITE_PATH) if ResourceLoader.exists(SPAWN_SPRITE_PATH) else target.animated_sprite
+	var is_noisy_target: bool = target.trouble > 0 or target.ability_type == Cat.AbilityType.SET_NOISE_TWO or target.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE
+	var sprite_path: String = NOISY_SPAWN_SPRITE_PATH if is_noisy_target else SPAWN_SPRITE_PATH
+	spawn.animated_sprite = load(sprite_path) if ResourceLoader.exists(sprite_path) else target.animated_sprite
 	spawn.ability_type = Cat.AbilityType.NONE
 	spawn.ability_used = false
 	spawn.targeting_ability = false

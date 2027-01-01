@@ -712,12 +712,14 @@ func test_vampire_cat_stats_bite_and_spawn_scaling() -> void:
 	assert_eq(spawn_r.ability_type, Cat.AbilityType.NONE, "Vampire Spawn has no ability")
 	assert_false(Cat.is_vampire_target(v1, spawn_r), "Cannot target Vampire Spawn again")
 	assert_not_null(v1.animated_sprite, "Vampire Cat has Dracula sprite scene")
-	assert_not_null(spawn_r.animated_sprite, "Vampire Spawn has Gothic sprite scene")
+	assert_not_null(spawn_r.animated_sprite, "Bitten noise cat has gothic Roomba sprite scene")
 	assert_true(v1.animated_sprite.resource_path.ends_with("vampire_cat.tscn"), "Vampire Cat uses vampire_cat.tscn")
-	assert_true(spawn_r.animated_sprite.resource_path.ends_with("vampire_spawn.tscn"), "Vampire Spawn uses vampire_spawn.tscn")
+	assert_true(spawn_r.animated_sprite.resource_path.ends_with("roomba_vampire_spawn.tscn"), "Bitten Roomba Cat uses roomba_vampire_spawn.tscn")
 
 	# Tribal scaling: each Vampire Cat gets +1 pop per Vampire Spawn in house
 	var spawn_c: Cat = VampireCat.make_spawn_from(chill)
+	assert_not_null(spawn_c.animated_sprite, "Bitten quiet cat has gothic Vampire Spawn sprite scene")
+	assert_true(spawn_c.animated_sprite.resource_path.ends_with("vampire_spawn.tscn"), "Bitten Chill Cat uses vampire_spawn.tscn")
 	var house_cats: Array[Cat] = [v1, v2, spawn_r, spawn_c]
 	assert_eq(v1.get_popularity(house_cats, 5), 4, "v1 has 2 base + 2 from Spawns = 4")
 	assert_eq(v2.get_popularity(house_cats, 5), 2, "v2 has 0 base + 2 from Spawns = 2")
