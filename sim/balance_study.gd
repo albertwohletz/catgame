@@ -568,7 +568,7 @@ func _top_distinct_archetypes(pool_list: Array[Dictionary], limit: int) -> Array
 	return out
 
 func _default_copies_for_cat(cat_key: String, role: String = "") -> int:
-	if cat_key in ["catjam", "amogus_cat", "knife_cat"]:
+	if cat_key in ["catjam", "amogus_cat", "knife_cat", "vampire_cat", "hangry_cat"]:
 		return 4
 	if role == "add":
 		return 2
@@ -596,15 +596,16 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 	var quiet_cats: Array[String] = []
 	for k in normals:
 		var t = sim.load_cat_template(k)
-		if t.cash > 0 or t.ability_type == Cat.AbilityType.SHAKE_MARACAS or k in ["dj_cat", "shrodinger_cat"]:
+		if t.cash > 0 or t.ability_type in [Cat.AbilityType.SHAKE_MARACAS, Cat.AbilityType.GAMBLE] or k in ["dj_cat", "shrodinger_cat"]:
 			cash_cats.append(k)
 		if t.popularity >= 2 or t.ability_type in [
 			Cat.AbilityType.SCORE_POP, Cat.AbilityType.EXTRA, Cat.AbilityType.EXTRA_2,
-			Cat.AbilityType.SCORE_CAT, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.SUMMON_POKEMON
+			Cat.AbilityType.SCORE_CAT, Cat.AbilityType.BUFF_CAT, Cat.AbilityType.SUMMON_POKEMON,
+			Cat.AbilityType.VAMPIRE_BITE
 		] or k in ["shrodinger_cat", "copy_cat"]:
 			pop_cats.append(k)
 		if t.trouble < 0 or t.ability_type in [
-			Cat.AbilityType.SILENCE_CATS, Cat.AbilityType.BOOT, Cat.AbilityType.PEEK,
+			Cat.AbilityType.SILENCE_CATS, Cat.AbilityType.BOOT, Cat.AbilityType.BOOT_RANDOM_ADJACENT, Cat.AbilityType.PEEK,
 			Cat.AbilityType.FETCH, Cat.AbilityType.STAR_SWAP, Cat.AbilityType.TELEPORT,
 			Cat.AbilityType.REFRESH_CATS, Cat.AbilityType.COPY_CAT, Cat.AbilityType.REMOVE_CAT,
 			Cat.AbilityType.SCORE_AND_RETURN
@@ -694,9 +695,9 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 						tri_pool.append(r2)
 						best_overall.append(r2)
 
-	# Stage 1C: Seed dedicated Active-Combo Triples (Barista + Photographer/PokeMaster/Witch/BugCatcher + Cash/Control)
+	# Stage 1C: Seed dedicated Active-Combo Triples (Barista + Photographer/PokeMaster/Witch/BugCatcher/Vampire/Gambler + Cash/Control)
 	if "coffee_cat" in normals:
-		for act_k in ["photographer_cat", "pokemaster_cat", "witch_cat", "bug_catcher"]:
+		for act_k in ["photographer_cat", "pokemaster_cat", "witch_cat", "bug_catcher", "vampire_cat", "gambler_cat"]:
 			if not (act_k in normals):
 				continue
 			for sup_k in normals:
@@ -719,7 +720,8 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 			expand_3_seeds.append(s2)
 
 	var quad_pool: Array[Dictionary] = []
-	for seed_r in expand_3_seeds:
+	for seed_idx in range(expand_3_seeds.size()):
+		var seed_r = expand_3_seeds[seed_idx]
 		var bp: Array[Dictionary] = _clone_plan(seed_r["plan"])
 		var sk: String = str(seed_r["star_cat"])
 		var b_strict: bool = bool(seed_r["strict"])
@@ -729,19 +731,34 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 		for add_k in normals:
 			if used.has(add_k):
 				continue
-			var add_cnt = _default_copies_for_cat(add_k, "add")
-			var np_end := _clone_plan(bp)
-			np_end.append({"cat": add_k, "count": add_cnt})
-			var rq1 = eval_unique.call(np_end, 75, b_strict, sk, false, 0, eval_counter[0] * 17)
-			if not rq1.is_empty():
-				quad_pool.append(rq1)
-				best_overall.append(rq1)
-			# Also test opportunistic mode (especially useful when adding cheap utility/scalers)
-			if b_strict:
-				var rq2 = eval_unique.call(np_end, 75, false, sk, false, 0, eval_counter[0] * 17)
-				if not rq2.is_empty():
-					quad_pool.append(rq2)
-					best_overall.append(rq2)
+			# Test all 4 canonical acquisition archetypes:
+			# 1) Mid/Late 1x  2) Mid/Late 2x/4x  3) Early 1x  4) Early 4x (for top seeds)
+			var late_counts: Array[int] = [1, 4]
+			var def_add: int = _default_copies_for_cat(add_k, "add")
+			if not (def_add in late_counts):
+				late_counts.append(def_add)
+			for cnt in late_counts:
+				var np_end := _clone_plan(bp)
+				np_end.append({"cat": add_k, "count": cnt})
+				var rq1 = eval_unique.call(np_end, 75, b_strict, sk, false, 0, eval_counter[0] * 17)
+				if not rq1.is_empty():
+					quad_pool.append(rq1)
+					best_overall.append(rq1)
+				if b_strict and cnt == def_add:
+					var rq2 = eval_unique.call(np_end, 75, false, sk, false, 0, eval_counter[0] * 17)
+					if not rq2.is_empty():
+						quad_pool.append(rq2)
+						best_overall.append(rq2)
+			# Early 1x and (for top 4 seeds) Early 4x: buy add_k first before core
+			var early_counts: Array[int] = [1, 4] if seed_idx < 4 else [1]
+			for ecnt in early_counts:
+				var np_start: Array[Dictionary] = [{"cat": add_k, "count": ecnt}]
+				for st in bp:
+					np_start.append({"cat": str(st["cat"]), "count": int(st["count"])})
+				var rq_e = eval_unique.call(np_start, 75, false, sk, false, 0, eval_counter[0] * 17)
+				if not rq_e.is_empty():
+					quad_pool.append(rq_e)
+					best_overall.append(rq_e)
 
 	# Stage 2B: Expand Top 5 DISTINCT 4-cat builds into 5-cat builds (including post-Star Fisher/Trampoline/Police!)
 	var expand_4_seeds = _top_distinct_archetypes(quad_pool, 5)
@@ -776,7 +793,8 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 	print("SCEN %d: Stage 2 done (evals=%d, ms=%d)" % [scenario_num, eval_counter[0], Time.get_ticks_msec() - t0])
 	var hill_pool: Array[Dictionary] = []
 	var hill_seeds = _top_distinct_archetypes(best_overall, 8)
-	for hs in hill_seeds:
+	for hs_idx in range(hill_seeds.size()):
+		var hs = hill_seeds[hs_idx]
 		var bp: Array[Dictionary] = _clone_plan(hs["plan"])
 		var sk: String = str(hs["star_cat"])
 		var best_local: Dictionary = hs
@@ -862,6 +880,29 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 					if not ri.is_empty():
 						hill_pool.append(ri)
 					break
+
+		# 8. Top-5 Buy Order 1-for-1 Cat Substitution: swap each slot in a proven buy order for every other pool cat
+		# (catches blind spots like Fortune -> Stonk/Gambler or CatJam -> Vampire×4 without needing to seed from scratch)
+		if hs_idx < 5:
+			var used_sub := {}
+			for st in bp:
+				used_sub[str(st["cat"])] = true
+			for pos in range(bp.size()):
+				if sim.load_cat_template(str(bp[pos]["cat"])).star:
+					continue
+				for sub_k in normals:
+					if used_sub.has(sub_k):
+						continue
+					var sub_counts: Array[int] = [1, 4]
+					var def_sub: int = _default_copies_for_cat(sub_k)
+					if not (def_sub in sub_counts):
+						sub_counts.append(def_sub)
+					for scnt in sub_counts:
+						var np_sub := _clone_plan(bp)
+						np_sub[pos] = {"cat": sub_k, "count": scnt}
+						var r_sub = eval_unique.call(np_sub, 75, l_strict, sk, l_early, 0, eval_counter[0] * 29)
+						if not r_sub.is_empty():
+							hill_pool.append(r_sub)
 
 	# Stage 4: Re-evaluate top 6 DISTINCT cat-set archetypes at 1,000 trials for rock-solid CIs!
 	print("SCEN %d: Stage 3 done (evals=%d, ms=%d)" % [scenario_num, eval_counter[0], Time.get_ticks_msec() - t0])
