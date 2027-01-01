@@ -18,7 +18,7 @@ const POKEMON_POOL: Array[String] = [
 
 # Mirrors GameSelect.scenario_map so simulations match every preset scenario exactly.
 const SCENARIO_MAP: Dictionary = {
-	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "popcorn_cat", "love_cat", "party_cat"],
+	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "popcorn_cat", "love_cat", "hangry_cat", "party_cat"],
 	3: ["pirate_cat", "princess_donut", "thief_cat", "stonk_cat", "chef_cat", "spy_cat", "police_cat", "laser_pointer_cat", "headphone_cat", "stretch_cat", "bug_catcher", "party_cat", "ghostbuster_cat"],
 	1: ["spy_cat", "maracas_cat", "rave_cat", "dj_cat", "super_saiyan_cat", "bug_catcher", "knife_cat", "spock_cat", "bamboozle_cat", "stretch_cat", "headphone_cat", "alien_cat", "cat_al_gaib"],
 	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "maracas_cat", "nyan_cat", "hero_cat"],
@@ -1656,6 +1656,48 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				day_state["trouble"] = _calc_noise(cats_inside)
 				return true
 			break
+
+	# 3a. BOOT_RANDOM_ADJACENT (Hangry Cat): repeatable, boots a random adjacent cat (above/below), cannot boot itself
+	var h_is_full: bool = cats_inside.size() >= tower_size
+	var h_has_outside: bool = not cats_outside.is_empty()
+	if end_of_day_phase or not h_has_outside or h_is_full or trouble >= GameConstants.MAX_NOISE - 1:
+		for c in cats_inside:
+			if c.ability_type == Cat.AbilityType.BOOT_RANDOM_ADJACENT and c.has_active_ability():
+				var adj: Array[Cat] = Cat.get_adjacent_cats(c, cats_inside)
+				if adj.is_empty():
+					continue
+				var w_c_h: float = _compute_day_cash_weight(day_state)
+				var v_keep_h: float = _eval_board_value(cats_inside, day_state, w_c_h)
+				var sum_ev_h: float = 0.0
+				var ev_cache_h: Dictionary = {}
+				for cand in adj:
+					var sig_h: String = "%s|%d|%d|%d|%d" % [cand.name, cand.popularity, cand.cash, cand.trouble, 1 if cand.silenced else 0]
+					if ev_cache_h.has(sig_h):
+						sum_ev_h += float(ev_cache_h[sig_h])
+						continue
+					var after_h: Array[Cat] = []
+					for x in cats_inside:
+						if x != cand:
+							after_h.append(x)
+					var nt_h: int = _calc_noise(after_h)
+					var ev_h: float
+					if end_of_day_phase or not h_has_outside:
+						ev_h = _eval_board_value(after_h, day_state, w_c_h)
+					elif h_is_full:
+						ev_h = _eval_boot_replace_slot_ev(cand, day_state, w_c_h)
+					elif trouble >= GameConstants.MAX_NOISE - 1:
+						ev_h = _eval_draw_outlook_ev(after_h, cats_outside, nt_h, day_state, strategy, w_c_h, false)
+					else:
+						ev_h = _eval_board_value(after_h, day_state, w_c_h)
+					ev_cache_h[sig_h] = ev_h
+					sum_ev_h += ev_h
+				if (sum_ev_h / float(adj.size())) > v_keep_h + 0.15:
+					var victim_h: Cat = adj[rng.randi_range(0, adj.size() - 1)]
+					victim_h.reset_bongo_noise()
+					victim_h.reset_bamboozle_noise()
+					cats_inside.erase(victim_h)
+					day_state["trouble"] = _calc_noise(cats_inside)
+					return true
 
 	# 3b. SCORE_AND_RETURN (Bug Catcher): score another cat on the tower and send it back outside
 	#     Shake Maracas proactively first if safe so we can bank its +$3 Cash and relieve its +1 Noise!

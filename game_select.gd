@@ -118,7 +118,7 @@ signal start_game(cats)
 
 var scenario_map = {
 	# Act I: Increasing Cat Complexity (1 -> 5)
-	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "popcorn_cat", "love_cat", "party_cat"],
+	0: ["chef_cat", "fortune_cat", "thief_cat", "clown_cat", "cookie_cat", "quiet_cat", "police_cat", "amogus_cat", "fisher_cat", "catjam", "popcorn_cat", "love_cat", "hangry_cat", "party_cat"],
 	3: ["pirate_cat", "princess_donut", "thief_cat", "stonk_cat", "chef_cat", "spy_cat", "police_cat", "laser_pointer_cat", "headphone_cat", "stretch_cat", "bug_catcher", "party_cat", "ghostbuster_cat"],
 	1: ["spy_cat", "maracas_cat", "rave_cat", "dj_cat", "super_saiyan_cat", "bug_catcher", "knife_cat", "spock_cat", "bamboozle_cat", "stretch_cat", "headphone_cat", "alien_cat", "cat_al_gaib"],
 	2: ["shrodinger_cat", "quiet_cat", "photographer_cat", "coffee_cat", "cookie_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat", "maracas_cat", "nyan_cat", "hero_cat"],
@@ -143,10 +143,10 @@ var basic_cats: Array[String] = ["chef_cat", "fortune_cat", "thief_cat", "clown_
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat",
 	"maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "photographer_cat",
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat",
-	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "bamboozle_cat"]
+	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "bamboozle_cat", "hangry_cat"]
 
 # Append newly enabled cats at the end so existing share-code bitmasks remain backwards-compatible.
-var all_cats = _legacy_basic_cats + _legacy_star_cats + ["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "bamboozle_cat", "cat_al_gaib"]
+var all_cats = _legacy_basic_cats + _legacy_star_cats + ["kirby_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "bamboozle_cat", "cat_al_gaib", "hangry_cat"]
 
 var cat_resources = {}
 

@@ -82,6 +82,8 @@ const CAT_ALIASES: Dictionary = {
 	"bamboozle": "bamboozle_cat",
 	"bamboozlecat": "bamboozle_cat",
 	"bamboo": "bamboozle_cat",
+	"hangry": "hangry_cat",
+	"hangrycat": "hangry_cat",
 	"pokemaster": "pokemaster_cat",
 	"cowboy": "cowboy_cat",
 	"mew": "mew_cat",

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cats/hangry_cat.tscn" id="1_hangry"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_cat"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_cat")
+name = "Hangry Cat"
+cost = 5
+popularity = 5
+cash = 1
+trouble = 1
+ability_description = "Repeatable: [color=purple]Boot[/color] a random adjacent cat (above or below). Cannot boot itself."
+animated_sprite = ExtResource("1_hangry")
+ability_used = false
+star = false
+silenced = false
+targeting_ability = false
+ability_type = 24
+metadata/_custom_type_script = "uid://dak7klr482ix0"

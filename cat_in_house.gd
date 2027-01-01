@@ -1611,6 +1611,9 @@ func update_ability_icon() -> void:
 		Cat.AbilityType.BOOT: 
 			$AbilityIcon.texture = load("res://sprites/icons/kick.png")
 			$AbilityIcon.modulate = Color("#38BDF8") if lower_name.contains("squirtle") else Color("#FFB84D")
+		Cat.AbilityType.BOOT_RANDOM_ADJACENT:
+			$AbilityIcon.texture = load("res://sprites/icons/kick.png")
+			$AbilityIcon.modulate = Color("#F97316")
 		Cat.AbilityType.FETCH: 
 			$AbilityIcon.texture = load("res://sprites/icons/fishing-pole.png")
 			if lower_name.contains("bulbasaur"):

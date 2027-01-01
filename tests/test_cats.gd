@@ -28,6 +28,7 @@ func get_tests() -> Array[String]:
 		"test_princess_donut_stats",
 		"test_cat_al_gaib_and_bamboozle_cat_stats",
 		"test_librarian_cat_stats_and_silence_pop_penalty",
+		"test_hangry_cat_stats_and_adjacent_targeting",
 	]
 
 func test_all_cat_resources_load_cleanly() -> void:
@@ -574,3 +575,31 @@ func test_librarian_cat_stats_and_silence_pop_penalty() -> void:
 
 	lib.clean_up()
 	assert_eq(lib.popularity, 2, "clean_up restores Librarian Cat back to +2 Pop")
+
+func test_hangry_cat_stats_and_adjacent_targeting() -> void:
+	var hangry = load_cat_copy("hangry_cat")
+	assert_eq(hangry.name, "Hangry Cat")
+	assert_eq(hangry.cost, 5)
+	assert_eq(hangry.popularity, 5)
+	assert_eq(hangry.cash, 1)
+	assert_eq(hangry.trouble, 1)
+	assert_eq(hangry.ability_type, Cat.AbilityType.BOOT_RANDOM_ADJACENT)
+	assert_true(hangry.has_active_ability(), "Hangry Cat has an active ability")
+	assert_false(hangry.targeted_ability(), "Hangry Cat ability is untargeted")
+	assert_false(hangry.can_be_refreshed(), "Hangry Cat is repeatable so does not need refresh")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.BOOT_RANDOM_ADJACENT), "CopyCat can copy BOOT_RANDOM_ADJACENT")
+	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.BOOT_RANDOM_ADJACENT), "Kirby Cat can copy BOOT_RANDOM_ADJACENT")
+
+	var a = load_cat_copy("chill_cat")
+	var b = load_cat_copy("fat_cat")
+	var c = load_cat_copy("troublemaker_cat")
+	var adj_solo: Array[Cat] = Cat.get_adjacent_cats(hangry, [hangry])
+	assert_eq(adj_solo.size(), 0, "Solo Hangry Cat has no adjacent targets")
+	var adj_bot: Array[Cat] = Cat.get_adjacent_cats(hangry, [hangry, a, b])
+	assert_eq(adj_bot.size(), 1, "Bottom Hangry Cat has 1 adjacent target")
+	assert_eq(adj_bot[0], a, "Bottom Hangry Cat only targets cat above")
+	var adj_mid: Array[Cat] = Cat.get_adjacent_cats(hangry, [a, hangry, b, c])
+	assert_eq(adj_mid.size(), 2, "Middle Hangry Cat has 2 adjacent targets")
+	assert_eq(adj_mid[0], a, "Middle Hangry Cat includes cat below")
+	assert_eq(adj_mid[1], b, "Middle Hangry Cat includes cat above")
+	assert_false(adj_mid.has(hangry), "Hangry Cat cannot target itself")

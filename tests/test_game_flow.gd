@@ -128,7 +128,7 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	await wait_frames(3)
 
 	# Scenario 0 should be sorted ascending by cost (tie-broken by name)
-	assert_eq(gs.cats_out.size(), 13, "Scenario 0 loads 13 cats")
+	assert_eq(gs.cats_out.size(), 14, "Scenario 0 loads 14 cats")
 	for i in range(gs.cats_out.size() - 1):
 		var a: Cat = gs.cats_out[i]
 		var b: Cat = gs.cats_out[i + 1]
@@ -158,7 +158,7 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	var covered_keys: Dictionary = {}
 	for s_id in all_preset_ids:
 		gs.load_scenario(s_id)
-		var expected_count = 14 if s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID else 13
+		var expected_count = 14 if (s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID or s_id == 0) else 13
 		assert_eq(gs.cats_out.size(), expected_count, "Scenario %d should contain %d cats" % [s_id, expected_count])
 		var unique_paths: Dictionary = {}
 		for c in gs.cats_out:

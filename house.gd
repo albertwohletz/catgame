@@ -1237,6 +1237,24 @@ func _on_click_cat(cat: Cat, cat_object):
 				run_stats.record_cat_bust(cat)
 				run_stats.record_maracas_bust(cat)
 			_play_maracas_shake_animation(cat_object)
+		Cat.AbilityType.BOOT_RANDOM_ADJACENT:
+			var adj: Array[Cat] = Cat.get_adjacent_cats(cat, cats_inside)
+			if adj.is_empty():
+				_reject_ability_click(cat_object)
+				return
+			var victim: Cat = adj[randi() % adj.size()]
+			var victim_sprite = null
+			for sp in cat_sprites:
+				if is_instance_valid(sp) and sp.cat == victim:
+					victim_sprite = sp
+					break
+			var boot_from = to_local(cat_object.get_sprite_center_global()) if (is_instance_valid(cat_object) and cat_object.has_method("get_sprite_center_global")) else Vector2(200, 500)
+			var boot_to = to_local(victim_sprite.get_sprite_center_global()) if (is_instance_valid(victim_sprite) and victim_sprite.has_method("get_sprite_center_global")) else boot_from + Vector2(100, 0)
+			var boot_tex: Texture2D = victim_sprite.get_current_frame_texture() if (is_instance_valid(victim_sprite) and victim_sprite.has_method("get_current_frame_texture")) else null
+			untargeted_payload["target_cat"] = victim.name
+			boot_cat(victim)
+			$Sounds/Kick.play()
+			_play_boot_animation(cat, boot_from, boot_to, boot_tex)
 		_:
 			should_log_untargeted = false
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
@@ -1244,7 +1262,8 @@ func _on_click_cat(cat: Cat, cat_object):
 		if run_stats != null:
 			run_stats.record_ability_use(cat)
 		_log_house_action("use_ability", untargeted_payload)
-	cat.ability_used = true
+	if cat.ability_type != Cat.AbilityType.BOOT_RANDOM_ADJACENT:
+		cat.ability_used = true
 	refresh_ui()
 
 func _reject_ability_click(cat_object: Node) -> void:

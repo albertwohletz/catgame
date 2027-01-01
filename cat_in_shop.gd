@@ -131,6 +131,8 @@ static func get_role_badge_info(c: Cat) -> Dictionary:
 			return {"text": "Active · Peek", "kind": "active", "icon": PeekIconTexture}
 		Cat.AbilityType.BOOT:
 			return {"text": "Active · Boot", "kind": "active", "icon": KickIconTexture}
+		Cat.AbilityType.BOOT_RANDOM_ADJACENT:
+			return {"text": "Repeat · Rand Boot", "kind": "active", "icon": KickIconTexture}
 		Cat.AbilityType.FETCH:
 			return {"text": "Active · Fetch", "kind": "active", "icon": FishIconTexture}
 		Cat.AbilityType.SILENCE_CATS:
