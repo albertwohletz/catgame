@@ -401,7 +401,7 @@ func test_bug_catcher_scores_and_returns_cat() -> void:
 	# 1. Scores target cat (Pop + Cash), sends it back outside, plays net VFX/sound, and works on DBZ Cat re-entry!
 	var bug_catcher = load_cat_copy("bug_catcher")
 	var dbz = load_cat_copy("super_saiyan_cat") # +1 permanent pop per entrance
-	var bongo = load_cat_copy("bongo_cat") # +6 pop, sets noise to 2
+	var bongo = load_cat_copy("bongo_cat") # +7 pop, sets noise to 2
 	var fortune = load_cat_copy("fortune_cat") # +3 cash
 	var deck: Array[Cat] = [bug_catcher, dbz, bongo, fortune]
 	var house = _spawn_house(deck, 4)
@@ -424,11 +424,11 @@ func test_bug_catcher_scores_and_returns_cat() -> void:
 	assert_false(bug_catcher.ability_used, "Self-targeting Bug Catcher preserves charge")
 	assert_true(bug_catcher in house.cats_inside)
 
-	# Target Bongo Cat: immediately banks +6 Pop, clears its +2 enter noise, and sends it back outside!
+	# Target Bongo Cat: immediately banks +7 Pop, clears its +2 enter noise, and sends it back outside!
 	house._on_click_cat(bug_catcher, bc_node)
 	house._on_click_cat(bongo, bongo_node)
 	assert_true(bug_catcher.ability_used, "Bug Catcher consumes its ability on valid target")
-	assert_eq(house.total_pop, 6, "Bug Catcher immediately banks Bongo Cat's +6 Pop")
+	assert_eq(house.total_pop, 7, "Bug Catcher immediately banks Bongo Cat's +7 Pop")
 	assert_false(bongo in house.cats_inside, "Target cat is removed from cats_inside")
 	assert_true(bongo in house.cats_outside, "Target cat is sent back to cats_outside")
 	assert_eq(bongo.trouble, 0, "Bongo Cat's enter noise resets when sent outside")
@@ -444,7 +444,7 @@ func test_bug_catcher_scores_and_returns_cat() -> void:
 	dbz_node = house._find_sprite_for_cat(dbz)
 	house._on_click_cat(bug_catcher, bc_node)
 	house._on_click_cat(dbz, dbz_node)
-	assert_eq(house.total_pop, 7, "Bug Catcher scores DBZ Cat's +1 Pop")
+	assert_eq(house.total_pop, 8, "Bug Catcher scores DBZ Cat's +1 Pop")
 	assert_true(dbz in house.cats_outside, "DBZ Cat is sent back outside")
 	assert_eq(dbz.popularity, 1, "DBZ Cat keeps its permanent Pop while outside")
 	_admit_specific_cat(house, dbz)
@@ -1687,7 +1687,7 @@ func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	var librarian = load_cat_copy("therapist_cat") # 2 pop, 0 cash (-1 pop per newly-silenced noisy cat)
 	var rave = load_cat_copy("rave_cat") # 1 pop, 0 cash
 	var dj = load_cat_copy("dj_cat") # 0 pop, 0 cash
-	var bongo_silenced = load_cat_copy("bongo_cat") # 6 pop, 0 cash, sets noise to 2 on enter
+	var bongo_silenced = load_cat_copy("bongo_cat") # 7 pop, 0 cash, sets noise to 2 on enter
 	var roomba_active = load_cat_copy("troublemaker_cat") # 2 pop, 0 cash, +1 noise
 	var house = _spawn_house([librarian, rave, dj, bongo_silenced, roomba_active], 6)
 	await wait_frames(1)
@@ -1704,7 +1704,7 @@ func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	assert_false(roomba_active.silenced, "Roomba Cat admitted after silence stays noisy")
 
 	# Expected preview & scored values:
-	# Pop: Librarian(1) + Rave(1 + 2*1 = 3) + DJ(0) + Bongo(6) + Roomba(2) = 12
+	# Pop: Librarian(1) + Rave(1 + 2*1 = 3) + DJ(0) + Bongo(7) + Roomba(2) = 13
 	# Cash: Librarian(0) + DJ(0 + 2*1 = 2) = 2
 	assert_eq(rave.get_popularity(house.cats_inside, house.cat_tower_size), 3)
 	assert_eq(dj.get_cash(house.cats_inside), 2)
@@ -1712,7 +1712,7 @@ func test_rave_and_dj_cat_end_day_scoring_respects_librarian_silence() -> void:
 	house.end_day()
 	await tree.create_timer(house.score_animation_delay * 2 + 0.08).timeout
 
-	assert_eq(house.total_pop, 12, "End-day scoring for Rave Cat must exclude silenced noisy cats")
+	assert_eq(house.total_pop, 13, "End-day scoring for Rave Cat must exclude silenced noisy cats")
 	assert_eq(house.total_cash, 2, "End-day scoring for DJ Cat must exclude silenced noisy cats")
 	assert_false(bongo_silenced.silenced, "Silenced flag resets during cleanup AFTER scoring finishes")
 	assert_eq(librarian.popularity, 2, "Librarian Pop penalty resets during cleanup AFTER scoring finishes")
@@ -2122,7 +2122,7 @@ func test_bongo_cat_set_noise_to_two_all_levels_and_interactions() -> void:
 	h5._on_click_cat(k1, k1_sp)
 	h5._on_click_cat(b_src, bs_sp)
 	assert_eq(k1.ability_type, Cat.AbilityType.SET_NOISE_TWO)
-	assert_eq(k1.popularity, 6)
+	assert_eq(k1.popularity, 7)
 	assert_eq(k1.trouble, 0, "Kirby copying Bongo at 2 Noise adds +0 Noise")
 	assert_eq(h5.trouble, 2)
 	assert_false(h5.day_over, "Kirby copying Bongo at 2 Noise must NOT bust")

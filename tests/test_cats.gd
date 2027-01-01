@@ -411,8 +411,8 @@ func test_maracas_cat_stats_and_shake_rules() -> void:
 func test_bongo_cat_stats_and_set_noise_to_two_rules() -> void:
 	var b = load_cat_copy("bongo_cat")
 	assert_eq(b.name, "Bongo Cat")
-	assert_eq(b.cost, 5)
-	assert_eq(b.popularity, 6)
+	assert_eq(b.cost, 4)
+	assert_eq(b.popularity, 7)
 	assert_eq(b.cash, 0)
 	assert_eq(b.trouble, 0)
 	assert_eq(b.ability_type, Cat.AbilityType.SET_NOISE_TWO)

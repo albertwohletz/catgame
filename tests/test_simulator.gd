@@ -365,7 +365,7 @@ func test_simulator_bug_catcher_score_and_return() -> void:
 	sim._admit_next_cat(ds_dbz, rng, false)
 	assert_eq(dbz.popularity, 2, "Re-admitting DBZ Cat permanently scales it to +2 Pop")
 
-	# 3. Noise relief on Bongo Cat at 2 Noise: banks +6 Pop and clears its enter noise!
+	# 3. Noise relief on Bongo Cat at 2 Noise: banks +7 Pop and clears its enter noise!
 	bc.ability_used = false
 	var bongo = sim.instantiate_cat("bongo_cat", rng)
 	bongo.apply_bongo_enter_noise(0)
@@ -378,7 +378,7 @@ func test_simulator_bug_catcher_score_and_return() -> void:
 		"lost_noise": false, "lost_overflow": false, "total_pop": 0, "total_cash": 0,
 	}
 	assert_true(sim._run_active_abilities(ds_bongo, st, rng, false), "Bug Catcher scores & bounces Bongo Cat at 2 Noise")
-	assert_eq(ds_bongo["total_pop"], 6, "Bongo Cat's +6 Pop banked")
+	assert_eq(ds_bongo["total_pop"], 7, "Bongo Cat's +7 Pop banked")
 	assert_eq(ds_bongo["trouble"], 0, "House noise cleared to 0")
 	assert_eq(bongo.trouble, 0, "Bongo Cat enter noise reset outside")
 	assert_true(bongo in ds_bongo["cats_outside"])

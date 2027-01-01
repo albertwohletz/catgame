@@ -79,7 +79,7 @@ func test_shop_sorts_cats_and_initializes_stock() -> void:
 	await free_node(shop)
 
 func test_shop_buy_regular_cat_and_sold_out() -> void:
-	var bongo = load_cat_copy("bongo_cat") # cost 5
+	var bongo = load_cat_copy("bongo_cat") # cost 4
 	var owned: Array[Cat] = [
 		load_cat_copy("bongo_cat"),
 		load_cat_copy("bongo_cat"),
@@ -104,12 +104,12 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 	assert_true(item.get_node("StockBadge").offset_left > item.get_node("BuyButton").offset_right, "StockBadge sits cleanly to the right of BuyButton")
 	assert_true(item.get_node("BuyButton/ActionRow").visible, "Affordable cat shows Option E ActionRow")
 	assert_false(item.get_node("BuyButton/LockedRow").visible, "Affordable cat hides LockedRow")
-	assert_eq(item.get_node("BuyButton/ActionRow/Center/HBox/PriceLabel").text, "5")
+	assert_eq(item.get_node("BuyButton/ActionRow/Center/HBox/PriceLabel").text, "4")
 	assert_eq(item.get_node("BuyButton/ActionRow/Center/HBox/UnitLabel").text, "Pop")
 	item._on_buy_button_pressed()
 	await wait_frames(2)
 
-	assert_eq(shop.popularity, 5, "Buying cost-5 cat deducts 5 popularity")
+	assert_eq(shop.popularity, 6, "Buying cost-4 cat deducts 4 popularity")
 	assert_eq(shop.current_cats.size(), 4, "Purchased cat added to deck")
 	assert_ne(shop.current_cats[3], bongo, "Purchased cat should be duplicated, not shared template")
 	assert_eq(item.num_available, 0)
@@ -119,7 +119,7 @@ func test_shop_buy_regular_cat_and_sold_out() -> void:
 	assert_eq(item.get_node("BuyButton").offset_right, 234.0, "Sold-out BuyButton expands across full card bottom")
 	assert_false(item.get_node("BuyButton/ActionRow").visible, "ActionRow hides when sold out")
 	assert_false(item.get_node("BuyButton/LockedRow").visible, "LockedRow hides when sold out")
-	assert_eq(item.get_node("BuyButton").text, "Owned 4/4 · 5 Pop", "Sold-out footer retains price without duplicating SOLD OUT stamp")
+	assert_eq(item.get_node("BuyButton").text, "Owned 4/4 · 4 Pop", "Sold-out footer retains price without duplicating SOLD OUT stamp")
 	assert_true(item.get_node("BuyButton").disabled, "BuyButton should disable when sold out")
 	await free_node(shop)
 
@@ -759,7 +759,7 @@ func test_view_deck_scrolls_sorts_and_groups_duplicates() -> void:
 	await free_node(vd)
 
 func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:
-	var bongo = load_cat_copy("bongo_cat") # cost 5
+	var bongo = load_cat_copy("bongo_cat") # cost 4
 	var avail: Array[Cat] = [bongo]
 	# Already own 3 -> only 1 left so buying triggers SOLD OUT
 	var owned: Array[Cat] = [load_cat_copy("bongo_cat"), load_cat_copy("bongo_cat"), load_cat_copy("bongo_cat")]
@@ -774,7 +774,7 @@ func test_shop_undo_restores_cats_sold_out_and_tower_upgrades() -> void:
 	var view_btn: Button = shop.get_node("ViewDeckBtn")
 	assert_eq(view_btn.text, "View Cats (3)", "Shop View Cats shows initial deck count")
 	card._on_buy_button_pressed()
-	assert_eq(shop.popularity, 0)
+	assert_eq(shop.popularity, 1)
 	assert_eq(shop.current_cats.size(), 4)
 	assert_eq(view_btn.text, "View Cats (4)", "Shop View Cats count increments on buy")
 	assert_eq(card.num_available, 0)
@@ -898,7 +898,7 @@ func test_tap_to_inspect_tooltips_and_long_press_on_touch() -> void:
 	assert_eq(shop.popularity, 10, "Tapping cat sprite in Shop must not buy the cat")
 	shop.cats_in_shop[0]._on_buy_button_pressed()
 	assert_false(shop_cat_node.is_tooltip_pinned(), "Buying cat dismisses pinned tooltip")
-	assert_eq(shop.popularity, 5)
+	assert_eq(shop.popularity, 6)
 	await free_node(shop)
 
 	# 3. ViewDeck: browse mode taps inspect; fetch mode short tap picks, long-press inspects without picking

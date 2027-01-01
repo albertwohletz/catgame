@@ -7,8 +7,8 @@
 resource_local_to_scene = true
 script = ExtResource("2_8ptmu")
 name = "Bongo Cat"
-cost = 5
-popularity = 6
+cost = 4
+popularity = 7
 cash = 0
 trouble = 0
 ability_description = "On enter, set [color=red]Noise ♫[/color] to 2 (or [color=red]+2 Noise[/color] if [color=red]Noise[/color] < 0)."
