@@ -66,6 +66,9 @@ var cat_templates: Dictionary = {}
 @export var jenga_culprit_name: String = ""
 @export var maracas_busts: int = 0
 @export var triple_roomba_starts: int = 0
+@export var day_one_triple_roomba: bool = false
+@export var first_cat_busts: int = 0
+@export var first_cat_bust_name: String = ""
 @export var max_single_cat_base_pop: int = 0
 @export var max_single_cat_base_pop_name: String = ""
 @export var quantum_noisy_rolls: int = 0
@@ -215,6 +218,20 @@ func record_triple_roomba_start(roomba_cat: Cat = null) -> void:
 	triple_roomba_starts += 1
 	if roomba_cat != null:
 		_remember_cat_template(roomba_cat, get_canonical_cat_name(roomba_cat))
+
+func record_day_one_triple_roomba(roomba_cat: Cat = null) -> void:
+	day_one_triple_roomba = true
+	if roomba_cat != null:
+		_remember_cat_template(roomba_cat, get_canonical_cat_name(roomba_cat))
+
+func record_first_cat_bust(opening_cat: Cat = null) -> void:
+	first_cat_busts += 1
+	if opening_cat != null:
+		var key = get_canonical_cat_name(opening_cat)
+		if not key.is_empty():
+			_remember_cat_template(opening_cat, key)
+			if first_cat_bust_name.is_empty():
+				first_cat_bust_name = key
 
 func record_cat_base_pop(cat: Cat) -> void:
 	if cat == null:
@@ -449,6 +466,36 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 			"rare",
 			null,
 			"[b]Shook Too Hard[/b]\nBusted a day by shaking Maracas Cat at 2/3 Noise (%d time%s)." % [maracas_busts, "" if maracas_busts == 1 else "s"]
+		))
+
+	if day_one_triple_roomba:
+		rare.append(_make_badge_item(
+			"what_are_the_odds",
+			"What are the odds?",
+			"First 3 draws of Day 1 were all Roomba Cats!",
+			"Day 1 · 3×",
+			_get_cat_for_badge("Roomba Cat", "res://cats/troublemaker_cat.tres"),
+			"1/30",
+			"coral",
+			"rare",
+			null,
+			"[b]What are the odds?[/b]\nDrew 3 Roomba Cats as your very first 3 draws on Day 1 (a 1-in-30 opening!)."
+		))
+
+	if first_cat_busts > 0:
+		var esc_sub: String = "Busted a day on the very first cat!" if first_cat_busts == 1 else ("Busted on the 1st cat %d×!" % first_cat_busts)
+		var esc_cat_name: String = first_cat_bust_name if not first_cat_bust_name.is_empty() else "King Cat"
+		rare.append(_make_badge_item(
+			"that_escalated_quickly",
+			"That escalated quickly",
+			esc_sub,
+			"1st Cat" if first_cat_busts == 1 else ("%d×" % first_cat_busts),
+			_get_cat_for_badge(esc_cat_name, "res://cats/king_cat.tres"),
+			"1st",
+			"red",
+			"rare",
+			null,
+			"[b]That escalated quickly[/b]\nBusted a day on your very first cat drawn via an extra-cat chain%s." % ("" if first_cat_busts == 1 else (" (%d times)" % first_cat_busts))
 		))
 
 	if triple_roomba_starts > 0:
@@ -1016,6 +1063,26 @@ static func get_badge_catalog() -> Array[Dictionary]:
 			"tier": "rare",
 		},
 		{
+			"id": "what_are_the_odds",
+			"name": "What are the odds?",
+			"description": "Drew 3 Roomba Cats as your very first 3 draws on Day 1.",
+			"cat_tres": "res://cats/troublemaker_cat.tres",
+			"icon_path": "",
+			"badge_text": "1/30",
+			"accent": "coral",
+			"tier": "rare",
+		},
+		{
+			"id": "that_escalated_quickly",
+			"name": "That escalated quickly",
+			"description": "Busted a day on your very first cat drawn (e.g. a King Cat chain reaction).",
+			"cat_tres": "res://cats/king_cat.tres",
+			"icon_path": "",
+			"badge_text": "1st",
+			"accent": "red",
+			"tier": "rare",
+		},
+		{
 			"id": "bamboozled",
 			"name": "BAMBOOZLED",
 			"description": "Drew 3 Roomba Cats as your very first 3 draws of a day.",
@@ -1498,7 +1565,7 @@ func get_victory_highlights(max_count: int = 3) -> Array[Dictionary]:
 			"hangriest_cat":
 				if str(ab_mvp.get("name", "")) == "Hangry Cat":
 					suppress["ability_mvp"] = true
-			"bustin_feel_good", "jenga_master", "shook_too_hard", "bamboozled":
+			"bustin_feel_good", "jenga_master", "shook_too_hard", "what_are_the_odds", "that_escalated_quickly", "bamboozled":
 				suppress["troublemaker"] = true
 
 	var out: Array[Dictionary] = []
@@ -1675,6 +1742,9 @@ func to_backend_summary_dict(won: bool = true) -> Dictionary:
 		"total_abilities_used": int(total_abilities_used),
 		"total_cats_booted": int(total_cats_booted),
 		"total_noise_cancelled": int(total_noise_cancelled),
+		"day_one_triple_roomba": bool(day_one_triple_roomba),
+		"first_cat_busts": int(first_cat_busts),
+		"first_cat_bust_name": str(first_cat_bust_name),
 		"hangry_boots": int(hangry_boots),
 		"starter_cats_vampired": int(starter_cats_vampired),
 		"max_single_cat_base_cash": int(max_single_cat_base_cash),

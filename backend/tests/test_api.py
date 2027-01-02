@@ -1081,11 +1081,15 @@ def test_public_single_player_stats_page_and_api(client: TestClient) -> None:
     assert api_res.status_code == 200, api_res.text
     data = api_res.json()
     assert data["total_players"] == 3
-    assert data["total_badges_catalog"] == 37
+    assert data["total_badges_catalog"] == 39
     assert data["total_challenges_catalog"] == 8
-    assert data["total_badges_only_catalog"] == 29
-    assert len(data["badge_catalog"]) == 37
+    assert data["total_badges_only_catalog"] == 31
+    assert len(data["badge_catalog"]) == 39
     by_id = {b["id"]: b for b in data["badge_catalog"]}
+    assert by_id["what_are_the_odds"]["name"] == "What are the odds?"
+    assert by_id["what_are_the_odds"]["tier"] == "rare"
+    assert by_id["that_escalated_quickly"]["name"] == "That escalated quickly"
+    assert by_id["that_escalated_quickly"]["tier"] == "rare"
     assert by_id["bamboozled"]["name"] == "BAMBOOZLED"
     assert by_id["bamboozled"]["tier"] == "rare"
     assert by_id["hangriest_cat"]["name"] == "Hangriest Cat"
@@ -1613,6 +1617,8 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
             "final_tower_size": 12,
             "final_deck": ["Hangry Cat", "Vampire Cat", "Gambler Cat"],
             "badges_earned": [
+                "what_are_the_odds",
+                "that_escalated_quickly",
                 "hangriest_cat",
                 "spawn_camper",
                 "know_when_to_hold_em",
@@ -1620,6 +1626,9 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
             ],
             "winning_stars": 4,
             "summary_data": {
+                "day_one_triple_roomba": True,
+                "first_cat_busts": 1,
+                "first_cat_bust_name": "King Cat",
                 "hangry_boots": 28,
                 "starter_cats_vampired": 10,
                 "max_single_cat_base_cash": 34,
@@ -1631,6 +1640,14 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
     assert new_badges_fin.status_code == 200, new_badges_fin.text
     nb_sum = client.get(f"/v1/runs/{new_badges_share}/summary").json()
     nb_by_id = {b["id"]: b for b in nb_sum["badges_earned"]}
+    assert nb_by_id["what_are_the_odds"]["name"] == "What are the odds?"
+    assert nb_by_id["what_are_the_odds"]["subtitle"] == "First 3 draws of Day 1 were all Roomba Cats!"
+    assert nb_by_id["what_are_the_odds"]["detail"] == "Day 1 · 3×"
+    assert nb_by_id["what_are_the_odds"]["icon_url"] == "/v1/assets/icons/roomba_cat.png"
+    assert nb_by_id["that_escalated_quickly"]["name"] == "That escalated quickly"
+    assert nb_by_id["that_escalated_quickly"]["subtitle"] == "Busted a day on the very first cat!"
+    assert nb_by_id["that_escalated_quickly"]["detail"] == "1st Cat"
+    assert nb_by_id["that_escalated_quickly"]["icon_url"] == "/v1/assets/icons/king_cat.png"
     assert nb_by_id["hangriest_cat"]["subtitle"] == "Hangry Cat booted 28 cats!"
     assert nb_by_id["hangriest_cat"]["detail"] == "28 boots"
     assert nb_by_id["hangriest_cat"]["icon_url"] == "/v1/assets/icons/hangry_cat.png"
@@ -1643,7 +1660,7 @@ def test_public_run_summary_share_link_and_assets(client: TestClient) -> None:
     assert nb_by_id["know_when_to_fold_em"]["subtitle"] == "Gambler deleted 3 cats from deck!"
     assert nb_by_id["know_when_to_fold_em"]["detail"] == "3 lost"
     assert nb_by_id["know_when_to_fold_em"]["icon_url"] == "/v1/assets/icons/gambler_cat.png"
-    for icon_path in ("/v1/assets/icons/hangry_cat.png", "/v1/assets/icons/vampire_cat.png", "/v1/assets/icons/gambler_cat.png"):
+    for icon_path in ("/v1/assets/icons/roomba_cat.png", "/v1/assets/icons/king_cat.png", "/v1/assets/icons/hangry_cat.png", "/v1/assets/icons/vampire_cat.png", "/v1/assets/icons/gambler_cat.png"):
         icon_res = client.get(icon_path)
         assert icon_res.status_code == 200
         assert icon_res.headers["content-type"].startswith("image/png")

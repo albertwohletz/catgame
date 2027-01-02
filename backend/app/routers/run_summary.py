@@ -71,6 +71,8 @@ _BADGE_FALLBACK_CATS: Dict[str, str] = {
     "so_close": "Party Cat",
     "jenga_master": "King Cat",
     "shook_too_hard": "Maracas Cat",
+    "what_are_the_odds": "Roomba Cat",
+    "that_escalated_quickly": "King Cat",
     "bamboozled": "Roomba Cat",
     "star_studded": "Party Cat",
     "debt_collector": "Thief Cat",
@@ -249,6 +251,7 @@ def _synthesize_badge_highlight(
     detail = meta["badge_text"]
     badge_text = meta["badge_text"]
     tooltip = f"{meta['name']}\n{meta['description']}"
+    cat_name_override = ""
 
     if clean == "fastest_in_west" and days_played > 0:
         subtitle = f"Cleared in just {days_played} days!"
@@ -312,6 +315,21 @@ def _synthesize_badge_highlight(
     elif clean == "no_buttons":
         subtitle = "Won with 0 active abilities clicked!"
         detail = "0 uses"
+    elif clean == "what_are_the_odds":
+        subtitle = "First 3 draws of Day 1 were all Roomba Cats!"
+        detail = "Day 1 · 3×"
+        tooltip = f"{meta['name']}\nDrew 3 Roomba Cats as your very first 3 draws on Day 1 (a 1-in-30 opening!)."
+    elif clean == "that_escalated_quickly":
+        fcb = int(summary_raw.get("first_cat_busts", 0) or 0)
+        cat_name_override = str(summary_raw.get("first_cat_bust_name", "") or "").strip()
+        if fcb > 1:
+            subtitle = f"Busted on the 1st cat {fcb}×!"
+            detail = f"{fcb}×"
+            tooltip = f"{meta['name']}\nBusted a day on your very first cat drawn via an extra-cat chain ({fcb} times)."
+        else:
+            subtitle = "Busted a day on the very first cat!"
+            detail = "1st Cat"
+            tooltip = f"{meta['name']}\nBusted a day on your very first cat drawn via an extra-cat chain."
     elif clean == "bamboozled":
         subtitle = "First 3 draws were all Roomba Cats!"
         detail = "3× Roomba"
@@ -367,6 +385,7 @@ def _synthesize_badge_highlight(
             "detail": detail,
             "badge_text": badge_text,
             "accent": meta["accent"],
+            "cat_name": cat_name_override,
             "tooltip": tooltip,
         },
         catalog_subset,

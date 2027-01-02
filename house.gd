@@ -37,6 +37,9 @@ var house_full : bool = false
 var bamboozled_bust : bool = false
 var _day_draws_taken : int = 0
 var _day_opening_roombas : int = 0
+var _day_manual_draws : int = 0
+var _day_first_cat : Cat = null
+var _day_abilities_triggered : int = 0
 
 const SPEED_PREF_PATH := "user://anim_speed.cfg"
 const BASE_SCORE_ANIMATION_DELAY := 1.3
@@ -215,7 +218,7 @@ func extra_cat(num_cat : int, source_cat_node: Node = null):
 				break
 			var curve_bias = 1.0 + float(i) * 0.42
 			var live_source: Node = source_cat_node if is_instance_valid(source_cat_node) else _find_sprite_for_cat(source_cat)
-			score_next_cat(live_source, curve_bias)
+			score_next_cat(live_source, curve_bias, true)
 
 	_active_extra_chains = max(0, _active_extra_chains - 1)
 	if _active_extra_chains == 0 and _active_gamble_rolls == 0 and not teleporting and not ending_day:
@@ -228,7 +231,7 @@ func _log_house_action(action_type: String, payload: Dictionary = {}) -> void:
 	if bc != null and bc.has_method("log_action"):
 		bc.log_action(day, "house", action_type, payload)
 
-func open_door(forced_cat: Cat = null):
+func open_door(forced_cat: Cat = null, from_extra_chain: bool = false):
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	var starting_trouble = trouble
 	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting or _active_gamble_rolls > 0:
@@ -282,11 +285,17 @@ func open_door(forced_cat: Cat = null):
 				stars_after += 1
 	if noise_after >= GameConstants.MAX_NOISE and cat.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE and cat._bamboozle_entered_trouble > 0:
 		bamboozled_bust = true
+	if not from_extra_chain:
+		_day_manual_draws += 1
+		if _day_manual_draws == 1:
+			_day_first_cat = cat
 	_day_draws_taken += 1
 	if _day_draws_taken <= 3 and RunStats.get_canonical_cat_name(cat) == "Roomba Cat":
 		_day_opening_roombas += 1
 		if _day_draws_taken == 3 and _day_opening_roombas == 3 and run_stats != null:
 			run_stats.record_triple_roomba_start(cat)
+			if day == 1:
+				run_stats.record_day_one_triple_roomba(cat)
 	if run_stats != null:
 		run_stats.record_cat_base_pop(cat)
 		run_stats.record_cat_base_cash(cat)
@@ -601,8 +610,8 @@ func _spawn_cat_link_effect(source_node: Node, target_node: Node, curve_bias: fl
 	)
 	return fx
 
-func score_next_cat(source_cat_node: Node = null, curve_bias: float = 1.0):
-	var cat_in_house = open_door()
+func score_next_cat(source_cat_node: Node = null, curve_bias: float = 1.0, from_extra_chain: bool = false):
+	var cat_in_house = open_door(null, from_extra_chain)
 	if cat_in_house:
 		if is_instance_valid(source_cat_node):
 			_spawn_cat_link_effect(source_cat_node, cat_in_house, curve_bias)
@@ -1055,6 +1064,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		var log_ab_name: String = Cat.AbilityType.keys()[targeting_cat.ability_type]
 		var log_target_name: String = cat.name
 		var ab_succeeded: bool = false
+		var ab_counted_day_trigger: bool = false
 		
 		match targeting_cat.ability_type:
 			Cat.AbilityType.BOOT:
@@ -1108,6 +1118,8 @@ func _on_click_cat(cat: Cat, cat_object):
 				var trouble_before_copy = trouble
 				if targeting_cat.has_method("copy_from") and targeting_cat.copy_from(cat):
 					ab_succeeded = true
+					_day_abilities_triggered += 1
+					ab_counted_day_trigger = true
 					if run_stats != null:
 						var copied_src: String = str(targeting_cat.get("copied_from_name")) if ("copied_from_name" in targeting_cat) else cat.name
 						run_stats.record_copy_species(targeting_cat, copied_src)
@@ -1201,6 +1213,8 @@ func _on_click_cat(cat: Cat, cat_object):
 					targeting_cat.ability_used = false
 
 		if ab_succeeded:
+			if not ab_counted_day_trigger:
+				_day_abilities_triggered += 1
 			if run_stats != null:
 				run_stats.record_ability_use(targeting_cat)
 			_log_house_action("use_ability", {
@@ -1253,6 +1267,7 @@ func _on_click_cat(cat: Cat, cat_object):
 		"ability": Cat.AbilityType.keys()[cat.ability_type],
 	}
 	var should_log_untargeted: bool = true
+	var untargeted_counted_day_trigger: bool = false
 	match cat.ability_type:
 		Cat.AbilityType.PEEK:
 			if next_cat != null or cats_outside.is_empty():
@@ -1271,6 +1286,7 @@ func _on_click_cat(cat: Cat, cat_object):
 			_fetching_source_sprite = cat_object
 			pick_cat()
 		Cat.AbilityType.TELEPORT:
+			_day_abilities_triggered += 1
 			if run_stats != null:
 				run_stats.record_ability_use(cat)
 			_log_house_action("use_ability", untargeted_payload)
@@ -1339,11 +1355,15 @@ func _on_click_cat(cat: Cat, cat_object):
 			if not can_open_door():
 				_reject_ability_click(cat_object)
 				return
+			_day_abilities_triggered += 1
+			untargeted_counted_day_trigger = true
 			score_next_cat(cat_object)
 		Cat.AbilityType.SUMMON_POKEMON:
 			if len(cats_inside) >= cat_tower_size:
 				_reject_ability_click(cat_object)
 				return
+			_day_abilities_triggered += 1
+			untargeted_counted_day_trigger = true
 			var poke_node = summon_pokemon_cat(cat_object)
 			if poke_node != null and "cat" in poke_node and poke_node.cat != null:
 				untargeted_payload["target_cat"] = poke_node.cat.name
@@ -1385,6 +1405,8 @@ func _on_click_cat(cat: Cat, cat_object):
 			should_log_untargeted = false
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
 	if should_log_untargeted:
+		if not untargeted_counted_day_trigger:
+			_day_abilities_triggered += 1
 		if run_stats != null:
 			run_stats.record_ability_use(cat)
 		_log_house_action("use_ability", untargeted_payload)
@@ -1879,6 +1901,8 @@ func lose_day(trouble: bool):
 		$UI.hide_stat_tooltip()
 	day_over = true
 	_bust_is_noise = trouble
+	if _day_manual_draws == 1 and _day_abilities_triggered == 0 and run_stats != null:
+		run_stats.record_first_cat_bust(_day_first_cat)
 	# If the player busted mid-peek (e.g., via Maracas or CopyCat/Kirby), return next_cat cleanly and hide PeekCard
 	if next_cat != null:
 		var returned_peek := next_cat
@@ -4298,6 +4322,7 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 		if targeting_cat != null:
 			targeting_cat.ability_used = true
 			targeting_cat = null
+		_day_abilities_triggered += 1
 		cats_outside.erase(cat)
 		var admitted_node = open_door(cat)
 		if admitted_node == null and not cats_inside.has(cat) and not cats_outside.has(cat):

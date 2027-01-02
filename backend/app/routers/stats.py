@@ -52,6 +52,8 @@ BADGE_CATALOG: List[Dict[str, str]] = [
     {"id": "so_close", "name": "So Close!", "description": "Lost on Day 25 with 3/4 Star Cats in the house or 4+ in your deck.", "badge_text": "3/4", "accent": "amber", "tier": "rare"},
     {"id": "jenga_master", "name": "Jenga Master", "description": "Collapsed the Cat Tower by overflowing its available slots.", "badge_text": "×", "accent": "coral", "tier": "rare"},
     {"id": "shook_too_hard", "name": "Shook Too Hard", "description": "Busted a day by shaking Maracas Cat at 2/3 Noise.", "badge_text": "♫", "accent": "coral", "tier": "rare"},
+    {"id": "what_are_the_odds", "name": "What are the odds?", "description": "Drew 3 Roomba Cats as your very first 3 draws on Day 1.", "badge_text": "1/30", "accent": "coral", "tier": "rare"},
+    {"id": "that_escalated_quickly", "name": "That escalated quickly", "description": "Busted a day on your very first cat drawn (e.g. a King Cat chain reaction).", "badge_text": "1st", "accent": "red", "tier": "rare"},
     {"id": "bamboozled", "name": "BAMBOOZLED", "description": "Drew 3 Roomba Cats as your very first 3 draws of a day.", "badge_text": "3×♫", "accent": "coral", "tier": "rare"},
     {"id": "star_studded", "name": "Star-Studded", "description": "Ended a winning day with 5 or more Star Cats on the tower.", "badge_text": "5★", "accent": "pop", "tier": "rare"},
     {"id": "debt_collector", "name": "Debt Collector", "description": "Paid an I.O.U. penalty (negative Cash or Pop) and still won.", "badge_text": "IOU", "accent": "amber", "tier": "rare"},

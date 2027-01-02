@@ -1773,6 +1773,256 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	assert_false(no_bamb_rs.get_all_earned_badge_ids(true).has("bamboozled"))
 	await free_node(h_nobamb)
 
+	# 5b2. Live House hook for "What are the odds?" (3 Roomba Cats as first 3 draws on Day 1)
+	var odds_rs = RunStats.new()
+	var h_odds = HouseScene.instantiate()
+	var or1 = load_cat_copy("troublemaker_cat")
+	var or2 = load_cat_copy("troublemaker_cat")
+	var or3 = load_cat_copy("troublemaker_cat")
+	var o_chill = load_cat_copy("chill_cat")
+	h_odds.day = 1
+	h_odds.cat_resources.assign([or1, or2, or3, o_chill])
+	h_odds.cat_tower_size = 5
+	h_odds.run_stats = odds_rs
+	h_odds.score_animation_delay = 0.01
+	tree.root.add_child(h_odds)
+	await wait_frames(1)
+	for c_in in [or1, or2, or3]:
+		h_odds.next_cat = c_in
+		h_odds.cats_outside.erase(c_in)
+		h_odds.open_door()
+	assert_true(odds_rs.day_one_triple_roomba, "Drawing 3 Roomba Cats in first 3 draws on Day 1 records day_one_triple_roomba")
+	assert_eq(odds_rs.triple_roomba_starts, 1, "Day 1 triple Roomba also increments triple_roomba_starts")
+	assert_eq(odds_rs.first_cat_busts, 0, "3 manual Roomba draws must NOT trigger That escalated quickly")
+	assert_true(odds_rs.get_all_earned_badge_ids(true).has("what_are_the_odds"), "What are the odds? earned on win")
+	assert_true(odds_rs.get_all_earned_badge_ids(false).has("what_are_the_odds"), "What are the odds? earned on loss")
+	assert_true(odds_rs.get_all_earned_badge_ids(true).has("bamboozled"), "BAMBOOZLED also earned on Day 1 triple Roomba")
+	var odds_item: Dictionary = {}
+	for b in odds_rs._evaluate_end_badges(true)["rare"]:
+		if str(b.get("id", "")) == "what_are_the_odds":
+			odds_item = b
+			break
+	assert_eq(str(odds_item.get("name", "")), "What are the odds?")
+	assert_eq(RunStats.get_canonical_cat_name(odds_item.get("cat", null)), "Roomba Cat")
+	assert_true(bool(odds_rs.to_backend_summary_dict(true).get("day_one_triple_roomba", false)))
+	await free_node(h_odds)
+
+	# Negative check: 3 Roomba Cats opening on Day 2 triggers BAMBOOZLED only, NOT "What are the odds?"
+	var d2_rs = RunStats.new()
+	var h_d2 = HouseScene.instantiate()
+	var d2r1 = load_cat_copy("troublemaker_cat")
+	var d2r2 = load_cat_copy("troublemaker_cat")
+	var d2r3 = load_cat_copy("troublemaker_cat")
+	h_d2.day = 2
+	h_d2.cat_resources.assign([d2r1, d2r2, d2r3])
+	h_d2.cat_tower_size = 5
+	h_d2.run_stats = d2_rs
+	h_d2.score_animation_delay = 0.01
+	tree.root.add_child(h_d2)
+	await wait_frames(1)
+	for c_in in [d2r1, d2r2, d2r3]:
+		h_d2.next_cat = c_in
+		h_d2.cats_outside.erase(c_in)
+		h_d2.open_door()
+	assert_false(d2_rs.day_one_triple_roomba, "Day 2 triple Roomba must NOT record day_one_triple_roomba")
+	assert_false(d2_rs.get_all_earned_badge_ids(true).has("what_are_the_odds"))
+	assert_true(d2_rs.get_all_earned_badge_ids(true).has("bamboozled"))
+	await free_node(h_d2)
+
+	# Negative check: Day 1 with Chill Cat first then 3 Roomba Cats must NOT trigger "What are the odds?"
+	var d1_no_rs = RunStats.new()
+	var h_d1_no = HouseScene.instantiate()
+	var d1c = load_cat_copy("chill_cat")
+	var d1r1 = load_cat_copy("troublemaker_cat")
+	var d1r2 = load_cat_copy("troublemaker_cat")
+	var d1r3 = load_cat_copy("troublemaker_cat")
+	h_d1_no.day = 1
+	h_d1_no.cat_resources.assign([d1c, d1r1, d1r2, d1r3])
+	h_d1_no.cat_tower_size = 5
+	h_d1_no.run_stats = d1_no_rs
+	h_d1_no.score_animation_delay = 0.01
+	tree.root.add_child(h_d1_no)
+	await wait_frames(1)
+	for c_in in [d1c, d1r1, d1r2, d1r3]:
+		h_d1_no.next_cat = c_in
+		h_d1_no.cats_outside.erase(c_in)
+		h_d1_no.open_door()
+	assert_false(d1_no_rs.day_one_triple_roomba)
+	assert_false(d1_no_rs.get_all_earned_badge_ids(true).has("what_are_the_odds"))
+	await free_node(h_d1_no)
+
+	# 5b3. Live House hook for "That escalated quickly" (busting a day on the very first cat drawn)
+	# Positive 1: King Cat -> King Cat -> 3 Roomba Cats (noise bust from a single manual draw)
+	var esc_rs = RunStats.new()
+	var h_esc = HouseScene.instantiate()
+	var ek1 = load_cat_copy("king_cat")
+	var ek2 = load_cat_copy("king_cat")
+	var er1 = load_cat_copy("troublemaker_cat")
+	var er2 = load_cat_copy("troublemaker_cat")
+	var er3 = load_cat_copy("troublemaker_cat")
+	h_esc.day = 5
+	h_esc.cat_resources.assign([ek1, ek2, er1, er2, er3])
+	h_esc.cat_tower_size = 5
+	h_esc.run_stats = esc_rs
+	h_esc.score_animation_delay = 0.01
+	tree.root.add_child(h_esc)
+	await wait_frames(1)
+	h_esc.next_cat = ek1
+	h_esc.cats_outside.erase(ek1)
+	h_esc.open_door()
+	# Queue King Cat #2 as the first extra pull so remaining outside cats are all 3 Roomba Cats
+	h_esc.next_cat = ek2
+	h_esc.cats_outside.erase(ek2)
+	for _w in range(120):
+		await wait_frames(2)
+		if h_esc.day_over:
+			break
+	assert_true(h_esc.day_over, "King -> King -> 3 Roomba Cats chain busts the day")
+	assert_true(h_esc.trouble >= GameConstants.MAX_NOISE, "Bust is from 3/3 Noise")
+	assert_eq(esc_rs.first_cat_busts, 1, "Losing on the first cat's chain records first_cat_busts")
+	assert_eq(esc_rs.first_cat_bust_name, "King Cat")
+	assert_true(esc_rs.get_all_earned_badge_ids(true).has("that_escalated_quickly"), "That escalated quickly earned on win")
+	assert_true(esc_rs.get_all_earned_badge_ids(false).has("that_escalated_quickly"), "That escalated quickly earned on loss")
+	var esc_item: Dictionary = {}
+	for b in esc_rs._evaluate_end_badges(true)["rare"]:
+		if str(b.get("id", "")) == "that_escalated_quickly":
+			esc_item = b
+			break
+	assert_eq(str(esc_item.get("name", "")), "That escalated quickly")
+	assert_eq(RunStats.get_canonical_cat_name(esc_item.get("cat", null)), "King Cat")
+	var esc_summary = esc_rs.to_backend_summary_dict(true)
+	assert_eq(int(esc_summary.get("first_cat_busts", 0)), 1)
+	assert_eq(str(esc_summary.get("first_cat_bust_name", "")), "King Cat")
+	await free_node(h_esc)
+
+	# Positive 2: King Cat chain causing Tower Overflow on the first cat also awards "That escalated quickly"
+	var esc_of_rs = RunStats.new()
+	var h_esc_of = HouseScene.instantiate()
+	var ok1 = load_cat_copy("king_cat")
+	var ok2 = load_cat_copy("king_cat")
+	var ok3 = load_cat_copy("king_cat")
+	var oc1 = load_cat_copy("chill_cat")
+	var oc2 = load_cat_copy("chill_cat")
+	var oc3 = load_cat_copy("chill_cat")
+	h_esc_of.day = 6
+	h_esc_of.cat_resources.assign([ok1, ok2, ok3, oc1, oc2, oc3])
+	h_esc_of.cat_tower_size = 5
+	h_esc_of.run_stats = esc_of_rs
+	h_esc_of.score_animation_delay = 0.01
+	tree.root.add_child(h_esc_of)
+	await wait_frames(1)
+	h_esc_of.next_cat = ok1
+	h_esc_of.cats_outside.erase(ok1)
+	h_esc_of.open_door()
+	h_esc_of.next_cat = ok2
+	h_esc_of.cats_outside.erase(ok2)
+	var queued_ok3: bool = false
+	for _w in range(160):
+		await wait_frames(2)
+		if not queued_ok3 and h_esc_of.cats_inside.has(ok2) and h_esc_of.cats_outside.has(ok3) and h_esc_of.next_cat == null:
+			h_esc_of.next_cat = ok3
+			h_esc_of.cats_outside.erase(ok3)
+			queued_ok3 = true
+		if h_esc_of.day_over:
+			break
+	assert_true(h_esc_of.house_full and h_esc_of.day_over, "King -> King -> King chain overflows a 5-slot tower")
+	assert_eq(esc_of_rs.first_cat_busts, 1, "First-cat tower overflow records first_cat_busts")
+	assert_true(esc_of_rs.get_all_earned_badge_ids(true).has("that_escalated_quickly"))
+	assert_true(esc_of_rs.get_all_earned_badge_ids(true).has("jenga_master"))
+	await free_node(h_esc_of)
+
+	# Negative 1: King Cat pulls 2 Roombas safely, then 2nd manual draw pulls 3rd Roomba -> must NOT trigger
+	var no_esc1_rs = RunStats.new()
+	var h_noesc1 = HouseScene.instantiate()
+	var nek1 = load_cat_copy("king_cat")
+	var ner1 = load_cat_copy("troublemaker_cat")
+	var ner2 = load_cat_copy("troublemaker_cat")
+	var ner3 = load_cat_copy("troublemaker_cat")
+	h_noesc1.day = 5
+	h_noesc1.cat_resources.assign([nek1, ner1, ner2, ner3])
+	h_noesc1.cat_tower_size = 5
+	h_noesc1.run_stats = no_esc1_rs
+	h_noesc1.score_animation_delay = 0.01
+	tree.root.add_child(h_noesc1)
+	await wait_frames(1)
+	h_noesc1.next_cat = nek1
+	h_noesc1.cats_outside.erase(nek1)
+	h_noesc1.open_door()
+	for _w in range(80):
+		await wait_frames(2)
+		if h_noesc1._active_extra_chains == 0 and h_noesc1.cats_inside.size() == 3:
+			break
+	assert_false(h_noesc1.day_over, "King Cat + 2 Roombas settles safely at 2/3 Noise")
+	h_noesc1.open_door() # 2nd manual draw pulls 3rd Roomba and busts
+	assert_true(h_noesc1.day_over, "2nd manual draw busts the day")
+	assert_eq(no_esc1_rs.first_cat_busts, 0, "Busting on 2nd manual draw must NOT trigger That escalated quickly")
+	assert_false(no_esc1_rs.get_all_earned_badge_ids(true).has("that_escalated_quickly"))
+	await free_node(h_noesc1)
+
+	# Negative 2: King Cat chain settles at 2/3 Noise with Maracas Cat, then clicking Maracas busts -> must NOT trigger
+	var no_esc2_rs = RunStats.new()
+	var h_noesc2 = HouseScene.instantiate()
+	var mk1 = load_cat_copy("king_cat")
+	var mk2 = load_cat_copy("king_cat")
+	var mr1 = load_cat_copy("troublemaker_cat")
+	var mr2 = load_cat_copy("troublemaker_cat")
+	var m_mar = load_cat_copy("maracas_cat")
+	h_noesc2.day = 5
+	h_noesc2.cat_resources.assign([mk1, mk2, mr1, mr2, m_mar])
+	h_noesc2.cat_tower_size = 5
+	h_noesc2.run_stats = no_esc2_rs
+	h_noesc2.score_animation_delay = 0.01
+	tree.root.add_child(h_noesc2)
+	await wait_frames(1)
+	h_noesc2.next_cat = mk1
+	h_noesc2.cats_outside.erase(mk1)
+	h_noesc2.open_door()
+	h_noesc2.next_cat = mk2
+	h_noesc2.cats_outside.erase(mk2)
+	for _w in range(120):
+		await wait_frames(2)
+		if h_noesc2._active_extra_chains == 0 and h_noesc2.cats_inside.size() == 5:
+			break
+	assert_false(h_noesc2.day_over, "Chain with 2 Roombas + Maracas settles safely at 2/3 Noise")
+	var m_mar_sp = h_noesc2.cat_sprites[h_noesc2.cats_inside.find(m_mar)]
+	h_noesc2._on_click_cat(m_mar, m_mar_sp)
+	assert_true(h_noesc2.day_over, "Shaking Maracas at 2/3 Noise busts the day")
+	assert_eq(no_esc2_rs.maracas_busts, 1, "Shook Too Hard still recorded")
+	assert_eq(no_esc2_rs.first_cat_busts, 0, "Busting from clicking Maracas after 1st cat must NOT trigger That escalated quickly")
+	assert_false(no_esc2_rs.get_all_earned_badge_ids(true).has("that_escalated_quickly"))
+	await free_node(h_noesc2)
+
+	# Negative 3: Fisher Cat (1st draw) fetches King Cat -> Bongo + Roomba busts -> must NOT trigger
+	var no_esc3_rs = RunStats.new()
+	var h_noesc3 = HouseScene.instantiate()
+	var fk_fisher = load_cat_copy("fisher_cat")
+	var fk_king = load_cat_copy("king_cat")
+	var fk_bongo = load_cat_copy("bongo_cat")
+	var fk_roomba = load_cat_copy("troublemaker_cat")
+	h_noesc3.day = 5
+	h_noesc3.cat_resources.assign([fk_fisher, fk_king, fk_bongo, fk_roomba])
+	h_noesc3.cat_tower_size = 5
+	h_noesc3.run_stats = no_esc3_rs
+	h_noesc3.score_animation_delay = 0.01
+	tree.root.add_child(h_noesc3)
+	await wait_frames(1)
+	h_noesc3.next_cat = fk_fisher
+	h_noesc3.cats_outside.erase(fk_fisher)
+	h_noesc3.open_door()
+	var fk_fisher_sp = h_noesc3.cat_sprites[h_noesc3.cats_inside.find(fk_fisher)]
+	h_noesc3._on_click_cat(fk_fisher, fk_fisher_sp)
+	h_noesc3.next_cat = fk_bongo
+	h_noesc3.cats_outside.erase(fk_bongo)
+	h_noesc3._on_view_deck_picked_cat(fk_king)
+	for _w in range(100):
+		await wait_frames(2)
+		if h_noesc3.day_over:
+			break
+	assert_true(h_noesc3.day_over, "Fetched King Cat -> Bongo -> Roomba busts the day")
+	assert_eq(no_esc3_rs.first_cat_busts, 0, "Busting via Fetch ability must NOT trigger That escalated quickly")
+	assert_false(no_esc3_rs.get_all_earned_badge_ids(true).has("that_escalated_quickly"))
+	await free_node(h_noesc3)
+
 	# 5c. Live House hook for Hangriest Cat (Hangry Cat & CopyCat(Hangry) boots > 25; Hero/Knife/Door kicks excluded)
 	var hangry_rs = RunStats.new()
 	hangry_rs.days = 22
@@ -2098,11 +2348,11 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/CatalogueScroll").visible)
 	assert_true(pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").visible)
 	assert_false(pm.get_node("ProfilePanel/FilterAllButton").visible, "Cat-alogue filters hide on Badges tab")
-	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "4 / 37 Unlocked")
+	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "4 / 39 Unlocked")
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "7 Total")
 
 	var bgrid: GridContainer = pm.get_node("ProfilePanel/CollectionFrame/BadgesScroll").find_child("BadgesGrid", true, false)
-	assert_eq(bgrid.get_child_count(), 37, "Badges grid renders all 37 catalog badges/challenges (achieved on top, ghostly unachieved below)")
+	assert_eq(bgrid.get_child_count(), 39, "Badges grid renders all 39 catalog badges/challenges (achieved on top, ghostly unachieved below)")
 	assert_eq(bgrid.get_child(0).name, "BadgeCard_bustin_feel_good", "Highest-count achieved badge sorts first")
 	assert_true(bool(bgrid.get_child(0).get_meta("achieved")), "Top badge is marked achieved")
 	assert_eq(bgrid.get_child(0).find_child("CountLabel", true, false).text, "×3")
@@ -2112,6 +2362,8 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_true(bool(bgrid.get_child(3).get_meta("achieved")), "4th badge is still achieved")
 	assert_false(bool(bgrid.get_child(4).get_meta("achieved")), "5th badge is the first ghostly unachieved badge below achieved ones")
 	assert_not_null(bgrid.get_child(4).find_child("LockIcon", true, false), "Locked badge displays padlock icon instead of noisy ×0")
+	assert_eq(bgrid.get_node("BadgeCard_what_are_the_odds").find_child("TierLabel", true, false).text, "★ BADGE")
+	assert_eq(bgrid.get_node("BadgeCard_that_escalated_quickly").find_child("TierLabel", true, false).text, "★ BADGE")
 	assert_eq(bgrid.get_node("BadgeCard_hangriest_cat").find_child("TierLabel", true, false).text, "★ BADGE")
 	assert_eq(bgrid.get_node("BadgeCard_spawn_camper").find_child("TierLabel", true, false).text, "★ BADGE")
 	assert_eq(bgrid.get_node("BadgeCard_know_when_to_hold_em").find_child("TierLabel", true, false).text, "★ BADGE")
@@ -2133,11 +2385,11 @@ func test_profile_modal_badges_tab_and_db_sync() -> void:
 	assert_true(pm.get_node("ProfilePanel/FilterAllButton").visible)
 	assert_contains(pm.get_node("ProfilePanel/CatalogueHeader").text, "Won with 2 /")
 
-	# When 0 badges discovered, all 37 badges render in ghostly state
+	# When 0 badges discovered, all 39 badges render in ghostly state
 	sm.reset()
 	pm.set_active_tab(pm.ProfileTab.BADGES)
 	await wait_frames(1)
-	assert_eq(bgrid.get_child_count(), 37, "All 37 badges still render ghostly when 0 seen")
+	assert_eq(bgrid.get_child_count(), 39, "All 39 badges still render ghostly when 0 seen")
 	assert_false(bool(bgrid.get_child(0).get_meta("achieved")))
 	assert_not_null(bgrid.get_child(0).find_child("LockIcon", true, false), "Locked badge displays padlock icon when 0 seen")
 	assert_false(pm.get_node("ProfilePanel/CollectionFrame/EmptyBadgesLabel").visible)
