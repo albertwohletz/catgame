@@ -30,6 +30,7 @@ func get_tests() -> Array[String]:
 		"test_librarian_cat_stats_and_silence_pop_penalty",
 		"test_hangry_cat_stats_and_adjacent_targeting",
 		"test_gambler_cat_stats_and_repeatable_gamble",
+		"test_gambler_2d6_cat_all_outcomes_cost_and_cleanup",
 		"test_vampire_cat_stats_bite_and_spawn_scaling",
 	]
 
@@ -587,7 +588,7 @@ func test_hangry_cat_stats_and_adjacent_targeting() -> void:
 	assert_eq(hangry.trouble, 1)
 	assert_eq(hangry.ability_type, Cat.AbilityType.BOOT_RANDOM_ADJACENT)
 	assert_true(hangry.has_active_ability(), "Hangry Cat has an active ability")
-	assert_false(hangry.targeted_ability(), "Hangry Cat ability is untargeted")
+	assert_true(hangry.targeted_ability(), "Hangry Cat ability targets an adjacent cat")
 	assert_false(hangry.can_be_refreshed(), "Hangry Cat is repeatable so does not need refresh")
 	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.BOOT_RANDOM_ADJACENT), "CopyCat can copy BOOT_RANDOM_ADJACENT")
 	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.BOOT_RANDOM_ADJACENT), "Kirby Cat can copy BOOT_RANDOM_ADJACENT")
@@ -600,75 +601,122 @@ func test_hangry_cat_stats_and_adjacent_targeting() -> void:
 	var adj_bot: Array[Cat] = Cat.get_adjacent_cats(hangry, [hangry, a, b])
 	assert_eq(adj_bot.size(), 1, "Bottom Hangry Cat has 1 adjacent target")
 	assert_eq(adj_bot[0], a, "Bottom Hangry Cat only targets cat above")
-	var adj_mid: Array[Cat] = Cat.get_adjacent_cats(hangry, [a, hangry, b, c])
+	var tower_mid: Array[Cat] = [a, hangry, b, c]
+	var adj_mid: Array[Cat] = Cat.get_adjacent_cats(hangry, tower_mid)
 	assert_eq(adj_mid.size(), 2, "Middle Hangry Cat has 2 adjacent targets")
 	assert_eq(adj_mid[0], a, "Middle Hangry Cat includes cat below")
 	assert_eq(adj_mid[1], b, "Middle Hangry Cat includes cat above")
 	assert_false(adj_mid.has(hangry), "Hangry Cat cannot target itself")
+	assert_true(Cat.is_adjacent_boot_target(hangry, a, tower_mid), "Adjacent cat below is valid target")
+	assert_true(Cat.is_adjacent_boot_target(hangry, b, tower_mid), "Adjacent cat above is valid target")
+	assert_false(Cat.is_adjacent_boot_target(hangry, c, tower_mid), "Non-adjacent cat is invalid target")
+	assert_false(Cat.is_adjacent_boot_target(hangry, hangry, tower_mid), "Hangry Cat cannot target itself")
 
 func test_gambler_cat_stats_and_repeatable_gamble() -> void:
 	var g = load_cat_copy("gambler_cat")
 	assert_eq(g.name, "Gambler Cat")
-	assert_eq(g.cost, 4)
+	assert_eq(g.cost, 5)
 	assert_eq(g.popularity, 0)
-	assert_eq(g.cash, 0)
+	assert_eq(g.cash, 1)
 	assert_eq(g.trouble, 0)
 	assert_eq(g.ability_type, Cat.AbilityType.GAMBLE)
 	assert_true(g.has_active_ability(), "Gambler Cat has an active ability")
-	assert_true(g.targeted_ability(), "Gambler Cat ability targets another cash cat")
+	assert_false(g.targeted_ability(), "Gambler Cat rolls first before targeting")
 	assert_true(g.can_be_refreshed(), "Gambler Cat can be refreshed by Coffee Cat")
 	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.GAMBLE), "CopyCat can copy GAMBLE")
 	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.GAMBLE), "Kirby Cat can copy GAMBLE")
 
 	var chill = load_cat_copy("chill_cat")
 	var fat = load_cat_copy("fat_cat")
-	assert_false(Cat.is_gamble_target(g, g), "Cannot target self")
-	assert_false(Cat.is_gamble_target(g, chill), "Cannot target 0-cash cat")
-	assert_true(Cat.is_gamble_target(g, fat), "Can target starter Fat Cat (+1 cash)")
+	var g2 = load_cat_copy("gambler_cat")
+	# Roll 3 targets Pop > 0; Rolls 4-6 target Cash > 0 (including another Gambler Cat!)
+	assert_false(Cat.is_gamble_roll_target(g, g, Cat.GAMBLE_CASH_1_ROLL), "Cannot target self")
+	assert_true(Cat.is_gamble_roll_target(g, chill, Cat.GAMBLE_POP_1_ROLL), "Roll 3 can target Pop > 0 cat")
+	assert_false(Cat.is_gamble_roll_target(g, fat, Cat.GAMBLE_POP_1_ROLL), "Roll 3 cannot target 0-Pop Fat Cat")
+	assert_false(Cat.is_gamble_roll_target(g, chill, Cat.GAMBLE_CASH_1_ROLL), "Roll 4 cannot target 0-Cash Chill Cat")
+	assert_true(Cat.is_gamble_roll_target(g, fat, Cat.GAMBLE_CASH_1_ROLL), "Roll 4 can target Fat Cat (+1 cash)")
+	assert_true(Cat.is_gamble_roll_target(g, g2, Cat.GAMBLE_DOUBLE_ROLL), "Roll 6 can target another Gambler Cat (+1 base cash)")
 
-	# Roll 3 & 4: +$1 permanent cash
-	var r3: Dictionary = g.apply_gamble_to_target(fat, 3)
-	assert_true(bool(r3["applied"]) and str(r3["outcome"]) == "cash_1")
-	assert_eq(fat.cash, 2)
-	var r4: Dictionary = g.apply_gamble_to_target(fat, 4)
+	# Highest Pop+Cash selection for Roll 1
+	var fortune = load_cat_copy("fortune_cat")
+	var highest: Array[Cat] = Cat.pick_highest_pop_cash_cats([chill, fat, fortune], 5)
+	assert_eq(highest.size(), 1)
+	assert_eq(highest[0], fortune, "Fortune Cat (+$3) has highest Pop+Cash")
+
+	# Roll 3: +1 permanent Pop
+	var r3: Dictionary = g.apply_gamble_buff_to_target(chill, Cat.GAMBLE_POP_1_ROLL)
+	assert_true(bool(r3["applied"]) and str(r3["outcome"]) == "pop_1")
+	assert_eq(chill.popularity, 2)
+
+	# Roll 4: +$1 permanent cash
+	var r4: Dictionary = g.apply_gamble_buff_to_target(fat, Cat.GAMBLE_CASH_1_ROLL)
 	assert_true(bool(r4["applied"]) and str(r4["outcome"]) == "cash_1")
-	assert_eq(fat.cash, 3)
+	assert_eq(fat.cash, 2)
+	assert_eq(fat.gamble_cash_boost, 1, "gamble_cash_boost tracks +1 roll")
 
 	# Roll 5: +$2 permanent cash
-	var r5: Dictionary = g.apply_gamble_to_target(fat, 5)
+	var r5: Dictionary = g.apply_gamble_buff_to_target(fat, Cat.GAMBLE_CASH_2_ROLL)
 	assert_true(bool(r5["applied"]) and str(r5["outcome"]) == "cash_2")
-	assert_eq(fat.cash, 5)
+	assert_eq(fat.cash, 4)
+	assert_eq(fat.gamble_cash_boost, 3, "gamble_cash_boost tracks +2 roll")
 
 	# Roll 6: double permanent cash
-	var r6: Dictionary = g.apply_gamble_to_target(fat, 6)
+	var r6: Dictionary = g.apply_gamble_buff_to_target(fat, Cat.GAMBLE_DOUBLE_ROLL)
 	assert_true(bool(r6["applied"]) and str(r6["outcome"]) == "double")
-	assert_eq(fat.cash, 10)
-	assert_eq(int(r6["cash_delta"]), 5)
+	assert_eq(fat.cash, 8)
+	assert_eq(int(r6["cash_delta"]), 4)
+	assert_eq(fat.gamble_cash_boost, 7, "gamble_cash_boost tracks doubled gain (+4)")
 
-	# Roll 2: +1 permanent noise on Gambler Cat
-	var r2: Dictionary = g.apply_gamble_to_target(fat, 2)
+	# Roll 2: +1 TEMPORARY noise on Gambler Cat (clears on clean_up!)
+	var r2: Dictionary = g.apply_gamble_to_target(null, Cat.GAMBLE_NOISE_ROLL)
 	assert_true(bool(r2["applied"]) and str(r2["outcome"]) == "noise")
 	assert_eq(g.trouble, 1)
+	assert_eq(fat.gamble_cash_boost, 7, "Noise roll does not alter target gamble_cash_boost")
 
-	# Roll 1: signals permanent deletion of target
-	var r1: Dictionary = g.apply_gamble_to_target(fat, 1)
-	assert_true(bool(r1["applied"]) and bool(r1["removed"]) and str(r1["outcome"]) == "delete")
+	# Roll 1: signals boot of highest Pop+Cash cat
+	var r1: Dictionary = g.apply_gamble_to_target(null, Cat.GAMBLE_BOOT_ROLL)
+	assert_true(bool(r1["applied"]) and bool(r1["booted"]) and str(r1["outcome"]) == "boot")
 
-	# CopyCat & Kirby copy Gambler Cat (including any permanent noise)
+	# CopyCat & Kirby copy Gambler Cat
 	var cc = load_cat_copy("copy_cat")
 	assert_true(cc.copy_from(g), "CopyCat copies Gambler Cat")
 	assert_eq(cc.ability_type, Cat.AbilityType.GAMBLE)
-	assert_eq(cc.trouble, 1, "CopyCat inherits Gambler Cat's permanent noise")
 	var kirby = load_cat_copy("kirby_cat")
 	assert_true(kirby.copy_from(g), "Kirby copies Gambler Cat")
 	assert_eq(kirby.ability_type, Cat.AbilityType.GAMBLE)
-	assert_eq(kirby.trouble, 1, "Kirby inherits Gambler Cat's permanent noise")
 
-	# clean_up preserves both Gambler's permanent noise and target's permanent cash buffs
+	# clean_up clears temporary gamble noise while preserving target's permanent pop/cash buffs
 	g.clean_up()
 	fat.clean_up()
-	assert_eq(g.trouble, 1, "Permanent gamble noise persists across clean_up")
-	assert_eq(fat.cash, 10, "Target cash buffs persist across clean_up")
+	chill.clean_up()
+	assert_eq(g.trouble, 0, "Temporary gamble noise clears on clean_up")
+	assert_eq(chill.popularity, 2, "Target pop buff persists across clean_up")
+	assert_eq(fat.cash, 8, "Target cash buffs persist across clean_up")
+	assert_eq(fat.gamble_cash_boost, 7, "Target gamble_cash_boost persists across clean_up")
+
+	# Verify poker chip stack scales monotonically in chip count and stack count with cash boost
+	var chips_script = load("res://gambler_chips_node.gd")
+	var chips_node = chips_script.new()
+	chips_node.configure(0, false, false)
+	assert_eq(chips_node.get_total_chip_count(), 0, "No chips when boost is 0")
+	assert_false(chips_node.visible)
+	chips_node.configure(1, false, false)
+	assert_eq(chips_node.get_total_chip_count(), 1)
+	assert_eq(chips_node.get_stack_count(), 1)
+	assert_true(chips_node.visible)
+	chips_node.configure(4, false, false)
+	assert_eq(chips_node.get_total_chip_count(), 4)
+	assert_eq(chips_node.get_stack_count(), 1)
+	chips_node.configure(6, false, true)
+	assert_eq(chips_node.get_total_chip_count(), 6)
+	assert_eq(chips_node.get_stack_count(), 2, "Boost +6 expands to 2 chip stacks")
+	chips_node.configure(12, false, true)
+	assert_eq(chips_node.get_total_chip_count(), 12)
+	assert_eq(chips_node.get_stack_count(), 3, "Boost +12 expands to 3 chip stacks")
+	chips_node.configure(40, false, false)
+	assert_true(chips_node.get_total_chip_count() > 12, "Huge boosts grow larger chip mountain")
+	assert_eq(chips_node.get_stack_count(), 3)
+	chips_node.free()
 
 	# Verify dice throw animation node instantiates cleanly
 	var fx_script = load("res://cat_ability_effects.gd")
@@ -723,3 +771,111 @@ func test_vampire_cat_stats_bite_and_spawn_scaling() -> void:
 	var house_cats: Array[Cat] = [v1, v2, spawn_r, spawn_c]
 	assert_eq(v1.get_popularity(house_cats, 5), 4, "v1 has 2 base + 2 from Spawns = 4")
 	assert_eq(v2.get_popularity(house_cats, 5), 2, "v2 has 0 base + 2 from Spawns = 2")
+
+func test_gambler_2d6_cat_all_outcomes_cost_and_cleanup() -> void:
+	var g = load_cat_copy("gambler_2d6_cat")
+	assert_eq(g.name, "2d6 GamblerCat")
+	assert_eq(g.cost, 7)
+	assert_eq(g.popularity, 0)
+	assert_eq(g.cash, 1)
+	assert_eq(g.trouble, 0)
+	assert_eq(g.ability_type, Cat.AbilityType.GAMBLE_2D6)
+	assert_true(g.has_active_ability(), "2d6 GamblerCat has active ability")
+	assert_false(g.targeted_ability(), "2d6 GamblerCat is untargeted")
+	assert_true(g.can_be_refreshed(), "2d6 GamblerCat can be refreshed by Barista Cat")
+	assert_true(CopyCat.is_copyable_ability(Cat.AbilityType.GAMBLE_2D6))
+	assert_true(KirbyCat.is_copyable_ability(Cat.AbilityType.GAMBLE_2D6))
+	assert_eq(g.get_gamble_2d6_next_cost(), 0, "First roll of day is $0")
+
+	# Verify all 11 unique sums (2..12) on fresh copies + escalating cost & Comp Spin free roll
+	var expected_outcomes: Dictionary = {
+		2: "snake_eyes", 3: "bad_beat", 4: "house_tax", 5: "comp_spin",
+		6: "side_bet", 7: "lucky_7", 8: "double_down", 9: "hot_streak",
+		10: "buy_bar", 11: "yo_leven", 12: "boxcars",
+	}
+	var seen_outcomes: Dictionary = {}
+	for total in range(2, 13):
+		var c = load_cat_copy("gambler_2d6_cat")
+		var d1: int = mini(6, maxi(1, total - 1))
+		var d2: int = total - d1
+		var r: Dictionary = c.apply_gamble_2d6_roll(d1, d2)
+		assert_true(bool(r["applied"]), "Roll %d applied" % total)
+		assert_eq(int(r["total"]), total)
+		assert_eq(str(r["outcome"]), expected_outcomes[total])
+		assert_false(seen_outcomes.has(str(r["outcome"])), "Each sum 2..12 has a unique outcome")
+		seen_outcomes[str(r["outcome"])] = true
+		match total:
+			2:
+				assert_eq(c.trouble, 2)
+			3:
+				assert_eq(c.trouble, 1)
+			4:
+				assert_eq(c.cash, 0) # base 1 - 1
+			5:
+				assert_eq(c.popularity, 1)
+				assert_eq(c.get_gamble_2d6_next_cost(), 0, "Comp Spin makes next roll $0")
+			6:
+				assert_eq(c.cash, 3) # base 1 + 2
+			7:
+				assert_eq(c.popularity, 3)
+			8:
+				assert_eq(c.popularity, 2)
+				assert_eq(c.cash, 2) # base 1 + 1
+			9:
+				assert_eq(c.popularity, 5)
+			10:
+				assert_eq(c.popularity, 2)
+				assert_true(bool(r["refresh_others"]))
+			11:
+				assert_eq(c.popularity, 4)
+				assert_eq(c.cash, 2) # base 1 + perm 1
+				assert_eq(c.gamble_cash_boost, 1)
+			12:
+				assert_eq(c.popularity, 12) # temp 10 + perm 2
+				assert_eq(c.cash, 3) # base 1 + perm 2
+				assert_eq(c.gamble_cash_boost, 2)
+
+	# Escalating cost ladder: $0 -> $1 -> (roll 5 Comp Spin -> $0 without advancing) -> $2 -> Barista reset -> $0
+	var r0: Dictionary = g.apply_gamble_2d6_roll(3, 4) # 7 (+3 Pop), costs $0
+	assert_eq(int(r0["roll_cost"]), 0)
+	assert_eq(g.get_gamble_2d6_next_cost(), 1)
+	var r1: Dictionary = g.apply_gamble_2d6_roll(2, 3) # 5 (Comp Spin), costs $1, next is $0
+	assert_eq(int(r1["roll_cost"]), 1)
+	assert_eq(g.get_gamble_2d6_next_cost(), 0, "Comp Spin waives next roll cost")
+	var r_free: Dictionary = g.apply_gamble_2d6_roll(5, 6) # 11 (+4 Pop, perm +$1), costs $0, does not advance ladder beyond 2
+	assert_eq(int(r_free["roll_cost"]), 0)
+	assert_eq(g.get_gamble_2d6_next_cost(), 2, "Ladder resumes at $2 after Comp Spin")
+	var r2: Dictionary = g.apply_gamble_2d6_roll(6, 6) # 12 (+10 Pop, perm +2P/+$2), costs $2
+	assert_eq(int(r2["roll_cost"]), 2)
+	assert_eq(g.get_gamble_2d6_next_cost(), 3)
+	assert_true(g.has_gamble_2d6_spent_rolls())
+	g.reset_gamble_2d6_cost()
+	assert_eq(g.get_gamble_2d6_next_cost(), 0, "Barista cost reset returns to $0")
+
+	# End-of-day clean_up strips temporary Pop/Cash/Noise while preserving permanent 11/12 buffs
+	g.apply_gamble_2d6_roll(1, 1) # +2 temp noise
+	assert_eq(g.trouble, 2)
+	g.clean_up()
+	assert_eq(g.trouble, 0, "Temporary 2d6 noise resets on clean_up")
+	assert_eq(g.popularity, 2, "Permanent +2 Pop from Boxcars persists")
+	assert_eq(g.cash, 4, "Base $1 + perm $1 (11) + perm $2 (12) = $4 persists")
+	assert_eq(g.gamble_cash_boost, 3, "Poker chip boost persists")
+	assert_eq(g.get_gamble_2d6_next_cost(), 0, "Roll cost resets on clean_up")
+
+	# CopyCat & Kirby copy clean base stats and fresh $0 counter
+	g.apply_gamble_2d6_roll(4, 5) # +5 temp pop, cost now $1
+	var copy = load_cat_copy("copy_cat")
+	assert_true(copy.copy_from(g))
+	assert_eq(copy.ability_type, Cat.AbilityType.GAMBLE_2D6)
+	assert_eq(copy.get_gamble_2d6_next_cost(), 0, "CopyCat starts with fresh $0 roll cost")
+	var kirby = load_cat_copy("kirby_cat")
+	assert_true(kirby.copy_from(g))
+	assert_eq(kirby.popularity, 2, "Kirby strips temporary 2d6 Pop when copying")
+	assert_eq(kirby.cash, 4, "Kirby keeps permanent cash when copying")
+	assert_eq(kirby.get_gamble_2d6_next_cost(), 0)
+
+	# 2-dice VFX instantiates cleanly
+	var fx_script = load("res://cat_ability_effects.gd")
+	var fx = fx_script.create_gamble_2d6_dice(Vector2(300, 500), 6, 6, "boxcars", "6+6 = 12 · BOXCARS!", 0.2, 0.2)
+	assert_not_null(fx)
+	fx.free()

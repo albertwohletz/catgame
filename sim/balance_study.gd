@@ -9,7 +9,7 @@ const ALL_NORMAL_CATS: Array[String] = [
 	"amogus_cat", "fisher_cat", "catjam", "love_cat", "laser_pointer_cat", "stretch_cat", "spock_cat", "popcorn_cat",
 	"maracas_cat", "headphone_cat", "coder_cat", "spy_cat", "rave_cat", "knife_cat", "super_saiyan_cat", "photographer_cat",
 	"coffee_cat", "wizard_cat", "witch_cat", "therapist_cat", "king_cat", "dj_cat",
-	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "bamboozle_cat", "hangry_cat", "gambler_cat", "vampire_cat",
+	"trampoline_cat", "bug_catcher", "shrodinger_cat", "stonk_cat", "pokemaster_cat", "copy_cat", "tnr_cat", "pirate_cat", "princess_donut", "bamboozle_cat", "hangry_cat", "gambler_cat", "vampire_cat", "gambler_2d6_cat",
 ]
 
 const ALL_STAR_CATS: Array[String] = [
@@ -596,7 +596,7 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 	var quiet_cats: Array[String] = []
 	for k in normals:
 		var t = sim.load_cat_template(k)
-		if t.cash > 0 or t.ability_type in [Cat.AbilityType.SHAKE_MARACAS, Cat.AbilityType.GAMBLE] or k in ["dj_cat", "shrodinger_cat"]:
+		if t.cash > 0 or t.ability_type in [Cat.AbilityType.SHAKE_MARACAS, Cat.AbilityType.GAMBLE, Cat.AbilityType.GAMBLE_2D6] or k in ["dj_cat", "shrodinger_cat"]:
 			cash_cats.append(k)
 		if t.popularity >= 2 or t.ability_type in [
 			Cat.AbilityType.SCORE_POP, Cat.AbilityType.EXTRA, Cat.AbilityType.EXTRA_2,
@@ -697,7 +697,7 @@ func _run_study_scenario(scenario_num: int, base_seed: int) -> Dictionary:
 
 	# Stage 1C: Seed dedicated Active-Combo Triples (Barista + Photographer/PokeMaster/Witch/BugCatcher/Vampire/Gambler + Cash/Control)
 	if "coffee_cat" in normals:
-		for act_k in ["photographer_cat", "pokemaster_cat", "witch_cat", "bug_catcher", "vampire_cat", "gambler_cat"]:
+		for act_k in ["photographer_cat", "pokemaster_cat", "witch_cat", "bug_catcher", "vampire_cat", "gambler_cat", "gambler_2d6_cat"]:
 			if not (act_k in normals):
 				continue
 			for sup_k in normals:

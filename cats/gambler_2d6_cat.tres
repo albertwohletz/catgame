@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="Cat" load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://cats/gambler_cat.tscn" id="1_gambler"]
+[ext_resource type="Script" uid="uid://dak7klr482ix0" path="res://cat.gd" id="2_cat"]
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("2_cat")
+name = "2d6 GamblerCat"
+cost = 7
+popularity = 0
+cash = 1
+trouble = 0
+ability_description = "Repeatable: Roll 2d6 (costs $0, then $1, $2... banked cash today):
+2: [color=red]+2 ♫ Noise[/color] today
+3: [color=red]+1 ♫ Noise[/color] today
+4: [color=red]-$1 Cash[/color] today
+5: [color=yellow]+1 Pop[/color] & next roll is [color=green]$0[/color]
+6: [color=green]+$2 Cash[/color] today
+7: [color=yellow]+3 Pop[/color] today
+8: [color=yellow]+2 Pop[/color] & [color=green]+$1 Cash[/color] today
+9: [color=yellow]+5 Pop[/color] today
+10: [color=purple]Refresh[/color] other cats & [color=yellow]+2 Pop[/color]
+11: [color=yellow]+4 Pop[/color] & [color=green]+$1 Cash[/color] permanently
+12: [color=yellow]+10 Pop[/color] & [color=yellow]+2 Pop[/color]/[color=green]+$2[/color] perm!"
+animated_sprite = ExtResource("1_gambler")
+ability_used = false
+star = false
+silenced = false
+targeting_ability = false
+ability_type = 27
+metadata/_custom_type_script = "uid://dak7klr482ix0"

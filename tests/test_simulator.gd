@@ -30,6 +30,7 @@ func get_tests() -> Array[String]:
 		"test_simulator_teleport_ev_synergies_and_keeps_good_board",
 		"test_simulator_chained_extra_cats_overflow_tower",
 		"test_simulator_bust_salvage_pick_one_any",
+		"test_simulator_gambler_2d6_integration",
 	]
 
 func test_strategy_alias_resolution_and_buy_plan_parsing() -> void:
@@ -839,3 +840,13 @@ func test_simulator_bust_salvage_pick_one_any() -> void:
 	}
 	var pick2 = sim._pick_bust_salvage_cat(ds2)
 	assert_eq(pick2, donut, "With sufficient cash and tall tower, salvage picker takes Princess Donut (+9P, -$3)")
+
+func test_simulator_gambler_2d6_integration() -> void:
+	assert_eq(SimStrategyScript.resolve_cat_key("2d6"), "gambler_2d6_cat")
+	assert_eq(SimStrategyScript.resolve_cat_key("2d6 GamblerCat"), "gambler_2d6_cat")
+	var sim = GameSimulatorScript.new()
+	var st = SimStrategyScript.from_buy_spec("G2D6Test", "2d6:4, spock:3, fisher:3, party:*", "risk_threshold", false, true)
+	var pool: Array[String] = ["gambler_2d6_cat", "spock_cat", "fisher_cat", "party_cat"]
+	var res = sim.run_batch(st, 30, -1, pool, 4242)
+	assert_eq(int(res["trials"]), 30)
+	assert_true(float(res["win_rate_pct"]) > 0.0, "2d6 GamblerCat strategy should win games in simulator")

@@ -691,14 +691,14 @@ func _evaluate_end_badges(won: bool) -> Dictionary:
 		rare.append(_make_badge_item(
 			"know_when_to_fold_em",
 			"Know When to Fold 'Em",
-			"Gambler deleted %d cats from deck!" % gamble_cats_deleted,
-			"%d lost" % gamble_cats_deleted,
+			"Gambler rolled 1 & booted %d cats!" % gamble_cats_deleted,
+			"%d booted" % gamble_cats_deleted,
 			_get_cat_for_badge("Gambler Cat", "res://cats/gambler_cat.tres"),
 			"×%d" % gamble_cats_deleted,
 			"red",
 			"rare",
 			null,
-			"[b]Know When to Fold 'Em[/b]\nRolled a 1 with Gambler Cat and permanently deleted %d cats from your deck (2+ required)." % gamble_cats_deleted
+			"[b]Know When to Fold 'Em[/b]\nRolled a 1 with Gambler Cat and booted %d cats today (2+ required)." % gamble_cats_deleted
 		))
 
 	if best_risky_streak >= 9:
@@ -1215,7 +1215,7 @@ static func get_badge_catalog() -> Array[Dictionary]:
 		{
 			"id": "know_when_to_fold_em",
 			"name": "Know When to Fold 'Em",
-			"description": "Permanently deleted 2 or more cats from your deck with Gambler Cat.",
+			"description": "Rolled a 1 and booted 2 or more cats with Gambler Cat.",
 			"cat_tres": "res://cats/gambler_cat.tres",
 			"icon_path": "",
 			"badge_text": "×2",

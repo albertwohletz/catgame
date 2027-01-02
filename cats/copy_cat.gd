@@ -36,6 +36,8 @@ func copy_from(target: Cat) -> bool:
 		base_target_trouble -= target._maracas_shaken_trouble
 	elif target.ability_type == AbilityType.GAMBLE:
 		base_target_trouble -= target._gambler_trouble_bonus
+	elif target.ability_type == AbilityType.GAMBLE_2D6:
+		base_target_trouble -= target._gambler_2d6_trouble_bonus
 	elif target.ability_type == AbilityType.SET_NOISE_TWO:
 		base_target_trouble -= target._bongo_entered_trouble
 	elif target.ability_type == AbilityType.BAMBOOZLE_NOISE:
@@ -50,6 +52,11 @@ func copy_from(target: Cat) -> bool:
 	_copied_template._maracas_shaken_trouble = 0
 	_copied_template._gambler_cash_bonus = 0
 	_copied_template._gambler_trouble_bonus = 0
+	_copied_template._gambler_2d6_pop_bonus = 0
+	_copied_template._gambler_2d6_cash_bonus = 0
+	_copied_template._gambler_2d6_trouble_bonus = 0
+	_copied_template._gambler_2d6_rolls_used = 0
+	_copied_template._gambler_2d6_free_next = false
 	_copied_template._bongo_entered_trouble = 0
 	_copied_template._bamboozle_entered_trouble = 0
 	_copied_template._librarian_silenced_pop_penalty = 0
@@ -69,6 +76,11 @@ func copy_from(target: Cat) -> bool:
 	_maracas_shaken_trouble = 0
 	_gambler_cash_bonus = 0
 	_gambler_trouble_bonus = 0
+	_gambler_2d6_pop_bonus = 0
+	_gambler_2d6_cash_bonus = 0
+	_gambler_2d6_trouble_bonus = 0
+	_gambler_2d6_rolls_used = 0
+	_gambler_2d6_free_next = false
 	_bongo_entered_trouble = 0
 	_bamboozle_entered_trouble = 0
 	_librarian_silenced_pop_penalty = 0

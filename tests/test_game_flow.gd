@@ -128,7 +128,7 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	await wait_frames(3)
 
 	# Scenario 0 should be sorted ascending by cost (tie-broken by name)
-	assert_eq(gs.cats_out.size(), 14, "Scenario 0 loads 14 cats")
+	assert_eq(gs.cats_out.size(), 13, "Scenario 0 loads 13 cats")
 	for i in range(gs.cats_out.size() - 1):
 		var a: Cat = gs.cats_out[i]
 		var b: Cat = gs.cats_out[i + 1]
@@ -158,7 +158,7 @@ func test_game_select_sorts_cats_by_cost_and_roundtrips_share_code() -> void:
 	var covered_keys: Dictionary = {}
 	for s_id in all_preset_ids:
 		gs.load_scenario(s_id)
-		var expected_count = 14 if (s_id == GameConstants.CAT_AGEDDON_SCENARIO_ID or s_id == 0 or s_id == 2) else 13
+		var expected_count = 14 if (s_id in [GameConstants.CAT_AGEDDON_SCENARIO_ID, 2, 8, 9]) else 13
 		assert_eq(gs.cats_out.size(), expected_count, "Scenario %d should contain %d cats" % [s_id, expected_count])
 		var unique_paths: Dictionary = {}
 		for c in gs.cats_out:
@@ -2045,18 +2045,33 @@ func test_end_game_badges_victory_and_game_over() -> void:
 		h_han.next_cat = c_in
 		h_han.cats_outside.erase(c_in)
 		h_han.open_door()
-	# Hangry Cat boot -> counts toward hangry_boots
+	# Hangry Cat targeted adjacent boot -> rejects non-adjacent, boots chosen adjacent, stays repeatable
 	var hangry_sp = h_han.cat_sprites[h_han.cats_inside.find(hangry_c)]
+	var non_adj_sp = h_han.cat_sprites[h_han.cats_inside.find(han_victims[3])]
 	h_han._on_click_cat(hangry_c, hangry_sp)
-	assert_eq(hangry_rs.hangry_boots, 1, "Hangry Cat adjacent boot increments hangry_boots")
+	assert_true(h_han.targeting_ability, "Clicking Hangry Cat enters targeting mode")
+	assert_false(non_adj_sp.is_valid_target(), "Non-adjacent cat is not a valid Hangry target")
+	h_han._on_click_cat(han_victims[3], non_adj_sp)
+	assert_eq(hangry_rs.hangry_boots, 0, "Clicking non-adjacent cat must not boot it")
+	assert_true(h_han.cats_inside.has(han_victims[3]), "Non-adjacent cat remains in house")
+	hangry_sp = h_han.cat_sprites[h_han.cats_inside.find(hangry_c)]
+	var adj_target_sp = h_han.cat_sprites[h_han.cats_inside.find(han_victims[0])]
+	h_han._on_click_cat(hangry_c, hangry_sp)
+	assert_true(adj_target_sp.is_valid_target(), "Adjacent cat below is a valid Hangry target")
+	h_han._on_click_cat(han_victims[0], adj_target_sp)
+	assert_eq(hangry_rs.hangry_boots, 1, "Hangry Cat targeted adjacent boot increments hangry_boots")
 	assert_eq(hangry_rs.total_cats_booted, 1)
-	# CopyCat copying Hangry Cat -> also counts toward hangry_boots
+	assert_false(h_han.cats_inside.has(han_victims[0]), "Chosen adjacent victim was booted")
+	assert_true(hangry_c.has_active_ability(), "Hangry Cat stays repeatable after booting")
+	# CopyCat copying Hangry Cat -> also targets adjacent and counts toward hangry_boots
 	var copy_han_sp = h_han.cat_sprites[h_han.cats_inside.find(copy_han)]
 	hangry_sp = h_han.cat_sprites[h_han.cats_inside.find(hangry_c)]
 	h_han._on_click_cat(copy_han, copy_han_sp)
 	h_han._on_click_cat(hangry_c, hangry_sp)
 	copy_han_sp = h_han.cat_sprites[h_han.cats_inside.find(copy_han)]
+	var copy_adj_sp = h_han.cat_sprites[h_han.cats_inside.find(han_victims[1])]
 	h_han._on_click_cat(copy_han, copy_han_sp)
+	h_han._on_click_cat(han_victims[1], copy_adj_sp)
 	assert_eq(hangry_rs.hangry_boots, 2, "CopyCat copying Hangry Cat increments hangry_boots")
 	# Hero Cat boot -> increments total_cats_booted but NOT hangry_boots
 	var hero_sp = h_han.cat_sprites[h_han.cats_inside.find(hero_c)]
@@ -2155,14 +2170,16 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	fat_29.cash = 29
 	hold_rs.record_cat_base_cash(fat_29)
 	assert_false(hold_rs.get_all_earned_badge_ids(true).has("know_when_to_hold_em"), "$29 cash must NOT trigger Know When to Hold 'Em")
-	# Live gamble animation doubling Fat Cat from $15 -> $30 triggers Know When to Hold 'Em
+	# Live gamble roll 6 -> post-roll target Fat Cat doubles $15 -> $30 and triggers Know When to Hold 'Em
 	var g_hold_sp = h_hold.cat_sprites[h_hold.cats_inside.find(g_hold)]
 	var fat_rich_sp = h_hold.cat_sprites[h_hold.cats_inside.find(fat_rich)]
-	h_hold._play_gamble_die_animation(g_hold, fat_rich, g_hold_sp, fat_rich_sp, Vector2(100, 100), Vector2(200, 100), null, Cat.GAMBLE_DOUBLE_ROLL, "double", 15)
+	h_hold._play_gamble_roll_animation(g_hold, g_hold_sp, Cat.GAMBLE_DOUBLE_ROLL)
 	for _w in range(60):
 		await wait_frames(2)
-		if hold_rs.max_single_cat_base_cash >= 30:
+		if h_hold._pending_gamble_roll == Cat.GAMBLE_DOUBLE_ROLL:
 			break
+	assert_eq(h_hold._pending_gamble_roll, Cat.GAMBLE_DOUBLE_ROLL)
+	h_hold._on_click_cat(fat_rich, fat_rich_sp)
 	assert_eq(fat_rich.cash, 30, "Gambler d6 roll 6 doubles Fat Cat cash to $30")
 	assert_eq(hold_rs.max_single_cat_base_cash, 30, "House gamble resolution records max_single_cat_base_cash = 30")
 	assert_eq(hold_rs.max_single_cat_base_cash_name, "Fat Cat")
@@ -2203,21 +2220,44 @@ func test_end_game_badges_victory_and_game_over() -> void:
 	assert_true(h_fold.remove_cat_from_deck(tnr_c, q2))
 	assert_eq(fold_rs.gamble_cats_deleted, 0, "TNR Cat removals must NOT increment gamble_cats_deleted")
 	assert_false(fold_rs.get_all_earned_badge_ids(true).has("know_when_to_fold_em"), "TNR removals must NOT award Know When to Fold 'Em")
-	# Deleting 1 cat via Gambler Cat is not enough yet
-	assert_true(h_fold.gamble_delete_cat(f1, g_fold))
+	# Booting 1 cat via Gambler Cat roll 1 is not enough yet
+	assert_true(h_fold.gamble_boot_highest_cat(g_fold) != null)
 	assert_eq(fold_rs.gamble_cats_deleted, 1)
-	assert_false(fold_rs.get_all_earned_badge_ids(true).has("know_when_to_fold_em"), "1 Gambler deletion must NOT award Know When to Fold 'Em")
-	# Deleting a 2nd cat via live Gambler d6 roll 1 awards Know When to Fold 'Em
+	assert_false(fold_rs.get_all_earned_badge_ids(true).has("know_when_to_fold_em"), "1 Gambler roll-1 boot must NOT award Know When to Fold 'Em")
+	# Booting a 2nd cat via live Gambler d6 roll 1 awards Know When to Fold 'Em
 	var g_fold_sp = h_fold.cat_sprites[h_fold.cats_inside.find(g_fold)]
-	var f2_sp = h_fold.cat_sprites[h_fold.cats_inside.find(f2)]
-	h_fold._play_gamble_die_animation(g_fold, f2, g_fold_sp, f2_sp, Vector2(100, 100), Vector2(200, 100), null, Cat.GAMBLE_DELETE_ROLL, "delete", -1)
+	h_fold._play_gamble_roll_animation(g_fold, g_fold_sp, Cat.GAMBLE_BOOT_ROLL)
 	for _w in range(60):
 		await wait_frames(2)
 		if fold_rs.gamble_cats_deleted >= 2:
 			break
-	assert_eq(fold_rs.gamble_cats_deleted, 2, "2nd Gambler roll-1 deletion increments gamble_cats_deleted to 2")
+	assert_eq(fold_rs.gamble_cats_deleted, 2, "2nd Gambler roll-1 boot increments gamble_cats_deleted to 2")
 	assert_true(fold_rs.get_all_earned_badge_ids(true).has("know_when_to_fold_em"), "Know When to Fold 'Em earned on win")
 	assert_true(fold_rs.get_all_earned_badge_ids(false).has("know_when_to_fold_em"), "Know When to Fold 'Em earned on loss")
+	# Verify Roll 5 (+2 cash) enters committed post-roll targeting (cannot cancel), boosts cash, and renders poker chips!
+	var f_live: Cat = f2 if h_fold.cats_inside.has(f2) else (f1 if h_fold.cats_inside.has(f1) else null)
+	if f_live == null:
+		f_live = load_cat_copy("fat_cat")
+		h_fold.cat_resources.append(f_live)
+		h_fold.next_cat = f_live
+		h_fold.open_door()
+	var cash_before_roll5: int = f_live.cash
+	g_fold_sp = h_fold.cat_sprites[h_fold.cats_inside.find(g_fold)]
+	h_fold._play_gamble_roll_animation(g_fold, g_fold_sp, Cat.GAMBLE_CASH_2_ROLL)
+	for _w2 in range(60):
+		await wait_frames(2)
+		if h_fold._pending_gamble_roll == Cat.GAMBLE_CASH_2_ROLL:
+			break
+	assert_eq(h_fold._pending_gamble_roll, Cat.GAMBLE_CASH_2_ROLL, "Roll 5 enters post-roll targeting")
+	assert_true(h_fold.targeting_ability, "Post-roll targeting is active")
+	h_fold.cancel_targeting()
+	assert_true(h_fold.targeting_ability, "Cannot cancel committed post-roll Gambler targeting")
+	var f_live_sp = h_fold.cat_sprites[h_fold.cats_inside.find(f_live)]
+	h_fold._on_click_cat(f_live, f_live_sp)
+	assert_eq(h_fold._pending_gamble_roll, 0, "Pending gamble roll clears after applying buff")
+	assert_eq(f_live.cash, cash_before_roll5 + 2, "Chosen cash cat received +$2 permanently")
+	assert_eq(f_live.gamble_cash_boost, 2, "gamble_cash_boost updated for poker chip visual")
+	assert_true(f_live_sp.get_node_or_null("GamblerChips") != null, "Buffed cat renders GamblerChips node")
 	var fold_item: Dictionary = {}
 	for b in fold_rs._evaluate_end_badges(false)["rare"]:
 		if str(b.get("id", "")) == "know_when_to_fold_em":

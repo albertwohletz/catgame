@@ -7,6 +7,7 @@ const SpeakerOffIcon = preload("res://sprites/icons/speaker-off.png")
 const UIStyle = preload("res://ui_style.gd")
 const CopyCatScript = preload("res://cats/copy_cat.gd")
 const DbzAuraNodeScript = preload("res://dbz_aura_node.gd")
+const GamblerChipsNodeScript = preload("res://gambler_chips_node.gd")
 const LONG_PRESS_DURATION: float = 0.35
 const DRAG_CANCEL_THRESHOLD: float = 16.0
 
@@ -65,6 +66,9 @@ var _cash_pill_flashing: bool = false
 var _has_live_stats: bool = false
 var _live_pop: int = 0
 var _live_cash: int = 0
+var _banked_cash: int = 0
+var _has_banked_cash: bool = false
+var _gamble_cost_label: Label = null
 static var _sb_pop_pos: StyleBoxFlat = null
 static var _sb_pop_neg: StyleBoxFlat = null
 static var _sb_pop_flash: StyleBoxFlat = null
@@ -83,6 +87,7 @@ var _idle_blend: float = 1.0
 var _idle_frame_height: float = 128.0
 var _dbz_aura_back: Node2D = null
 var _dbz_aura_front: Node2D = null
+var _gambler_chips_node: Node2D = null
 var _dbz_stage: int = 0
 var _dbz_anim_time: float = 0.0
 var _dbz_crackle_timer: float = 0.45
@@ -402,6 +407,22 @@ func refresh_dbz_aura() -> void:
 	_update_process_enabled()
 	_update_visual_highlight()
 
+func refresh_gambler_chips(animate_add: bool = false) -> void:
+	var boost: int = cat.gamble_cash_boost if cat != null else 0
+	var compact: bool = not (placed_in_house or interactive_in_house)
+	if boost > 0:
+		if not is_instance_valid(_gambler_chips_node):
+			_gambler_chips_node = GamblerChipsNodeScript.new()
+			_gambler_chips_node.name = "GamblerChips"
+			_gambler_chips_node.z_index = 4
+			add_child(_gambler_chips_node)
+		_gambler_chips_node.position = _base_sprite_pos
+		_gambler_chips_node.configure(boost, compact, animate_add)
+	else:
+		if is_instance_valid(_gambler_chips_node):
+			_gambler_chips_node.queue_free()
+			_gambler_chips_node = null
+
 func play_dbz_breakthrough_flash(stage: int = 1) -> void:
 	var flash_col := Color("#FFFBEB") if stage >= 3 else Color("#FEF08A")
 	play_caffeine_jitter(flash_col, 0.62)
@@ -686,6 +707,7 @@ func apply_ditto_form(target_scene: PackedScene) -> void:
 	_ditto_amount = 1.0
 	_refresh_idle_animation_state()
 	refresh_dbz_aura()
+	refresh_gambler_chips()
 	_sync_salvage_badges()
 	_refresh_live_tooltip()
 
@@ -945,10 +967,13 @@ func _refresh_live_tooltip() -> void:
 	if tt.visible or (tt.tooltip_timer != null and not tt.tooltip_timer.is_stopped()):
 		tt._apply_text(_build_tooltip_text())
 
-func set_live_stats(live_pop: int, live_cash: int) -> void:
+func set_live_stats(live_pop: int, live_cash: int, banked_cash: int = -1) -> void:
 	_has_live_stats = true
 	_live_pop = live_pop
 	_live_cash = live_cash
+	if banked_cash >= 0:
+		_banked_cash = banked_cash
+		_has_banked_cash = true
 	_refresh_live_tooltip()
 
 func _has_clickable_active_ability_type() -> bool:
@@ -971,6 +996,7 @@ func _has_clickable_active_ability_type() -> bool:
 		Cat.AbilityType.SUMMON_POKEMON,
 		Cat.AbilityType.REMOVE_CAT,
 		Cat.AbilityType.GAMBLE,
+		Cat.AbilityType.GAMBLE_2D6,
 	]
 
 func _layout_noise_pill(show_noisy: bool, show_quiet: bool, count_text: String) -> void:
@@ -1659,6 +1685,9 @@ func update_ability_icon() -> void:
 		Cat.AbilityType.GAMBLE:
 			$AbilityIcon.texture = load("res://sprites/icons/dice.png")
 			$AbilityIcon.modulate = Color("#FACC15")
+		Cat.AbilityType.GAMBLE_2D6:
+			$AbilityIcon.texture = load("res://sprites/icons/dice.png")
+			$AbilityIcon.modulate = Color("#38BDF8")
 		Cat.AbilityType.REMOVE_CAT:
 			$AbilityIcon.texture = _get_tnr_icon_texture()
 			$AbilityIcon.scale = Vector2(0.38, 0.38)
@@ -1764,6 +1793,7 @@ func refresh_display() -> void:
 	$AbilityIcon.visible = (not hide_overlay_badges) and cat.has_active_ability()
 	if is_instance_valid(_ability_badge):
 		_ability_badge.visible = $AbilityIcon.visible
+	_sync_gamble_2d6_cost_badge()
 	
 	var anim_state = cat.get_animation_state()
 	if not anim_state.is_empty():
@@ -1774,8 +1804,37 @@ func refresh_display() -> void:
 
 	_refresh_idle_animation_state()
 	refresh_dbz_aura()
+	refresh_gambler_chips()
 	_sync_salvage_badges()
 	_refresh_live_tooltip()
+
+func _sync_gamble_2d6_cost_badge() -> void:
+	var is_in_house: bool = placed_in_house or interactive_in_house
+	var show_cost: bool = is_in_house and (not hide_overlay_badges) and cat != null and cat.ability_type == Cat.AbilityType.GAMBLE_2D6 and cat.has_active_ability()
+	if not show_cost:
+		if is_instance_valid(_gamble_cost_label):
+			_gamble_cost_label.visible = false
+		return
+	if not is_instance_valid(_gamble_cost_label):
+		_gamble_cost_label = Label.new()
+		_gamble_cost_label.name = "Gamble2D6CostLabel"
+		_gamble_cost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_gamble_cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_gamble_cost_label.z_index = 14
+		UIStyle.style_cash_label(_gamble_cost_label, 14, 3)
+		add_child(_gamble_cost_label)
+	var next_c: int = cat.get_gamble_2d6_next_cost()
+	var can_afford: bool = (not _has_banked_cash) or (_banked_cash >= next_c)
+	_gamble_cost_label.text = "$0" if next_c == 0 else "$%d" % next_c
+	_gamble_cost_label.position = Vector2(-13.0, 39.0)
+	_gamble_cost_label.size = Vector2(46.0, 20.0)
+	_gamble_cost_label.visible = true
+	if can_afford:
+		_gamble_cost_label.add_theme_color_override("font_color", Color("#86EFAC") if next_c == 0 else Color("#FDE047"))
+		$AbilityIcon.modulate = Color("#38BDF8")
+	else:
+		_gamble_cost_label.add_theme_color_override("font_color", Color("#FCA5A5"))
+		$AbilityIcon.modulate = Color("#94A3B8")
 
 static func dismiss_all_pinned_tooltips(except_node: Node = null) -> void:
 	if _pinned_tooltip_ref == null:
@@ -1942,6 +2001,15 @@ func _build_tooltip_text() -> String:
 		chips.append("[color=%s]♫ +1 Noise at 2/3[/color]" % UIStyle.NOISE_HEX)
 	elif cat.ability_type == Cat.AbilityType.SHAKE_MARACAS and cat.silenced:
 		chips.append("[color=%s]Silenced[/color]" % UIStyle.NOISE_HEX)
+	if is_in_house and cat.ability_type == Cat.AbilityType.GAMBLE_2D6:
+		var next_c: int = cat.get_gamble_2d6_next_cost()
+		var affordable: bool = (not _has_banked_cash) or (_banked_cash >= next_c)
+		if next_c == 0:
+			chips.append("[color=%s]Next roll: FREE ($0)[/color]" % UIStyle.CASH_HEX_ON_CREAM)
+		elif affordable:
+			chips.append("[color=%s]Next roll: $%d Cash[/color]" % [UIStyle.POP_HEX_ON_CREAM, next_c])
+		else:
+			chips.append("[color=%s]Next roll: $%d (Need Cash)[/color]" % [UIStyle.NOISE_HEX, next_c])
 	if is_in_house and cat.ability_used and _has_clickable_active_ability_type():
 		chips.append("[color=#654B3A]✓ Ability Used[/color]")
 

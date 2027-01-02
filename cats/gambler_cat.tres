@@ -7,11 +7,11 @@
 resource_local_to_scene = true
 script = ExtResource("2_cat")
 name = "Gambler Cat"
-cost = 4
+cost = 5
 popularity = 0
-cash = 0
+cash = 1
 trouble = 0
-ability_description = "Target another cash cat and roll a d6:\n1: [color=red]Remove cat permanently[/color]\n2: Gambler cat gains [color=red]+1 ♫ noise[/color] permanently.\n3: Cat gains [color=green]+1 cash[/color] permanently.\n4: Cat gains [color=green]+1 cash[/color] permanently.\n5: Cat gains [color=green]+2 cash[/color] permanently.\n6: Cat's cash is [color=green]doubled[/color] permanently."
+ability_description = "Roll a d6, then pick a cat to apply it to:\n1: [color=red]Boot[/color] highest Pop+Cash cat today.\n2: Gambler Cat gains [color=red]+1 ♫ noise[/color] today.\n3: Cat with Pop > 0 gains [color=yellow]+1 pop[/color] permanently.\n4: Cat with Cash > 0 gains [color=green]+$1 cash[/color] permanently.\n5: Cat with Cash > 0 gains [color=green]+$2 cash[/color] permanently.\n6: Cat with Cash > 0 [color=green]doubles cash[/color] permanently."
 animated_sprite = ExtResource("1_gambler")
 ability_used = false
 star = false

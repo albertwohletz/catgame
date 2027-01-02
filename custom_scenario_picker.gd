@@ -438,7 +438,7 @@ func _matches_filter(key: String, cat: Cat) -> bool:
 		TraitFilter.ACTIVE:
 			return cat.has_active_ability()
 		TraitFilter.CASH:
-			return cat.cash > 0 or cat.ability_type == Cat.AbilityType.SCORE_CASH or cat.ability_type == Cat.AbilityType.SHAKE_MARACAS or cat.ability_type == Cat.AbilityType.GAMBLE
+			return cat.cash > 0 or cat.ability_type == Cat.AbilityType.SCORE_CASH or cat.ability_type == Cat.AbilityType.SHAKE_MARACAS or cat.ability_type == Cat.AbilityType.GAMBLE or cat.ability_type == Cat.AbilityType.GAMBLE_2D6
 		TraitFilter.QUIET:
 			return cat.trouble < 0 or cat.ability_type == Cat.AbilityType.SILENCE_CATS
 		_:

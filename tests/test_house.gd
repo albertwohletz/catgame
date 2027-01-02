@@ -58,6 +58,8 @@ func get_tests() -> Array[String]:
 		"test_schrodinger_cat_counts_as_half_in_noise_chance",
 		"test_bust_salvage_pick_one_any_scoring_overflow_and_final_day",
 		"test_vampire_cat_permanently_replaces_in_main_deck",
+		"test_gambler_2d6_house_flow_cost_refresh_and_vfx",
+		"test_exact_bust_chance_math_and_meter_transitions",
 	]
 
 func _spawn_house(deck: Array[Cat], tower_size: int = 5, start_pop: int = 0, start_cash: int = 0, day: int = 1) -> Node2D:
@@ -2709,20 +2711,33 @@ func test_schrodinger_cat_counts_as_half_in_noise_chance() -> void:
 	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 2/4")
 	assert_false(house.get_node("UI/TroubleChanceLabel").text.contains("2.0"), "Whole noise chance renders without .0")
 
-	# Admit one Schrödinger -> 1 Schrödinger (0.5) + 1 Roomba (1.0) = 1.5 / 3
+	# Admit one Schrödinger -> force alive = true so noise stays 0 (< 2) while testing Risk: mode
 	_admit_specific_cat(house, sch1)
+	sch1.alive = true
+	sch1.trouble = 0
+	house.update_stats()
 	assert_eq(house.calculate_trouble_chance(), 1.5, "One Schrödinger + Roomba equals 1.5 noise chance")
 	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 1.5/3")
 
-	# Admit Roomba -> only 1 Schrödinger (whose trouble was 1!) + 1 Chill left -> 0.5 / 2
+	# Admit Roomba -> total noise = 1 (< 2), only 1 Schrödinger (whose trouble was 1!) + 1 Chill left -> Risk: 0.5/2
 	_admit_specific_cat(house, roomba)
 	assert_eq(house.calculate_trouble_chance(), 0.5, "Single outside Schrödinger equals 0.5 noise chance even if trouble was 1")
 	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 0.5/2")
 
-	# If Schrödinger outside was silenced, it contributes 0.0 noise chance
+	# If sch1 had rolled dead (noise == 2), meter switches to Bust Chance: 25% (0.5 / 2)
+	sch1.alive = false
+	sch1.trouble = 1
+	house.update_stats()
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Bust Chance: 25%")
+
+	# If Schrödinger outside was silenced, it contributes 0.0 noise chance (Bust Chance: 0% at 2 noise, Risk: 0/2 at 1 noise)
 	sch2.silenced = true
 	house.update_stats()
 	assert_eq(house.calculate_trouble_chance(), 0.0, "Silenced outside Schrödinger equals 0.0 noise chance")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Bust Chance: 0%")
+	sch1.alive = true
+	sch1.trouble = 0
+	house.update_stats()
 	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 0/2")
 
 	await free_node(house)
@@ -2853,3 +2868,239 @@ func test_bust_salvage_pick_one_any_scoring_overflow_and_final_day() -> void:
 	assert_eq(h4.scored_cash, 0, "Day 25 bust scores 0 salvaged Cash")
 	assert_eq(ended4, [true], "Day 25 bust auto-advances directly to Game Over")
 	await free_node(h4)
+
+func test_gambler_2d6_house_flow_cost_refresh_and_vfx() -> void:
+	var g2 = load_cat_copy("gambler_2d6_cat")
+	var police = load_cat_copy("police_cat")
+	var barista = load_cat_copy("coffee_cat")
+	var house = _spawn_house([g2, police, barista], 5, 0, 1, 2)
+	await wait_frames(1)
+
+	var g2_sp = _admit_specific_cat(house, g2)
+	_admit_specific_cat(house, police)
+	var bar_sp = _admit_specific_cat(house, barista)
+	police.ability_used = true
+	house.refresh_ui()
+
+	# Roll 1 ($0 free): forced 3+4=7 (+3 Pop today), total_cash stays $1
+	var r1: Dictionary = house._play_gamble_2d6_roll_animation(g2, g2_sp, 3, 4)
+	assert_true(bool(r1["started"]))
+	assert_eq(house.total_cash, 1, "First roll is free ($0)")
+	await tree.create_timer(0.28).timeout
+	assert_eq(g2.popularity, 3, "Lucky 7 adds +3 pending Pop")
+	assert_eq(g2.get_gamble_2d6_next_cost(), 1, "Next roll escalates to $1")
+	assert_false(g2.ability_used, "2d6 GamblerCat stays repeatable")
+
+	# Roll 2 ($1 paid): forced 4+6=10 (Buy the Bar -> refreshes Police Cat + +2 Pop)
+	var r2: Dictionary = house._play_gamble_2d6_roll_animation(g2, g2_sp, 4, 6)
+	assert_true(bool(r2["started"]))
+	assert_eq(house.total_cash, 0, "Second roll deducts $1 banked Cash immediately")
+	await tree.create_timer(0.28).timeout
+	assert_eq(g2.popularity, 5, "Buy the Bar adds +2 Pop (3 + 2 = 5)")
+	assert_false(police.ability_used, "Buy the Bar refreshes other non-Gambler cats")
+	assert_eq(g2.get_gamble_2d6_next_cost(), 2, "Next roll escalates to $2")
+
+	# Roll 3 ($2 needed, $0 banked): rejected!
+	var r3: Dictionary = house._play_gamble_2d6_roll_animation(g2, g2_sp, 6, 6)
+	assert_false(bool(r3["started"]), "Cannot roll when banked Cash < next cost")
+
+	# Barista resets 2d6 GamblerCat's roll cost back to $0
+	house._on_click_cat(barista, bar_sp)
+	assert_eq(g2.get_gamble_2d6_next_cost(), 0, "Barista Cat resets 2d6 GamblerCat roll cost to $0")
+	await free_node(house)
+
+func _assert_prob_approx(actual: float, expected: float, label: String, eps: float = 1e-6) -> void:
+	assert_true(absf(actual - expected) <= eps, "%s: expected %.6f, got %.6f" % [label, expected, actual])
+
+func test_exact_bust_chance_math_and_meter_transitions() -> void:
+	var HouseScript = preload("res://house.gd")
+	var UIStyle = preload("res://ui_style.gd")
+
+	# 1. 2 Noise: [King, Roomba, Chill, Chill] with 5 spots -> 1/4 direct + (1/4)*(2/3) chain = 5/12 (42%)
+	var b1: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("troublemaker_cat"), load_cat_copy("chill_cat"), load_cat_copy("chill_cat")],
+		2, 5
+	)
+	_assert_prob_approx(float(b1["total_prob"]), 5.0 / 12.0, "2-noise King+Roomba+2Chill total")
+	_assert_prob_approx(float(b1["direct_noise_prob"]), 0.25, "2-noise King+Roomba+2Chill direct noise")
+	_assert_prob_approx(float(b1["chain_noise_prob"]), 1.0 / 6.0, "2-noise King+Roomba+2Chill chain noise")
+	_assert_prob_approx(float(b1["overflow_prob"]), 0.0, "2-noise King+Roomba+2Chill overflow")
+	assert_true(bool(b1["show_bust_mode"]))
+
+	# 2. Order dependence: 2 Noise [King, Roomba, Sshhh], 5 spots -> Roomba(1/3) + King(1/3 * 1/2) = 1/2 (50%)
+	var b2: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("troublemaker_cat"), load_cat_copy("quiet_cat")],
+		2, 5
+	)
+	_assert_prob_approx(float(b2["total_prob"]), 0.5, "2-noise King+Roomba+Sshhh order-dependent bust")
+	_assert_prob_approx(float(b2["direct_noise_prob"]), 1.0 / 3.0, "Direct Roomba 1/3")
+	_assert_prob_approx(float(b2["chain_noise_prob"]), 1.0 / 6.0, "King->Roomba-before-Sshhh 1/6")
+
+	# 3. 0 Noise chain bust: [King, Bongo, Roomba, Chill], 5 spots -> King(1/4) -> Bongo(1/3) -> Roomba(1/2) = 1/24
+	var b3: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("bongo_cat"), load_cat_copy("troublemaker_cat"), load_cat_copy("chill_cat")],
+		0, 5
+	)
+	_assert_prob_approx(float(b3["total_prob"]), 1.0 / 24.0, "0-noise King->Bongo->Roomba chain bust")
+	_assert_prob_approx(float(b3["direct_noise_prob"]), 0.0, "No direct noise bust at 0 noise")
+	_assert_prob_approx(float(b3["chain_noise_prob"]), 1.0 / 24.0, "Chain noise bust 1/24")
+	assert_true(bool(b3["show_bust_mode"]), "0-noise chain noise bust triggers Bust Chance mode")
+
+	# 4. 1 Noise Bamboozle chain order: [King, Roomba, Bamboozle], 5 spots -> King(1/3) * (Roomba-then-Bamboozle 1/2) = 1/6
+	var b4: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("troublemaker_cat"), load_cat_copy("bamboozle_cat")],
+		1, 5
+	)
+	_assert_prob_approx(float(b4["total_prob"]), 1.0 / 6.0, "1-noise King->Roomba->Bamboozle bust")
+
+	# 5. Tower overflow exact cases + empty-deck non-overflow
+	var ov_love: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("love_cat"), load_cat_copy("chill_cat")], 0, 1
+	)
+	_assert_prob_approx(float(ov_love["overflow_prob"]), 0.5, "1 spot left + Love+Chill overflows 50%")
+	assert_true(bool(ov_love["show_bust_mode"]))
+
+	var ov_last_love: Dictionary = HouseScript.compute_bust_breakdown([load_cat_copy("love_cat")], 0, 1)
+	_assert_prob_approx(float(ov_last_love["total_prob"]), 0.0, "Love as very last cat outside cannot overflow")
+	assert_false(bool(ov_last_love["show_bust_mode"]), "Safe 0-noise last Love stays in Risk mode")
+
+	var ov_king_2spots: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("chill_cat"), load_cat_copy("chill_cat")], 0, 2
+	)
+	_assert_prob_approx(float(ov_king_2spots["direct_overflow_prob"]), 1.0 / 3.0, "2 spots left + King+2Chill direct overflow 1/3")
+
+	var ov_king_1left: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("chill_cat")], 0, 2
+	)
+	_assert_prob_approx(float(ov_king_1left["total_prob"]), 0.0, "2 spots left + King+1Chill does not overflow")
+	assert_false(bool(ov_king_1left["show_bust_mode"]))
+
+	# Nested King -> King overflow: 4 spots left, [King, King, Chill, Chill, Chill] -> (2/5)*(1/4 + 3/4*1/3) = 1/5
+	var ov_nested: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("king_cat"), load_cat_copy("chill_cat"), load_cat_copy("chill_cat"), load_cat_copy("chill_cat")],
+		0, 4
+	)
+	_assert_prob_approx(float(ov_nested["chain_overflow_prob"]), 0.2, "Nested King->King overflow at 4 spots is exactly 1/5")
+	_assert_prob_approx(float(ov_nested["direct_overflow_prob"]), 0.0, "No direct overflow at 4 spots")
+	assert_true(bool(ov_nested["show_bust_mode"]))
+
+	# Empty-deck termination in nested chain: 3 spots left, [King, Love, Chill] -> 0% overflow!
+	var ov_empty_stop: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("love_cat"), load_cat_copy("chill_cat")], 0, 3
+	)
+	_assert_prob_approx(float(ov_empty_stop["total_prob"]), 0.0, "3 cats total for 3 spots cannot overflow even with King+Love")
+	assert_false(bool(ov_empty_stop["show_bust_mode"]))
+
+	# 6. Combined direct Noise + direct Overflow split: 2 Noise, 2 spots, [King, Roomba, Chill, Chill] -> 25% Noise + 25% Overflow = 50%
+	var b6: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("troublemaker_cat"), load_cat_copy("chill_cat"), load_cat_copy("chill_cat")],
+		2, 2
+	)
+	_assert_prob_approx(float(b6["noise_prob"]), 0.25, "2-noise 2-spots King+Roomba+2Chill noise prob 25%")
+	_assert_prob_approx(float(b6["overflow_prob"]), 0.25, "2-noise 2-spots King+Roomba+2Chill overflow prob 25%")
+	_assert_prob_approx(float(b6["total_prob"]), 0.5, "2-noise 2-spots King+Roomba+2Chill total 50%")
+
+	# 7. Nested combined Noise + Overflow split: 2 Noise, 3 spots, [King, Love, Roomba, Chill] -> 1/2 Noise + 1/6 Overflow = 2/3
+	var b7: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("love_cat"), load_cat_copy("troublemaker_cat"), load_cat_copy("chill_cat")],
+		2, 3
+	)
+	_assert_prob_approx(float(b7["noise_prob"]), 0.5, "Nested King+Love+Roomba+Chill noise prob 1/2")
+	_assert_prob_approx(float(b7["overflow_prob"]), 1.0 / 6.0, "Nested King+Love+Roomba+Chill overflow prob 1/6")
+	_assert_prob_approx(float(b7["total_prob"]), 2.0 / 3.0, "Nested King+Love+Roomba+Chill total 2/3")
+
+	# 8. King + Roomba at 2 noise with 2 spots & only 2 cats outside: 100% Noise Bust (0% Overflow)
+	var b8: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("troublemaker_cat")], 2, 2
+	)
+	_assert_prob_approx(float(b8["noise_prob"]), 1.0, "2-noise 2-spots [King, Roomba] is 100% noise bust")
+	_assert_prob_approx(float(b8["overflow_prob"]), 0.0, "2-noise 2-spots [King, Roomba] has 0% overflow")
+
+	# 9. Schrödinger 50/50 inside King chain: 2 Noise, 5 spots, [King, Schrödinger, Chill] -> 1/6 direct + 1/6 chain = 1/3
+	var b9: Dictionary = HouseScript.compute_bust_breakdown(
+		[load_cat_copy("king_cat"), load_cat_copy("shrodinger_cat"), load_cat_copy("chill_cat")], 2, 5
+	)
+	_assert_prob_approx(float(b9["total_prob"]), 1.0 / 3.0, "2-noise [King, Schrödinger, Chill] is 1/3")
+
+	# 10. Returned +2 noise cat (e.g. 2d6 GamblerCat) at 1 noise -> 50% direct noise bust
+	var g2_noisy = load_cat_copy("gambler_2d6_cat")
+	g2_noisy.trouble = 2
+	var b10: Dictionary = HouseScript.compute_bust_breakdown([g2_noisy, load_cat_copy("chill_cat")], 1, 5)
+	_assert_prob_approx(float(b10["direct_noise_prob"]), 0.5, "+2 noise cat outside at 1 noise gives 50% direct bust")
+
+	# 11. Live House UI integration: Risk -> Bust Chance (King+Roomba), Peek ignores next_cat, 0 cats at 2 noise, Tower Full fallback
+	var r_in1 = load_cat_copy("troublemaker_cat")
+	var r_in2 = load_cat_copy("troublemaker_cat")
+	var sus = load_cat_copy("amogus_cat")
+	var king = load_cat_copy("king_cat")
+	var r_out = load_cat_copy("troublemaker_cat")
+	var c1 = load_cat_copy("chill_cat")
+	var c2 = load_cat_copy("chill_cat")
+	var house = _spawn_house([r_in1, r_in2, sus, king, r_out, c1, c2], 6)
+	await wait_frames(1)
+
+	# At 0 noise with 6 open spots and only 1 King + 3 Roombas? Wait: 3 Roombas + King at 0 noise has 0% bust (King draws at most 2 Roombas -> noise 2!)
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 3/7 (43%)")
+
+	# Admit 2 Roombas -> Noise = 2, 4 open spots, outside = [Sus, King, Roomba, Chill, Chill] (5 cats)
+	# Direct Roomba: 1/5 = 0.2; King(1/5) draws 2 of 4 {Sus, Roomba, Chill, Chill} -> 2/4 = 0.5 -> +0.1; Total = 0.3 (30%)
+	_admit_specific_cat(house, r_in1)
+	_admit_specific_cat(house, r_in2)
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Bust Chance: 30%")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "[color=%s]" % UIStyle.POP_HEX_BRIGHT)
+
+	# Hover NoiseChanceHover -> detailed Bust Chance tooltip with direct + chain breakdown
+	var tip: RichTextLabel = house.get_node("UI/StatTooltip")
+	var zone: Control = house.get_node("UI/NoiseChanceHover")
+	zone.emit_signal("mouse_entered")
+	assert_true(tip.visible)
+	var tip_plain: String = tip.get_parsed_text()
+	assert_contains(tip_plain, "Bust Chance (30%)")
+	assert_contains(tip_plain, "Noise Bust (3/3): 30%")
+	assert_contains(tip_plain, "20% direct")
+	assert_contains(tip_plain, "10% via extra-cat chains")
+	assert_false(tip.text.contains("—"), "Bust Chance tooltip must not contain em dashes")
+	zone.emit_signal("mouse_exited")
+
+	# Peek a Roomba -> pill computes over remaining unpeeked cats_outside (ignores next_cat)
+	_admit_specific_cat(house, sus)
+	house.cats_outside.erase(r_out)
+	house.next_cat = r_out
+	house.update_stats()
+	# Remaining outside = [King, Chill, Chill] at 2 noise, 3 spots left -> 0% bust!
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Bust Chance: 0%")
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "[color=%s]" % UIStyle.CASH_HEX_BRIGHT)
+
+	# Restore Roomba to outside and fill Tower to 6/6 -> Tower Full falls back to Risk:
+	house.next_cat = null
+	house.cats_outside.append(r_out)
+	_admit_specific_cat(house, c1)
+	_admit_specific_cat(house, c2)
+	var c3 = load_cat_copy("chill_cat")
+	house.cats_inside.append(c3)
+	house.update_stats()
+	# Now cats_inside.size() == 6 == cat_tower_size, outside = [King, Roomba] -> falls back to Risk: 1/2 (50%)
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Risk: 1/2 (50%)")
+
+	# Empty outside at 2 noise with open spot -> Bust Chance: 0%
+	house.cats_inside.erase(c3)
+	house.cats_outside.clear()
+	house.update_stats()
+	assert_contains(house.get_node("UI/TroubleChanceLabel").text, "Bust Chance: 0%")
+	await free_node(house)
+
+	# 12. Performance sanity check on extreme Crowded House 26-cat deck
+	var big_deck: Array[Cat] = []
+	for _i in range(4):
+		big_deck.append(load_cat_copy("love_cat"))
+		big_deck.append(load_cat_copy("alien_cat"))
+		big_deck.append(load_cat_copy("king_cat"))
+		big_deck.append(load_cat_copy("troublemaker_cat"))
+		big_deck.append(load_cat_copy("quiet_cat"))
+	for _j in range(6):
+		big_deck.append(load_cat_copy("chill_cat"))
+	var t0: int = Time.get_ticks_usec()
+	var b_big: Dictionary = HouseScript.compute_bust_breakdown(big_deck, 1, 10)
+	var elapsed_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	assert_true(float(b_big["total_prob"]) > 0.02 and float(b_big["total_prob"]) < 0.04, "Extreme 26-cat Crowded House bust prob ~3.01%")
+	assert_true(elapsed_ms < 250.0, "Extreme 26-cat Crowded House DP completes quickly (took %.2f ms)" % elapsed_ms)

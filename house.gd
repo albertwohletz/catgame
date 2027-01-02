@@ -154,6 +154,8 @@ var _extra_cat_delay: float = 0.45
 var _link_travel_duration: float = 0.35
 var _active_extra_chains: int = 0
 var _active_gamble_rolls: int = 0
+var _pending_gamble_roll: int = 0
+var _rolling_2d6_cats: Array[Cat] = []
 var _link_chime_player: AudioStreamPlayer = null
 var _maracas_sound_player: AudioStreamPlayer = null
 
@@ -221,7 +223,7 @@ func extra_cat(num_cat : int, source_cat_node: Node = null):
 			score_next_cat(live_source, curve_bias, true)
 
 	_active_extra_chains = max(0, _active_extra_chains - 1)
-	if _active_extra_chains == 0 and _active_gamble_rolls == 0 and not teleporting and not ending_day:
+	if _active_extra_chains == 0 and _active_gamble_rolls == 0 and _pending_gamble_roll == 0 and not teleporting and not ending_day:
 		door_can_be_opened = true
 		timer_cancelled = false
 	refresh_ui()
@@ -234,7 +236,7 @@ func _log_house_action(action_type: String, payload: Dictionary = {}) -> void:
 func open_door(forced_cat: Cat = null, from_extra_chain: bool = false):
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	var starting_trouble = trouble
-	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting or _active_gamble_rolls > 0:
+	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting or _active_gamble_rolls > 0 or _pending_gamble_roll > 0:
 		return
 	var is_forced: bool = (forced_cat != null)
 	if not is_forced and next_cat == null and cats_outside.is_empty():
@@ -376,6 +378,7 @@ func boot_cat(cat: Cat):
 		run_stats.record_cat_booted(cat)
 	cat.reset_bongo_noise()
 	cat.reset_bamboozle_noise()
+	cat.reset_gamble_2d6_effects()
 	cats_inside.erase(cat)
 	display_cats(cats_inside)
 	refresh_ui()
@@ -415,6 +418,7 @@ func remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
 		return false
 	target.reset_bongo_noise()
 	target.reset_bamboozle_noise()
+	target.reset_gamble_2d6_effects()
 	cats_inside.erase(target)
 	cat_resources.erase(target)
 	if not permanently_removed_cats.has(target):
@@ -424,35 +428,42 @@ func remove_cat_from_deck(source_cat: Cat, target: Cat) -> bool:
 	return true
 
 func can_gamble_target(source_cat: Cat, target: Cat) -> bool:
+	if _pending_gamble_roll > 0:
+		return Cat.is_gamble_roll_target(source_cat, target, _pending_gamble_roll) and cats_inside.has(target)
 	return Cat.is_gamble_target(source_cat, target) and cats_inside.has(target)
 
-func gamble_delete_cat(target: Cat, source_cat: Cat = null) -> bool:
-	if target == null or not cats_inside.has(target):
-		return false
-	if run_stats != null:
-		run_stats.record_gamble_delete(target, source_cat)
-	target.reset_bongo_noise()
-	target.reset_bamboozle_noise()
-	cats_inside.erase(target)
-	cat_resources.erase(target)
-	if not permanently_removed_cats.has(target):
-		permanently_removed_cats.append(target)
-	display_cats(cats_inside)
-	refresh_ui()
-	return true
+func _has_valid_gamble_targets(source_cat: Cat, die_roll: int) -> bool:
+	for cand in cats_inside:
+		if Cat.is_gamble_roll_target(source_cat, cand, die_roll):
+			return true
+	return false
 
-func _play_gamble_die_animation(
+func gamble_boot_highest_cat(source_cat: Cat = null, source_node: Node = null) -> Cat:
+	var tied: Array[Cat] = Cat.pick_highest_pop_cash_cats(cats_inside, cat_tower_size)
+	if tied.is_empty():
+		return null
+	var victim: Cat = tied[randi() % tied.size()]
+	var victim_sprite = _find_sprite_for_cat(victim)
+	var boot_from = to_local(source_node.get_sprite_center_global()) if (is_instance_valid(source_node) and source_node.has_method("get_sprite_center_global")) else Vector2(200, 500)
+	var boot_to = to_local(victim_sprite.get_sprite_center_global()) if (is_instance_valid(victim_sprite) and victim_sprite.has_method("get_sprite_center_global")) else boot_from + Vector2(100, 0)
+	var boot_tex: Texture2D = victim_sprite.get_current_frame_texture() if (is_instance_valid(victim_sprite) and victim_sprite.has_method("get_current_frame_texture")) else null
+	if run_stats != null:
+		run_stats.record_gamble_delete(victim, source_cat)
+	boot_cat(victim)
+	$Sounds/Kick.play()
+	_play_boot_animation(source_cat, boot_from, boot_to, boot_tex)
+	return victim
+
+func _play_gamble_roll_animation(
 	source_cat: Cat,
-	target_cat: Cat,
 	source_node: Node,
-	target_node: Node,
-	from_pt: Vector2,
-	to_pt: Vector2,
-	ghost_tex: Texture2D,
-	pre_roll: int,
-	pre_outcome: String,
-	pre_cash_delta: int
+	forced_roll: int = -1
 ) -> void:
+	var pre_roll: int = (randi() % Cat.GAMBLE_DIE_SIDES) + 1 if forced_roll < 1 else clampi(forced_roll, 1, Cat.GAMBLE_DIE_SIDES)
+	var base_outcome: String = Cat.get_gamble_roll_outcome(pre_roll)
+	var will_fizzle: bool = (pre_roll >= Cat.GAMBLE_POP_1_ROLL) and not _has_valid_gamble_targets(source_cat, pre_roll)
+	var visual_outcome: String = "fizzle" if will_fizzle else base_outcome
+	var from_pt: Vector2 = to_local(source_node.get_sprite_center_global()) if (is_instance_valid(source_node) and source_node.has_method("get_sprite_center_global")) else Vector2(400, 500)
 	var speed_scale: float = clampf(score_animation_delay / 0.50, 0.25, 1.35) if score_animation_delay > 0.0 else 0.22
 	var roll_dur: float = 0.96 * speed_scale
 	var hold_dur: float = 0.95 * speed_scale
@@ -462,38 +473,191 @@ func _play_gamble_die_animation(
 	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
 		source_node.play_link_pop(Color("#FACC15"), 0.35)
 	$Sounds/Fish.play()
-	var fx = CatAbilityEffects.create_gamble_die(from_pt, to_pt, pre_roll, pre_outcome, pre_cash_delta, ghost_tex, roll_dur, hold_dur)
+	var fx = CatAbilityEffects.create_gamble_die(from_pt, from_pt, pre_roll, visual_outcome, 0, null, roll_dur, hold_dur)
 	add_child(fx)
-	var target_ref = weakref(target_node)
+	var source_ref = weakref(source_node)
 	fx.impact.connect(func():
 		_active_gamble_rolls = maxi(0, _active_gamble_rolls - 1)
 		if not is_inside_tree():
 			return
-		var starting_trouble: int = trouble
-		var g_res: Dictionary = source_cat.apply_gamble_to_target(target_cat, pre_roll) if (source_cat != null and target_cat != null) else {"applied": false}
-		var outcome: String = str(g_res.get("outcome", pre_outcome))
-		if bool(g_res.get("applied", false)):
-			if outcome == "delete":
-				gamble_delete_cat(target_cat, source_cat)
-			elif outcome == "noise":
-				if starting_trouble == 1 and not source_cat.silenced:
-					$CatTower.show_trouble_exclamation()
-				if run_stats != null and not source_cat.silenced and starting_trouble + int(g_res.get("noise_delta", 0)) >= GameConstants.MAX_NOISE:
-					run_stats.record_cat_bust(source_cat)
-			elif run_stats != null:
-				run_stats.record_cat_base_cash(target_cat)
-		if outcome == "delete" or outcome == "noise":
+		var live_source = source_ref.get_ref()
+		if pre_roll == Cat.GAMBLE_BOOT_ROLL:
+			var booted_cat = gamble_boot_highest_cat(source_cat, live_source)
+			if run_stats != null:
+				run_stats.record_ability_use(source_cat)
+			_log_house_action("use_ability", {
+				"source_cat": source_cat.name if source_cat != null else "Gambler Cat",
+				"ability": Cat.AbilityType.keys()[Cat.AbilityType.GAMBLE],
+				"die_roll": pre_roll,
+				"outcome": "boot",
+				"target_cat": booted_cat.name if booted_cat != null else "",
+			})
+			if _active_gamble_rolls == 0 and _pending_gamble_roll == 0 and not ending_day and not day_over and not bust_salvage_active:
+				$EndDayButton.disabled = false
+			refresh_ui()
+		elif pre_roll == Cat.GAMBLE_NOISE_ROLL:
+			var starting_trouble: int = trouble
+			var nd: int = source_cat.apply_gamble_noise() if source_cat != null else 0
+			if starting_trouble == 1 and source_cat != null and not source_cat.silenced:
+				$CatTower.show_trouble_exclamation()
+			if run_stats != null and source_cat != null and not source_cat.silenced and starting_trouble + nd >= GameConstants.MAX_NOISE:
+				run_stats.record_cat_bust(source_cat)
 			$Sounds/Alert.play()
+			if is_instance_valid(live_source) and live_source.has_method("play_link_pop"):
+				live_source.play_link_pop(Color("#EF4444"), 0.45)
+			if run_stats != null:
+				run_stats.record_ability_use(source_cat)
+			_log_house_action("use_ability", {
+				"source_cat": source_cat.name if source_cat != null else "Gambler Cat",
+				"ability": Cat.AbilityType.keys()[Cat.AbilityType.GAMBLE],
+				"die_roll": pre_roll,
+				"outcome": "noise",
+				"target_cat": source_cat.name if source_cat != null else "",
+			})
+			if _active_gamble_rolls == 0 and _pending_gamble_roll == 0 and not ending_day and not day_over and not bust_salvage_active:
+				$EndDayButton.disabled = false
+			refresh_ui()
 		else:
+			if not _has_valid_gamble_targets(source_cat, pre_roll):
+				if run_stats != null:
+					run_stats.record_ability_use(source_cat)
+				_log_house_action("use_ability", {
+					"source_cat": source_cat.name if source_cat != null else "Gambler Cat",
+					"ability": Cat.AbilityType.keys()[Cat.AbilityType.GAMBLE],
+					"die_roll": pre_roll,
+					"outcome": "fizzle",
+				})
+				if _active_gamble_rolls == 0 and _pending_gamble_roll == 0 and not ending_day and not day_over and not bust_salvage_active:
+					$EndDayButton.disabled = false
+				refresh_ui()
+				return
 			$Sounds/StarSwap.play()
-		if _active_gamble_rolls == 0 and not ending_day and not day_over and not bust_salvage_active:
+			_pending_gamble_roll = pre_roll
+			targeting_ability = true
+			_hovered_target_sprite = null
+			_targeting_source_sprite = live_source if is_instance_valid(live_source) else _find_sprite_for_cat(source_cat)
+			if is_instance_valid(_targeting_source_sprite) and _targeting_source_sprite.has_method("get_sprite_center_global"):
+				targeted_from = to_local(_targeting_source_sprite.get_sprite_center_global())
+			else:
+				targeted_from = from_pt
+			mouse_position = get_local_mouse_position()
+			targeting_cat = source_cat
+			if source_cat != null:
+				source_cat.targeting_ability = true
+			_update_target_highlights(source_cat)
+			$ToolTip.hide_tooltip()
+			_show_targeting_banner(source_cat, _targeting_source_sprite)
+			if cancel_targeting_button:
+				cancel_targeting_button.visible = false
+			refresh_ui()
+			_redraw_targeting_overlay()
+	)
+
+func _play_gamble_2d6_roll_animation(
+	source_cat: Cat,
+	source_node: Node,
+	forced_d1: int = -1,
+	forced_d2: int = -1
+) -> Dictionary:
+	var roll_cost: int = source_cat.get_gamble_2d6_next_cost()
+	if roll_cost > total_cash:
+		_reject_ability_click(source_node)
+		return {"started": false}
+	if roll_cost > 0:
+		total_cash -= roll_cost
+		$UI.set_cash(total_cash)
+
+	var d1: int = (randi() % Cat.GAMBLE_DIE_SIDES) + 1 if forced_d1 < 1 else clampi(forced_d1, 1, Cat.GAMBLE_DIE_SIDES)
+	var d2: int = (randi() % Cat.GAMBLE_DIE_SIDES) + 1 if forced_d2 < 1 else clampi(forced_d2, 1, Cat.GAMBLE_DIE_SIDES)
+	var total: int = d1 + d2
+	var info: Dictionary = Cat.get_gamble_2d6_outcome_info(total)
+	var badge_text: String = "%d+%d = %d · %s (%s)" % [d1, d2, total, str(info["title"]), str(info["short"])]
+	var from_pt: Vector2 = to_local(source_node.get_sprite_center_global()) if (is_instance_valid(source_node) and source_node.has_method("get_sprite_center_global")) else Vector2(400, 500)
+	var speed_scale: float = clampf(score_animation_delay / 0.50, 0.25, 1.35) if score_animation_delay > 0.0 else 0.22
+	var roll_dur: float = 0.94 * speed_scale
+	var hold_dur: float = 1.05 * speed_scale
+
+	_rolling_2d6_cats.append(source_cat)
+	_active_gamble_rolls += 1
+	$EndDayButton.disabled = true
+	_update_next_cat_button()
+	if is_instance_valid(source_node) and source_node.has_method("play_link_pop"):
+		source_node.play_link_pop(Color("#38BDF8"), 0.35)
+	$Sounds/Fish.play()
+
+	var fx = CatAbilityEffects.create_gamble_2d6_dice(from_pt, d1, d2, str(info["outcome"]), badge_text, roll_dur, hold_dur)
+	add_child(fx)
+	var source_ref = weakref(source_node)
+	fx.impact.connect(func():
+		_rolling_2d6_cats.erase(source_cat)
+		_active_gamble_rolls = maxi(0, _active_gamble_rolls - 1)
+		if not is_inside_tree():
+			return
+		var live_source = source_ref.get_ref()
+		var starting_trouble: int = trouble
+		var res: Dictionary = source_cat.apply_gamble_2d6_roll(d1, d2) if source_cat != null else {}
+		if bool(res.get("applied", false)):
+			var nd: int = int(res.get("noise_delta", 0))
+			if nd > 0:
+				if starting_trouble + nd == GameConstants.MAX_NOISE - 1 and not source_cat.silenced:
+					$CatTower.show_trouble_exclamation()
+				if run_stats != null and not source_cat.silenced and starting_trouble + nd >= GameConstants.MAX_NOISE:
+					run_stats.record_cat_bust(source_cat)
+				$Sounds/Alert.play()
+				if is_instance_valid(live_source) and live_source.has_method("play_link_pop"):
+					live_source.play_link_pop(Color("#EF4444"), 0.45)
+			elif bool(res.get("refresh_others", false)):
+				var refreshed_sprites: Array[Node] = []
+				for sprite in cat_sprites:
+					var other: Cat = sprite.cat
+					if other != null and other != source_cat and other.ability_type != Cat.AbilityType.GAMBLE_2D6 and other.can_be_refreshed():
+						var was_used: bool = other.ability_used
+						other.ability_used = false
+						if was_used and other.has_active_ability():
+							refreshed_sprites.append(sprite)
+				if not refreshed_sprites.is_empty():
+					$Sounds/Coffee.play()
+					_play_coffee_refresh_animation(live_source if is_instance_valid(live_source) else source_node, refreshed_sprites)
+				else:
+					$Sounds/StarSwap.play()
+				if is_instance_valid(live_source) and live_source.has_method("play_link_pop"):
+					live_source.play_link_pop(Color("#C084FC"), 0.45)
+			elif int(res.get("perm_cash_delta", 0)) > 0 or int(res.get("perm_pop_delta", 0)) > 0:
+				if run_stats != null:
+					if int(res.get("perm_cash_delta", 0)) > 0:
+						run_stats.record_cat_base_cash(source_cat)
+					if int(res.get("perm_pop_delta", 0)) > 0:
+						run_stats.record_cat_base_pop(source_cat)
+				if is_instance_valid(live_source) and live_source.has_method("refresh_gambler_chips"):
+					live_source.refresh_gambler_chips(true)
+				$Sounds/StarSwap.play()
+				if is_instance_valid(live_source) and live_source.has_method("play_link_pop"):
+					live_source.play_link_pop(Color("#FACC15"), 0.50)
+			elif int(res.get("cash_delta", 0)) < 0:
+				if is_instance_valid(live_source) and live_source.has_method("play_link_pop"):
+					live_source.play_link_pop(Color("#F97316"), 0.40)
+			else:
+				$Sounds/StarSwap.play()
+				if is_instance_valid(live_source) and live_source.has_method("play_link_pop"):
+					var pcol: Color = Color("#2ECC71") if int(res.get("cash_delta", 0)) > 0 and int(res.get("pop_delta", 0)) == 0 else Color("#FACC15")
+					live_source.play_link_pop(pcol, 0.42)
+
+			if run_stats != null:
+				run_stats.record_ability_use(source_cat)
+			_log_house_action("use_ability", {
+				"source_cat": source_cat.name if source_cat != null else "2d6 GamblerCat",
+				"ability": Cat.AbilityType.keys()[Cat.AbilityType.GAMBLE_2D6],
+				"d1": d1,
+				"d2": d2,
+				"total": total,
+				"roll_cost": roll_cost,
+				"outcome": str(res.get("outcome", "")),
+			})
+		if _active_gamble_rolls == 0 and _pending_gamble_roll == 0 and not ending_day and not day_over and not bust_salvage_active:
 			$EndDayButton.disabled = false
 		refresh_ui()
-		var live_target = target_ref.get_ref()
-		if is_instance_valid(live_target) and live_target.has_method("play_link_pop"):
-			var pop_col: Color = Color("#FACC15") if outcome == "double" else (Color("#2ECC71") if outcome.begins_with("cash") else Color("#EF4444"))
-			live_target.play_link_pop(pop_col, 0.45)
 	)
+	return {"started": true, "d1": d1, "d2": d2, "total": total, "roll_cost": roll_cost}
 
 func can_score_and_return(source_cat: Cat, target: Cat) -> bool:
 	return target != null and target != source_cat and cats_inside.has(target)
@@ -516,6 +680,7 @@ func score_and_return_cat(source_cat: Cat, target: Cat) -> Dictionary:
 		run_stats.record_cat_score(target, pop, cash)
 	target.reset_bongo_noise()
 	target.reset_bamboozle_noise()
+	target.reset_gamble_2d6_effects()
 	cats_inside.erase(target)
 	cats_outside.append(target)
 	display_cats(cats_inside)
@@ -1077,6 +1242,18 @@ func _on_click_cat(cat: Cat, cat_object):
 				targeting_cat.ability_used = true
 				ab_succeeded = true
 				_play_boot_animation(boot_caster, boot_from, boot_to, boot_tex)
+			Cat.AbilityType.BOOT_RANDOM_ADJACENT:
+				if Cat.is_adjacent_boot_target(targeting_cat, cat, cats_inside):
+					var boot_caster = targeting_cat
+					var boot_from = to_local(caster_sprite.get_sprite_center_global()) if is_instance_valid(caster_sprite) else Vector2(200, 500)
+					var boot_to = to_local(cat_object.get_sprite_center_global()) if is_instance_valid(cat_object) else boot_from + Vector2(100, 0)
+					var boot_tex: Texture2D = cat_object.get_current_frame_texture() if (is_instance_valid(cat_object) and cat_object.has_method("get_current_frame_texture")) else null
+					boot_cat(cat)
+					if run_stats != null:
+						run_stats.record_hangry_boot(boot_caster)
+					$Sounds/Kick.play()
+					ab_succeeded = true
+					_play_boot_animation(boot_caster, boot_from, boot_to, boot_tex)
 			Cat.AbilityType.SCORE_CAT:
 				targeting_cat.ability_used = true
 				ab_succeeded = true
@@ -1183,18 +1360,37 @@ func _on_click_cat(cat: Cat, cat_object):
 					targeting_cat.ability_used = false
 			Cat.AbilityType.GAMBLE:
 				var g_caster = targeting_cat
-				var g_from = to_local(caster_sprite.get_sprite_center_global()) if is_instance_valid(caster_sprite) else Vector2(200, 500)
-				var g_to = to_local(cat_object.get_sprite_center_global()) if is_instance_valid(cat_object) else g_from + Vector2(100, 0)
-				var g_tex: Texture2D = cat_object.get_current_frame_texture() if (is_instance_valid(cat_object) and cat_object.has_method("get_current_frame_texture")) else null
-				if can_gamble_target(g_caster, cat):
-					targeting_cat.ability_used = true
+				if not can_gamble_target(g_caster, cat):
+					_reject_ability_click(cat_object)
+					return
+				var roll_used: int = _pending_gamble_roll
+				var prev_pop_g: int = cat.popularity
+				var g_res: Dictionary = g_caster.apply_gamble_buff_to_target(cat, roll_used)
+				if bool(g_res.get("applied", false)):
+					_pending_gamble_roll = 0
 					ab_succeeded = true
-					var pre_roll: int = (randi() % Cat.GAMBLE_DIE_SIDES) + 1
-					var pre_outcome: String = "delete" if pre_roll == Cat.GAMBLE_DELETE_ROLL else ("noise" if pre_roll == Cat.GAMBLE_NOISE_ROLL else ("double" if pre_roll == Cat.GAMBLE_DOUBLE_ROLL else ("cash_2" if pre_roll == Cat.GAMBLE_CASH_2_ROLL else "cash_1")))
-					var pre_delta: int = -cat.cash if pre_outcome == "delete" else (cat.cash if pre_outcome == "double" else (2 if pre_outcome == "cash_2" else (1 if pre_outcome == "cash_1" else 0)))
-					_play_gamble_die_animation(g_caster, cat, caster_sprite, cat_object, g_from, g_to, g_tex if pre_outcome == "delete" else null, pre_roll, pre_outcome, pre_delta)
-				else:
-					targeting_cat.ability_used = false
+					var g_out: String = str(g_res.get("outcome", ""))
+					if g_out == "pop_1":
+						if is_instance_valid(cat_object) and cat_object.has_method("refresh_dbz_aura"):
+							cat_object.refresh_dbz_aura()
+						if run_stats != null:
+							run_stats.record_cat_base_pop(cat)
+						$Sounds/BuffCat.play()
+						if cat.is_dbz_cat() and SuperSaiyanScript.is_breakthrough_popularity(prev_pop_g, cat.popularity):
+							_play_witch_buff_animation(caster_sprite, cat_object, true, cat.get_dbz_power_stage())
+						elif is_instance_valid(cat_object) and cat_object.has_method("play_link_pop"):
+							cat_object.play_link_pop(Color("#FACC15"), 0.45)
+					else:
+						if run_stats != null:
+							run_stats.record_cat_base_cash(cat)
+						if is_instance_valid(cat_object) and cat_object.has_method("refresh_gambler_chips"):
+							cat_object.refresh_gambler_chips(true)
+						$Sounds/StarSwap.play()
+						if is_instance_valid(cat_object) and cat_object.has_method("play_link_pop"):
+							var pop_col: Color = Color("#FACC15") if g_out == "double" else Color("#2ECC71")
+							cat_object.play_link_pop(pop_col, 0.45)
+					if _active_gamble_rolls == 0 and not ending_day and not day_over and not bust_salvage_active:
+						$EndDayButton.disabled = false
 			Cat.AbilityType.SCORE_AND_RETURN:
 				var bc_caster = targeting_cat
 				var bc_from = to_local(caster_sprite.get_sprite_center_global()) if is_instance_valid(caster_sprite) else Vector2(200, 500)
@@ -1244,6 +1440,9 @@ func _on_click_cat(cat: Cat, cat_object):
 	
 	# We are trying to use a cat's ability.
 	if cat.targeted_ability():
+		if cat.ability_type == Cat.AbilityType.BOOT_RANDOM_ADJACENT and Cat.get_adjacent_cats(cat, cats_inside).is_empty():
+			_reject_ability_click(cat_object)
+			return
 		print(cat.name + ' is targeting an ability')
 		targeting_ability = true
 		_hovered_target_sprite = null
@@ -1300,6 +1499,7 @@ func _on_click_cat(cat: Cat, cat_object):
 				var c = cats_inside.front()
 				c.reset_bongo_noise()
 				c.reset_bamboozle_noise()
+				c.reset_gamble_2d6_effects()
 				cats_outside.append(c)
 				cats_inside.erase(c)
 			
@@ -1324,8 +1524,11 @@ func _on_click_cat(cat: Cat, cat_object):
 				# Can't refresh Barista Cats or Maracas Cats.
 				if c.can_be_refreshed():
 					var was_used = c.ability_used
+					var was_2d6_spent = c.has_gamble_2d6_spent_rolls()
 					c.ability_used = false
-					if was_used and c.has_active_ability():
+					if was_2d6_spent:
+						c.reset_gamble_2d6_cost()
+					if (was_used or was_2d6_spent) and c.has_active_ability():
 						refreshed_sprites.append(sprite)
 			if run_stats != null and refreshed_sprites.size() > 0:
 				run_stats.record_barista_refresh(cat, refreshed_sprites.size())
@@ -1381,26 +1584,25 @@ func _on_click_cat(cat: Cat, cat_object):
 				run_stats.record_cat_bust(cat)
 				run_stats.record_maracas_bust(cat)
 			_play_maracas_shake_animation(cat_object)
-		Cat.AbilityType.BOOT_RANDOM_ADJACENT:
-			var adj: Array[Cat] = Cat.get_adjacent_cats(cat, cats_inside)
-			if adj.is_empty():
+		Cat.AbilityType.GAMBLE:
+			if cats_inside.size() < 2:
 				_reject_ability_click(cat_object)
 				return
-			var victim: Cat = adj[randi() % adj.size()]
-			var victim_sprite = null
-			for sp in cat_sprites:
-				if is_instance_valid(sp) and sp.cat == victim:
-					victim_sprite = sp
-					break
-			var boot_from = to_local(cat_object.get_sprite_center_global()) if (is_instance_valid(cat_object) and cat_object.has_method("get_sprite_center_global")) else Vector2(200, 500)
-			var boot_to = to_local(victim_sprite.get_sprite_center_global()) if (is_instance_valid(victim_sprite) and victim_sprite.has_method("get_sprite_center_global")) else boot_from + Vector2(100, 0)
-			var boot_tex: Texture2D = victim_sprite.get_current_frame_texture() if (is_instance_valid(victim_sprite) and victim_sprite.has_method("get_current_frame_texture")) else null
-			untargeted_payload["target_cat"] = victim.name
-			boot_cat(victim)
-			if run_stats != null:
-				run_stats.record_hangry_boot(cat)
-			$Sounds/Kick.play()
-			_play_boot_animation(cat, boot_from, boot_to, boot_tex)
+			should_log_untargeted = false
+			_day_abilities_triggered += 1
+			cat.ability_used = true
+			_play_gamble_roll_animation(cat, cat_object)
+			refresh_ui()
+			return
+		Cat.AbilityType.GAMBLE_2D6:
+			if cat in _rolling_2d6_cats or total_cash < cat.get_gamble_2d6_next_cost():
+				_reject_ability_click(cat_object)
+				return
+			should_log_untargeted = false
+			_day_abilities_triggered += 1
+			_play_gamble_2d6_roll_animation(cat, cat_object)
+			refresh_ui()
+			return
 		_:
 			should_log_untargeted = false
 			printerr("Unimplemented cat ability for " + cat.name + " : " + str(cat.ability_type))
@@ -1410,20 +1612,351 @@ func _on_click_cat(cat: Cat, cat_object):
 		if run_stats != null:
 			run_stats.record_ability_use(cat)
 		_log_house_action("use_ability", untargeted_payload)
-	if cat.ability_type != Cat.AbilityType.BOOT_RANDOM_ADJACENT:
-		cat.ability_used = true
+	cat.ability_used = true
 	refresh_ui()
 
 func _reject_ability_click(cat_object: Node) -> void:
 	if is_instance_valid(cat_object) and cat_object.has_method("play_link_pop"):
 		cat_object.play_link_pop(Color("#EF4444"), 0.30)
 	
+const BUST_PROB_EPS := 1e-12
+const _BUST_NOISE_FIXED := 0
+const _BUST_NOISE_QUANTUM := 1
+const _BUST_NOISE_BONGO := 2
+const _BUST_NOISE_BAMBOOZLE := 3
+
 func calculate_trouble_chance() -> float:
 	var trouble_count: float = 0.0
 	for cat in cats_outside:
 		if cat != null:
 			trouble_count += cat.get_enter_noise_chance(trouble)
 	return trouble_count
+
+static func _solve_bust_dp(
+	noise: int,
+	pending: int,
+	spots: int,
+	rem: int,
+	counts: PackedInt32Array,
+	b_kind: PackedInt32Array,
+	b_val: PackedInt32Array,
+	b_extra: PackedInt32Array,
+	can_int_key: bool,
+	memo: Dictionary
+) -> Array:
+	if pending <= 0 or rem <= 0:
+		return [0.0, 0.0]
+	if spots <= 0:
+		return [0.0, 1.0]
+
+	var k: int = counts.size()
+	var has_extra: bool = false
+	var total_pos: int = 0
+	var bongo_cnt: int = 0
+	var has_bamb: bool = false
+	var has_direct_at_two: bool = false
+	for i in range(k):
+		var c: int = counts[i]
+		if c <= 0:
+			continue
+		if b_extra[i] > 0:
+			has_extra = true
+		var kind: int = b_kind[i]
+		if kind == _BUST_NOISE_FIXED:
+			if b_val[i] > 0:
+				total_pos += b_val[i] * c
+				has_direct_at_two = true
+		elif kind == _BUST_NOISE_QUANTUM:
+			total_pos += c
+			has_direct_at_two = true
+		elif kind == _BUST_NOISE_BONGO:
+			bongo_cnt += c
+		elif kind == _BUST_NOISE_BAMBOOZLE:
+			has_bamb = true
+			has_direct_at_two = true
+
+	if pending == 1 and not has_extra:
+		var nb: float = 0.0
+		for i in range(k):
+			var c: int = counts[i]
+			if c <= 0:
+				continue
+			var kind: int = b_kind[i]
+			if kind == _BUST_NOISE_FIXED:
+				if noise + b_val[i] >= GameConstants.MAX_NOISE:
+					nb += float(c)
+			elif kind == _BUST_NOISE_QUANTUM:
+				if noise + 1 >= GameConstants.MAX_NOISE:
+					nb += 0.5 * float(c)
+			elif kind == _BUST_NOISE_BAMBOOZLE:
+				if noise == Cat.BAMBOOZLE_TRIGGER_NOISE:
+					nb += float(c)
+		return [nb / float(rem), 0.0]
+
+	var can_noise_bust: bool = false
+	if noise >= GameConstants.MAX_NOISE - 1:
+		can_noise_bust = has_direct_at_two
+	else:
+		var max_after_bongo: int = mini(Cat.BONGO_TARGET_NOISE, noise + Cat.BONGO_MAX_ENTER_NOISE * bongo_cnt) if bongo_cnt > 0 else noise
+		can_noise_bust = (max_after_bongo + total_pos >= GameConstants.MAX_NOISE) or (has_bamb and max_after_bongo + total_pos >= Cat.BAMBOOZLE_TRIGGER_NOISE)
+
+	if pending > spots and rem > spots and not can_noise_bust:
+		return [0.0, 1.0]
+	if not can_noise_bust:
+		if rem <= spots:
+			return [0.0, 0.0]
+		if not has_extra and pending <= spots:
+			return [0.0, 0.0]
+
+	var key: Variant
+	if can_int_key and noise >= -16 and noise <= 15 and pending < 64:
+		var packed: int = (noise + 16) | (pending << 5)
+		var shift: int = 11
+		for i in range(k):
+			packed |= (counts[i] << shift)
+			shift += 6
+		key = packed
+	else:
+		var parts: PackedStringArray = PackedStringArray()
+		parts.resize(k + 2)
+		parts[0] = str(noise)
+		parts[1] = str(pending)
+		for i in range(k):
+			parts[i + 2] = str(counts[i])
+		key = ",".join(parts)
+
+	if memo.has(key):
+		return memo[key]
+
+	var tot_n: float = 0.0
+	var tot_o: float = 0.0
+	var inv_rem: float = 1.0 / float(rem)
+	var rem_after: int = rem - 1
+	var spots_after: int = spots - 1
+
+	for i in range(k):
+		var c: int = counts[i]
+		if c <= 0:
+			continue
+		var p: float = float(c) * inv_rem
+		var kind: int = b_kind[i]
+		var extra: int = b_extra[i]
+		counts[i] = c - 1
+
+		if kind == _BUST_NOISE_QUANTUM:
+			for step in range(2):
+				var w: float = p * 0.5
+				var nnoise: int = noise + step
+				if nnoise >= GameConstants.MAX_NOISE:
+					tot_n += w
+				else:
+					var npending: int = pending - 1
+					if extra > 0:
+						var added: int = mini(extra, rem_after)
+						if added > spots_after:
+							tot_o += w
+							continue
+						npending += added
+					if npending > 0 and rem_after > 0:
+						if spots_after <= 0:
+							tot_o += w
+						else:
+							var sub: Array = _solve_bust_dp(nnoise, npending, spots_after, rem_after, counts, b_kind, b_val, b_extra, can_int_key, memo)
+							tot_n += w * float(sub[0])
+							tot_o += w * float(sub[1])
+		else:
+			var nnoise: int = noise
+			if kind == _BUST_NOISE_FIXED:
+				nnoise = noise + b_val[i]
+			elif kind == _BUST_NOISE_BONGO:
+				nnoise = noise + clampi(Cat.BONGO_TARGET_NOISE - noise, 0, Cat.BONGO_MAX_ENTER_NOISE)
+			elif kind == _BUST_NOISE_BAMBOOZLE:
+				nnoise = noise + (1 if noise == Cat.BAMBOOZLE_TRIGGER_NOISE else 0)
+			if nnoise >= GameConstants.MAX_NOISE:
+				tot_n += p
+			else:
+				var npending: int = pending - 1
+				var immediate_ov: bool = false
+				if extra > 0:
+					var added: int = mini(extra, rem_after)
+					if added > spots_after:
+						tot_o += p
+						immediate_ov = true
+					else:
+						npending += added
+				if not immediate_ov and npending > 0 and rem_after > 0:
+					if spots_after <= 0:
+						tot_o += p
+					else:
+						var sub: Array = _solve_bust_dp(nnoise, npending, spots_after, rem_after, counts, b_kind, b_val, b_extra, can_int_key, memo)
+						tot_n += p * float(sub[0])
+						tot_o += p * float(sub[1])
+
+		counts[i] = c
+
+	var res: Array = [tot_n, tot_o]
+	memo[key] = res
+	return res
+
+static func compute_bust_breakdown(outside_cats: Array, current_trouble: int, spots_left: int) -> Dictionary:
+	var valid_cats: Array[Cat] = []
+	for item in outside_cats:
+		if item is Cat:
+			valid_cats.append(item)
+
+	var total_outside: int = valid_cats.size()
+	var res: Dictionary = {
+		"total_prob": 0.0,
+		"noise_prob": 0.0,
+		"overflow_prob": 0.0,
+		"direct_noise_prob": 0.0,
+		"chain_noise_prob": 0.0,
+		"direct_overflow_prob": 0.0,
+		"chain_overflow_prob": 0.0,
+		"current_trouble": current_trouble,
+		"spots_left": maxi(0, spots_left),
+		"cats_outside_count": total_outside,
+		"fixed_noisy_count": 0,
+		"schrodinger_count": 0,
+		"bongo_count": 0,
+		"bamboozle_count": 0,
+		"quiet_count": 0,
+		"extra1_count": 0,
+		"extra2_count": 0,
+		"show_bust_mode": false,
+	}
+
+	if current_trouble >= GameConstants.MAX_NOISE or spots_left <= 0:
+		return res
+	if total_outside <= 0:
+		res["show_bust_mode"] = (current_trouble == GameConstants.MAX_NOISE - 1)
+		return res
+
+	var bucket_index: Dictionary = {}
+	var b_kind: PackedInt32Array = PackedInt32Array()
+	var b_val: PackedInt32Array = PackedInt32Array()
+	var b_extra: PackedInt32Array = PackedInt32Array()
+	var counts: PackedInt32Array = PackedInt32Array()
+
+	for c in valid_cats:
+		var kind: int = _BUST_NOISE_FIXED
+		var val: int = 0
+		if not c.silenced:
+			if c.is_quantum():
+				kind = _BUST_NOISE_QUANTUM
+				res["schrodinger_count"] = int(res["schrodinger_count"]) + 1
+			elif c.ability_type == Cat.AbilityType.SET_NOISE_TWO:
+				kind = _BUST_NOISE_BONGO
+				res["bongo_count"] = int(res["bongo_count"]) + 1
+			elif c.ability_type == Cat.AbilityType.BAMBOOZLE_NOISE:
+				kind = _BUST_NOISE_BAMBOOZLE
+				res["bamboozle_count"] = int(res["bamboozle_count"]) + 1
+			else:
+				val = c.trouble
+				if val > 0:
+					res["fixed_noisy_count"] = int(res["fixed_noisy_count"]) + 1
+				elif val < 0:
+					res["quiet_count"] = int(res["quiet_count"]) + 1
+
+		var extra: int = 0
+		if c.ability_type == Cat.AbilityType.EXTRA:
+			extra = 1
+			res["extra1_count"] = int(res["extra1_count"]) + 1
+		elif c.ability_type == Cat.AbilityType.EXTRA_2:
+			extra = 2
+			res["extra2_count"] = int(res["extra2_count"]) + 1
+
+		var bkey: String = "%d:%d:%d" % [kind, val, extra]
+		if bucket_index.has(bkey):
+			var idx: int = int(bucket_index[bkey])
+			counts[idx] = counts[idx] + 1
+		else:
+			var idx: int = counts.size()
+			bucket_index[bkey] = idx
+			b_kind.append(kind)
+			b_val.append(val)
+			b_extra.append(extra)
+			counts.append(1)
+
+	var k: int = counts.size()
+	var max_cnt: int = 0
+	for i in range(k):
+		if counts[i] > max_cnt:
+			max_cnt = counts[i]
+	var can_int_key: bool = (k <= 8 and max_cnt < 64)
+
+	var memo: Dictionary = {}
+	var direct_noise_prob: float = 0.0
+	var chain_noise_prob: float = 0.0
+	var direct_overflow_prob: float = 0.0
+	var chain_overflow_prob: float = 0.0
+	var inv_total: float = 1.0 / float(total_outside)
+	var rem_after: int = total_outside - 1
+	var spots_after: int = spots_left - 1
+
+	for i in range(k):
+		var c: int = counts[i]
+		if c <= 0:
+			continue
+		var p: float = float(c) * inv_total
+		var kind: int = b_kind[i]
+		var extra: int = b_extra[i]
+		counts[i] = c - 1
+
+		if kind == _BUST_NOISE_QUANTUM:
+			for step in range(2):
+				var w: float = p * 0.5
+				var nnoise: int = current_trouble + step
+				if nnoise >= GameConstants.MAX_NOISE:
+					direct_noise_prob += w
+				elif extra > 0:
+					var added: int = mini(extra, rem_after)
+					if added > spots_after:
+						direct_overflow_prob += w
+					elif added > 0 and rem_after > 0:
+						var sub: Array = _solve_bust_dp(nnoise, added, spots_after, rem_after, counts, b_kind, b_val, b_extra, can_int_key, memo)
+						chain_noise_prob += w * float(sub[0])
+						chain_overflow_prob += w * float(sub[1])
+		else:
+			var nnoise: int = current_trouble
+			if kind == _BUST_NOISE_FIXED:
+				nnoise = current_trouble + b_val[i]
+			elif kind == _BUST_NOISE_BONGO:
+				nnoise = current_trouble + clampi(Cat.BONGO_TARGET_NOISE - current_trouble, 0, Cat.BONGO_MAX_ENTER_NOISE)
+			elif kind == _BUST_NOISE_BAMBOOZLE:
+				nnoise = current_trouble + (1 if current_trouble == Cat.BAMBOOZLE_TRIGGER_NOISE else 0)
+			if nnoise >= GameConstants.MAX_NOISE:
+				direct_noise_prob += p
+			elif extra > 0:
+				var added: int = mini(extra, rem_after)
+				if added > spots_after:
+					direct_overflow_prob += p
+				elif added > 0 and rem_after > 0:
+					var sub: Array = _solve_bust_dp(nnoise, added, spots_after, rem_after, counts, b_kind, b_val, b_extra, can_int_key, memo)
+					chain_noise_prob += p * float(sub[0])
+					chain_overflow_prob += p * float(sub[1])
+
+		counts[i] = c
+
+	var noise_prob: float = clampf(direct_noise_prob + chain_noise_prob, 0.0, 1.0)
+	var overflow_prob: float = clampf(direct_overflow_prob + chain_overflow_prob, 0.0, 1.0)
+	var total_prob: float = clampf(noise_prob + overflow_prob, 0.0, 1.0)
+	res["direct_noise_prob"] = clampf(direct_noise_prob, 0.0, 1.0)
+	res["chain_noise_prob"] = clampf(chain_noise_prob, 0.0, 1.0)
+	res["direct_overflow_prob"] = clampf(direct_overflow_prob, 0.0, 1.0)
+	res["chain_overflow_prob"] = clampf(chain_overflow_prob, 0.0, 1.0)
+	res["noise_prob"] = noise_prob
+	res["overflow_prob"] = overflow_prob
+	res["total_prob"] = total_prob
+	res["show_bust_mode"] = (total_prob > BUST_PROB_EPS) or (current_trouble == GameConstants.MAX_NOISE - 1)
+	return res
+
+func calculate_bust_breakdown() -> Dictionary:
+	var open_spots: int = 0 if house_full else maxi(0, cat_tower_size - cats_inside.size())
+	return compute_bust_breakdown(cats_outside, int(trouble), open_spots)
+
+func calculate_bust_chance() -> float:
+	return float(calculate_bust_breakdown().get("total_prob", 0.0))
 	
 func update_stats():
 	if day_over:
@@ -3584,7 +4117,7 @@ func _get_targeting_action_verb(cat: Cat) -> String:
 	if cat == null:
 		return "Target"
 	match cat.ability_type:
-		Cat.AbilityType.BOOT:
+		Cat.AbilityType.BOOT, Cat.AbilityType.BOOT_RANDOM_ADJACENT:
 			return "Boot"
 		Cat.AbilityType.SCORE_CAT:
 			return "Score"
@@ -3599,7 +4132,17 @@ func _get_targeting_action_verb(cat: Cat) -> String:
 		Cat.AbilityType.REMOVE_CAT:
 			return "Remove"
 		Cat.AbilityType.GAMBLE:
-			return "Gamble (d6)"
+			match _pending_gamble_roll:
+				Cat.GAMBLE_POP_1_ROLL:
+					return "Give +1 Pop"
+				Cat.GAMBLE_CASH_1_ROLL:
+					return "Give +$1 Cash"
+				Cat.GAMBLE_CASH_2_ROLL:
+					return "Give +$2 Cash"
+				Cat.GAMBLE_DOUBLE_ROLL:
+					return "Double Cash"
+				_:
+					return "Gamble (d6)"
 		Cat.AbilityType.SCORE_AND_RETURN:
 			return "Catch & Score"
 		_:
@@ -3727,6 +4270,8 @@ func _is_valid_ability_target(source_cat: Cat, candidate: Cat) -> bool:
 		return can_vampire_bite(source_cat, candidate)
 	if source_cat.ability_type == Cat.AbilityType.SCORE_AND_RETURN:
 		return can_score_and_return(source_cat, candidate)
+	if source_cat.ability_type == Cat.AbilityType.BOOT_RANDOM_ADJACENT:
+		return Cat.is_adjacent_boot_target(source_cat, candidate, cats_inside)
 	return true
 
 func _update_target_highlights(source_cat: Cat) -> void:
@@ -3765,6 +4310,8 @@ func _on_cat_hover_changed(cat_object: Node, is_hovered: bool) -> void:
 		_redraw_targeting_overlay()
 
 func cancel_targeting() -> void:
+	if _pending_gamble_roll > 0:
+		return
 	if targeting_cat != null:
 		targeting_cat.targeting_ability = false
 	targeting_cat = null
@@ -3803,7 +4350,7 @@ func has_cats_to_admit() -> bool:
 	return next_cat != null or not cats_outside.is_empty()
 
 func can_open_door() -> bool:
-	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting or _active_extra_chains > 0 or _active_gamble_rolls > 0:
+	if trouble >= GameConstants.MAX_NOISE or house_full or day_over or ending_day or teleporting or _active_extra_chains > 0 or _active_gamble_rolls > 0 or _pending_gamble_roll > 0:
 		return false
 	if not has_cats_to_admit():
 		return false
@@ -3828,6 +4375,8 @@ func _update_next_cat_button() -> void:
 		$NextCatButton.text = "Admitting..."
 	elif _active_gamble_rolls > 0:
 		$NextCatButton.text = "Rolling..."
+	elif _pending_gamble_roll > 0:
+		$NextCatButton.text = "Pick Cat..."
 	elif not day_over and len(cats_inside) >= cat_tower_size:
 		$NextCatButton.text = "Tower Full (%d / %d)" % [cats_inside.size(), cat_tower_size]
 	elif not cats_outside.is_empty():
@@ -3867,7 +4416,7 @@ func refresh_ui() -> void:
 		cat_sprite.get_node("PopularityLabel").text = str(live_pop)
 		cat_sprite.get_node("CashLabel").text = str(live_cash)
 		if cat_sprite.has_method("set_live_stats"):
-			cat_sprite.set_live_stats(live_pop, live_cash)
+			cat_sprite.set_live_stats(live_pop, live_cash, total_cash)
 		cat_sprite.refresh_display()
 	update_stats()
 	_update_next_cat_button()
@@ -3901,7 +4450,7 @@ func handle_open_door_hotkey() -> bool:
 	door_can_be_opened = false
 	var tempTimer = get_tree().create_timer(0.25)
 	tempTimer.timeout.connect(func():
-		if not timer_cancelled and _active_extra_chains == 0 and _active_gamble_rolls == 0 and not teleporting and not ending_day:
+		if not timer_cancelled and _active_extra_chains == 0 and _active_gamble_rolls == 0 and _pending_gamble_roll == 0 and not teleporting and not ending_day:
 			door_can_be_opened = true
 			timer_cancelled = false
 	)
@@ -4126,7 +4675,7 @@ func get_winning_day_score() -> Dictionary:
 	}
 
 func end_day() -> void:
-	if ending_day or teleporting or _active_gamble_rolls > 0:
+	if ending_day or teleporting or _active_gamble_rolls > 0 or _pending_gamble_roll > 0:
 		return
 	CatInHouseScript.dismiss_all_pinned_tooltips()
 	if targeting_ability:
@@ -4332,7 +4881,7 @@ func _on_view_deck_picked_cat(cat: Cat) -> void:
 		refresh_ui()
 
 func _on_end_day_button_pressed() -> void:
-	if bust_salvage_active or bust_salvage_resolving or _active_gamble_rolls > 0:
+	if bust_salvage_active or bust_salvage_resolving or _active_gamble_rolls > 0 or _pending_gamble_roll > 0:
 		return
 	print("_on_end_day_button_pressed")
 	end_day()

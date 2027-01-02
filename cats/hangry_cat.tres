@@ -11,7 +11,7 @@ cost = 6
 popularity = 4
 cash = -1
 trouble = 1
-ability_description = "Repeatable: [color=purple]Boot[/color] a random adjacent cat (above or below). Cannot boot itself."
+ability_description = "Repeatable: [color=purple]Boot[/color] an adjacent cat (above or below). Cannot boot itself."
 animated_sprite = ExtResource("1_hangry")
 ability_used = false
 star = false

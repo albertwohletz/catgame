@@ -133,7 +133,7 @@ static func get_role_badge_info(c: Cat) -> Dictionary:
 		Cat.AbilityType.BOOT:
 			return {"text": "Active · Boot", "kind": "active", "icon": KickIconTexture}
 		Cat.AbilityType.BOOT_RANDOM_ADJACENT:
-			return {"text": "Repeat · Rand Boot", "kind": "active", "icon": KickIconTexture}
+			return {"text": "Repeat · Adj Boot", "kind": "active", "icon": KickIconTexture}
 		Cat.AbilityType.FETCH:
 			return {"text": "Active · Fetch", "kind": "active", "icon": FishIconTexture}
 		Cat.AbilityType.SILENCE_CATS:
@@ -160,6 +160,8 @@ static func get_role_badge_info(c: Cat) -> Dictionary:
 			return {"text": "Active · Shake", "kind": "active", "icon": null}
 		Cat.AbilityType.GAMBLE:
 			return {"text": "Active · Gamble", "kind": "active", "icon": DiceIconTexture}
+		Cat.AbilityType.GAMBLE_2D6:
+			return {"text": "Active · 2d6", "kind": "active", "icon": DiceIconTexture}
 		Cat.AbilityType.REMOVE_CAT:
 			return {"text": "Active · Remove", "kind": "active", "icon": null}
 		Cat.AbilityType.QUANTUM_CAT:

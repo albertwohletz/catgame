@@ -35,6 +35,7 @@ func copy_from(target: Cat) -> bool:
 		_base_star = star
 		_has_copied = true
 
+	var base_target_pop: int = target.popularity
 	var base_target_cash: int = target.cash
 	var base_target_trouble: int = target.trouble
 	if target.ability_type == AbilityType.SHAKE_MARACAS:
@@ -43,6 +44,10 @@ func copy_from(target: Cat) -> bool:
 	elif target.ability_type == AbilityType.GAMBLE:
 		base_target_cash -= target._gambler_cash_bonus
 		base_target_trouble -= target._gambler_trouble_bonus
+	elif target.ability_type == AbilityType.GAMBLE_2D6:
+		base_target_pop -= target._gambler_2d6_pop_bonus
+		base_target_cash -= target._gambler_2d6_cash_bonus
+		base_target_trouble -= target._gambler_2d6_trouble_bonus
 	elif target.ability_type == AbilityType.SET_NOISE_TWO:
 		base_target_trouble -= target._bongo_entered_trouble
 	elif target.ability_type == AbilityType.BAMBOOZLE_NOISE:
@@ -51,13 +56,18 @@ func copy_from(target: Cat) -> bool:
 	var effective_star: bool = _base_star or target.star
 	var effective_source: Cat = target.get_effective_cat()
 	_copied_template = effective_source.duplicate(true)
-	_copied_template.popularity = target.popularity
+	_copied_template.popularity = base_target_pop
 	_copied_template.cash = base_target_cash
 	_copied_template.trouble = base_target_trouble
 	_copied_template._maracas_shaken_cash = 0
 	_copied_template._maracas_shaken_trouble = 0
 	_copied_template._gambler_cash_bonus = 0
 	_copied_template._gambler_trouble_bonus = 0
+	_copied_template._gambler_2d6_pop_bonus = 0
+	_copied_template._gambler_2d6_cash_bonus = 0
+	_copied_template._gambler_2d6_trouble_bonus = 0
+	_copied_template._gambler_2d6_rolls_used = 0
+	_copied_template._gambler_2d6_free_next = false
 	_copied_template._bongo_entered_trouble = 0
 	_copied_template._bamboozle_entered_trouble = 0
 	_copied_template.star = effective_star
@@ -70,13 +80,18 @@ func copy_from(target: Cat) -> bool:
 		display_source_name = str(target.get("copied_from_name"))
 	copied_from_name = display_source_name
 	name = "Kirby (" + display_source_name + ")"
-	popularity = target.popularity
+	popularity = base_target_pop
 	cash = base_target_cash
 	trouble = base_target_trouble
 	_maracas_shaken_cash = 0
 	_maracas_shaken_trouble = 0
 	_gambler_cash_bonus = 0
 	_gambler_trouble_bonus = 0
+	_gambler_2d6_pop_bonus = 0
+	_gambler_2d6_cash_bonus = 0
+	_gambler_2d6_trouble_bonus = 0
+	_gambler_2d6_rolls_used = 0
+	_gambler_2d6_free_next = false
 	_bongo_entered_trouble = 0
 	_bamboozle_entered_trouble = 0
 	star = effective_star
