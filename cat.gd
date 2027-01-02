@@ -21,11 +21,10 @@ enum AbilityType {NONE, STAR_SWAP, SCORE_NEXT_CAT, PEEK, BOOT, FETCH, SPECIAL, S
 const MARACAS_SHAKE_CASH: int = 3
 const MARACAS_SHAKE_NOISE: int = 1
 const GAMBLE_DIE_SIDES: int = 6
-const GAMBLE_BOOT_ROLL: int = 1
 const GAMBLE_DELETE_ROLL: int = 1
 const GAMBLE_NOISE_ROLL: int = 2
-const GAMBLE_POP_1_ROLL: int = 3
-const GAMBLE_CASH_1_ROLL: int = 4
+const GAMBLE_CASH_1_MIN: int = 3
+const GAMBLE_CASH_1_MAX: int = 4
 const GAMBLE_CASH_2_ROLL: int = 5
 const GAMBLE_DOUBLE_ROLL: int = 6
 const GAMBLE_NOISE_PENALTY: int = 1
@@ -152,86 +151,28 @@ static func is_gamble_target(source_cat: Cat, candidate: Cat) -> bool:
 		return false
 	return candidate.cash > 0
 
-static func get_gamble_roll_outcome(die_roll: int) -> String:
-	match clampi(die_roll, 1, GAMBLE_DIE_SIDES):
-		GAMBLE_BOOT_ROLL:
-			return "boot"
-		GAMBLE_NOISE_ROLL:
-			return "noise"
-		GAMBLE_POP_1_ROLL:
-			return "pop_1"
-		GAMBLE_CASH_1_ROLL:
-			return "cash_1"
-		GAMBLE_CASH_2_ROLL:
-			return "cash_2"
-		_:
-			return "double"
-
-static func is_gamble_roll_target(source_cat: Cat, candidate: Cat, die_roll: int) -> bool:
-	if candidate == null or candidate == source_cat:
-		return false
-	if die_roll == GAMBLE_POP_1_ROLL:
-		return candidate.popularity > 0
-	if die_roll in [GAMBLE_CASH_1_ROLL, GAMBLE_CASH_2_ROLL, GAMBLE_DOUBLE_ROLL]:
-		return candidate.cash > 0
-	return false
-
-static func pick_highest_pop_cash_cats(cats_list: Array, tree_size: int) -> Array[Cat]:
-	var typed_cats: Array[Cat] = []
-	for item in cats_list:
-		if item is Cat:
-			typed_cats.append(item)
-	var max_sum: int = -999999
-	var best: Array[Cat] = []
-	for c in typed_cats:
-		var s: int = c.get_popularity(typed_cats, tree_size) + c.get_cash(typed_cats)
-		if s > max_sum:
-			max_sum = s
-			best = [c]
-		elif s == max_sum:
-			best.append(c)
-	return best
-
-func apply_gamble_noise() -> int:
-	if ability_type != AbilityType.GAMBLE:
-		return 0
-	trouble += GAMBLE_NOISE_PENALTY
-	_gambler_trouble_bonus += GAMBLE_NOISE_PENALTY
-	return GAMBLE_NOISE_PENALTY
-
-func apply_gamble_buff_to_target(target: Cat, die_roll: int) -> Dictionary:
-	if ability_type != AbilityType.GAMBLE or not is_gamble_roll_target(self, target, die_roll):
-		return {"applied": false, "die_roll": die_roll, "outcome": "", "pop_delta": 0, "cash_delta": 0}
-	if die_roll == GAMBLE_POP_1_ROLL:
-		target.popularity += 1
-		return {"applied": true, "die_roll": die_roll, "outcome": "pop_1", "pop_delta": 1, "cash_delta": 0}
-	if die_roll == GAMBLE_CASH_1_ROLL:
+func apply_gamble_to_target(target: Cat, die_roll: int = -1) -> Dictionary:
+	if ability_type != AbilityType.GAMBLE or not is_gamble_target(self, target):
+		return {"applied": false, "die_roll": 0, "outcome": "", "removed": false, "cash_delta": 0, "noise_delta": 0}
+	var d: int = (randi() % GAMBLE_DIE_SIDES) + 1 if die_roll < 1 else clampi(die_roll, 1, GAMBLE_DIE_SIDES)
+	if d == GAMBLE_DELETE_ROLL:
+		return {"applied": true, "die_roll": d, "outcome": "delete", "removed": true, "cash_delta": -target.cash, "noise_delta": 0}
+	if d == GAMBLE_NOISE_ROLL:
+		target.trouble += GAMBLE_NOISE_PENALTY
+		target._gambler_trouble_bonus += GAMBLE_NOISE_PENALTY
+		return {"applied": true, "die_roll": d, "outcome": "noise", "removed": false, "cash_delta": 0, "noise_delta": GAMBLE_NOISE_PENALTY}
+	if d >= GAMBLE_CASH_1_MIN and d <= GAMBLE_CASH_1_MAX:
 		target.cash += 1
 		target.gamble_cash_boost += 1
-		return {"applied": true, "die_roll": die_roll, "outcome": "cash_1", "pop_delta": 0, "cash_delta": 1}
-	if die_roll == GAMBLE_CASH_2_ROLL:
+		return {"applied": true, "die_roll": d, "outcome": "cash_1", "removed": false, "cash_delta": 1, "noise_delta": 0}
+	if d == GAMBLE_CASH_2_ROLL:
 		target.cash += 2
 		target.gamble_cash_boost += 2
-		return {"applied": true, "die_roll": die_roll, "outcome": "cash_2", "pop_delta": 0, "cash_delta": 2}
+		return {"applied": true, "die_roll": d, "outcome": "cash_2", "removed": false, "cash_delta": 2, "noise_delta": 0}
 	var doubled_gain: int = target.cash
 	target.cash *= 2
 	target.gamble_cash_boost += doubled_gain
-	return {"applied": true, "die_roll": die_roll, "outcome": "double", "pop_delta": 0, "cash_delta": doubled_gain}
-
-func apply_gamble_to_target(target: Cat, die_roll: int = -1) -> Dictionary:
-	if ability_type != AbilityType.GAMBLE:
-		return {"applied": false, "die_roll": 0, "outcome": "", "removed": false, "booted": false, "pop_delta": 0, "cash_delta": 0, "noise_delta": 0}
-	var d: int = (randi() % GAMBLE_DIE_SIDES) + 1 if die_roll < 1 else clampi(die_roll, 1, GAMBLE_DIE_SIDES)
-	if d == GAMBLE_BOOT_ROLL:
-		return {"applied": true, "die_roll": d, "outcome": "boot", "removed": false, "booted": true, "pop_delta": 0, "cash_delta": 0, "noise_delta": 0}
-	if d == GAMBLE_NOISE_ROLL:
-		var nd: int = apply_gamble_noise()
-		return {"applied": true, "die_roll": d, "outcome": "noise", "removed": false, "booted": false, "pop_delta": 0, "cash_delta": 0, "noise_delta": nd}
-	var b: Dictionary = apply_gamble_buff_to_target(target, d)
-	b["removed"] = false
-	b["booted"] = false
-	b["noise_delta"] = 0
-	return b
+	return {"applied": true, "die_roll": d, "outcome": "double", "removed": false, "cash_delta": doubled_gain, "noise_delta": 0}
 
 func reset_gamble_effects() -> void:
 	if _gambler_cash_bonus != 0:
@@ -466,6 +407,7 @@ func targeted_ability():
 		AbilityType.COPY_CAT,
 		AbilityType.REMOVE_CAT,
 		AbilityType.SCORE_AND_RETURN,
+		AbilityType.GAMBLE,
 		AbilityType.VAMPIRE_BITE]
 
 static func is_vampire_target(source_cat: Cat, candidate: Cat) -> bool:

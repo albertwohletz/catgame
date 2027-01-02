@@ -941,13 +941,14 @@ func _spawn_gamble_die_result_burst() -> void:
 					"color": pop_cols[i % pop_cols.size()],
 				})
 		"double":
-			badge_text = "%d · 2× CASH! Pick Cat" % gamble_die_roll if gamble_cash_delta <= 0 else "%d · 2× CASH! (+$%d)" % [gamble_die_roll, gamble_cash_delta]
+			badge_text = "%d · 2× CASH! (+$%d)" % [gamble_die_roll, gamble_cash_delta]
 			var gold_cols = [Color("#FACC15"), Color("#FFE066"), Color("#2ECC71"), Color("#FFF7E8")]
 			for i in range(14):
 				var angle: float = (TAU * float(i) / 14.0) + randf_range(-0.15, 0.15)
+				var origin: Vector2 = land_pos if i < 8 else to_pos
 				_particles.append({
 					"kind": "star",
-					"pos": land_pos + Vector2(cos(angle), sin(angle)) * 16.0,
+					"pos": origin + Vector2(cos(angle), sin(angle)) * 16.0,
 					"vel": Vector2(cos(angle), sin(angle)) * randf_range(85.0, 175.0) + Vector2(0.0, -28.0),
 					"age": 0.0,
 					"life": randf_range(0.55, 0.88),
@@ -957,14 +958,15 @@ func _spawn_gamble_die_result_burst() -> void:
 					"color": gold_cols[i % gold_cols.size()],
 				})
 		_:
-			var gain: int = 2 if gamble_outcome == "cash_2" else maxi(1, gamble_cash_delta)
-			badge_text = "%d · +$%d! Pick Cat" % [gamble_die_roll, gain]
+			var gain: int = maxi(1, gamble_cash_delta)
+			badge_text = "%d · +$%d Perm" % [gamble_die_roll, gain]
 			var win_cols = [Color("#2ECC71"), Color("#86EFAC"), Color("#FACC15"), Color("#FFF7E8")]
 			for i in range(9):
 				var angle: float = (TAU * float(i) / 9.0) + randf_range(-0.2, 0.2)
+				var origin: Vector2 = land_pos if i < 5 else to_pos
 				_particles.append({
 					"kind": "star",
-					"pos": land_pos + Vector2(cos(angle), sin(angle)) * 14.0,
+					"pos": origin + Vector2(cos(angle), sin(angle)) * 14.0,
 					"vel": Vector2(cos(angle), sin(angle)) * randf_range(70.0, 145.0) + Vector2(0.0, -22.0),
 					"age": 0.0,
 					"life": randf_range(0.45, 0.74),

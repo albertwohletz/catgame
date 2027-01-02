@@ -2104,82 +2104,56 @@ func _run_active_abilities(day_state: Dictionary, strategy: SimStrategyScript, r
 				day_state["trouble"] = _calc_noise(cats_inside)
 				return true
 
-	# 7c. GAMBLE (Gambler Cat): Roll-First d6 (once/day, refreshable by Coffee):
-	# 1 Auto-boot highest Pop+Cash cat today · 2 Gambler +1 Noise today · 3 +1 Pop perm (Pop>0) ·
-	# 4 +$1 Cash perm (Cash>0) · 5 +$2 Cash perm (Cash>0) · 6 Double Cash perm (Cash>0)
-	if tower_full_or_done and trouble < GameConstants.MAX_NOISE - 1 and stars < GameConstants.STARS_TO_WIN:
+	# 7c. GAMBLE (Gambler Cat): Target-First d6 (once/day, refreshable by Coffee, proactive at 1/3 noise or w/ Coffee):
+	# 1 Delete target perm · 2 +1 Noise to target today · 3-4 +$1 Cash perm · 5 +$2 Cash perm · 6 Double Cash perm
+	if trouble < GameConstants.MAX_NOISE - 1 and stars < GameConstants.STARS_TO_WIN:
 		var day_now_g: int = int(day_state.get("day", 1))
+		var has_coffee_ready_g: bool = false
+		for x_cf in cats_inside:
+			if x_cf.ability_type == Cat.AbilityType.REFRESH_CATS and x_cf.has_active_ability():
+				has_coffee_ready_g = true
+				break
 		for c in cats_inside:
 			if c.ability_type != Cat.AbilityType.GAMBLE or not c.has_active_ability():
 				continue
-			if cats_inside.size() < 2 or day_now_g >= max_days:
+			if day_now_g >= max_days:
 				continue
-			var cash_targets: Array[Cat] = []
-			var pop_targets: Array[Cat] = []
-			for x in cats_inside:
-				if x != c:
-					if x.cash > 0:
-						cash_targets.append(x)
-					if x.popularity > 0:
-						pop_targets.append(x)
-			if cash_targets.is_empty() and pop_targets.is_empty():
+			var deck_ref: Array[Cat] = day_state["deck"]
+			var cash_cats_in_deck: int = 0
+			for dc in deck_ref:
+				if dc.cash > 0:
+					cash_cats_in_deck += 1
+			var best_target: Cat = null
+			var best_tscore: float = -9999.0
+			for cand in cats_inside:
+				if not Cat.is_gamble_target(c, cand) or cand.cash >= 16:
+					continue
+				var sc: float = float(cand.cash) * 1.4
+				if cand.name == "Fat Cat" and cand.cash <= 4:
+					sc += 6.0
+				elif cand.popularity < 0:
+					sc += 7.0
+				if cand.popularity >= 4:
+					sc -= 4.0
+				if cash_cats_in_deck <= 1 and cand.cash >= 4:
+					sc -= 10.0
+				if sc > best_tscore:
+					best_tscore = sc
+					best_target = cand
+			if best_target == null or best_tscore < -2.0:
 				continue
-			var d: int = rng.randi_range(1, Cat.GAMBLE_DIE_SIDES)
+			# Roll proactively at 1/3 noise (before a 2nd Roomba locks us out!) or when Coffee Cat is ready to refresh
+			var should_roll_g: bool = tower_full_or_done or (trouble >= GameConstants.MAX_NOISE - 2) or has_coffee_ready_g
+			if not should_roll_g:
+				continue
+			var g_res: Dictionary = c.apply_gamble_to_target(best_target, rng.randi_range(1, Cat.GAMBLE_DIE_SIDES))
 			c.ability_used = true
-			if d == Cat.GAMBLE_BOOT_ROLL:
-				var tied: Array[Cat] = Cat.pick_highest_pop_cash_cats(cats_inside, tower_size)
-				if not tied.is_empty():
-					var victim_b: Cat = tied[rng.randi_range(0, tied.size() - 1)]
-					victim_b.reset_bongo_noise()
-					victim_b.reset_bamboozle_noise()
-					victim_b.reset_gamble_2d6_effects()
-					cats_inside.erase(victim_b)
-			elif d == Cat.GAMBLE_NOISE_ROLL:
-				c.apply_gamble_noise()
-			elif d == Cat.GAMBLE_POP_1_ROLL:
-				if not pop_targets.is_empty():
-					var best_pt: Cat = null
-					var best_ps: float = -9999.0
-					for cand in pop_targets:
-						var ps: float = float(cand.popularity)
-						if cand.is_dbz_cat():
-							ps += 25.0
-						elif cand.name == "Chill Cat":
-							ps -= 20.0
-						elif cand.star:
-							ps += 10.0
-						elif cand.trouble > 0:
-							ps -= 5.0
-						if ps > best_ps:
-							best_ps = ps
-							best_pt = cand
-					if best_pt != null:
-						c.apply_gamble_buff_to_target(best_pt, d)
-			elif d == Cat.GAMBLE_CASH_1_ROLL or d == Cat.GAMBLE_CASH_2_ROLL:
-				if not cash_targets.is_empty():
-					var best_ct: Cat = null
-					var best_cs: float = -9999.0
-					for cand in cash_targets:
-						var cs: float = float(cand.cash) * 2.5
-						if cand.cash >= 16:
-							cs -= 30.0
-						if cand.trouble > 0:
-							cs -= 4.0
-						if cs > best_cs:
-							best_cs = cs
-							best_ct = cand
-					if best_ct != null:
-						c.apply_gamble_buff_to_target(best_ct, d)
-			else:
-				if not cash_targets.is_empty():
-					var best_x2: Cat = null
-					var best_x2_c: int = -1
-					for cand in cash_targets:
-						if cand.cash > best_x2_c:
-							best_x2_c = cand.cash
-							best_x2 = cand
-					if best_x2 != null:
-						c.apply_gamble_buff_to_target(best_x2, d)
+			if bool(g_res.get("removed", false)):
+				best_target.reset_bongo_noise()
+				best_target.reset_bamboozle_noise()
+				best_target.reset_gamble_2d6_effects()
+				cats_inside.erase(best_target)
+				deck_ref.erase(best_target)
 			day_state["trouble"] = _calc_noise(cats_inside)
 			return true
 
